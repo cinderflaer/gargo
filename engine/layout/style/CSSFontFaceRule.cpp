@@ -8,6 +8,9 @@
 #include "mozilla/dom/CSSFontFaceDescriptorsBinding.h"
 #include "mozilla/dom/CSSFontFaceRuleBinding.h"
 #include "nsCSSProps.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -51,7 +54,11 @@ void CSSFontFaceRuleDecl::GetCssText(nsACString& aCssText) {
 void CSSFontFaceRuleDecl::SetCssText(const nsACString& aCssText,
                                      nsIPrincipal* aSubjectPrincipal,
                                      ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cff_can_mutate(ContainingRule()->IsReadOnly() ? 1 : 0) == 0) {
+#else
   if (ContainingRule()->IsReadOnly()) {
+#endif
     return;
   }
   // bug 443978
@@ -100,7 +107,11 @@ void CSSFontFaceRuleDecl::SetProperty(const nsACString& aPropName,
 void CSSFontFaceRuleDecl::SetDescriptor(FontFaceDescriptorId aDescID,
                                         const nsACString& aValue,
                                         ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cff_can_mutate(ContainingRule()->IsReadOnly() ? 1 : 0) == 0) {
+#else
   if (ContainingRule()->IsReadOnly()) {
+#endif
     return;
   }
 
@@ -172,11 +183,16 @@ NS_IMPL_CYCLE_COLLECTION_TRAVERSE_BEGIN_INHERITED(CSSFontFaceRule,
 NS_IMPL_CYCLE_COLLECTION_TRAVERSE_END
 
 bool CSSFontFaceRule::IsCCLeaf() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cff_is_leaf(Rule::IsCCLeaf() ? 1 : 0,
+                            mDecl.PreservingWrapper() ? 1 : 0) != 0;
+#else
   if (!Rule::IsCCLeaf()) {
     return false;
   }
 
   return !mDecl.PreservingWrapper();
+#endif
 }
 
 NS_IMPL_ISUPPORTS_CYCLE_COLLECTION_INHERITED_0(CSSFontFaceRule,

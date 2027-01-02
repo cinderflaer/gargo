@@ -7,6 +7,9 @@
 #include "mozilla/ServoBindings.h"
 #include "mozilla/dom/CSSPageDescriptorsBinding.h"
 #include "mozilla/dom/CSSPageRuleBinding.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -50,7 +53,11 @@ JSObject* CSSPageRuleDeclaration::WrapObject(
 
 StyleLockedDeclarationBlock* CSSPageRuleDeclaration::GetOrCreateCSSDeclaration(
     Operation aOperation, Block** aCreated) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cpage_is_dirty_op(aOperation == Operation::Read ? 1 : 0) != 0) {
+#else
   if (aOperation != Operation::Read) {
+#endif
     if (StyleSheet* sheet = Rule()->GetStyleSheet()) {
       sheet->WillDirty();
     }
@@ -122,11 +129,16 @@ NS_IMPL_CYCLE_COLLECTION_TRAVERSE_BEGIN_INHERITED(CSSPageRule, css::GroupRule)
 NS_IMPL_CYCLE_COLLECTION_TRAVERSE_END
 
 bool CSSPageRule::IsCCLeaf() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cpage_is_leaf(GroupRule::IsCCLeaf() ? 1 : 0,
+                              mDecls.PreservingWrapper() ? 1 : 0) != 0;
+#else
   if (!GroupRule::IsCCLeaf()) {
     return false;
   }
 
   return !mDecls.PreservingWrapper();
+#endif
 }
 
 void CSSPageRule::SetRawAfterClone(RefPtr<StyleLockedPageRule> aRaw) {

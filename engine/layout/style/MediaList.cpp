@@ -13,6 +13,9 @@
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/DocumentInlines.h"
 #include "mozilla/dom/MediaListBinding.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -108,7 +111,11 @@ bool MediaList::IsViewportDependent() const {
 void MediaList::IndexedGetter(uint32_t aIndex, bool& aFound,
                               nsACString& aReturn) const {
   aFound = Servo_MediaList_GetMediumAt(mRawList, aIndex, &aReturn);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_mlist_should_void(aFound ? 1 : 0) != 0) {
+#else
   if (!aFound) {
+#endif
     aReturn.SetIsVoid(true);
   }
 }
@@ -129,7 +136,11 @@ bool MediaList::Matches(const Document& aDocument) const {
 
 void MediaList::Append(const nsACString& aNewMedium, ErrorResult& aRv) {
   MOZ_ASSERT(!IsReadOnly());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_mlist_is_empty_medium(aNewMedium.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (aNewMedium.IsEmpty()) {
+#endif
     // XXXbz per spec there should not be an exception here, as far as
     // I can tell...
     aRv.ThrowNotFoundError("Empty medium");
@@ -167,7 +178,13 @@ size_t MediaList::SizeOfExcludingThis(MallocSizeOf aMallocSizeOf) const {
 }
 
 bool MediaList::IsReadOnly() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_mlist_is_readonly(
+             mStyleSheet ? 1 : 0,
+             (mStyleSheet && mStyleSheet->IsReadOnly()) ? 1 : 0) != 0;
+#else
   return mStyleSheet && mStyleSheet->IsReadOnly();
+#endif
 }
 
 }  // namespace mozilla::dom

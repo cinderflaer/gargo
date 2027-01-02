@@ -15608,6 +15608,94 @@ int32_t fb_gfx_dofl_single_frame(uint32_t count);
 int32_t fb_gfx_dofl_is_match(int32_t same_ptr);
 
 int32_t fb_gfx_rtf_collapsed_isize(int32_t is_collapsed, int32_t isize);
+
+/* Wave 29 gfx/image/layout zero-alloc O(1) Pure-Blood replacements (542..581) */
+float fb_gfx_sgrab_scale_factor(float bw, float bh, float ww, float wh);
+
+int32_t fb_gfx_sgrab_scaled_dim(int32_t v, float scale);
+
+int32_t fb_gfx_sgrab_need_downscale_step(int32_t src_w, int32_t dst_w);
+
+int32_t fb_gfx_sgrab_level_dim(int32_t base, uint32_t level);
+
+int32_t fb_gfx_rtc_is_span(int32_t has_prev, int32_t has_next,
+                           int32_t only_pseudo);
+
+int32_t fb_gfx_rtc_bad_block_coord(int32_t min_b, int32_t max_b);
+
+int32_t fb_gfx_rtc_block_size(int32_t min_b, int32_t max_b);
+
+int32_t fb_gfx_rtc_skip_child(int32_t is_ortho, int32_t is_ph);
+
+int32_t fb_gfx_ruby_use_level_frame(int32_t at_ilws, int32_t has_frame,
+                                    int32_t is_ilws);
+
+int32_t fb_gfx_ruby_advance_level(int32_t has_frame, int32_t at_ilws,
+                                  int32_t is_ilws);
+
+int32_t fb_gfx_ibtn_should_trim_spaces(uint32_t len, uint16_t first,
+                                       uint16_t last);
+
+int32_t fb_gfx_ibtn_default_label_kind(int32_t is_reset, int32_t is_submit);
+
+int32_t fb_gfx_ibtn_is_value_attr(int32_t eq);
+
+int32_t fb_gfx_mvm_toolbar_offset(int32_t has_tb, int32_t max_h, int32_t cur_h);
+
+int32_t fb_gfx_mvm_skip_displayport(int32_t has_dp, float res);
+
+int32_t fb_gfx_mvm_app_units(float px, int32_t au_per_px);
+
+int32_t fb_gfx_imrep_is_nonheap(int32_t for_comp, int32_t same_proc);
+
+uint64_t fb_gfx_imrep_surface_bytes(int32_t h, int32_t stride);
+
+int32_t fb_gfx_imrep_has_ext_id(uint64_t ext_id);
+
+int32_t fb_gfx_idtask_can_sync_notify(int32_t is_main, uint32_t flags,
+                                      uint32_t async_bit);
+
+int32_t fb_gfx_idtask_can_async_notify(int32_t shutting_down);
+
+int32_t fb_gfx_idtask_should_resume(int32_t resumable);
+
+int32_t fb_gfx_flu_is_local_scheme(int32_t is_file, int32_t is_res,
+                                   int32_t is_chrome);
+
+int32_t fb_gfx_flu_is_woff_format(int32_t is_woff, int32_t is_woff2);
+
+uint32_t fb_gfx_flu_policy_type(int32_t is_preload, uint32_t preload_ty,
+                                uint32_t font_ty);
+
+int32_t fb_gfx_mlist_is_readonly(int32_t has_sheet, int32_t sheet_ro);
+
+int32_t fb_gfx_mlist_should_void(int32_t found);
+
+int32_t fb_gfx_mlist_is_empty_medium(int32_t empty);
+
+int32_t fb_gfx_cmarg_is_dirty_op(int32_t is_read);
+
+int32_t fb_gfx_cmarg_is_leaf(int32_t base_leaf, int32_t preserving);
+
+int32_t fb_gfx_cnest_is_dirty_op(int32_t is_read);
+
+int32_t fb_gfx_cnest_is_leaf(int32_t base_leaf, int32_t preserving);
+
+int32_t fb_gfx_cpage_is_dirty_op(int32_t is_read);
+
+int32_t fb_gfx_cpage_is_leaf(int32_t base_leaf, int32_t preserving);
+
+int32_t fb_gfx_cptry_is_dirty_op(int32_t is_read);
+
+int32_t fb_gfx_cptry_is_leaf(int32_t base_leaf, int32_t preserving);
+
+int32_t fb_gfx_ckf_is_leaf(int32_t base_leaf, int32_t has_decl);
+
+int32_t fb_gfx_ckf_is_dirty_op(int32_t is_read, int32_t has_rule);
+
+int32_t fb_gfx_cff_is_leaf(int32_t base_leaf, int32_t preserving);
+
+int32_t fb_gfx_cff_can_mutate(int32_t is_readonly);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

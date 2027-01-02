@@ -11,6 +11,9 @@
 #include "nsIMemoryReporter.h"
 #include "nsISupportsImpl.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace image {
@@ -113,6 +116,22 @@ void ImageMemoryReporter::ReportSharedSurface(
   path.AppendInt(aEntry.mCreatorRef);
   path.AppendLiteral(")/decoded-");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  size_t surfaceSize = mozilla::ipc::shared_memory::PageAlignedSize(
+      static_cast<size_t>(
+          fb_gfx_imrep_surface_bytes(aEntry.mSize.height, aEntry.mStride)));
+
+  bool sameProcess = aEntry.mCreatorChildID == XRE_GetChildID();
+  int32_t kind;
+  if (fb_gfx_imrep_is_nonheap(aIsForCompositor ? 1 : 0, sameProcess ? 1 : 0) !=
+      0) {
+    path.AppendLiteral("nonheap");
+    kind = nsIMemoryReporter::KIND_NONHEAP;
+  } else {
+    path.AppendLiteral("other");
+    kind = nsIMemoryReporter::KIND_OTHER;
+  }
+#else
   size_t surfaceSize = mozilla::ipc::shared_memory::PageAlignedSize(
       aEntry.mSize.height * aEntry.mStride);
 
@@ -129,6 +148,7 @@ void ImageMemoryReporter::ReportSharedSurface(
     path.AppendLiteral("other");
     kind = nsIMemoryReporter::KIND_OTHER;
   }
+#endif
 
   constexpr auto desc = "Decoded image data stored in shared memory."_ns;
   aHandleReport->Callback(""_ns, path, kind, nsIMemoryReporter::UNITS_BYTES,
@@ -140,7 +160,11 @@ void ImageMemoryReporter::AppendSharedSurfacePrefix(
     nsACString& aPathPrefix, const SurfaceMemoryCounter& aCounter,
     layers::SharedSurfacesMemoryReport& aSharedSurfaces) {
   uint64_t extId = aCounter.Values().ExternalId();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_imrep_has_ext_id(extId) != 0) {
+#else
   if (extId) {
+#endif
     auto gpuEntry = aSharedSurfaces.mSurfaces.find(extId);
 
     if (StaticPrefs::image_mem_debug_reporting()) {

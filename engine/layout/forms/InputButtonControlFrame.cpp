@@ -9,6 +9,9 @@
 #include "nsIAnonymousContentCreator.h"
 #include "nsIFormControl.h"
 #include "nsTextNode.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -94,6 +97,19 @@ void InputButtonControlFrame::GetDefaultLabel(nsAString& aLabel) const {
 
   auto type = form->ControlType();
   nsCString prop;
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t kind = fb_gfx_ibtn_default_label_kind(
+      type == FormControlType::InputReset ? 1 : 0,
+      type == FormControlType::InputSubmit ? 1 : 0);
+  if (kind == 1) {
+    prop.AssignLiteral("Reset");
+  } else if (kind == 2) {
+    prop.AssignLiteral("Submit");
+  } else {
+    aLabel.Truncate();
+    return;
+  }
+#else
   if (type == FormControlType::InputReset) {
     prop.AssignLiteral("Reset");
   } else if (type == FormControlType::InputSubmit) {
@@ -102,6 +118,7 @@ void InputButtonControlFrame::GetDefaultLabel(nsAString& aLabel) const {
     aLabel.Truncate();
     return;
   }
+#endif
 
   if (NS_FAILED(nsContentUtils::GetMaybeLocalizedString(
           PropertiesFile::FORMS_PROPERTIES, prop.get(), mContent->OwnerDoc(),
@@ -128,8 +145,18 @@ void InputButtonControlFrame::GetLabel(nsAString& aLabel) {
   // Compress whitespace out of label if needed.
   if (!StyleText()->WhiteSpaceIsSignificant()) {
     aLabel.CompressWhitespace();
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_gfx_ibtn_should_trim_spaces(
+                 static_cast<uint32_t>(aLabel.Length()),
+                 aLabel.Length() > 0 ? static_cast<uint16_t>(aLabel.First())
+                                     : 0u,
+                 aLabel.Length() > 0
+                     ? static_cast<uint16_t>(aLabel.CharAt(aLabel.Length() - 1))
+                     : 0u) != 0) {
+#else
   } else if (aLabel.Length() > 2 && aLabel.First() == ' ' &&
              aLabel.CharAt(aLabel.Length() - 1) == ' ') {
+#endif
     // This is a bit of a hack.  The reason this is here is as follows: we now
     // have default padding on our buttons to make them non-ugly.
     // Unfortunately, IE-windows does not have such padding, so people will
@@ -165,7 +192,11 @@ nsresult InputButtonControlFrame::AttributeChanged(int32_t aNameSpaceID,
                                                    nsAtom* aAttribute,
                                                    AttrModType aModType) {
   // If the value attribute is set, update the text of the label
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ibtn_is_value_attr(nsGkAtoms::value == aAttribute ? 1 : 0) != 0) {
+#else
   if (nsGkAtoms::value == aAttribute) {
+#endif
     UpdateLabel();
   }
   return nsBlockFrame::AttributeChanged(aNameSpaceID, aAttribute, aModType);

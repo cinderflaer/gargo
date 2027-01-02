@@ -14,6 +14,9 @@
 #include "mozilla/layers/ProfilerScreenshots.h"
 #include "mozilla/layers/TextureHost.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -116,14 +119,26 @@ RefPtr<RenderSource> ScreenshotGrabberImpl::ScaleDownWindowRenderSourceToSize(
     Window& aWindow, const IntSize& aDestSize,
     RenderSource* aWindowRenderSource, size_t aLevel) {
   if (aLevel == mCachedLevels.Length()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    mCachedLevels.AppendElement(aWindow.CreateDownscaleTarget(IntSize(
+        fb_gfx_sgrab_level_dim(mBufferSize.width, static_cast<uint32_t>(aLevel)),
+        fb_gfx_sgrab_level_dim(mBufferSize.height,
+                               static_cast<uint32_t>(aLevel)))));
+#else
     mCachedLevels.AppendElement(
         aWindow.CreateDownscaleTarget(mBufferSize * (1 << aLevel)));
+#endif
   }
   MOZ_RELEASE_ASSERT(aLevel < mCachedLevels.Length());
 
   RefPtr<RenderSource> renderSource = aWindowRenderSource;
   IntSize sourceSize = aWindowRenderSource->Size();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sgrab_need_downscale_step(sourceSize.width, aDestSize.width) !=
+      0) {
+#else
   if (sourceSize.width > aDestSize.width * 2) {
+#endif
     sourceSize = aDestSize * 2;
     renderSource = ScaleDownWindowRenderSourceToSize(
         aWindow, sourceSize, aWindowRenderSource, aLevel + 1);
@@ -156,9 +171,18 @@ void ScreenshotGrabberImpl::GrabScreenshot(Window& aWindow,
   }
 
   Size windowSize(aWindowSize);
+#ifdef MOZ_FIREBLOOD_GECKO
+  float scale = fb_gfx_sgrab_scale_factor(
+      static_cast<float>(mBufferSize.width),
+      static_cast<float>(mBufferSize.height), windowSize.width,
+      windowSize.height);
+  IntSize scaledSize(fb_gfx_sgrab_scaled_dim(aWindowSize.width, scale),
+                     fb_gfx_sgrab_scaled_dim(aWindowSize.height, scale));
+#else
   float scale = std::min(mBufferSize.width / windowSize.width,
                          mBufferSize.height / windowSize.height);
   IntSize scaledSize = Max(IntSize::Round(windowSize * scale), IntSize(1, 1));
+#endif
   RefPtr<RenderSource> scaledTarget = ScaleDownWindowRenderSourceToSize(
       aWindow, scaledSize, windowRenderSource, 0);
 

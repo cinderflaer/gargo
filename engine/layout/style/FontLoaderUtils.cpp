@@ -21,6 +21,9 @@
 #include "nsISupportsPriority.h"
 #include "nsIURI.h"
 #include "nsNetUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -30,6 +33,28 @@ namespace mozilla {
     nsSecurityFlags& aSecurityFlags, nsContentPolicyType& aContentPolicyType) {
   // aCORSMode is ignored.  We always load as crossorigin=anonymous, but a
   // preload started with anything other then "anonymous" will never be found.
+#ifdef MOZ_FIREBLOOD_GECKO
+  aCorsMapping = fb_gfx_flu_is_local_scheme(
+                     aURI->SchemeIs("file") ? 1 : 0,
+                     aURI->SchemeIs("resource") ? 1 : 0,
+                     aURI->SchemeIs("chrome") ? 1 : 0) != 0
+                     ? nsContentSecurityManager::CORSSecurityMapping::
+                           CORS_NONE_MAPS_TO_INHERITED_CONTEXT
+                     : nsContentSecurityManager::CORSSecurityMapping::
+                           REQUIRE_CORS_CHECKS;
+
+  // Besides the CORS flags, include SEC_ALLOW_CHROME to allow a font to come
+  // from a resource:// or chrome:// URL (as long as it is marked
+  // contentaccessible)
+  aSecurityFlags = nsContentSecurityManager::ComputeSecurityFlags(
+                       CORSMode::CORS_NONE, aCorsMapping) |
+                   nsILoadInfo::SEC_ALLOW_CHROME;
+
+  aContentPolicyType = static_cast<nsContentPolicyType>(fb_gfx_flu_policy_type(
+      aIsPreload ? 1 : 0,
+      static_cast<uint32_t>(nsIContentPolicy::TYPE_INTERNAL_FONT_PRELOAD),
+      static_cast<uint32_t>(nsIContentPolicy::TYPE_FONT)));
+#else
   aCorsMapping =
       aURI->SchemeIs("file") || aURI->SchemeIs("resource") ||
               aURI->SchemeIs("chrome")
@@ -46,6 +71,7 @@ namespace mozilla {
 
   aContentPolicyType = aIsPreload ? nsIContentPolicy::TYPE_INTERNAL_FONT_PRELOAD
                                   : nsIContentPolicy::TYPE_FONT;
+#endif
 }
 
 /* static */ nsresult FontLoaderUtils::BuildChannelSetup(
@@ -70,9 +96,21 @@ namespace mozilla {
 
       // For WOFF and WOFF2, we should tell servers/proxies/etc NOT to try
       // and apply additional compression at the content-encoding layer
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_flu_is_woff_format(
+              aFontFaceSrc->mFormatHint ==
+                      StyleFontFaceSourceFormatKeyword::Woff
+                  ? 1
+                  : 0,
+              aFontFaceSrc->mFormatHint ==
+                      StyleFontFaceSourceFormatKeyword::Woff2
+                  ? 1
+                  : 0) != 0) {
+#else
       if (aFontFaceSrc->mFormatHint == StyleFontFaceSourceFormatKeyword::Woff ||
           aFontFaceSrc->mFormatHint ==
               StyleFontFaceSourceFormatKeyword::Woff2) {
+#endif
         rv = aHttpChannel->SetRequestHeader("Accept-Encoding"_ns, "identity"_ns,
                                             false);
         NS_ENSURE_SUCCESS(rv, rv);

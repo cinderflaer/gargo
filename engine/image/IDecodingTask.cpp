@@ -10,6 +10,9 @@
 #include "SurfaceCache.h"
 #include "mozilla/AppShutdown.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -38,15 +41,29 @@ void IDecodingTask::NotifyProgress(NotNull<RasterImage*> aImage,
   SurfaceFlags surfaceFlags = aDecoder->GetSurfaceFlags();
 
   // Synchronously notify if we can.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_idtask_can_sync_notify(
+          NS_IsMainThread() ? 1 : 0,
+          (decoderFlags & DecoderFlags::ASYNC_NOTIFY) ? 1u : 0u, 1u) != 0) {
+#else
   if (NS_IsMainThread() && !(decoderFlags & DecoderFlags::ASYNC_NOTIFY)) {
+#endif
     aImage->NotifyProgress(progress, invalidRect, frameCount, decoderFlags,
                            surfaceFlags);
     return;
   }
 
   // Don't try to dispatch after shutdown, we'll just leak the runnable.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_gfx_idtask_can_async_notify(
+                     AppShutdown::IsInOrBeyond(
+                         ShutdownPhase::XPCOMShutdownThreads)
+                         ? 1
+                         : 0) == 0)) {
+#else
   if (NS_WARN_IF(
           AppShutdown::IsInOrBeyond(ShutdownPhase::XPCOMShutdownThreads))) {
+#endif
     return;
   }
 
@@ -79,7 +96,13 @@ void IDecodingTask::NotifyDecodeComplete(NotNull<RasterImage*> aImage,
   SurfaceFlags surfaceFlags = aDecoder->GetSurfaceFlags();
 
   // Synchronously notify if we can.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_idtask_can_sync_notify(
+          NS_IsMainThread() ? 1 : 0,
+          (decoderFlags & DecoderFlags::ASYNC_NOTIFY) ? 1u : 0u, 1u) != 0) {
+#else
   if (NS_IsMainThread() && !(decoderFlags & DecoderFlags::ASYNC_NOTIFY)) {
+#endif
     aImage->NotifyDecodeComplete(finalStatus, metadata, telemetry, progress,
                                  invalidRect, frameCount, decoderFlags,
                                  surfaceFlags);
@@ -87,8 +110,16 @@ void IDecodingTask::NotifyDecodeComplete(NotNull<RasterImage*> aImage,
   }
 
   // Don't try to dispatch after shutdown, we'll just leak the runnable.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_gfx_idtask_can_async_notify(
+                     AppShutdown::IsInOrBeyond(
+                         ShutdownPhase::XPCOMShutdownThreads)
+                         ? 1
+                         : 0) == 0)) {
+#else
   if (NS_WARN_IF(
           AppShutdown::IsInOrBeyond(ShutdownPhase::XPCOMShutdownThreads))) {
+#endif
     return;
   }
 
@@ -184,7 +215,11 @@ void AnonymousDecodingTask::Resume() {
   // where they don't; typically in these situations, the test re-runs them
   // manually. However some tests want to verify Resume works, so they will
   // explicitly request this behaviour.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_idtask_should_resume(mResumable ? 1 : 0) != 0) {
+#else
   if (mResumable) {
+#endif
     RefPtr<AnonymousDecodingTask> self(this);
     NS_DispatchToMainThread(
         NS_NewRunnableFunction("image::AnonymousDecodingTask::Resume",

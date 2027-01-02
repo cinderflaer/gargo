@@ -9,6 +9,9 @@
 #include "nsRubyFrame.h"
 #include "nsRubyTextContainerFrame.h"
 #include "nsRubyTextFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -130,8 +133,14 @@ void RubyColumnEnumerator::Next() {
     // levels for this column. So when we advance off this column, we
     // don't advance any of the frames in those levels, because we're
     // just advancing across the "fake" frames.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ruby_advance_level(
+            frame ? 1 : 0, mAtIntraLevelWhitespace ? 1 : 0,
+            (frame && frame->IsIntraLevelWhitespace()) ? 1 : 0) != 0) {
+#else
     if (frame &&
         (!mAtIntraLevelWhitespace || frame->IsIntraLevelWhitespace())) {
+#endif
       nsIFrame* nextSibling = frame->GetNextSibling();
       MOZ_ASSERT(!nextSibling || nextSibling->Type() == frame->Type(),
                  "Frame type should be identical among a level");
@@ -165,9 +174,17 @@ nsRubyContentFrame* RubyColumnEnumerator::GetFrameAtLevel(
   // it's important that we NOT return mFrames[aIndex], because it's
   // really part of the next column, not the current one.)
   nsRubyContentFrame* frame = mFrames[aIndex];
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ruby_use_level_frame(
+             mAtIntraLevelWhitespace ? 1 : 0, frame ? 1 : 0,
+             (frame && frame->IsIntraLevelWhitespace()) ? 1 : 0) != 0
+             ? frame
+             : nullptr;
+#else
   return !mAtIntraLevelWhitespace || (frame && frame->IsIntraLevelWhitespace())
              ? frame
              : nullptr;
+#endif
 }
 
 void RubyColumnEnumerator::GetColumn(RubyColumn& aColumn) const {

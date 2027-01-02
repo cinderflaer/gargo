@@ -18,6 +18,9 @@
 #include "nsLayoutUtils.h"
 #include "nsPIDOMWindow.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -156,9 +159,15 @@ void GeckoMVMContext::SetResolutionAndScaleTo(float aResolution,
 
 void GeckoMVMContext::SetVisualViewportSize(const CSSSize& aSize) {
   MOZ_ASSERT(mPresShell);
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t au = AppUnitsPerCSSPixel();
+  mPresShell->SetVisualViewportSize(fb_gfx_mvm_app_units(aSize.width, au),
+                                    fb_gfx_mvm_app_units(aSize.height, au));
+#else
   mPresShell->SetVisualViewportSize(
       nsPresContext::CSSPixelsToAppUnits(aSize.width),
       nsPresContext::CSSPixelsToAppUnits(aSize.height));
+#endif
 }
 
 void GeckoMVMContext::PostVisualViewportResizeEventByDynamicToolbar() {
@@ -177,8 +186,13 @@ void GeckoMVMContext::UpdateDisplayPortMargins() {
   if (ScrollContainerFrame* root = mPresShell->GetRootScrollContainerFrame()) {
     nsIContent* content = root->GetContent();
     bool hasDisplayPort = DisplayPortUtils::HasNonMinimalDisplayPort(content);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_mvm_skip_displayport(hasDisplayPort ? 1 : 0,
+                                    mPresShell->GetResolution()) != 0) {
+#else
     bool hasResolution = mPresShell->GetResolution() != 1.0f;
     if (!hasDisplayPort && !hasResolution) {
+#endif
       // We only want to update the displayport if there is one already, or
       // add one if there's a resolution on the document (see bug 1225508
       // comment 1).
@@ -211,10 +225,17 @@ void GeckoMVMContext::Reflow(const CSSSize& aNewSize) {
 
 ScreenIntCoord GeckoMVMContext::GetDynamicToolbarOffset() {
   const nsPresContext* presContext = mPresShell->GetPresContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return ScreenIntCoord(fb_gfx_mvm_toolbar_offset(
+      presContext->HasDynamicToolbar() ? 1 : 0,
+      presContext->GetDynamicToolbarMaxHeight(),
+      presContext->GetDynamicToolbarHeight()));
+#else
   return presContext->HasDynamicToolbar()
              ? presContext->GetDynamicToolbarMaxHeight() -
                    presContext->GetDynamicToolbarHeight()
              : ScreenIntCoord(0);
+#endif
 }
 
 dom::InteractiveWidget GeckoMVMContext::GetInteractiveWidgetMode() const {

@@ -12,6 +12,9 @@
 #include "nsLayoutUtils.h"
 #include "nsLineLayout.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -78,6 +81,15 @@ void nsRubyTextContainerFrame::RemoveFrame(DestroyContext& aContext,
 void nsRubyTextContainerFrame::UpdateSpanFlag() {
   bool isSpan = false;
   // The continuation checks are safe here because spans never break.
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsIFrame* onlyChild =
+      (!GetPrevContinuation() && !GetNextContinuation()) ? mFrames.OnlyChild()
+                                                         : nullptr;
+  isSpan = fb_gfx_rtc_is_span(
+               GetPrevContinuation() ? 1 : 0, GetNextContinuation() ? 1 : 0,
+               (onlyChild && onlyChild->IsPseudoFrame(GetContent())) ? 1 : 0) !=
+           0;
+#else
   if (!GetPrevContinuation() && !GetNextContinuation()) {
     nsIFrame* onlyChild = mFrames.OnlyChild();
     if (onlyChild && onlyChild->IsPseudoFrame(GetContent())) {
@@ -86,6 +98,7 @@ void nsRubyTextContainerFrame::UpdateSpanFlag() {
       isSpan = true;
     }
   }
+#endif
 
   if (isSpan) {
     AddStateBits(NS_RUBY_TEXT_CONTAINER_IS_SPAN);
@@ -126,12 +139,21 @@ void nsRubyTextContainerFrame::Reflow(nsPresContext* aPresContext,
   }
 
   if (!mFrames.IsEmpty()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (MOZ_UNLIKELY(fb_gfx_rtc_bad_block_coord(minBCoord, maxBCoord) != 0)) {
+      // XXX When bug 765861 gets fixed, this warning should be upgraded.
+      NS_WARNING("bad block coord");
+      minBCoord = maxBCoord = 0;
+    }
+    LogicalSize size(rtcWM, mISize, fb_gfx_rtc_block_size(minBCoord, maxBCoord));
+#else
     if (MOZ_UNLIKELY(minBCoord > maxBCoord)) {
       // XXX When bug 765861 gets fixed, this warning should be upgraded.
       NS_WARNING("bad block coord");
       minBCoord = maxBCoord = 0;
     }
     LogicalSize size(rtcWM, mISize, maxBCoord - minBCoord);
+#endif
     nsSize containerSize = size.GetPhysicalSize(rtcWM);
     for (nsIFrame* child : mFrames) {
       // We reflowed the child with a dummy container size, as the true size
@@ -164,7 +186,12 @@ RubyMetrics nsRubyTextContainerFrame::RubyMetrics(
   bool foundAnyFrames = false;
   for (const auto* f : mFrames) {
     WritingMode wm = f->GetWritingMode();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_rtc_skip_child(wm.IsOrthogonalTo(containerWM) ? 1 : 0,
+                              f->IsPlaceholderFrame() ? 1 : 0) != 0) {
+#else
     if (wm.IsOrthogonalTo(containerWM) || f->IsPlaceholderFrame()) {
+#endif
       continue;
     }
     mozilla::RubyMetrics m = f->RubyMetrics(aRubyMetricsFactor);

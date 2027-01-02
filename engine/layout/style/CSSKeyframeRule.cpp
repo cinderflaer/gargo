@@ -7,6 +7,9 @@
 #include "mozilla/ServoBindings.h"
 #include "mozilla/dom/CSSKeyframeRuleBinding.h"
 #include "nsDOMCSSDeclaration.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -29,7 +32,12 @@ class CSSKeyframeDeclaration final : public nsDOMCSSDeclaration {
 
   Block* GetOrCreateCSSDeclaration(Operation aOperation,
                                    Block** aCreated) final {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ckf_is_dirty_op(aOperation == Operation::Read ? 1 : 0,
+                               mRule ? 1 : 0) != 0) {
+#else
     if (aOperation != Operation::Read && mRule) {
+#endif
       if (StyleSheet* sheet = mRule->GetStyleSheet()) {
         sheet->WillDirty();
       }
@@ -125,7 +133,12 @@ NS_IMPL_CYCLE_COLLECTION_TRAVERSE_BEGIN_INHERITED(CSSKeyframeRule, css::Rule)
 NS_IMPL_CYCLE_COLLECTION_TRAVERSE_END
 
 bool CSSKeyframeRule::IsCCLeaf() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ckf_is_leaf(Rule::IsCCLeaf() ? 1 : 0, mDeclaration ? 1 : 0) !=
+         0;
+#else
   return Rule::IsCCLeaf() && !mDeclaration;
+#endif
 }
 
 StyleCssRuleType CSSKeyframeRule::Type() const {

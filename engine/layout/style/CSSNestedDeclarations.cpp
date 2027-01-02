@@ -6,6 +6,9 @@
 
 #include "mozilla/DeclarationBlock.h"
 #include "mozilla/dom/CSSNestedDeclarationsBinding.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -39,7 +42,11 @@ nsISupports* CSSNestedDeclarationsDeclaration::GetParentObject() const {
 StyleLockedDeclarationBlock*
 CSSNestedDeclarationsDeclaration::GetOrCreateCSSDeclaration(
     Operation aOperation, Block** aCreated) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cnest_is_dirty_op(aOperation == Operation::Read ? 1 : 0) != 0) {
+#else
   if (aOperation != Operation::Read) {
+#endif
     if (StyleSheet* sheet = Rule()->GetStyleSheet()) {
       sheet->WillDirty();
     }
@@ -115,10 +122,15 @@ const StyleLockedDeclarationBlock* CSSNestedDeclarations::RawStyle() const {
 }
 
 bool CSSNestedDeclarations::IsCCLeaf() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cnest_is_leaf(css::Rule::IsCCLeaf() ? 1 : 0,
+                              mDecls.PreservingWrapper() ? 1 : 0) != 0;
+#else
   if (!css::Rule::IsCCLeaf()) {
     return false;
   }
   return !mDecls.PreservingWrapper();
+#endif
 }
 
 void CSSNestedDeclarations::GetCssText(nsACString& aCssText) const {

@@ -8,6 +8,9 @@
 #include "mozilla/ServoBindings.h"
 #include "mozilla/dom/CSSPositionTryDescriptorsBinding.h"
 #include "mozilla/dom/CSSPositionTryRuleBinding.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -59,7 +62,11 @@ JSObject* CSSPositionTryRuleDeclaration::WrapObject(
 StyleLockedDeclarationBlock*
 CSSPositionTryRuleDeclaration::GetOrCreateCSSDeclaration(Operation aOperation,
                                                          Block** aCreated) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cptry_is_dirty_op(aOperation == Operation::Read ? 1 : 0) != 0) {
+#else
   if (aOperation != Operation::Read) {
+#endif
     if (StyleSheet* sheet = Rule()->GetStyleSheet()) {
       sheet->WillDirty();
     }
@@ -135,11 +142,16 @@ NS_IMPL_CYCLE_COLLECTION_TRAVERSE_BEGIN_INHERITED(CSSPositionTryRule, css::Rule)
 NS_IMPL_CYCLE_COLLECTION_TRAVERSE_END
 
 bool CSSPositionTryRule::IsCCLeaf() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cptry_is_leaf(Rule::IsCCLeaf() ? 1 : 0,
+                              mDecls.PreservingWrapper() ? 1 : 0) != 0;
+#else
   if (!Rule::IsCCLeaf()) {
     return false;
   }
 
   return !mDecls.PreservingWrapper();
+#endif
 }
 
 void CSSPositionTryRule::SetRawAfterClone(
