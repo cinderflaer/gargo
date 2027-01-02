@@ -11494,6 +11494,96 @@ int32_t fb_media_places_is_valid_place_prefix(
     const uint8_t *src_ptr,
     uint64_t src_len);
 
+/* GARGO Wave 6: extensions, url-classifier, reputationservice, places */
+int32_t fb_media_ext_matches_domain(
+    const uint8_t *pat_ptr,
+    uint64_t pat_len,
+    uint8_t is_wildcard,
+    uint8_t match_sub,
+    const uint8_t *dom_ptr,
+    uint64_t dom_len);
+
+int32_t fb_media_ext_matches_cookie_tail(
+    const uint8_t *dom_ptr,
+    uint64_t dom_len,
+    const uint8_t *host_ptr,
+    uint64_t host_len);
+
+int32_t fb_media_ext_subsumes_domain(
+    const uint8_t *self_ptr,
+    uint64_t self_len,
+    uint8_t self_wildcard,
+    uint8_t self_sub,
+    const uint8_t *other_ptr,
+    uint64_t other_len,
+    uint8_t other_sub);
+
+int32_t fb_media_uc_vl_bin_search(
+    const uint8_t *fullhash_ptr,
+    uint64_t fullhash_len,
+    const uint8_t *prefixes_ptr,
+    uint64_t prefixes_len,
+    uint64_t prefix_size);
+
+int32_t fb_media_uc_classify_table_dir(
+    const uint8_t *table_ptr,
+    uint64_t table_len,
+    const uint8_t *prov_ptr,
+    uint64_t prov_len);
+
+uint32_t fb_media_uc_http_status_bucket(uint32_t status);
+
+int32_t fb_media_uc_bitbuf_peek_bits(
+    const uint8_t *bytes_ptr,
+    uint64_t byte_count,
+    uint64_t byte_off,
+    uint64_t bit_off,
+    uint64_t bit_count,
+    uint32_t *out_val_ptr);
+
+int32_t fb_media_uc_bitbuf_consume_bits(
+    uint64_t byte_count,
+    uint64_t *byte_off_ptr,
+    uint64_t *bit_off_ptr,
+    uint64_t bit_count);
+
+int32_t fb_media_uc_bitbuf_read_bits(
+    const uint8_t *bytes_ptr,
+    uint64_t byte_count,
+    uint64_t *byte_off_ptr,
+    uint64_t *bit_off_ptr,
+    uint64_t bit_count,
+    uint32_t *out_val_ptr);
+
+int32_t fb_media_uc_bitbuf_read_eg(
+    const uint8_t *bytes_ptr,
+    uint64_t byte_count,
+    uint64_t *byte_off_ptr,
+    uint64_t *bit_off_ptr,
+    uint32_t *out_val_ptr);
+
+int32_t fb_media_rep_escape_cert_attr(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len_ptr);
+
+int32_t fb_media_rep_escape_fingerprint(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len_ptr);
+
+uint32_t fb_media_rep_archive_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+uint64_t fb_media_places_strip_scheme_prefix(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
 int32_t fb_dom_parse_link_types_u16(
     const uint16_t* src_ptr,
     uint64_t src_len,

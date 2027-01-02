@@ -567,6 +567,14 @@ nsresult VariableLengthPrefixSet::WritePrefixes(
 bool VariableLengthPrefixSet::BinarySearch(const nsACString& aFullHash,
                                            const nsACString& aPrefixes,
                                            uint32_t aPrefixSize) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_uc_vl_bin_search(
+             reinterpret_cast<const uint8_t*>(aFullHash.BeginReading()),
+             static_cast<uint64_t>(aFullHash.Length()),
+             reinterpret_cast<const uint8_t*>(aPrefixes.BeginReading()),
+             static_cast<uint64_t>(aPrefixes.Length()),
+             static_cast<uint64_t>(aPrefixSize)) == 1;
+#else
   const char* fullhash = aFullHash.BeginReading();
   const char* prefixes = aPrefixes.BeginReading();
   int32_t begin = 0, end = aPrefixes.Length() / aPrefixSize;
@@ -583,6 +591,7 @@ bool VariableLengthPrefixSet::BinarySearch(const nsACString& aFullHash,
     }
   }
   return false;
+#endif
 }
 
 size_t VariableLengthPrefixSet::SizeOfIncludingThis(

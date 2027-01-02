@@ -418,6 +418,14 @@ nsDependentCSubstring MatchAutoCompleteFunction::fixupURISpec(
     return fixedSpec;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint64_t stripLen = fb_media_places_strip_scheme_prefix(
+      reinterpret_cast<const uint8_t*>(fixedSpec.BeginReading()),
+      static_cast<uint64_t>(fixedSpec.Length()));
+  if (stripLen > 0) {
+    fixedSpec.Rebind(fixedSpec, static_cast<uint32_t>(stripLen));
+  }
+#else
   if (StringBeginsWith(fixedSpec, "http://"_ns)) {
     fixedSpec.Rebind(fixedSpec, 7);
   } else if (StringBeginsWith(fixedSpec, "https://"_ns)) {
@@ -425,6 +433,7 @@ nsDependentCSubstring MatchAutoCompleteFunction::fixupURISpec(
   } else if (StringBeginsWith(fixedSpec, "ftp://"_ns)) {
     fixedSpec.Rebind(fixedSpec, 6);
   }
+#endif
 
   return fixedSpec;
 }

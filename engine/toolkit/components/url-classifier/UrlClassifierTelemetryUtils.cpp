@@ -3,6 +3,9 @@
  *   * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "UrlClassifierTelemetryUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace safebrowsing {
@@ -46,6 +49,9 @@ uint8_t NetworkErrorToBucket(nsresult rv) {
 }
 
 uint32_t HTTPStatusToBucket(uint32_t status) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_uc_http_status_bucket(status);
+#else
   uint32_t statusBucket;
   switch (status) {
     case 100:
@@ -150,6 +156,7 @@ uint32_t HTTPStatusToBucket(uint32_t status) {
       statusBucket = 15;
   };
   return statusBucket;
+#endif
 }
 
 }  // namespace safebrowsing

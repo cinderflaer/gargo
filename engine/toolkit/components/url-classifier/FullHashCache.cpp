@@ -7,6 +7,9 @@
 #include "mozilla/Logging.h"
 #include "nsUrlClassifierInfo.h"
 #include "prtime.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef DEBUG
 #  include "nsPrintfCString.h"
@@ -25,10 +28,17 @@ namespace safebrowsing {
 namespace {
 
 void CStringToHexString(const nsACString& aIn, nsACString& aOut) {
-  static const char* const lut = "0123456789ABCDEF";
-
   size_t len = aIn.Length();
   MOZ_ASSERT(len <= COMPLETE_SIZE);
+#ifdef MOZ_FIREBLOOD_GECKO
+  aOut.SetLength(2 * len);
+  fb_media_uc_bytes_to_hex(
+      reinterpret_cast<const uint8_t*>(aIn.BeginReading()),
+      static_cast<uint64_t>(len),
+      reinterpret_cast<uint8_t*>(aOut.BeginWriting()),
+      static_cast<uint64_t>(2 * len));
+#else
+  static const char* const lut = "0123456789ABCDEF";
 
   aOut.SetCapacity(2 * len);
   for (size_t i = 0; i < aIn.Length(); ++i) {
@@ -36,6 +46,7 @@ void CStringToHexString(const nsACString& aIn, nsACString& aOut) {
     aOut.Append(lut[(c >> 4) & 0x0F]);
     aOut.Append(lut[c & 15]);
   }
+#endif
 }
 
 #ifdef DEBUG

@@ -918,6 +918,7 @@ PendingLookup::~PendingLookup() {
   LOG(("Destroying pending lookup [this = %p]", this));
 }
 
+#ifndef MOZ_FIREBLOOD_GECKO
 static const char* const kDmgFileExtensions[] = {
     ".cdr",          ".dart",        ".dc42",  ".diskcopy42",
     ".dmg",          ".dmgpart",     ".dvdr",  ".img",
@@ -936,6 +937,7 @@ static const char* const kZipFileExtensions[] = {
     ".zip",   // Generic archive
     ".zipx",  // WinZip
 };
+#endif
 
 static const char* GetFileExt(const nsACString& aFilename,
                               const char* const aFileExtensions[],
@@ -1126,6 +1128,32 @@ nsresult PendingLookup::LookupNext() {
         .Add();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t archiveKind = fb_media_rep_archive_kind(
+      reinterpret_cast<const uint8_t*>(mFileName.BeginReading()),
+      static_cast<uint64_t>(mFileName.Length()));
+  if (archiveKind == 1) {
+    mozilla::glean::application_reputation::binary_archive
+        .EnumGet(mozilla::glean::application_reputation::BinaryArchiveLabel::
+                     eDmgfile)
+        .Add();
+  } else if (archiveKind == 2) {
+    mozilla::glean::application_reputation::binary_archive
+        .EnumGet(mozilla::glean::application_reputation::BinaryArchiveLabel::
+                     eRarfile)
+        .Add();
+  } else if (archiveKind == 3) {
+    mozilla::glean::application_reputation::binary_archive
+        .EnumGet(mozilla::glean::application_reputation::BinaryArchiveLabel::
+                     eZipfile)
+        .Add();
+  } else if (mIsBinaryFile) {
+    mozilla::glean::application_reputation::binary_archive
+        .EnumGet(mozilla::glean::application_reputation::BinaryArchiveLabel::
+                     eOtherbinaryfile)
+        .Add();
+  }
+#else
   if (IsFileType(mFileName, kDmgFileExtensions,
                  std::size(kDmgFileExtensions))) {
     mozilla::glean::application_reputation::binary_archive
@@ -1150,6 +1178,7 @@ nsresult PendingLookup::LookupNext() {
                      eOtherbinaryfile)
         .Add();
   }
+#endif
 
   // There are no more URIs to check against local list. If the file is
   // not eligible for remote lookup, bail.
@@ -1171,6 +1200,31 @@ nsCString PendingLookup::EscapeCertificateAttribute(
     const nsACString& aAttribute) {
   // Escape '/' because it's a field separator, and '%' because Chrome does
   nsCString escaped;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint64_t len = static_cast<uint64_t>(aAttribute.Length());
+  uint64_t outLen = 0;
+  if (len <= 170) {
+    uint8_t stackBuf[512];
+    if (fb_media_rep_escape_cert_attr(
+            reinterpret_cast<const uint8_t*>(aAttribute.BeginReading()), len,
+            stackBuf, sizeof(stackBuf), &outLen) == 0) {
+      escaped.Assign(reinterpret_cast<const char*>(stackBuf),
+                     static_cast<uint32_t>(outLen));
+      return escaped;
+    }
+  } else if (len <= (UINT32_MAX / 3u)) {
+    const uint64_t cap = len * 3u;
+    escaped.SetLength(static_cast<uint32_t>(cap));
+    if (fb_media_rep_escape_cert_attr(
+            reinterpret_cast<const uint8_t*>(aAttribute.BeginReading()), len,
+            reinterpret_cast<uint8_t*>(escaped.BeginWriting()), cap,
+            &outLen) == 0) {
+      escaped.Truncate(static_cast<uint32_t>(outLen));
+      return escaped;
+    }
+    escaped.Truncate();
+  }
+#else
   escaped.SetCapacity(aAttribute.Length());
   for (unsigned int i = 0; i < aAttribute.Length(); ++i) {
     if (aAttribute.Data()[i] == '%') {
@@ -1183,18 +1237,44 @@ nsCString PendingLookup::EscapeCertificateAttribute(
       escaped.Append(aAttribute.Data()[i]);
     }
   }
+#endif
   return escaped;
 }
 
 nsCString PendingLookup::EscapeFingerprint(const nsACString& aFingerprint) {
   // Google's fingerprint doesn't have colons
   nsCString escaped;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint64_t len = static_cast<uint64_t>(aFingerprint.Length());
+  uint64_t outLen = 0;
+  if (len <= 256) {
+    uint8_t stackBuf[256];
+    if (fb_media_rep_escape_fingerprint(
+            reinterpret_cast<const uint8_t*>(aFingerprint.BeginReading()), len,
+            stackBuf, sizeof(stackBuf), &outLen) == 0) {
+      escaped.Assign(reinterpret_cast<const char*>(stackBuf),
+                     static_cast<uint32_t>(outLen));
+      return escaped;
+    }
+  } else {
+    escaped.SetLength(static_cast<uint32_t>(len));
+    if (fb_media_rep_escape_fingerprint(
+            reinterpret_cast<const uint8_t*>(aFingerprint.BeginReading()), len,
+            reinterpret_cast<uint8_t*>(escaped.BeginWriting()), len,
+            &outLen) == 0) {
+      escaped.Truncate(static_cast<uint32_t>(outLen));
+      return escaped;
+    }
+    escaped.Truncate();
+  }
+#else
   escaped.SetCapacity(aFingerprint.Length());
   for (unsigned int i = 0; i < aFingerprint.Length(); ++i) {
     if (aFingerprint.Data()[i] != ':') {
       escaped.Append(aFingerprint.Data()[i]);
     }
   }
+#endif
   return escaped;
 }
 

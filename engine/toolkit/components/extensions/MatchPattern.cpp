@@ -438,6 +438,14 @@ bool MatchPatternCore::ContainsScheme(const nsAtom* scheme) const {
 }
 
 bool MatchPatternCore::MatchesDomain(const nsACString& aDomain) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ext_matches_domain(
+             reinterpret_cast<const uint8_t*>(mDomain.BeginReading()),
+             static_cast<uint64_t>(mDomain.Length()),
+             DomainIsWildcard() ? 1u : 0u, mMatchSubdomain ? 1u : 0u,
+             reinterpret_cast<const uint8_t*>(aDomain.BeginReading()),
+             static_cast<uint64_t>(aDomain.Length())) == 1;
+#else
   if (DomainIsWildcard() || mDomain == aDomain) {
     return true;
   }
@@ -451,6 +459,7 @@ bool MatchPatternCore::MatchesDomain(const nsACString& aDomain) const {
   }
 
   return false;
+#endif
 }
 
 bool MatchPatternCore::Matches(const nsAString& aURL, bool aExplicit,
@@ -510,16 +519,34 @@ bool MatchPatternCore::MatchesCookie(const CookieInfo& aCookie) const {
   // with hosts that end with our cookie's host.
 
   auto& host = aCookie.Host();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ext_matches_cookie_tail(
+             reinterpret_cast<const uint8_t*>(mDomain.BeginReading()),
+             static_cast<uint64_t>(mDomain.Length()),
+             reinterpret_cast<const uint8_t*>(host.BeginReading()),
+             static_cast<uint64_t>(host.Length())) == 1;
+#else
   return StringTail(mDomain, host.Length()) == host;
+#endif
 }
 
 bool MatchPatternCore::SubsumesDomain(const MatchPatternCore& aPattern) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ext_subsumes_domain(
+             reinterpret_cast<const uint8_t*>(mDomain.BeginReading()),
+             static_cast<uint64_t>(mDomain.Length()),
+             DomainIsWildcard() ? 1u : 0u, mMatchSubdomain ? 1u : 0u,
+             reinterpret_cast<const uint8_t*>(aPattern.mDomain.BeginReading()),
+             static_cast<uint64_t>(aPattern.mDomain.Length()),
+             aPattern.mMatchSubdomain ? 1u : 0u) == 1;
+#else
   if (!mMatchSubdomain && aPattern.mMatchSubdomain &&
       aPattern.mDomain == mDomain) {
     return false;
   }
 
   return MatchesDomain(aPattern.mDomain);
+#endif
 }
 
 bool MatchPatternCore::Subsumes(const MatchPatternCore& aPattern) const {

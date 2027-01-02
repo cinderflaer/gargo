@@ -458,6 +458,13 @@ uint64_t BitBuffer::RemainingBitCount() const {
 }
 
 bool BitBuffer::PeekBits(uint32_t* val, size_t bit_count) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_uc_bitbuf_peek_bits(
+             bytes_, static_cast<uint64_t>(byte_count_),
+             static_cast<uint64_t>(byte_offset_),
+             static_cast<uint64_t>(bit_offset_),
+             static_cast<uint64_t>(bit_count), val) == 1;
+#else
   if (!val || bit_count > RemainingBitCount() || bit_count > 32) {
     return false;
   }
@@ -485,13 +492,41 @@ bool BitBuffer::PeekBits(uint32_t* val, size_t bit_count) {
   }
   *val = bits;
   return true;
+#endif
 }
 
 bool BitBuffer::ReadBits(uint32_t* val, size_t bit_count) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t bo = static_cast<uint64_t>(byte_offset_);
+  uint64_t bi = static_cast<uint64_t>(bit_offset_);
+  const int32_t ok = fb_media_uc_bitbuf_read_bits(
+      bytes_, static_cast<uint64_t>(byte_count_), &bo, &bi,
+      static_cast<uint64_t>(bit_count), val);
+  if (ok == 1) {
+    byte_offset_ = static_cast<size_t>(bo);
+    bit_offset_ = static_cast<size_t>(bi);
+    return true;
+  }
+  return false;
+#else
   return PeekBits(val, bit_count) && ConsumeBits(bit_count);
+#endif
 }
 
 bool BitBuffer::ConsumeBits(size_t bit_count) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t bo = static_cast<uint64_t>(byte_offset_);
+  uint64_t bi = static_cast<uint64_t>(bit_offset_);
+  const int32_t ok = fb_media_uc_bitbuf_consume_bits(
+      static_cast<uint64_t>(byte_count_), &bo, &bi,
+      static_cast<uint64_t>(bit_count));
+  if (ok == 1) {
+    byte_offset_ = static_cast<size_t>(bo);
+    bit_offset_ = static_cast<size_t>(bi);
+    return true;
+  }
+  return false;
+#else
   if (bit_count > RemainingBitCount()) {
     return false;
   }
@@ -499,9 +534,22 @@ bool BitBuffer::ConsumeBits(size_t bit_count) {
   byte_offset_ += (bit_offset_ + bit_count) / 8;
   bit_offset_ = (bit_offset_ + bit_count) % 8;
   return true;
+#endif
 }
 
 bool BitBuffer::ReadExponentialGolomb(uint32_t* val) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!val) {
+    return false;
+  }
+  uint64_t bo = static_cast<uint64_t>(byte_offset_);
+  uint64_t bi = static_cast<uint64_t>(bit_offset_);
+  const int32_t ok = fb_media_uc_bitbuf_read_eg(
+      bytes_, static_cast<uint64_t>(byte_count_), &bo, &bi, val);
+  byte_offset_ = static_cast<size_t>(bo);
+  bit_offset_ = static_cast<size_t>(bi);
+  return ok == 1;
+#else
   if (!val) {
     return false;
   }
@@ -521,5 +569,6 @@ bool BitBuffer::ReadExponentialGolomb(uint32_t* val) {
 
   *val = one_bit_count;
   return true;
+#endif
 }
 }  // namespace

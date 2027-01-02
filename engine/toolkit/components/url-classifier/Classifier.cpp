@@ -56,6 +56,7 @@ namespace safebrowsing {
 // in a different directory than their provider name would suggest.
 // For example, google5 tables are stored in "google4" directory because
 // both V4 and V5 share the same file format.
+#ifndef MOZ_FIREBLOOD_GECKO
 struct TableLocationOverride {
   nsLiteralCString mTableName;
   nsLiteralCString mDirectoryName;
@@ -70,6 +71,7 @@ static const TableLocationOverride kTableLocationOverrides[] = {
     {"goog-unwanted-proto"_ns, "google4"_ns},
     {"goog-harmful-proto"_ns, "google4"_ns},
 };
+#endif
 
 bool Classifier::OnUpdateThread() const {
   bool onthread = false;
@@ -100,6 +102,24 @@ nsresult Classifier::GetPrivateStoreDirectory(
     const nsACString& aProvider, nsIFile** aPrivateStoreDirectory) {
   NS_ENSURE_ARG_POINTER(aPrivateStoreDirectory);
 
+  // Determine the provider directory name for this table.
+  nsAutoCString providerDirectoryName;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t dirKind = fb_media_uc_classify_table_dir(
+      reinterpret_cast<const uint8_t*>(aTableName.BeginReading()),
+      static_cast<uint64_t>(aTableName.Length()),
+      reinterpret_cast<const uint8_t*>(aProvider.BeginReading()),
+      static_cast<uint64_t>(aProvider.Length()));
+  if (dirKind == 0) {
+    nsCOMPtr<nsIFile>(aRootStoreDirectory).forget(aPrivateStoreDirectory);
+    return NS_OK;
+  }
+  if (dirKind == 1) {
+    providerDirectoryName.AssignLiteral("google4");
+  } else {
+    providerDirectoryName = aProvider;
+  }
+#else
   if (!StringEndsWith(aTableName, "-proto"_ns)) {
     // Only V4 table names (ends with '-proto') would be stored
     // to per-provider sub-directory.
@@ -113,8 +133,6 @@ nsresult Classifier::GetPrivateStoreDirectory(
     return NS_OK;
   }
 
-  // Determine the provider directory name for this table.
-  nsAutoCString providerDirectoryName;
   for (const auto& override : kTableLocationOverrides) {
     if (aTableName.Equals(override.mTableName)) {
       providerDirectoryName.Assign(override.mDirectoryName);
@@ -126,6 +144,7 @@ nsresult Classifier::GetPrivateStoreDirectory(
     // Default: use provider name as directory name
     providerDirectoryName = aProvider;
   }
+#endif
 
   nsCOMPtr<nsIFile> providerDirectory;
 
