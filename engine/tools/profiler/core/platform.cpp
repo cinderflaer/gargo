@@ -6921,7 +6921,11 @@ void profiler_init(void* aStackTop) {
 #endif
       errno = 0;
       interval = PR_strtod(startupInterval, nullptr);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_prof7_valid_startup_interval(errno, interval, PROFILER_MAX_INTERVAL) != 0) {
+#else
       if (errno == 0 && interval > 0.0 && interval <= PROFILER_MAX_INTERVAL) {
+#endif
         LOG("- MOZ_PROFILER_STARTUP_INTERVAL = %f", interval);
       } else {
         LOG("- MOZ_PROFILER_STARTUP_INTERVAL not a valid float: %s",
@@ -6951,7 +6955,11 @@ void profiler_init(void* aStackTop) {
       errno = 0;
       features = strtol(startupFeaturesBitfield, nullptr, 10);
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_prof7_errno_zero(errno) != 0) {
+#else
       if (errno == 0) {
+#endif
         LOG("- MOZ_PROFILER_STARTUP_FEATURES_BITFIELD = %d", features);
       } else {
         LOG("- MOZ_PROFILER_STARTUP_FEATURES_BITFIELD not a valid integer: %s",
@@ -8731,7 +8739,11 @@ void profiler_record_wakeup_count(const nsACString& aProcessType) {
   static uint64_t previousThreadWakeCount = 0;
 
   uint64_t newWakeups = gWakeCount - previousThreadWakeCount;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_prof7_has_new_wakeups(static_cast<int64_t>(newWakeups)) != 0) {
+#else
   if (newWakeups > 0) {
+#endif
     if (newWakeups < std::numeric_limits<int32_t>::max()) {
       int32_t newWakeups32 = int32_t(newWakeups);
       mozilla::glean::power::total_thread_wakeups.Add(newWakeups32);

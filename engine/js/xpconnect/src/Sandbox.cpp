@@ -182,7 +182,11 @@ static bool SandboxDump(JSContext* cx, unsigned argc, Value* vp) {
 
   CallArgs args = CallArgsFromVp(argc, vp);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox2_args_empty(static_cast<uint64_t>(args.length())) != 0) {
+#else
   if (args.length() == 0) {
+#endif
     return true;
   }
 
@@ -202,7 +206,11 @@ static bool SandboxDump(JSContext* cx, unsigned argc, Value* vp) {
   char* c = cstr;
   char* cEnd = cstr + strlen(cstr);
   while (c < cEnd) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_sbox2_is_cr(static_cast<int32_t>(static_cast<unsigned char>(*c))) != 0) {
+#else
     if (*c == '\r') {
+#endif
       *c = '\n';
     }
     c++;
@@ -230,13 +238,21 @@ static bool SandboxDebug(JSContext* cx, unsigned argc, Value* vp) {
 static bool SandboxImport(JSContext* cx, unsigned argc, Value* vp) {
   CallArgs args = CallArgsFromVp(argc, vp);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox2_missing_obj_arg(static_cast<uint64_t>(args.length()), (args.length() >= 1 && args[0].isPrimitive()) ? 1 : 0) != 0) {
+#else
   if (args.length() < 1 || args[0].isPrimitive()) {
+#endif
     XPCThrower::Throw(NS_ERROR_INVALID_ARG, cx);
     return false;
   }
 
   RootedString funname(cx);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox2_has_name_arg(static_cast<uint64_t>(args.length())) != 0) {
+#else
   if (args.length() > 1) {
+#endif
     // Use the second parameter as the function name.
     funname = ToString(cx, args[1]);
     if (!funname) {
@@ -317,7 +333,11 @@ static bool SandboxCreateRTCIdentityProvider(JSContext* cx,
 
 static bool SandboxFetch(JSContext* cx, JS::HandleObject scope,
                          const CallArgs& args) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox2_fetch_no_args(static_cast<uint64_t>(args.length())) != 0) {
+#else
   if (args.length() < 1) {
+#endif
     JS_ReportErrorASCII(cx, "fetch requires at least 1 argument");
     return false;
   }
@@ -483,7 +503,11 @@ bool xpc::SandboxCreateLocks(JSContext* cx, JS::Handle<JSObject*> obj) {
 
 static bool SandboxIsProxy(JSContext* cx, unsigned argc, Value* vp) {
   CallArgs args = CallArgsFromVp(argc, vp);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox2_fn_lt1_a(static_cast<uint64_t>(args.length())) != 0) {
+#else
   if (args.length() < 1) {
+#endif
     JS_ReportErrorASCII(cx, "Function requires at least 1 argument");
     return false;
   }
@@ -514,7 +538,11 @@ static bool SandboxIsProxy(JSContext* cx, unsigned argc, Value* vp) {
  */
 static bool SandboxExportFunction(JSContext* cx, unsigned argc, Value* vp) {
   CallArgs args = CallArgsFromVp(argc, vp);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox2_fn_lt2_a(static_cast<uint64_t>(args.length())) != 0) {
+#else
   if (args.length() < 2) {
+#endif
     JS_ReportErrorASCII(cx, "Function requires at least 2 arguments");
     return false;
   }
@@ -525,7 +553,11 @@ static bool SandboxExportFunction(JSContext* cx, unsigned argc, Value* vp) {
 
 static bool SandboxCreateObjectIn(JSContext* cx, unsigned argc, Value* vp) {
   CallArgs args = CallArgsFromVp(argc, vp);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox2_fn_lt1_b(static_cast<uint64_t>(args.length())) != 0) {
+#else
   if (args.length() < 1) {
+#endif
     JS_ReportErrorASCII(cx, "Function requires at least 1 argument");
     return false;
   }
@@ -551,7 +583,11 @@ static bool SandboxCreateObjectIn(JSContext* cx, unsigned argc, Value* vp) {
 
 static bool SandboxCloneInto(JSContext* cx, unsigned argc, Value* vp) {
   CallArgs args = CallArgsFromVp(argc, vp);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox2_fn_lt2_b(static_cast<uint64_t>(args.length())) != 0) {
+#else
   if (args.length() < 2) {
+#endif
     JS_ReportErrorASCII(cx, "Function requires at least 2 arguments");
     return false;
   }
@@ -1350,7 +1386,11 @@ nsresult SetSandboxCSP(nsISupports* prinOrSop, const nsAString& cspString) {
   if (csp) {
     uint32_t count = 0;
     csp->GetPolicyCount(&count);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_sbox2_has_count(static_cast<uint64_t>(count)) != 0) {
+#else
     if (count > 0) {
+#endif
       // Ensure that the policy was not already added.
       nsAutoString parsedPolicyStr;
       for (uint32_t i = 0; i < count; i++) {
@@ -2216,7 +2256,11 @@ static nsresult AssembleSandboxMemoryReporterName(JSContext* cx,
 nsresult nsXPCComponents_utils_Sandbox::CallOrConstruct(
     nsIXPConnectWrappedNative* wrapper, JSContext* cx, HandleObject obj,
     const CallArgs& args, bool* _retval) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox2_eval_no_args(static_cast<uint64_t>(args.length())) != 0) {
+#else
   if (args.length() < 1) {
+#endif
     return ThrowAndFail(NS_ERROR_XPC_NOT_ENOUGH_ARGS, cx, _retval);
   }
 
@@ -2260,7 +2304,11 @@ nsresult nsXPCComponents_utils_Sandbox::CallOrConstruct(
     if (!JS::IsArrayObject(cx, obj, &isArray)) {
       ok = false;
     } else if (isArray) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_sbox2_has_uc_id(static_cast<uint32_t>(options.userContextId)) != 0) {
+#else
       if (options.userContextId != 0) {
+#endif
         // We don't support passing a userContextId with an array.
         ok = false;
       } else {

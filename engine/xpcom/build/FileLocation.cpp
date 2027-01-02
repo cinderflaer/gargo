@@ -176,11 +176,19 @@ nsresult FileLocation::GetData(Data& aData) {
 nsresult FileLocation::Data::GetSize(uint32_t* aResult) {
   if (mFd) {
     PRFileInfo64 fileInfo;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_floc2_info_failed(static_cast<int32_t>(PR_GetOpenFileInfo64(mFd.get(), &fileInfo)), static_cast<int32_t>(PR_SUCCESS)) != 0) {
+#else
     if (PR_SUCCESS != PR_GetOpenFileInfo64(mFd.get(), &fileInfo)) {
+#endif
       return NS_ErrorAccordingToNSPR();
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_floc2_size_gt_u32(static_cast<int64_t>(fileInfo.size), static_cast<int64_t>(UINT32_MAX)) != 0) {
+#else
     if (fileInfo.size > int64_t(UINT32_MAX)) {
+#endif
       return NS_ERROR_FILE_TOO_BIG;
     }
 
@@ -199,7 +207,11 @@ nsresult FileLocation::Data::Copy(char* aBuf, uint32_t aLen) {
     for (uint32_t totalRead = 0; totalRead < aLen;) {
       int32_t read = PR_Read(mFd.get(), aBuf + totalRead,
                              XPCOM_MIN(aLen - totalRead, uint32_t(INT32_MAX)));
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_floc2_read_neg(read) != 0) {
+#else
       if (read < 0) {
+#endif
         return NS_ErrorAccordingToNSPR();
       }
       totalRead += read;
@@ -211,7 +223,11 @@ nsresult FileLocation::Data::Copy(char* aBuf, uint32_t aLen) {
                        true);
     uint32_t readLen;
     cursor.Copy(&readLen);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_floc2_read_short(static_cast<uint64_t>(readLen), static_cast<uint64_t>(aLen)) != 0) {
+#else
     if (readLen != aLen) {
+#endif
       return NS_ERROR_FILE_CORRUPTED;
     }
     return NS_OK;

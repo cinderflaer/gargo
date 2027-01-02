@@ -228,7 +228,11 @@ class SourceList {
       newLists = new ObserverLists();
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ioip2_op_create_open(static_cast<uint32_t>(aOp), static_cast<uint32_t>(mozilla::IOInterposeObserver::OpCreateOrOpen)) != 0) {
+#else
     if (aOp & mozilla::IOInterposeObserver::OpCreateOrOpen) {
+#endif
       VectorRemove(newLists->mCreateObservers, aStaticObserver);
       if (newLists->mCreateObservers.empty()) {
         mObservedOperations =
@@ -237,7 +241,11 @@ class SourceList {
                             ~mozilla::IOInterposeObserver::OpCreateOrOpen);
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ioip2_op_read(static_cast<uint32_t>(aOp), static_cast<uint32_t>(mozilla::IOInterposeObserver::OpRead)) != 0) {
+#else
     if (aOp & mozilla::IOInterposeObserver::OpRead) {
+#endif
       VectorRemove(newLists->mReadObservers, aStaticObserver);
       if (newLists->mReadObservers.empty()) {
         mObservedOperations =
@@ -246,7 +254,11 @@ class SourceList {
                             ~mozilla::IOInterposeObserver::OpRead);
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ioip2_op_write(static_cast<uint32_t>(aOp), static_cast<uint32_t>(mozilla::IOInterposeObserver::OpWrite)) != 0) {
+#else
     if (aOp & mozilla::IOInterposeObserver::OpWrite) {
+#endif
       VectorRemove(newLists->mWriteObservers, aStaticObserver);
       if (newLists->mWriteObservers.empty()) {
         mObservedOperations =
@@ -255,7 +267,11 @@ class SourceList {
                             ~mozilla::IOInterposeObserver::OpWrite);
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ioip2_op_fsync(static_cast<uint32_t>(aOp), static_cast<uint32_t>(mozilla::IOInterposeObserver::OpFSync)) != 0) {
+#else
     if (aOp & mozilla::IOInterposeObserver::OpFSync) {
+#endif
       VectorRemove(newLists->mFSyncObservers, aStaticObserver);
       if (newLists->mFSyncObservers.empty()) {
         mObservedOperations =
@@ -264,7 +280,11 @@ class SourceList {
                             ~mozilla::IOInterposeObserver::OpFSync);
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ioip2_op_stat(static_cast<uint32_t>(aOp), static_cast<uint32_t>(mozilla::IOInterposeObserver::OpStat)) != 0) {
+#else
     if (aOp & mozilla::IOInterposeObserver::OpStat) {
+#endif
       VectorRemove(newLists->mStatObservers, aStaticObserver);
       if (newLists->mStatObservers.empty()) {
         mObservedOperations =
@@ -273,7 +293,11 @@ class SourceList {
                             ~mozilla::IOInterposeObserver::OpStat);
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ioip2_op_close(static_cast<uint32_t>(aOp), static_cast<uint32_t>(mozilla::IOInterposeObserver::OpClose)) != 0) {
+#else
     if (aOp & mozilla::IOInterposeObserver::OpClose) {
+#endif
       VectorRemove(newLists->mCloseObservers, aStaticObserver);
       if (newLists->mCloseObservers.empty()) {
         mObservedOperations =
@@ -282,7 +306,11 @@ class SourceList {
                             ~mozilla::IOInterposeObserver::OpClose);
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ioip2_op_next_stage(static_cast<uint32_t>(aOp), static_cast<uint32_t>(mozilla::IOInterposeObserver::OpNextStage)) != 0) {
+#else
     if (aOp & mozilla::IOInterposeObserver::OpNextStage) {
+#endif
       VectorRemove(newLists->mStageObservers, aStaticObserver);
       if (newLists->mStageObservers.empty()) {
         mObservedOperations =

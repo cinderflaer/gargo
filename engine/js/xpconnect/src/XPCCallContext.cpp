@@ -88,7 +88,11 @@ XPCCallContext::XPCCallContext(
     SetName(name);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xcc2_has_args(static_cast<uint32_t>(argc), static_cast<uint32_t>(NO_ARGS)) != 0) {
+#else
   if (argc != NO_ARGS) {
+#endif
     SetArgsAndResultPtr(argc, argv, rval);
   }
 
@@ -137,7 +141,11 @@ void XPCCallContext::SetCallInfo(XPCNativeInterface* iface,
   // by id.
 
   // don't be tricked if method is called with wrong 'this'
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xcc2_tearoff_iface_mismatch(mTearOff ? 1 : 0, mTearOff ? reinterpret_cast<uintptr_t>(mTearOff->GetInterface()) : 0u, reinterpret_cast<uintptr_t>(iface)) != 0) {
+#else
   if (mTearOff && mTearOff->GetInterface() != iface) {
+#endif
     mTearOff = nullptr;
   }
 
@@ -147,7 +155,11 @@ void XPCCallContext::SetCallInfo(XPCNativeInterface* iface,
   mMethodIndex = mMember->GetIndex() + (isSetter ? 1 : 0);
   mName = mMember->GetName();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xcc2_state_lt_name_1(static_cast<int32_t>(mState), static_cast<int32_t>(HAVE_NAME)) != 0) {
+#else
   if (mState < HAVE_NAME) {
+#endif
     mState = HAVE_NAME;
   }
 }
@@ -156,7 +168,11 @@ void XPCCallContext::SetArgsAndResultPtr(unsigned argc, Value* argv,
                                          Value* rval) {
   CHECK_STATE(HAVE_OBJECT);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xcc2_state_lt_name_2(static_cast<int32_t>(mState), static_cast<int32_t>(HAVE_NAME)) != 0) {
+#else
   if (mState < HAVE_NAME) {
+#endif
     mSet = nullptr;
     mInterface = nullptr;
     mMember = nullptr;
@@ -176,13 +192,21 @@ nsresult XPCCallContext::CanCallNow() {
   if (!HasInterfaceAndMember()) {
     return NS_ERROR_UNEXPECTED;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xcc2_state_lt_args(static_cast<int32_t>(mState), static_cast<int32_t>(HAVE_ARGS)) != 0) {
+#else
   if (mState < HAVE_ARGS) {
+#endif
     return NS_ERROR_UNEXPECTED;
   }
 
   if (!mTearOff) {
     mTearOff = mWrapper->FindTearOff(mJSContext, mInterface, false, &rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xcc2_clear_tearoff(mTearOff ? 1 : 0, mTearOff ? reinterpret_cast<uintptr_t>(mTearOff->GetInterface()) : 0u, reinterpret_cast<uintptr_t>(mInterface)) != 0) {
+#else
     if (!mTearOff || mTearOff->GetInterface() != mInterface) {
+#endif
       mTearOff = nullptr;
 #ifdef MOZ_FIREBLOOD_GECKO
       return static_cast<nsresult>(fb_mod_xpcccx_tearoff_err(

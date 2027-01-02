@@ -155,9 +155,15 @@ BackgroundEventTarget::Dispatch(already_AddRefed<nsIRunnable> aRunnable,
   nsCOMPtr<nsIRunnable> runnable(std::move(aRunnable));
 
   // First, try to dispatch to `mIOPool` if we're a blocking event.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_thm2_may_block(static_cast<uint32_t>(aFlags), static_cast<uint32_t>(NS_DISPATCH_EVENT_MAY_BLOCK)) != 0) {
+    DispatchFlags ioPoolFlags = aFlags | ~NS_DISPATCH_EVENT_MAY_BLOCK;
+    if (fb_mod_thm2_clear_at_end_io(static_cast<uint32_t>(ioPoolFlags), static_cast<uint32_t>(NS_DISPATCH_AT_END), mIOPool->IsOnCurrentThread() ? 1 : 0) != 0) {
+#else
   if (aFlags & NS_DISPATCH_EVENT_MAY_BLOCK) {
     DispatchFlags ioPoolFlags = aFlags | ~NS_DISPATCH_EVENT_MAY_BLOCK;
     if (ioPoolFlags & NS_DISPATCH_AT_END && !mIOPool->IsOnCurrentThread()) {
+#endif
       ioPoolFlags &= ~NS_DISPATCH_AT_END;
     }
 
@@ -173,7 +179,11 @@ BackgroundEventTarget::Dispatch(already_AddRefed<nsIRunnable> aRunnable,
   }
 
   DispatchFlags poolFlags = aFlags & ~NS_DISPATCH_EVENT_MAY_BLOCK;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_thm2_clear_at_end(static_cast<uint32_t>(poolFlags), static_cast<uint32_t>(NS_DISPATCH_AT_END), mPool->IsOnCurrentThread() ? 1 : 0) != 0) {
+#else
   if (poolFlags & NS_DISPATCH_AT_END && !mPool->IsOnCurrentThread()) {
+#endif
     poolFlags &= ~NS_DISPATCH_AT_END;
   }
 
@@ -305,13 +315,21 @@ nsresult nsThreadManager::Init() {
   // situations where we get initialized twice.
   {
     OffTheBooksMutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_thm2_already_init(static_cast<int32_t>(mState), static_cast<int32_t>(State::eUninit)) != 0) {
+#else
     if (mState > State::eUninit) {
+#endif
       return NS_OK;
     }
   }
 
   unsigned curThreadIndex;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_thm2_pr_failed(static_cast<int32_t>(PR_NewThreadPrivateIndex(&curThreadIndex, ReleaseThread)), static_cast<int32_t>(PR_FAILURE)) != 0) {
+#else
   if (PR_NewThreadPrivateIndex(&curThreadIndex, ReleaseThread) == PR_FAILURE) {
+#endif
     return NS_ERROR_FAILURE;
   }
   mCurThreadIndex = curThreadIndex;
@@ -705,7 +723,11 @@ StaticMutex AutoNestedEventLoopAnnotation::sStackMutex;
 // static from SpinEventLoopUntil.h
 void AutoNestedEventLoopAnnotation::AnnotateXPCOMSpinEventLoopStack(
     const nsACString& aStack) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_thm2_has_stack(static_cast<uint64_t>(aStack.Length())) != 0) {
+#else
   if (aStack.Length() > 0) {
+#endif
     nsCString prefixedStack(XRE_GetProcessTypeString());
     prefixedStack += ": "_ns + aStack;
     CrashReporter::RecordAnnotationNSCString(

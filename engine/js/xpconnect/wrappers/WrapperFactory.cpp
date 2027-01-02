@@ -150,14 +150,22 @@ inline bool ShouldWaiveXray(JSContext* cx, JSObject* originalObj) {
                             &flags);
 
   // If the original object did not point through an Xray waiver, we're done.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wfac2_not_waive_xray(static_cast<uint32_t>(flags), static_cast<uint32_t>(WrapperFactory::WAIVE_XRAY_WRAPPER_FLAG)) != 0) {
+#else
   if (!(flags & WrapperFactory::WAIVE_XRAY_WRAPPER_FLAG)) {
+#endif
     return false;
   }
 
   // If the original object was not a cross-compartment wrapper, that means
   // that the caller explicitly created a waiver. Preserve it so that things
   // like WaiveXrayAndWrap work.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wfac2_not_cross_comp(static_cast<uint32_t>(flags), static_cast<uint32_t>(Wrapper::CROSS_COMPARTMENT)) != 0) {
+#else
   if (!(flags & Wrapper::CROSS_COMPARTMENT)) {
+#endif
     return true;
   }
 
@@ -434,7 +442,11 @@ static const Wrapper* SelectWrapper(bool securityWrapper, XrayType xrayType,
 
   // If we don't want or can't use Xrays, select a wrapper that's either
   // entirely transparent or entirely opaque.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wfac2_is_not_xray(static_cast<int32_t>(xrayType), static_cast<int32_t>(NotXray)) != 0) {
+#else
   if (xrayType == NotXray) {
+#endif
     if (!securityWrapper) {
       return &CrossCompartmentWrapper::singleton;
     }
@@ -445,7 +457,11 @@ static const Wrapper* SelectWrapper(bool securityWrapper, XrayType xrayType,
   // Ok, we're using Xray. If this isn't a security wrapper, use the permissive
   // version and skip the filter.
   if (!securityWrapper) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wfac2_is_dom_xray(static_cast<int32_t>(xrayType), static_cast<int32_t>(XrayForDOMObject)) != 0) {
+#else
     if (xrayType == XrayForDOMObject) {
+#endif
       return &PermissiveXrayDOM::singleton;
     } else if (xrayType == XrayForJSObject) {
       return &PermissiveXrayJS::singleton;
@@ -503,7 +519,11 @@ JSObject* WrapperFactory::Rewrap(JSContext* cx, HandleObject existing,
     // If this is a chrome function being exposed to content, we need to allow
     // call (but nothing else).
     JSProtoKey key = IdentifyStandardInstance(obj);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wfac2_is_fn_or_bound(static_cast<int32_t>(key), static_cast<int32_t>(JSProto_Function), static_cast<int32_t>(JSProto_BoundFunction)) != 0) {
+#else
     if (key == JSProto_Function || key == JSProto_BoundFunction) {
+#endif
       wrapper = &FilteringWrapper<CrossCompartmentSecurityWrapper,
                                   OpaqueWithCall>::singleton;
     }
@@ -511,7 +531,11 @@ JSObject* WrapperFactory::Rewrap(JSContext* cx, HandleObject existing,
     // For vanilla JSObjects exposed from chrome to content, we use a wrapper
     // that fails silently in a few cases. We'd like to get rid of this
     // eventually, but in their current form they don't cause much trouble.
+#ifdef MOZ_FIREBLOOD_GECKO
+    else if (fb_mod_wfac2_is_obj_key(static_cast<int32_t>(key), static_cast<int32_t>(JSProto_Object)) != 0) {
+#else
     else if (key == JSProto_Object) {
+#endif
       wrapper = &ChromeObjectWrapper::singleton;
     }
 

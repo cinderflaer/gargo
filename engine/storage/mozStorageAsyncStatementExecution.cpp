@@ -265,16 +265,28 @@ bool AsyncExecuteStatements::executeStatement(StatementData& aData) {
     aData.MaybeRecordQueryStatus(rc);
 
     // Stop if we have no more results.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ase2_is_done(rc, SQLITE_DONE) != 0) {
+#else
     if (rc == SQLITE_DONE) {
+#endif
       return false;
     }
 
     // If we got results, we can return now.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ase2_is_row(rc, SQLITE_ROW) != 0) {
+#else
     if (rc == SQLITE_ROW) {
+#endif
       return true;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ase2_is_interrupt(rc, SQLITE_INTERRUPT) != 0) {
+#else
     if (rc == SQLITE_INTERRUPT) {
+#endif
       mState = CANCELED;
       return false;
     }
@@ -349,7 +361,11 @@ nsresult AsyncExecuteStatements::notifyComplete() {
   // Handle our transaction, if we have one
   if (mHasTransaction) {
     SQLiteMutexAutoLock lockedScope(mDBMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ase2_is_completed(static_cast<int32_t>(mState), static_cast<int32_t>(COMPLETED)) != 0) {
+#else
     if (mState == COMPLETED) {
+#endif
       nsresult rv = mConnection->commitTransactionInternal(lockedScope,
                                                            mNativeConnection);
       if (NS_FAILED(rv)) {
@@ -488,7 +504,11 @@ bool AsyncExecuteStatements::statementsNeedTransaction() {
   // to multiple BindingParams, we will wrap it in one.
   for (uint32_t i = 0, transactionsCount = 0; i < mStatements.Length(); ++i) {
     transactionsCount += mStatements[i].needsTransaction();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ase2_multi_tx(static_cast<uint64_t>(transactionsCount)) != 0) {
+#else
     if (transactionsCount > 1) {
+#endif
       return true;
     }
   }
@@ -564,7 +584,11 @@ AsyncExecuteStatements::Run() {
       SQLiteMutexAutoLock lockedScope(mDBMutex);
 
       int rc = mStatements[i].getSqliteStatement(&stmt);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_ase2_rc_not_ok(rc, SQLITE_OK) != 0) {
+#else
       if (rc != SQLITE_OK) {
+#endif
         // Set our error state.
         mState = ERROR;
 
