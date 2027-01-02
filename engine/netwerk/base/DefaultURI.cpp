@@ -11,6 +11,9 @@
 #include "nsReadableUtils.h"
 #include "nsURLHelper.h"
 #include "urlpattern_glue/URLPatternGlue.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -122,8 +125,14 @@ NS_IMETHODIMP DefaultURI::GetHost(nsACString& aHost) {
   // enclosed in brackets. Ideally we want to change that, but for the sake of
   // consitency we'll leave it like that for the moment.
   // Bug 1603199 should fix this.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_url_default_is_bracketed_ipv6(
+          reinterpret_cast<const uint8_t*>(aHost.BeginReading()),
+          aHost.Length())) {
+#else
   if (StringBeginsWith(aHost, "["_ns) && StringEndsWith(aHost, "]"_ns) &&
       aHost.FindChar(':') != kNotFound) {
+#endif
     aHost = Substring(aHost, 1, aHost.Length() - 2);
   }
   return NS_OK;
@@ -230,7 +239,12 @@ NS_IMETHODIMP DefaultURI::GetHasRef(bool* aHasRef) {
 }
 
 NS_IMETHODIMP DefaultURI::GetHasUserPass(bool* aHasUserPass) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aHasUserPass = fb_url_default_has_userpass(mURL->Username().Length(),
+                                              mURL->Password().Length()) != 0;
+#else
   *aHasUserPass = !mURL->Username().IsEmpty() || !mURL->Password().IsEmpty();
+#endif
   return NS_OK;
 }
 
@@ -496,6 +510,24 @@ DefaultURI::Mutator::SetPathQueryRef(const nsACString& aPathQueryRef,
   }
 
   nsAutoCString pathQueryRef(aPathQueryRef);
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fbAction = fb_url_default_path_prefix_action(
+      url->CannotBeABase() ? 1u : 0u,
+      reinterpret_cast<const uint8_t*>(pathQueryRef.BeginReading()),
+      pathQueryRef.Length());
+  if (fbAction == 1) {
+    // If the base URL cannot be a base, then setting the pathQueryRef
+    // needs to change everything after the scheme.
+    pathQueryRef.Insert(":", 0);
+    pathQueryRef.Insert(url->Scheme(), 0);
+    // Clear the URL to make sure FromSpec creates an absolute URL
+    url = nullptr;
+  } else if (fbAction == 2) {
+    // If the base URL can be a base, make sure the path
+    // begins with a /
+    pathQueryRef.Insert('/', 0);
+  }
+#else
   if (url->CannotBeABase()) {
     // If the base URL cannot be a base, then setting the pathQueryRef
     // needs to change everything after the scheme.
@@ -508,6 +540,7 @@ DefaultURI::Mutator::SetPathQueryRef(const nsACString& aPathQueryRef,
     // begins with a /
     pathQueryRef.Insert('/', 0);
   }
+#endif
 
   auto result = MozURL::Mutator::FromSpec(pathQueryRef, url);
   if (result.isErr()) {

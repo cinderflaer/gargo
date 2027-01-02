@@ -12,6 +12,9 @@
 #include "nsQueryObject.h"
 // Put DNSLogging.h at the end to avoid LOG being overwritten by other headers.
 #include "DNSLogging.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -131,6 +134,19 @@ nsresult TRRQuery::DispatchLookup(TRR* pushedTRR) {
   // properly so as to avoid the race when CompleteLookup() is called at the
   // same time.
   nsTArray<RefPtr<TRR>> requestsToSend;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_trr_q_should_send_family(
+          static_cast<uint32_t>(mRecord->af), static_cast<uint32_t>(AF_UNSPEC),
+          static_cast<uint32_t>(AF_INET6),
+          StaticPrefs::network_dns_disableIPv6() ? 1u : 0u, 1u)) {
+    PrepareQuery(TRRTYPE_AAAA, requestsToSend);
+  }
+  if (fb_net_trr_q_should_send_family(
+          static_cast<uint32_t>(mRecord->af), static_cast<uint32_t>(AF_UNSPEC),
+          static_cast<uint32_t>(AF_INET), 0u, 0u)) {
+    PrepareQuery(TRRTYPE_A, requestsToSend);
+  }
+#else
   if ((mRecord->af == AF_UNSPEC || mRecord->af == AF_INET6) &&
       !StaticPrefs::network_dns_disableIPv6()) {
     PrepareQuery(TRRTYPE_AAAA, requestsToSend);
@@ -138,6 +154,7 @@ nsresult TRRQuery::DispatchLookup(TRR* pushedTRR) {
   if (mRecord->af == AF_UNSPEC || mRecord->af == AF_INET) {
     PrepareQuery(TRRTYPE_A, requestsToSend);
   }
+#endif
 
   if (SendQueries(requestsToSend)) {
     return NS_OK;
@@ -155,6 +172,25 @@ nsresult TRRQuery::DispatchByTypeLookup(TRR* pushedTRR) {
 
   enum TrrType rectype;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fbRecType = fb_net_trr_q_pick_rectype(
+      static_cast<uint32_t>(mRecord->type),
+      static_cast<uint32_t>(nsIDNSService::RESOLVE_TYPE_TXT),
+      static_cast<uint32_t>(nsIDNSService::RESOLVE_TYPE_HTTPSSVC),
+      static_cast<uint32_t>(nsIDNSService::RESOLVE_TYPE_SVCB));
+  if (fbRecType == 1) {
+    rectype = TRRTYPE_TXT;
+  } else if (fbRecType == 2) {
+    rectype = TRRTYPE_HTTPSSVC;
+  } else if (fbRecType == 3) {
+    rectype = TRRTYPE_SVCB;
+  } else if (pushedTRR) {
+    rectype = pushedTRR->Type();
+  } else {
+    MOZ_ASSERT(false, "Not an expected request type");
+    return NS_ERROR_UNKNOWN_HOST;
+  }
+#else
   // XXX this could use a more extensible approach.
   if (mRecord->type == nsIDNSService::RESOLVE_TYPE_TXT) {
     rectype = TRRTYPE_TXT;
@@ -168,6 +204,7 @@ nsresult TRRQuery::DispatchByTypeLookup(TRR* pushedTRR) {
     MOZ_ASSERT(false, "Not an expected request type");
     return NS_ERROR_UNKNOWN_HOST;
   }
+#endif
 
   LOG(("TRR Resolve %s type %d\n", typeRec->host.get(), (int)rectype));
   RefPtr<TRR> trr = pushedTRR ? pushedTRR : new TRR(this, mRecord, rectype);
@@ -280,16 +317,31 @@ AHostResolver::LookupStatus TRRQuery::CompleteLookup(
       status = aaaaResult;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_trr_q_definitive_unknown(
+            NS_FAILED(status) ? 1u : 0u, static_cast<uint32_t>(aaaaResult),
+            static_cast<uint32_t>(aResult),
+            static_cast<uint32_t>(NS_ERROR_DEFINITIVE_UNKNOWN_HOST))) {
+#else
     if (NS_FAILED(status) && (aaaaResult == NS_ERROR_DEFINITIVE_UNKNOWN_HOST ||
                               aResult == NS_ERROR_DEFINITIVE_UNKNOWN_HOST)) {
+#endif
       status = NS_ERROR_DEFINITIVE_UNKNOWN_HOST;
     }
   } else {
     // If this is a failed AAAA request, but the server only has a A record,
     // then we should not fallback to Do53. Instead we also send a A request
     // and return NS_ERROR_DEFINITIVE_UNKNOWN_HOST if that succeeds.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_trr_q_needs_other_family(
+            NS_FAILED(status) ? 1u : 0u, static_cast<uint32_t>(status),
+            static_cast<uint32_t>(NS_ERROR_DEFINITIVE_UNKNOWN_HOST),
+            static_cast<int32_t>(trrAUsed), static_cast<int32_t>(trrAAAAUsed),
+            static_cast<int32_t>(INIT))) {
+#else
     if (NS_FAILED(status) && status != NS_ERROR_DEFINITIVE_UNKNOWN_HOST &&
         (trrAUsed == INIT || trrAAAAUsed == INIT)) {
+#endif
       if (newRRSet->TRRType() == TRRTYPE_A) {
         LOG(("A lookup failed. Checking if AAAA record exists"));
         nsTArray<RefPtr<TRR>> requestsToSend;

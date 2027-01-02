@@ -15,6 +15,9 @@
 #include "nsContentUtils.h"
 #include "nsIURI.h"
 #include "nsNetUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace etld_dafsa {
 
@@ -95,8 +98,15 @@ nsEffectiveTLDService::GetSchemelessSite(nsIURI* aURI, nsACString& aSite) {
   NS_ENSURE_ARG_POINTER(aURI);
 
   nsresult rv = GetBaseDomain(aURI, 0, aSite);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_etld_should_fallback_host(
+          static_cast<uint32_t>(rv),
+          static_cast<uint32_t>(NS_ERROR_HOST_IS_IP_ADDRESS),
+          static_cast<uint32_t>(NS_ERROR_INSUFFICIENT_DOMAIN_LEVELS))) {
+#else
   if (rv == NS_ERROR_HOST_IS_IP_ADDRESS ||
       rv == NS_ERROR_INSUFFICIENT_DOMAIN_LEVELS) {
+#endif
     rv = nsContentUtils::GetHostOrIPv6WithBrackets(aURI, aSite);
   }
   return rv;
@@ -109,8 +119,15 @@ nsEffectiveTLDService::GetSchemelessSiteFromHost(const nsACString& aHostname,
   NS_ENSURE_TRUE(!aHostname.IsEmpty(), NS_ERROR_FAILURE);
 
   nsresult rv = GetBaseDomainFromHost(aHostname, 0, aSite);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_etld_should_fallback_host(
+          static_cast<uint32_t>(rv),
+          static_cast<uint32_t>(NS_ERROR_HOST_IS_IP_ADDRESS),
+          static_cast<uint32_t>(NS_ERROR_INSUFFICIENT_DOMAIN_LEVELS))) {
+#else
   if (rv == NS_ERROR_HOST_IS_IP_ADDRESS ||
       rv == NS_ERROR_INSUFFICIENT_DOMAIN_LEVELS) {
+#endif
     aSite.Assign(aHostname);
     nsContentUtils::MaybeFixIPv6Host(aSite);
 
@@ -134,6 +151,13 @@ nsEffectiveTLDService::GetSite(nsIURI* aURI, nsACString& aSite) {
   rv = GetSchemelessSite(aURI, schemeless);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_etld_is_invalid_site(
+          reinterpret_cast<const uint8_t*>(schemeless.BeginReading()),
+          schemeless.Length(), aURI->SchemeIs("file") ? 1u : 0u)) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   // aURI (and thus BaseDomain) may be the string '.'. If so, fail.
   if (schemeless.Length() == 1 && schemeless.Last() == '.') {
     return NS_ERROR_INVALID_ARG;
@@ -143,6 +167,7 @@ nsEffectiveTLDService::GetSite(nsIURI* aURI, nsACString& aSite) {
   if (schemeless.IsEmpty() && !aURI->SchemeIs("file")) {
     return NS_ERROR_INVALID_ARG;
   }
+#endif
 
   aSite.SetCapacity(scheme.Length() + 3 + schemeless.Length());
   aSite.Append(scheme);
@@ -224,6 +249,22 @@ nsresult nsEffectiveTLDService::GetBaseDomainInternal(
   const int kExceptionRule = 1;
   const int kWildcardRule = 2;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fbTrailingDot = 0;
+  int64_t fbTrimLen = fb_net_etld_trim_trailing_dot_len(
+      reinterpret_cast<const uint8_t*>(aHostname.BeginReading()),
+      aHostname.Length(), &fbTrailingDot);
+  if (fbTrimLen == -1) {
+    return NS_ERROR_INSUFFICIENT_DOMAIN_LEVELS;
+  }
+  if (fbTrimLen < 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+  bool trailingDot = fbTrailingDot != 0;
+  if (trailingDot) {
+    aHostname.Truncate(static_cast<size_t>(fbTrimLen));
+  }
+#else
   if (aHostname.IsEmpty()) {
     return NS_ERROR_INSUFFICIENT_DOMAIN_LEVELS;
   }
@@ -239,6 +280,7 @@ nsresult nsEffectiveTLDService::GetBaseDomainInternal(
   if (aHostname.IsEmpty() || aHostname.Last() == '.') {
     return NS_ERROR_INVALID_ARG;
   }
+#endif
 
   // Lookup in the cache if this is a normal query. This is restricted to
   // main thread-only as the cache is not thread-safe.
@@ -311,6 +353,13 @@ nsresult nsEffectiveTLDService::GetBaseDomainInternal(
 
     if (result != Dafsa::kKeyNotFound) {
       hasKnownPublicSuffix = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+      int32_t fbKind = fb_net_etld_rule_etld_kind(
+          result, kExceptionRule, kWildcardRule, prevDomain ? 1u : 0u,
+          nextDot ? 1u : 0u);
+      eTLD = fbKind == 1 ? prevDomain : (fbKind == 2 ? nextDot + 1 : currDomain);
+      break;
+#else
       if (result == kWildcardRule && prevDomain) {
         // wildcard rules imply an eTLD one level inferior to the match.
         eTLD = prevDomain;
@@ -326,6 +375,7 @@ nsresult nsEffectiveTLDService::GetBaseDomainInternal(
         eTLD = nextDot + 1;
         break;
       }
+#endif
     }
 
     if (!nextDot) {

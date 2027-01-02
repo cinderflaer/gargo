@@ -18,6 +18,9 @@
 #include "nsThread.h"
 #include "nsThreadManager.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef XP_WIN
 #  include <windows.h>
@@ -233,12 +236,19 @@ bool CacheIOThread::IsCurrentThread() {
 
 uint32_t CacheIOThread::QueueSize(bool highPriority) {
   MonitorAutoLock lock(mMonitor);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_cache_io_queue_size(
+      highPriority ? 1u : 0u, mQueueLength[OPEN_PRIORITY],
+      mQueueLength[READ_PRIORITY], mQueueLength[MANAGEMENT], mQueueLength[OPEN],
+      mQueueLength[READ]);
+#else
   if (highPriority) {
     return mQueueLength[OPEN_PRIORITY] + mQueueLength[READ_PRIORITY];
   }
 
   return mQueueLength[OPEN_PRIORITY] + mQueueLength[READ_PRIORITY] +
          mQueueLength[MANAGEMENT] + mQueueLength[OPEN] + mQueueLength[READ];
+#endif
 }
 
 bool CacheIOThread::YieldInternal() {
@@ -249,6 +259,13 @@ bool CacheIOThread::YieldInternal() {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_cache_io_can_yield(1u, mCurrentlyExecutingLevel, XPCOM_LEVEL,
+                             EventsPending(mCurrentlyExecutingLevel) ? 1u
+                                                                     : 0u)) {
+    return false;
+  }
+#else
   if (mCurrentlyExecutingLevel == XPCOM_LEVEL) {
     // Doesn't make any sense, since this handler is the one
     // that would be executed as the next one.
@@ -256,6 +273,7 @@ bool CacheIOThread::YieldInternal() {
   }
 
   if (!EventsPending(mCurrentlyExecutingLevel)) return false;
+#endif
 
   mRerunCurrentEvent = true;
   return true;
@@ -490,7 +508,12 @@ void CacheIOThread::LoopOneLevel(uint32_t aLevel) {
 }
 
 bool CacheIOThread::EventsPending(uint32_t aLastLevel) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_cache_io_events_pending(mLowestLevelWaiting, aLastLevel,
+                                    mHasXPCOMEvents ? 1u : 0u) != 0;
+#else
   return mLowestLevelWaiting < aLastLevel || mHasXPCOMEvents;
+#endif
 }
 
 NS_IMETHODIMP CacheIOThread::OnDispatchedEvent() {

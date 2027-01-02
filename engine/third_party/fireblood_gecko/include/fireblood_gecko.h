@@ -16768,6 +16768,94 @@ int32_t fb_cache_storage_can_remove(
     uint8_t only_unreferenced,
     uint8_t is_referenced);
 
+/* Wave 65: nsEffectiveTLDService, DefaultURI, TRRQuery, CacheIOThread, HostRecordQueue */
+int64_t fb_net_etld_trim_trailing_dot_len(
+    const uint8_t* ptr,
+    size_t len,
+    int32_t* out_trailing_dot);
+
+int32_t fb_net_etld_is_invalid_site(
+    const uint8_t* ptr,
+    size_t len,
+    uint8_t is_file_scheme);
+
+int32_t fb_net_etld_should_fallback_host(
+    uint32_t rv,
+    uint32_t err_ip,
+    uint32_t err_insuff);
+
+int32_t fb_net_etld_rule_etld_kind(
+    int32_t rule,
+    int32_t k_exception,
+    int32_t k_wildcard,
+    uint8_t has_prev,
+    uint8_t has_next_dot);
+
+int32_t fb_url_default_is_bracketed_ipv6(
+    const uint8_t* ptr,
+    size_t len);
+
+int32_t fb_url_default_has_userpass(
+    size_t user_len,
+    size_t pass_len);
+
+int32_t fb_url_default_path_prefix_action(
+    uint8_t cannot_be_base,
+    const uint8_t* ptr,
+    size_t len);
+
+int32_t fb_net_trr_q_pick_rectype(
+    uint32_t rec_type,
+    uint32_t rt_txt,
+    uint32_t rt_httpssvc,
+    uint32_t rt_svcb);
+
+int32_t fb_net_trr_q_should_send_family(
+    uint32_t af,
+    uint32_t af_unspec,
+    uint32_t af_target,
+    uint8_t disable_ipv6,
+    uint8_t is_aaaa);
+
+int32_t fb_net_trr_q_definitive_unknown(
+    uint8_t status_failed,
+    uint32_t other_result,
+    uint32_t this_result,
+    uint32_t definitive_err);
+
+int32_t fb_net_trr_q_needs_other_family(
+    uint8_t status_failed,
+    uint32_t status,
+    uint32_t definitive_err,
+    int32_t trr_a_used,
+    int32_t trr_aaaa_used,
+    int32_t init_state);
+
+uint32_t fb_cache_io_queue_size(
+    uint8_t high_prio,
+    uint32_t open_prio,
+    uint32_t read_prio,
+    uint32_t mgmt,
+    uint32_t open_q,
+    uint32_t read_q);
+
+int32_t fb_cache_io_events_pending(
+    uint32_t lowest_waiting,
+    uint32_t last_level,
+    uint8_t has_xpcom);
+
+int32_t fb_cache_io_can_yield(
+    uint8_t is_current,
+    uint32_t cur_level,
+    uint32_t xpcom_level,
+    uint8_t events_pending);
+
+int32_t fb_net_dns_q_pick_dequeue(
+    uint8_t high_empty,
+    uint8_t med_empty,
+    uint8_t low_empty,
+    uint8_t high_only);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

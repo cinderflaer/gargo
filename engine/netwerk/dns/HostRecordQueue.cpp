@@ -6,6 +6,9 @@
 
 #include "mozilla/glean/NetwerkDnsMetrics.h"
 #include "nsQueryObject.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -214,6 +217,18 @@ void HostRecordQueue::MoveToAnotherPendingQ(nsHostRecord* aRec,
 
 already_AddRefed<nsHostRecord> HostRecordQueue::Dequeue(bool aHighQOnly) {
   RefPtr<nsHostRecord> rec;
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fbQ = fb_net_dns_q_pick_dequeue(
+      mHighQ.isEmpty() ? 1u : 0u, mMediumQ.isEmpty() ? 1u : 0u,
+      mLowQ.isEmpty() ? 1u : 0u, aHighQOnly ? 1u : 0u);
+  if (fbQ == 0) {
+    rec = mHighQ.popFirst();
+  } else if (fbQ == 1) {
+    rec = mMediumQ.popFirst();
+  } else if (fbQ == 2) {
+    rec = mLowQ.popFirst();
+  }
+#else
   if (!mHighQ.isEmpty()) {
     rec = mHighQ.popFirst();
   } else if (!mMediumQ.isEmpty() && !aHighQOnly) {
@@ -221,6 +236,7 @@ already_AddRefed<nsHostRecord> HostRecordQueue::Dequeue(bool aHighQOnly) {
   } else if (!mLowQ.isEmpty() && !aHighQOnly) {
     rec = mLowQ.popFirst();
   }
+#endif
 
   if (rec) {
     mPendingCount--;
