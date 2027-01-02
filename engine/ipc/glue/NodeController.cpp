@@ -84,7 +84,11 @@ std::pair<ScopedPort, ScopedPort> NodeController::CreatePortPair() {
 auto NodeController::GetPort(const PortName& aName) -> PortRef {
   PortRef port;
   int rv = mNode->GetPort(aName, &port);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_nctl_port_rv_bad(rv, mojo::core::ports::OK) != 0)) {
+#else
   if (NS_WARN_IF(rv != mojo::core::ports::OK)) {
+#endif
     NODECONTROLLER_WARNING("Call to GetPort(%s) Failed",
                            ToString(aName).c_str());
     return {};
@@ -115,7 +119,12 @@ bool NodeController::GetMessage(const PortRef& aPort,
   UniquePtr<UserMessageEvent> messageEvent;
   int rv = mNode->GetMessage(aPort, &messageEvent, nullptr);
   if (rv != mojo::core::ports::OK) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_nctl_msg_peer_closed(
+            rv, mojo::core::ports::ERROR_PORT_PEER_CLOSED) != 0) {
+#else
     if (rv == mojo::core::ports::ERROR_PORT_PEER_CLOSED) {
+#endif
       return false;
     }
     MOZ_CRASH("GetMessage on port in invalid state");
@@ -130,7 +139,12 @@ bool NodeController::GetMessage(const PortRef& aPort,
     // It's important to only do this if we have nonempty set of ports on the
     // event, as we may have never serialized our IPC::Message's ports onto the
     // event if it was routed in-process.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_nctl_has_ports(
+            static_cast<uint64_t>(messageEvent->num_ports())) != 0) {
+#else
     if (messageEvent->num_ports() > 0) {
+#endif
       nsTArray<ScopedPort> attachedPorts(messageEvent->num_ports());
       for (size_t i = 0; i < messageEvent->num_ports(); ++i) {
         attachedPorts.AppendElement(
@@ -152,6 +166,19 @@ bool NodeController::SendUserMessage(const PortRef& aPort,
   messageEvent->AttachMessage(std::move(aMessage));
 
   int rv = mNode->SendUserMessage(aPort, std::move(messageEvent));
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t fbSendKind = fb_widget_nctl_send_rv_kind(
+      rv, mojo::core::ports::OK, mojo::core::ports::ERROR_PORT_PEER_CLOSED);
+  if (fbSendKind == 0) {
+    return true;
+  }
+  if (fbSendKind == 1) {
+    NODECONTROLLER_LOG(LogLevel::Debug,
+                       "Ignoring message to port %s as peer was closed",
+                       ToString(aPort.name()).c_str());
+    return true;
+  }
+#else
   if (rv == mojo::core::ports::OK) {
     return true;
   }
@@ -161,6 +188,7 @@ bool NodeController::SendUserMessage(const PortRef& aPort,
                        ToString(aPort.name()).c_str());
     return true;
   }
+#endif
   NODECONTROLLER_WARNING("Failed to send message to port %s",
                          ToString(aPort.name()).c_str());
   return false;
@@ -170,7 +198,13 @@ auto NodeController::SerializeEventMessage(UniquePtr<Event> aEvent,
                                            const NodeName* aRelayTarget)
     -> UniquePtr<IPC::Message> {
   UniquePtr<IPC::Message> message;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_nctl_is_user_msg(static_cast<uint32_t>(aEvent->type()),
+                                 static_cast<uint32_t>(Event::kUserMessage)) !=
+      0) {
+#else
   if (aEvent->type() == Event::kUserMessage) {
+#endif
     message = static_cast<UserMessageEvent*>(aEvent.get())
                   ->TakeMessage<IPC::Message>();
   } else {
@@ -222,7 +256,12 @@ auto NodeController::SerializeEventMessage(UniquePtr<Event> aEvent,
 auto NodeController::DeserializeEventMessage(UniquePtr<IPC::Message> aMessage,
                                              NodeName* aRelayTarget)
     -> UniquePtr<Event> {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_nctl_unexpected_relay(aMessage->is_relay() ? 1 : 0,
+                                      aRelayTarget ? 1 : 0) != 0) {
+#else
   if (aMessage->is_relay() && !aRelayTarget) {
+#endif
     NODECONTROLLER_WARNING("Unexpected relay message '%s'", aMessage->name());
     return nullptr;
   }
@@ -232,8 +271,16 @@ auto NodeController::DeserializeEventMessage(UniquePtr<IPC::Message> aMessage,
   // Truncate the message when reading the footer, so that the extra footer data
   // is no longer present in the message. This allows future code to eventually
   // send the same `IPC::Message` to another process.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_nctl_footer_read_fail(
+          aMessage->ReadFooter(buffer.begin(), buffer.length(),
+                               /* truncate */ true)
+              ? 1
+              : 0) != 0) {
+#else
   if (!aMessage->ReadFooter(buffer.begin(), buffer.length(),
                             /* truncate */ true)) {
+#endif
     NODECONTROLLER_WARNING("Call to ReadFooter for message '%s' Failed",
                            aMessage->name());
     return nullptr;
@@ -243,7 +290,13 @@ auto NodeController::DeserializeEventMessage(UniquePtr<IPC::Message> aMessage,
   UniquePtr<Event> event;
   if (aRelayTarget) {
     MOZ_ASSERT(aMessage->is_relay());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_nctl_footer_too_small(
+            static_cast<uint64_t>(buffer.length()),
+            static_cast<uint64_t>(sizeof(NodeName))) != 0) {
+#else
     if (buffer.length() < sizeof(NodeName)) {
+#endif
       NODECONTROLLER_WARNING(
           "Insufficient space in message footer for message '%s'",
           aMessage->name());
@@ -256,7 +309,11 @@ auto NodeController::DeserializeEventMessage(UniquePtr<IPC::Message> aMessage,
     event = Event::Deserialize(buffer.begin(), buffer.length());
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_nctl_no_event(event ? 1 : 0) != 0) {
+#else
   if (!event) {
+#endif
     NODECONTROLLER_WARNING("Call to Event::Deserialize for message '%s' Failed",
                            aMessage->name());
     return nullptr;
@@ -302,7 +359,11 @@ void NodeController::DropPeer(NodeName aNodeName) {
                      ToString(aNodeName).c_str(),
                      channel ? channel->OtherPid() : base::kInvalidProcessId);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_nctl_has_channel(channel ? 1 : 0) != 0) {
+#else
   if (channel) {
+#endif
     channel->Close();
   }
   if (invite.mChannel) {
@@ -322,8 +383,17 @@ void NodeController::DropPeer(NodeName aNodeName) {
 void NodeController::ContactRemotePeer(const NodeName& aNode,
                                        UniquePtr<Event> aEvent) {
   // Any attempt to contact a remote peer during CleanUp() is doomed to fail.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_nctl_cleanup_skip(
+          XRE_GetAsyncIOEventTarget()->IsOnCurrentThread() ? 1 : 0,
+          MessageLoop::current() ? 1 : 0,
+          (MessageLoop::current() && MessageLoop::current()->IsAcceptingTasks())
+              ? 1
+              : 0) != 0) {
+#else
   if (XRE_GetAsyncIOEventTarget()->IsOnCurrentThread() &&
       MessageLoop::current() && !MessageLoop::current()->IsAcceptingTasks()) {
+#endif
     return;
   }
 
@@ -367,7 +437,12 @@ void NodeController::ContactRemotePeer(const NodeName& aNode,
         return Queue<UniquePtr<IPC::Message>, 64>{};
       });
       // If we aren't relaying, queue up the message to be sent.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_nctl_msg_or_relay(message ? 1 : 0, needsRelay ? 1 : 0) !=
+          0) {
+#else
       if (message && !needsRelay) {
+#endif
         queue.Push(std::move(message));
       }
     }
@@ -377,7 +452,11 @@ void NodeController::ContactRemotePeer(const NodeName& aNode,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_nctl_broker_missing(needsBroker ? 1 : 0, broker ? 1 : 0) != 0) {
+#else
   if (needsBroker && !broker) {
+#endif
     NODECONTROLLER_WARNING(
         "Dropping message '%s'; no connection to unknown peer %s",
         message ? message->name() : "<null>", ToString(aNode).c_str());
@@ -414,7 +493,11 @@ void NodeController::ContactRemotePeer(const NodeName& aNode,
 void NodeController::ForwardEvent(const NodeName& aNode,
                                   UniquePtr<Event> aEvent) {
   MOZ_ASSERT(aEvent, "cannot forward null event");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_nctl_forward_local(aNode == mName ? 1 : 0) != 0) {
+#else
   if (aNode == mName) {
+#endif
     (void)mNode->AcceptEvent(mName, std::move(aEvent));
   } else {
     ContactRemotePeer(aNode, std::move(aEvent));
@@ -440,7 +523,11 @@ void NodeController::PortStatusChanged(const PortRef& aPortRef) {
                            ToString(aPortRef.name()).c_str());
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_nctl_has_user_data(userData ? 1 : 0) != 0) {
+#else
   if (userData) {
+#endif
     // All instances of `UserData` attached to ports in this node must be of
     // type `PortObserver`, so we can call `OnPortStatusChanged` directly on
     // them.
@@ -458,7 +545,14 @@ void NodeController::OnEventMessage(const NodeName& aFromNode,
   AssertIOThread();
 
   bool isRelay = aMessage->is_relay();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_nctl_relay_no_attach(
+          isRelay ? 1 : 0,
+          isRelay ? mChannelKind->num_relayed_attachments(*aMessage) : 0) !=
+      0) {
+#else
   if (isRelay && mChannelKind->num_relayed_attachments(*aMessage) == 0) {
+#endif
     NODECONTROLLER_WARNING(
         "Invalid relay message without relayed attachments from peer %s!",
         ToString(aFromNode).c_str());
@@ -550,7 +644,11 @@ void NodeController::OnEventMessage(const NodeName& aFromNode,
   if (event->type() == Event::kMergePort) {
     // Check that the target port for the merge actually exists.
     auto targetPort = GetPort(event->port_name());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_nctl_merge_bad_port(targetPort.is_valid() ? 1 : 0) != 0) {
+#else
     if (!targetPort.is_valid()) {
+#endif
       NODECONTROLLER_WARNING(
           "Unexpected MergePortEvent from peer %s for unknown port %s",
           ToString(fromNode).c_str(), ToString(event->port_name()).c_str());
@@ -568,13 +666,22 @@ void NodeController::OnEventMessage(const NodeName& aFromNode,
       }
       size_t removed = pendingMerges->RemoveElementsBy(
           [&](auto& port) { return port.name() == targetPort.name(); });
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_nctl_merge_empty(static_cast<uint64_t>(removed),
+                                     pendingMerges->IsEmpty() ? 1 : 0) != 0) {
+#else
       if (removed != 0 && pendingMerges->IsEmpty()) {
+#endif
         pendingMerges.Remove();
       }
       return removed != 0;
     }();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_nctl_not_expecting_merge(expectingMerge ? 1 : 0) != 0) {
+#else
     if (!expectingMerge) {
+#endif
       NODECONTROLLER_WARNING(
           "Unexpected MergePortEvent from peer %s for port %s",
           ToString(fromNode).c_str(), ToString(event->port_name()).c_str());
@@ -591,8 +698,14 @@ void NodeController::OnDeadProxy(const NodeName& aFromNode,
                                  const PortName& aProxyPort) {
   AssertIOThread();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_nctl_dead_proxy_bad(
+          aProxyNode == mojo::core::ports::kInvalidNodeName ? 1 : 0,
+          aProxyPort == mojo::core::ports::kInvalidPortName ? 1 : 0) != 0) {
+#else
   if (aProxyNode == mojo::core::ports::kInvalidNodeName ||
       aProxyPort == mojo::core::ports::kInvalidPortName) {
+#endif
     NODECONTROLLER_WARNING("DeadProxy with invalid name");
     DropPeer(aFromNode);
     return;

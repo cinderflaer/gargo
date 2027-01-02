@@ -95,7 +95,13 @@ nsresult nsTextEquivUtils::GetNameFromSubtree(const Accessible* aAccessible,
   // Once the text alternative computation is complete (i.e., once we've
   // returned to the initiator acc), clear out the referenced accessibles and
   // reset the initiator acc.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tequ_is_initiator(
+          reinterpret_cast<uintptr_t>(aAccessible),
+          reinterpret_cast<uintptr_t>(sInitiatorAcc)) != 0) {
+#else
   if (aAccessible == sInitiatorAcc) {
+#endif
     GetReferencedAccs().Clear();
     sInitiatorAcc = nullptr;
   }
@@ -150,15 +156,25 @@ bool nsTextEquivUtils::GetTextEquivFromIDRefs(
   // accessible, early out.
   const bool isAriaTraversal = aIDRefsAttr == nsGkAtoms::aria_labelledby ||
                                aIDRefsAttr == nsGkAtoms::aria_describedby;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tequ_skip_aria_trav(
+          sInAriaRelationTraversal ? 1 : 0, isAriaTraversal ? 1 : 0,
+          GetReferencedAccs().Contains(aAccessible) ? 1 : 0) != 0) {
+#else
   if ((sInAriaRelationTraversal && isAriaTraversal) ||
       GetReferencedAccs().Contains(aAccessible)) {
+#endif
     return usedHiddenOrSelf;
   }
 
   aTextEquiv.Truncate();
 
   nsIContent* content = aAccessible->GetContent();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tequ_no_content(content ? 1 : 0) != 0) {
+#else
   if (!content) {
+#endif
     return usedHiddenOrSelf;
   }
 
@@ -194,8 +210,14 @@ bool nsTextEquivUtils::AppendTextEquivFromContent(
   LocalAccessible* accessible =
       aInitiatorAcc->Document()->GetAccessible(aContent);
   bool usedHiddenOrSelf = aInitiatorAcc == accessible;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tequ_ref_or_init(
+          GetReferencedAccs().Contains(aInitiatorAcc) ? 1 : 0,
+          GetReferencedAccs().Contains(accessible) ? 1 : 0) != 0) {
+#else
   if (GetReferencedAccs().Contains(aInitiatorAcc) ||
       GetReferencedAccs().Contains(accessible)) {
+#endif
     return usedHiddenOrSelf;
   }
 
@@ -232,7 +254,13 @@ nsresult nsTextEquivUtils::AppendTextEquivFromTextContent(nsIContent* aContent,
     AccType type = aContent->GetPrimaryFrame()
                        ? aContent->GetPrimaryFrame()->AccessibleType()
                        : AccType::eNoType;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_tequ_alt_type_ok(type == AccType::eNoType ? 1 : 0,
+                                   type == AccType::eTextLeafType ? 1 : 0) !=
+        0) {
+#else
     if (type == AccType::eNoType || type == AccType::eTextLeafType) {
+#endif
       // If this is a text leaf, or an empty content, append its alt text here.
       // In the case of image alt contents, we will get to those with the
       // accessible based subtree name calculation.
@@ -240,7 +268,11 @@ nsresult nsTextEquivUtils::AppendTextEquivFromTextContent(nsIContent* aContent,
       return NS_OK;
     }
   } else if (aContent->IsText()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_tequ_has_text_len(aContent->TextLength()) != 0) {
+#else
     if (aContent->TextLength() > 0) {
+#endif
       nsIFrame* frame = aContent->GetPrimaryFrame();
       if (frame) {
         nsIFrame::RenderedText text = frame->GetRenderedText(
@@ -256,8 +288,15 @@ nsresult nsTextEquivUtils::AppendTextEquivFromTextContent(nsIContent* aContent,
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tequ_is_br(aContent->IsHTMLElement() ? 1 : 0,
+                           aContent->NodeInfo()->Equals(nsGkAtoms::br) ? 1
+                                                                       : 0) !=
+      0) {
+#else
   if (aContent->IsHTMLElement() &&
       aContent->NodeInfo()->Equals(nsGkAtoms::br)) {
+#endif
     aString->AppendLiteral("\r\n");
     return NS_OK;
   }
@@ -318,6 +357,17 @@ nsresult nsTextEquivUtils::AppendFromAccessible(Accessible* aAccessible,
         // add spaces around that block's text, so we don't get words jammed
         // together in final name.
         const nsStyleDisplay* display = frame->StyleDisplay();
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_tequ_is_block_disp(
+                display->IsBlockOutsideStyle() ? 1 : 0,
+                display->mDisplay == StyleDisplay::InlineBlock ? 1 : 0,
+                display->mDisplay == StyleDisplay::TableCell ? 1 : 0) != 0) {
+          isHTMLBlock = true;
+          if (fb_widget_tequ_need_space(aString->IsEmpty() ? 1 : 0) != 0) {
+            aString->Append(char16_t(' '));
+          }
+        }
+#else
         if (display->IsBlockOutsideStyle() ||
             display->mDisplay == StyleDisplay::InlineBlock ||
             display->mDisplay == StyleDisplay::TableCell) {
@@ -326,19 +376,33 @@ nsresult nsTextEquivUtils::AppendFromAccessible(Accessible* aAccessible,
             aString->Append(char16_t(' '));
           }
         }
+#endif
       }
     }
   } else if (aAccessible->IsRemote()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_tequ_remote_is_text(aAccessible->IsText() ? 1 : 0) != 0) {
+#else
     if (aAccessible->IsText()) {
+#endif
       // Leafs should have their text appended with no spacing.
       nsAutoString name;
       aAccessible->Name(name);
       aString->Append(name);
       return NS_OK;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_tequ_is_remote_block(
+            RefPtr<nsAtom>(aAccessible->DisplayStyle()) == nsGkAtoms::block ? 1
+                                                                            : 0,
+            aAccessible->IsHTMLListItem() ? 1 : 0,
+            aAccessible->IsTableRow() ? 1 : 0,
+            aAccessible->IsTableCell() ? 1 : 0) != 0) {
+#else
     if (RefPtr<nsAtom>(aAccessible->DisplayStyle()) == nsGkAtoms::block ||
         aAccessible->IsHTMLListItem() || aAccessible->IsTableRow() ||
         aAccessible->IsTableCell()) {
+#endif
       // Similar to local case above, we need to add spaces around block level
       // accessibles.
       isHTMLBlock = true;
@@ -363,7 +427,13 @@ nsresult nsTextEquivUtils::AppendFromAccessible(Accessible* aAccessible,
   // If the name is from tooltip, we retrieve it now but only append it to the
   // result string later as a last resort. Otherwise, we append the name now.
   nsAutoString text;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tequ_is_tooltip_ev(
+          static_cast<uint32_t>(aAccessible->Name(text)),
+          static_cast<uint32_t>(eNameFromTooltip)) != 0) {
+#else
   if (aAccessible->Name(text) != eNameFromTooltip) {
+#endif
     isEmptyTextEquiv = !AppendString(aString, text);
   }
 
@@ -374,12 +444,24 @@ nsresult nsTextEquivUtils::AppendFromAccessible(Accessible* aAccessible,
       rv = AppendFromAccessibleChildren(aAccessible, aString);
       NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_tequ_no_clause_handled(
+              static_cast<uint32_t>(rv),
+              static_cast<uint32_t>(NS_OK_NO_NAME_CLAUSE_HANDLED)) != 0)
+        isEmptyTextEquiv = false;
+#else
       if (rv != NS_OK_NO_NAME_CLAUSE_HANDLED) isEmptyTextEquiv = false;
+#endif
     }
   }
 
   // Implementation of the "Tooltip" step
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tequ_use_tooltip(isEmptyTextEquiv ? 1 : 0,
+                                 text.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (isEmptyTextEquiv && !text.IsEmpty()) {
+#endif
     AppendString(aString, text);
     if (isHTMLBlock) {
       aString->Append(char16_t(' '));
@@ -403,7 +485,13 @@ nsresult nsTextEquivUtils::AppendFromValue(Accessible* aAccessible,
   // computation. If the given accessible is not the root accessible (the
   // accessible the text alternative is computed for in the end) then append the
   // accessible value.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tequ_value_is_initiator(
+          reinterpret_cast<uintptr_t>(aAccessible),
+          reinterpret_cast<uintptr_t>(sInitiatorAcc)) != 0) {
+#else
   if (aAccessible == sInitiatorAcc) {
+#endif
     return NS_OK_NO_NAME_CLAUSE_HANDLED;
   }
 
@@ -433,7 +521,14 @@ nsresult nsTextEquivUtils::AppendFromDOMNode(nsIContent* aContent,
 
   if (rv != NS_OK_NO_NAME_CLAUSE_HANDLED) return NS_OK;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tequ_is_script_or_style(
+          aContent->IsAnyOfHTMLElements(nsGkAtoms::script, nsGkAtoms::style)
+              ? 1
+              : 0) != 0) {
+#else
   if (aContent->IsAnyOfHTMLElements(nsGkAtoms::script, nsGkAtoms::style)) {
+#endif
     // The text within these elements is never meant for users.
     return NS_OK;
   }
@@ -458,10 +553,22 @@ nsresult nsTextEquivUtils::AppendFromDOMNode(nsIContent* aContent,
 
 bool nsTextEquivUtils::AppendString(nsAString* aString,
                                     const nsAString& aTextEquivalent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tequ_append_str_empty(aTextEquivalent.IsEmpty() ? 1 : 0) != 0)
+    return false;
+
+  // Insert spaces to insure that words from controls aren't jammed together.
+  if (fb_widget_tequ_need_sep_space(
+          aString->IsEmpty() ? 1 : 0,
+          (!aString->IsEmpty() && nsCoreUtils::IsWhitespace(aString->Last()))
+              ? 1
+              : 0) != 0) {
+#else
   if (aTextEquivalent.IsEmpty()) return false;
 
   // Insert spaces to insure that words from controls aren't jammed together.
   if (!aString->IsEmpty() && !nsCoreUtils::IsWhitespace(aString->Last())) {
+#endif
     aString->Append(char16_t(' '));
   }
 
@@ -510,8 +617,16 @@ bool nsTextEquivUtils::ShouldIncludeInSubtreeCalculation(
   // sInitiatorAcc can be null when, for example, LocalAccessible::Value calls
   // GetTextEquivFromSubtree.
   role initiatorRole = sInitiatorAcc ? sInitiatorAcc->Role() : roles::NOTHING;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tequ_include_outline_grp(
+          static_cast<uint32_t>(initiatorRole),
+          static_cast<uint32_t>(roles::OUTLINEITEM),
+          static_cast<uint32_t>(aAccessible->Role()),
+          static_cast<uint32_t>(roles::GROUPING)) != 0) {
+#else
   if (initiatorRole == roles::OUTLINEITEM &&
       aAccessible->Role() == roles::GROUPING) {
+#endif
     // Child treeitems are contained in a group. We don't want to include those
     // in the parent treeitem's text equivalent.
     return false;
@@ -521,7 +636,13 @@ bool nsTextEquivUtils::ShouldIncludeInSubtreeCalculation(
 }
 
 bool nsTextEquivUtils::IsWhitespaceLeaf(Accessible* aAccessible) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tequ_is_ws_leaf_skip(
+          aAccessible ? 1 : 0,
+          (aAccessible && aAccessible->IsTextLeaf()) ? 1 : 0) != 0) {
+#else
   if (!aAccessible || !aAccessible->IsTextLeaf()) {
+#endif
     return false;
   }
 

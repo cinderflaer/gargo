@@ -22232,6 +22232,120 @@ uint8_t fb_widget_hest_para_is_mixed(
     uint8_t has_fmt,
     uint8_t same_atom,
     uint8_t is_empty_atom);
+uint8_t fb_widget_tequ_is_initiator(
+    uint64_t a,
+    uint64_t init);
+uint8_t fb_widget_tequ_skip_aria_trav(
+    uint8_t in_trav,
+    uint8_t is_aria,
+    uint8_t already_ref);
+uint8_t fb_widget_tequ_no_content(
+    uint8_t has_c);
+uint8_t fb_widget_tequ_ref_or_init(
+    uint8_t ref_init,
+    uint8_t ref_acc);
+uint8_t fb_widget_tequ_alt_type_ok(
+    uint8_t is_none,
+    uint8_t is_text_leaf);
+uint8_t fb_widget_tequ_has_text_len(
+    uint32_t len);
+uint8_t fb_widget_tequ_is_br(
+    uint8_t is_html,
+    uint8_t is_br);
+uint8_t fb_widget_tequ_is_block_disp(
+    uint8_t is_block_out,
+    uint8_t is_ib,
+    uint8_t is_tc);
+uint8_t fb_widget_tequ_need_space(
+    uint8_t is_empty);
+uint8_t fb_widget_tequ_is_remote_block(
+    uint8_t is_blk,
+    uint8_t is_li,
+    uint8_t is_tr,
+    uint8_t is_tc);
+uint8_t fb_widget_tequ_is_tooltip_ev(
+    uint32_t name_src,
+    uint32_t tooltip_src);
+uint8_t fb_widget_tequ_use_tooltip(
+    uint8_t is_empty_equiv,
+    uint8_t text_empty);
+uint8_t fb_widget_tequ_no_clause_handled(
+    uint32_t rv,
+    uint32_t no_clause_rv);
+uint8_t fb_widget_tequ_is_script_or_style(
+    uint8_t is_ss);
+uint8_t fb_widget_tequ_append_str_empty(
+    uint8_t is_empty);
+uint8_t fb_widget_tequ_need_sep_space(
+    uint8_t is_empty,
+    uint8_t last_is_ws);
+uint8_t fb_widget_tequ_include_outline_grp(
+    uint32_t init_role,
+    uint32_t outline_role,
+    uint32_t acc_role,
+    uint32_t grp_role);
+uint8_t fb_widget_tequ_is_ws_leaf_skip(
+    uint8_t has_acc,
+    uint8_t is_leaf);
+uint8_t fb_widget_tequ_value_is_initiator(
+    uint64_t a,
+    uint64_t init);
+uint8_t fb_widget_tequ_remote_is_text(
+    uint8_t is_txt);
+uint8_t fb_widget_nctl_port_rv_bad(
+    int32_t rv,
+    int32_t ok_rv);
+uint8_t fb_widget_nctl_msg_peer_closed(
+    int32_t rv,
+    int32_t closed_rv);
+uint8_t fb_widget_nctl_has_ports(
+    uint64_t n);
+uint8_t fb_widget_nctl_send_rv_kind(
+    int32_t rv,
+    int32_t ok_rv,
+    int32_t closed_rv);
+uint8_t fb_widget_nctl_is_user_msg(
+    uint32_t ev_type,
+    uint32_t user_type);
+uint8_t fb_widget_nctl_unexpected_relay(
+    uint8_t is_relay,
+    uint8_t has_target);
+uint8_t fb_widget_nctl_footer_read_fail(
+    uint8_t ok);
+uint8_t fb_widget_nctl_footer_too_small(
+    uint64_t len,
+    uint64_t need);
+uint8_t fb_widget_nctl_no_event(
+    uint8_t has_ev);
+uint8_t fb_widget_nctl_cleanup_skip(
+    uint8_t on_io,
+    uint8_t has_ml,
+    uint8_t accepting);
+uint8_t fb_widget_nctl_broker_missing(
+    uint8_t needs_broker,
+    uint8_t has_broker);
+uint8_t fb_widget_nctl_forward_local(
+    uint8_t eq_name);
+uint8_t fb_widget_nctl_relay_no_attach(
+    uint8_t is_relay,
+    uint32_t attach_cnt);
+uint8_t fb_widget_nctl_merge_bad_port(
+    uint8_t valid);
+uint8_t fb_widget_nctl_merge_empty(
+    uint64_t removed,
+    uint8_t is_empty);
+uint8_t fb_widget_nctl_not_expecting_merge(
+    uint8_t expecting);
+uint8_t fb_widget_nctl_dead_proxy_bad(
+    uint8_t bad_node,
+    uint8_t bad_port);
+uint8_t fb_widget_nctl_has_channel(
+    uint8_t has_ch);
+uint8_t fb_widget_nctl_has_user_data(
+    uint8_t has_ud);
+uint8_t fb_widget_nctl_msg_or_relay(
+    uint8_t has_msg,
+    uint8_t needs_relay);
 
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
