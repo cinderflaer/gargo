@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "CSSEditUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "ChangeStyleTransaction.h"
 #include "EditorDOMAPIWrapper.h"
@@ -116,6 +119,32 @@ static void ProcessListStyleTypeValue(const nsAString* aInputString,
                                       const char* /*aAppendString*/) {
   aOutputString.Truncate();
   if (aInputString) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    switch (fb_widget_css_list_style_type_u16(
+        reinterpret_cast<const uint16_t*>(aInputString->BeginReading()),
+        aInputString->Length())) {
+      case 1:
+        aOutputString.AppendLiteral("decimal");
+        break;
+      case 2:
+        aOutputString.AppendLiteral("lower-alpha");
+        break;
+      case 3:
+        aOutputString.AppendLiteral("upper-alpha");
+        break;
+      case 4:
+        aOutputString.AppendLiteral("lower-roman");
+        break;
+      case 5:
+        aOutputString.AppendLiteral("upper-roman");
+        break;
+      case 6:
+        aOutputString.Append(*aInputString);
+        break;
+      default:
+        break;
+    }
+#else
     if (aInputString->EqualsLiteral("1")) {
       aOutputString.AppendLiteral("decimal");
     } else if (aInputString->EqualsLiteral("a")) {
@@ -131,6 +160,7 @@ static void ProcessListStyleTypeValue(const nsAString* aInputString,
                aInputString->EqualsLiteral("disc")) {
       aOutputString.Append(*aInputString);
     }
+#endif
   }
 }
 
@@ -141,6 +171,15 @@ static void ProcessMarginLeftValue(const nsAString* aInputString,
                                    const char* /*aAppendString*/) {
   aOutputString.Truncate();
   if (aInputString) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_css_margin_left_is_auto_u16(
+            reinterpret_cast<const uint16_t*>(aInputString->BeginReading()),
+            aInputString->Length())) {
+      aOutputString.AppendLiteral("auto");
+    } else {
+      aOutputString.AppendLiteral("0px");
+    }
+#else
     if (aInputString->EqualsLiteral("center") ||
         aInputString->EqualsLiteral("-moz-center")) {
       aOutputString.AppendLiteral("auto");
@@ -150,6 +189,7 @@ static void ProcessMarginLeftValue(const nsAString* aInputString,
     } else {
       aOutputString.AppendLiteral("0px");
     }
+#endif
   }
 }
 
@@ -160,6 +200,15 @@ static void ProcessMarginRightValue(const nsAString* aInputString,
                                     const char* /*aAppendString*/) {
   aOutputString.Truncate();
   if (aInputString) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_css_margin_right_is_auto_u16(
+            reinterpret_cast<const uint16_t*>(aInputString->BeginReading()),
+            aInputString->Length())) {
+      aOutputString.AppendLiteral("auto");
+    } else {
+      aOutputString.AppendLiteral("0px");
+    }
+#else
     if (aInputString->EqualsLiteral("center") ||
         aInputString->EqualsLiteral("-moz-center")) {
       aOutputString.AppendLiteral("auto");
@@ -169,6 +218,7 @@ static void ProcessMarginRightValue(const nsAString* aInputString,
     } else {
       aOutputString.AppendLiteral("0px");
     }
+#endif
   }
 }
 

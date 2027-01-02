@@ -5,6 +5,9 @@
 #include "mozilla/StaticPrefs_page_load.h"
 #include "mozilla/StaticPrefs_javascript.h"
 #include "mozilla/ipc/IdleSchedulerParent.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/AppShutdown.h"
 #include "mozilla/NeverDestroyed.h"
 #include "mozilla/ipc/SharedMemoryHandle.h"
@@ -114,9 +117,15 @@ void IdleSchedulerParent::CalculateNumIdleTasks() {
 
   // On one and two processor (or hardware thread) systems this will
   // allow one concurrent idle task.
+#ifdef MOZ_FIREBLOOD_GECKO
+  sMaxConcurrentIdleTasksInChildProcesses = fb_widget_idle_max_tasks(sNumCPUs);
+  sMaxConcurrentGCs = fb_widget_idle_max_gcs(sNumCPUs, sPrefConcurrentGCsCPUDivisor,
+                                             sPrefConcurrentGCsMax);
+#else
   sMaxConcurrentIdleTasksInChildProcesses = int32_t(std::max(sNumCPUs, 1u));
   sMaxConcurrentGCs = std::clamp(sNumCPUs / sPrefConcurrentGCsCPUDivisor, 1u,
                                  sPrefConcurrentGCsMax);
+#endif
 
   if (sActiveChildCounter()) {
     sActiveChildCounter()
@@ -337,9 +346,15 @@ bool IdleSchedulerParent::HasSpareCycles(int32_t aActiveCount) {
   // core systems this will allow 1 idle tasks (0 if running a prioritized
   // operation).
   MOZ_ASSERT(sMaxConcurrentIdleTasksInChildProcesses > 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_idle_has_spare_cycles(
+             sMaxConcurrentIdleTasksInChildProcesses,
+             sChildProcessesRunningPrioritizedOperation, aActiveCount) != 0;
+#else
   return sChildProcessesRunningPrioritizedOperation
              ? sMaxConcurrentIdleTasksInChildProcesses / 2 > aActiveCount
              : sMaxConcurrentIdleTasksInChildProcesses > aActiveCount;
+#endif
 }
 
 bool IdleSchedulerParent::HasSpareGCCycles() {

@@ -12568,6 +12568,65 @@ uint32_t fb_widget_anim_refresh_timeout(
     uint32_t current_timeout,
     uint32_t min_frame_rate);
 
+/* Wave 10: WaylandSurface HDR, IdleSchedulerParent, FileDescriptorShuffle, CSSEditUtils, nsUserIdleService (Pure Blood) */
+uint8_t fb_widget_wayland_cll_clamp(
+    float min_lum,
+    float max_lum,
+    uint16_t raw_max_cll,
+    uint16_t raw_max_fall,
+    uint16_t *out_min_lum,
+    uint16_t *out_max_cll,
+    uint16_t *out_max_fall);
+
+int32_t fb_widget_wayland_mdcv_primary(float coord);
+
+uint8_t fb_widget_wayland_mdcv_lum(
+    float min_lum,
+    float max_lum,
+    uint32_t *out_min,
+    uint32_t *out_max);
+
+float fb_widget_wayland_clamp_lum_10k(float lum);
+
+int32_t fb_widget_idle_max_tasks(uint32_t num_cpus);
+
+uint32_t fb_widget_idle_max_gcs(
+    uint32_t num_cpus,
+    uint32_t cpu_divisor,
+    uint32_t max_gcs_pref);
+
+uint8_t fb_widget_idle_has_spare_cycles(
+    int32_t max_tasks,
+    uint32_t prioritized_running,
+    int32_t active_count);
+
+uint8_t fb_widget_fd_maps_to(
+    int32_t max_dst,
+    int32_t fd,
+    const int32_t *pairs_ptr,
+    uint64_t pair_count);
+
+uint8_t fb_widget_css_list_style_type_u16(
+    const uint16_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_css_margin_left_is_auto_u16(
+    const uint16_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_css_margin_right_is_auto_u16(
+    const uint16_t *s_ptr,
+    uint64_t len);
+
+int32_t fb_widget_idle_daily_elapsed(
+    int32_t last_daily,
+    int32_t now_sec);
+
+uint32_t fb_widget_idle_daily_trigger_wait(
+    int32_t last_daily,
+    int32_t now_sec,
+    int32_t seconds_since_last);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,

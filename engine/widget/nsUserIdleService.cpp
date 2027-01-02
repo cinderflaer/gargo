@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsUserIdleService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <algorithm>
 
@@ -158,11 +161,15 @@ void nsUserIdleServiceDaily::Init() {
   }
 
   int32_t nowSec = static_cast<int32_t>(PR_Now() / PR_USEC_PER_SEC);
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t secondsSinceLastDaily = fb_widget_idle_daily_elapsed(lastDaily, nowSec);
+#else
   if (lastDaily < 0 || lastDaily > nowSec) {
     // The time is bogus, use default.
     lastDaily = 0;
   }
   int32_t secondsSinceLastDaily = nowSec - lastDaily;
+#endif
 
   MOZ_LOG(sLog, LogLevel::Debug,
           ("nsUserIdleServiceDaily: Init: seconds since last daily: %d",
@@ -172,8 +179,15 @@ void nsUserIdleServiceDaily::Init() {
   // idle-daily event get ready to send it during the next idle period.
   if (secondsSinceLastDaily > SECONDS_PER_DAY) {
     // Check for a "long wait", e.g. 48-hours or more.
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool hasBeenLongWait =
+        fb_widget_idle_daily_trigger_wait(lastDaily, nowSec,
+                                          secondsSinceLastDaily) ==
+        DAILY_SHORTENED_IDLE_SERVICE_SEC;
+#else
     bool hasBeenLongWait =
         (lastDaily && (secondsSinceLastDaily > (SECONDS_PER_DAY * 2)));
+#endif
 
     MOZ_LOG(
         sLog, LogLevel::Debug,

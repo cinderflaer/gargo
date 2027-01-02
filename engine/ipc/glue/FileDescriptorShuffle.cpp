@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "FileDescriptorShuffle.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "base/eintr_wrapper.h"
 #include "mozilla/Assertions.h"
@@ -91,6 +94,12 @@ bool FileDescriptorShuffle::Init(MappingRef aMapping) {
 }
 
 bool FileDescriptorShuffle::MapsTo(int aFd) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  static_assert(sizeof(std::pair<int, int>) == 2 * sizeof(int32_t));
+  return fb_widget_fd_maps_to(
+             mMaxDst, aFd, reinterpret_cast<const int32_t*>(mMapping.Elements()),
+             mMapping.Length()) != 0;
+#else
   // Prune fds that are too large to be a destination, rather than
   // searching; this should be the common case.
   if (aFd > mMaxDst) {
@@ -102,6 +111,7 @@ bool FileDescriptorShuffle::MapsTo(int aFd) const {
     }
   }
   return false;
+#endif
 }
 
 FileDescriptorShuffle::~FileDescriptorShuffle() {

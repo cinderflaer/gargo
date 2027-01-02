@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "WaylandSurface.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <dlfcn.h>
 #include <fcntl.h>
@@ -1596,6 +1599,35 @@ bool WaylandSurface::SetContentLightLevel(
     wp_image_description_creator_params_v1* aParams,
     const mozilla::gfx::ContentLightLevel& aContentLightLevel,
     float aMinLuminance, float aMaxLuminance) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint16_t minLuminance = 0;
+  uint16_t maxCLL = 0;
+  uint16_t maxFALL = 0;
+  uint8_t applyMask = fb_widget_wayland_cll_clamp(
+      aMinLuminance, aMaxLuminance, aContentLightLevel.maxContentLightLevel,
+      aContentLightLevel.maxFrameAverageLightLevel, &minLuminance, &maxCLL,
+      &maxFALL);
+  bool isMaxCLLapplied = false;
+  if (applyMask & 1u) {
+    wp_image_description_creator_params_v1_set_max_cll(aParams, maxCLL);
+    isMaxCLLapplied = true;
+  } else {
+    LOGS(
+        "WaylandSurface::SetContentLightLevel - maxCLL parameter "
+        "[MaxCLL=%u, minLum=%f, maxLum=%f], skipping.",
+        aContentLightLevel.maxContentLightLevel, aMinLuminance, aMaxLuminance);
+  }
+  if (applyMask & 2u) {
+    wp_image_description_creator_params_v1_set_max_fall(aParams, maxFALL);
+  } else {
+    LOGS(
+        "WaylandSurface::SetContentLightLevel - maxFALL parameter "
+        "[MaxFALL=%u, minLum=%f, maxLum=%f], skipping.",
+        aContentLightLevel.maxFrameAverageLightLevel, aMinLuminance,
+        aMaxLuminance);
+  }
+  return isMaxCLLapplied;
+#else
   uint16_t minLuminance = static_cast<uint16_t>(
       std::clamp<long>(std::lround(aMinLuminance), 0, 65535));
   uint16_t maxLuminance = static_cast<uint16_t>(
@@ -1630,12 +1662,38 @@ bool WaylandSurface::SetContentLightLevel(
   }
 
   return isMaxCLLapplied;
+#endif
 }
 
 bool WaylandSurface::SetMasteringDisplayColorVolume(
     wp_image_description_creator_params_v1* aParams,
     const mozilla::gfx::Smpte2086Metadata& aSmpte2086) {
   // MDCV
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t r_x = fb_widget_wayland_mdcv_primary(aSmpte2086.displayPrimaryRed.x);
+  int32_t r_y = fb_widget_wayland_mdcv_primary(aSmpte2086.displayPrimaryRed.y);
+  int32_t g_x =
+      fb_widget_wayland_mdcv_primary(aSmpte2086.displayPrimaryGreen.x);
+  int32_t g_y =
+      fb_widget_wayland_mdcv_primary(aSmpte2086.displayPrimaryGreen.y);
+  int32_t b_x = fb_widget_wayland_mdcv_primary(aSmpte2086.displayPrimaryBlue.x);
+  int32_t b_y = fb_widget_wayland_mdcv_primary(aSmpte2086.displayPrimaryBlue.y);
+  int32_t w_x = fb_widget_wayland_mdcv_primary(aSmpte2086.whitePoint.x);
+  int32_t w_y = fb_widget_wayland_mdcv_primary(aSmpte2086.whitePoint.y);
+
+  uint32_t minLuminance = 0;
+  uint32_t maxLuminance = 0;
+  if (fb_widget_wayland_mdcv_lum(aSmpte2086.minLuminance,
+                                 aSmpte2086.maxLuminance, &minLuminance,
+                                 &maxLuminance)) {
+    wp_image_description_creator_params_v1_set_mastering_display_primaries(
+        aParams, r_x, r_y, g_x, g_y, b_x, b_y, w_x, w_y);
+
+    wp_image_description_creator_params_v1_set_mastering_luminance(
+        aParams, minLuminance, maxLuminance);
+    return true;
+  }
+#else
   int32_t r_x = std::lround(
       std::clamp(aSmpte2086.displayPrimaryRed.x, 0.0f, 1.0f) * 1000000.0f);
   int32_t r_y = std::lround(
@@ -1675,6 +1733,7 @@ bool WaylandSurface::SetMasteringDisplayColorVolume(
         aParams, minLuminance, maxLuminance);
     return true;
   }
+#endif
 
   LOGS(
       "WaylandSurface::SetMasteringDisplayColorVolume - Invalid mastering, "
@@ -1812,10 +1871,17 @@ void WaylandSurface::SetHDRMetadata(
             aParams, aHDRMetadata.mSmpte2086.value());
 
         if (hasMDCV) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          minLuminance =
+              fb_widget_wayland_clamp_lum_10k(aHDRMetadata.mSmpte2086->minLuminance);
+          maxLuminance =
+              fb_widget_wayland_clamp_lum_10k(aHDRMetadata.mSmpte2086->maxLuminance);
+#else
           minLuminance = std::min(
               std::max(0.0f, aHDRMetadata.mSmpte2086->minLuminance), 10000.0f);
           maxLuminance = std::min(
               std::max(0.0f, aHDRMetadata.mSmpte2086->maxLuminance), 10000.0f);
+#endif
         }
       } else {
         hasMDCV = false;
