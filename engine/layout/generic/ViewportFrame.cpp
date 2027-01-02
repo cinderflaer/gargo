@@ -26,6 +26,9 @@
 #include "nsLayoutUtils.h"
 #include "nsPlaceholderFrame.h"
 #include "nsSubDocumentFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -181,10 +184,23 @@ static bool BackdropListIsOpaque(ViewportFrame* aFrame,
   // The common case for ::backdrop elements on the top layer is a single
   // fixed position container, holding an opaque background color covering
   // the whole viewport.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vpf_backdrop_valid(
+          aList->Length(),
+          aList->GetTop() &&
+                  aList->GetTop()->GetType() ==
+                      DisplayItemType::TYPE_FIXED_POSITION
+              ? 1
+              : 0,
+          0) == 0) {
+    return false;
+  }
+#else
   if (aList->Length() != 1 ||
       aList->GetTop()->GetType() != DisplayItemType::TYPE_FIXED_POSITION) {
     return false;
   }
+#endif
 
   // Make sure the fixed position container isn't clipped or scrollable.
   nsDisplayFixedPosition* fixed =
@@ -386,10 +402,18 @@ nscoord ViewportFrame::IntrinsicISize(const IntrinsicSizeInput& aInput,
 
 bool ViewportFrame::ShouldCoverScrollbars(const nsIFrame* aKidFrame) {
   const nsStyleDisplay* disp = aKidFrame->StyleDisplay();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vpf_should_cover_sb(
+          disp->mTopLayer == StyleTopLayer::None ? 1 : 0,
+          disp->mPosition == StylePositionProperty::Fixed ? 1 : 0, 1) == 0) {
+    return false;
+  }
+#else
   if (disp->mTopLayer == StyleTopLayer::None ||
       disp->mPosition != StylePositionProperty::Fixed) {
     return false;
   }
+#endif
 
   MOZ_ASSERT(nsLayoutUtils::MayBeReallyFixedPos(aKidFrame),
              "aKidFrame should be a real fixed-pos frame!");
@@ -489,12 +513,18 @@ void ViewportFrame::Reflow(nsPresContext* aPresContext,
                "shouldn't happen anymore");
 
   // Return the max size as our desired size
+#ifdef MOZ_FIREBLOOD_GECKO
+  LogicalSize maxSize(wm, aReflowInput.AvailableISize(),
+                      fb_gfx_vpf_avail_bsize(aReflowInput.ComputedBSize(),
+                                             kidBSize, NS_UNCONSTRAINEDSIZE));
+#else
   LogicalSize maxSize(wm, aReflowInput.AvailableISize(),
                       // Being flowed initially at an unconstrained block size
                       // means we should return our child's intrinsic size.
                       aReflowInput.ComputedBSize() != NS_UNCONSTRAINEDSIZE
                           ? aReflowInput.ComputedBSize()
                           : kidBSize);
+#endif
   aDesiredSize.SetSize(wm, maxSize);
   aDesiredSize.SetOverflowAreasToDesiredBounds();
 
@@ -570,9 +600,14 @@ nsSize ViewportFrame::AdjustViewportSizeForFixedPosition(
 
   mozilla::PresShell* presShell = PresShell();
   const nsSize fixedViewportSize = presShell->GetFixedViewportSize();
+#ifdef MOZ_FIREBLOOD_GECKO
+  result.width = fb_gfx_vpf_max_dim(result.width, fixedViewportSize.width);
+  result.height = fb_gfx_vpf_max_dim(result.height, fixedViewportSize.height);
+#else
   if (result < fixedViewportSize) {
     result = fixedViewportSize;
   }
+#endif
 
   return result;
 }

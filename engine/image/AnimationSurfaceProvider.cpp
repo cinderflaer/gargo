@@ -13,6 +13,9 @@
 #include "mozilla/layers/SharedSurfacesChild.h"
 #include "mozilla/layers/SourceSurfaceSharedData.h"
 #include "nsProxyRelease.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 using namespace mozilla::layers;
@@ -39,10 +42,16 @@ AnimationSurfaceProvider::AnimationSurfaceProvider(
   // Calculate how many frames we need to decode in this animation before we
   // enter decode-on-demand mode.
   IntSize frameSize = aSurfaceKey.Size();
+#ifdef MOZ_FIREBLOOD_GECKO
+  size_t threshold = fb_gfx_asp_calc_threshold(
+      size_t(StaticPrefs::image_animated_decode_on_demand_threshold_kb()),
+      frameSize.width, frameSize.height);
+#else
   size_t threshold =
       (size_t(StaticPrefs::image_animated_decode_on_demand_threshold_kb()) *
        1024) /
       (sizeof(uint32_t) * frameSize.width * frameSize.height);
+#endif
   size_t batch = StaticPrefs::image_animated_decode_on_demand_batch_size();
 
   mFrames = std::make_unique<AnimationFrameRetainedBuffer>(threshold, batch,
@@ -191,7 +200,12 @@ bool AnimationSurfaceProvider::IsFinished() const {
 
 bool AnimationSurfaceProvider::IsFullyDecoded() const {
   MutexAutoLock lock(mFramesMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_asp_is_fully_decoded(mFrames->SizeKnown() ? 1 : 0,
+                                     mFrames->MayDiscard() ? 1 : 0) != 0;
+#else
   return mFrames->SizeKnown() && !mFrames->MayDiscard();
+#endif
 }
 
 size_t AnimationSurfaceProvider::LogicalSizeInBytes() const {
@@ -207,7 +221,11 @@ size_t AnimationSurfaceProvider::LogicalSizeInBytes() const {
   // animation has, so we really can't do better here. This will become correct
   // once bug 1289954 is complete.
   IntSize size = GetSurfaceKey().Size();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_asp_logical_bytes(size.width, size.height);
+#else
   return 3 * size.width * size.height * sizeof(uint32_t);
+#endif
 }
 
 void AnimationSurfaceProvider::AddSizeOfExcludingThis(
@@ -474,7 +492,13 @@ void AnimationSurfaceProvider::FinishDecoding() {
   bool recreateDecoder;
   {
     MutexAutoLock lock(mFramesMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    recreateDecoder =
+        fb_gfx_asp_should_recreate(mFrames->HasRedecodeError() ? 1 : 0,
+                                   mFrames->MayDiscard() ? 1 : 0) != 0;
+#else
     recreateDecoder = !mFrames->HasRedecodeError() && mFrames->MayDiscard();
+#endif
   }
 
   if (recreateDecoder) {

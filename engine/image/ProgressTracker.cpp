@@ -15,6 +15,9 @@
 #include "mozilla/Services.h"
 #include "nsIObserverService.h"
 #include "nsNetUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::WeakPtr;
 
@@ -93,6 +96,22 @@ uint32_t ProgressTracker::GetImageStatus() const {
   uint32_t status = imgIRequest::STATUS_NONE;
 
   // Translate our current state to a set of imgIRequest::STATE_* flags.
+#ifdef MOZ_FIREBLOOD_GECKO
+  status |= fb_gfx_pt_map_flag(mProgress, FLAG_SIZE_AVAILABLE,
+                               imgIRequest::STATUS_SIZE_AVAILABLE);
+  status |= fb_gfx_pt_map_flag(mProgress, FLAG_DECODE_COMPLETE,
+                               imgIRequest::STATUS_DECODE_COMPLETE);
+  status |= fb_gfx_pt_map_flag(mProgress, FLAG_FRAME_COMPLETE,
+                               imgIRequest::STATUS_FRAME_COMPLETE);
+  status |= fb_gfx_pt_map_flag(mProgress, FLAG_LOAD_COMPLETE,
+                               imgIRequest::STATUS_LOAD_COMPLETE);
+  status |= fb_gfx_pt_map_flag(mProgress, FLAG_IS_ANIMATED,
+                               imgIRequest::STATUS_IS_ANIMATED);
+  status |= fb_gfx_pt_map_flag(mProgress, FLAG_HAS_TRANSPARENCY,
+                               imgIRequest::STATUS_HAS_TRANSPARENCY);
+  status |= fb_gfx_pt_map_flag(mProgress, FLAG_HAS_ERROR,
+                               imgIRequest::STATUS_ERROR);
+#else
   if (mProgress & FLAG_SIZE_AVAILABLE) {
     status |= imgIRequest::STATUS_SIZE_AVAILABLE;
   }
@@ -114,6 +133,7 @@ uint32_t ProgressTracker::GetImageStatus() const {
   if (mProgress & FLAG_HAS_ERROR) {
     status |= imgIRequest::STATUS_ERROR;
   }
+#endif
 
   return status;
 }
@@ -302,9 +322,17 @@ struct MOZ_STACK_CLASS ImageObserverNotifier<IProgressObserver*> {
 
   template <typename Lambda>
   void operator()(Lambda aFunc) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_pt_should_notify(
+            mObserver ? 1 : 0,
+            mObserver && mObserver->NotificationsDeferred() ? 1 : 0) != 0) {
+      aFunc(mObserver);
+    }
+#else
     if (mObserver && !mObserver->NotificationsDeferred()) {
       aFunc(mObserver);
     }
+#endif
   }
 
  private:
@@ -378,9 +406,15 @@ void ProgressTracker::SyncNotifyProgress(Progress aProgress,
     SyncNotifyInternal(aTable, HasImage(), progress, aInvalidRect);
   });
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_pt_has_flag(progress, FLAG_HAS_ERROR) != 0) {
+    FireFailureNotification();
+  }
+#else
   if (progress & FLAG_HAS_ERROR) {
     FireFailureNotification();
   }
+#endif
 }
 
 void ProgressTracker::SyncNotify(IProgressObserver* aObserver) {
@@ -409,9 +443,15 @@ void ProgressTracker::EmulateRequestFinished(IProgressObserver* aObserver) {
              "SyncNotifyState and mObservers are not threadsafe");
   RefPtr<IProgressObserver> kungFuDeathGrip(aObserver);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_pt_emulate_finish(mProgress, FLAG_LOAD_COMPLETE) != 0) {
+    aObserver->OnLoadComplete(true);
+  }
+#else
   if (!(mProgress & FLAG_LOAD_COMPLETE)) {
     aObserver->OnLoadComplete(true);
   }
+#endif
 }
 
 void ProgressTracker::AddObserver(IProgressObserver* aObserver) {

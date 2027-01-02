@@ -16247,6 +16247,47 @@ float fb_gfx_wpr_total_outset(float outset, float aa_outset);
 float fb_gfx_wpr_outset_valid(float rounded, int32_t is_finite);
 int32_t fb_gfx_wpr_all_finite(int32_t prev, int32_t fx, int32_t fy);
 int32_t fb_gfx_wpr_empty_line_to_move(int32_t is_empty);
+/* Wave 37 gfx/image/layout zero-alloc O(1) Pure-Blood exports (862..901 -> 901 total) */
+int32_t fb_gfx_ssc_clamp_pos(int32_t pos, int32_t stick_min, int32_t stick_max, int32_t contain_min, int32_t contain_max);
+int32_t fb_gfx_ssc_clamp_edge_delta(int32_t box_dim, int32_t view_dim);
+int32_t fb_gfx_ssc_can_be_sticky(int32_t has_nondisp_or_svg);
+int32_t fb_gfx_ssc_should_flatten(int32_t in_vt, int32_t async_scroll);
+int32_t fb_gfx_ssc_is_stuck_delta(int32_t pos_y, int32_t norm_y);
+int32_t fb_gfx_vpf_max_dim(int32_t cur, int32_t fixed_dim);
+int32_t fb_gfx_vpf_avail_bsize(int32_t comp_bsize, int32_t kid_bsize, int32_t unconstr);
+int32_t fb_gfx_vpf_should_cover_sb(int32_t is_none_top, int32_t is_fixed, int32_t is_fs);
+int32_t fb_gfx_vpf_backdrop_valid(uint64_t len, int32_t is_fixed, int32_t has_asr_or_clip);
+int32_t fb_gfx_rng_fraction_clamp(int32_t pos, int32_t start, int32_t end);
+int32_t fb_gfx_rng_traversable(int32_t range_dim, int32_t thumb_dim);
+double fb_gfx_rng_orient_frac(double frac, int32_t flip);
+double fb_gfx_rng_thumb_offset(double frac, int32_t trav);
+int32_t fb_gfx_rng_center_offset(int32_t range_dim, int32_t item_dim);
+int32_t fb_gfx_svgpat_include_bbox(int32_t has_vb, int32_t content_is_obb, int32_t pat_is_obb);
+double fb_gfx_svgpat_max_expansion(double a, double b, double c, double d);
+int32_t fb_gfx_svgpat_scale_invalid(float scale);
+int32_t fb_gfx_svgpat_surf_invalid(int32_t w, int32_t h);
+int32_t fb_gfx_svgpat_vp_invalid(float vw, float vh);
+int32_t fb_gfx_pt_has_flag(uint32_t progress, uint32_t flag);
+uint32_t fb_gfx_pt_map_flag(uint32_t progress, uint32_t src_flag, uint32_t dst_flag);
+int32_t fb_gfx_pt_should_notify(int32_t has_obs, int32_t deferred);
+int32_t fb_gfx_pt_emulate_finish(uint32_t progress, uint32_t load_flag);
+int32_t fb_gfx_imgu_fits_size(int32_t ow, int32_t oh, int32_t mw, int32_t mh);
+int32_t fb_gfx_imgu_has_anim_frames(uint32_t frame_count, int32_t already_anim);
+int32_t fb_gfx_imgu_want_more_frames(uint64_t want, uint64_t got);
+int32_t fb_gfx_imgu_meta_valid(int32_t w, int32_t h);
+int32_t fb_gfx_dec_alloc_valid(int32_t has_err, uint32_t frame_num, uint32_t frame_count, int32_t w, int32_t h);
+uint8_t fb_gfx_dec_choose_tc(uint8_t tc, uint8_t bt709, uint8_t bt601, uint8_t bt2020_10, uint8_t bt2020_12, uint8_t srgb, int32_t r709_srgb, int32_t r2020_709);
+int32_t fb_gfx_dec_send_partial(int32_t send_partial, uint32_t frame_count);
+int32_t fb_gfx_dec_is_upscale(int32_t ow, int32_t oh, int32_t mw, int32_t mh);
+int32_t fb_gfx_dec_record_full_meta(int32_t is_first_frame);
+uint64_t fb_gfx_asp_calc_threshold(uint64_t kb, int32_t w, int32_t h);
+uint64_t fb_gfx_asp_logical_bytes(int32_t w, int32_t h);
+int32_t fb_gfx_asp_should_recreate(int32_t has_redecode_err, int32_t may_discard);
+int32_t fb_gfx_asp_is_fully_decoded(int32_t size_known, int32_t may_discard);
+int32_t fb_gfx_twf_reduce_size(int32_t style_size, int32_t reduce);
+int32_t fb_gfx_twf_final_bsize(int32_t inner_b, int32_t cap_b, int32_t cap_m);
+int32_t fb_gfx_twf_clamp_avail(int32_t avail, int32_t occ, int32_t unconstr);
+int32_t fb_gfx_twf_caption_b_origin(int32_t is_bottom, int32_t inner_b, int32_t cap_m_start);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

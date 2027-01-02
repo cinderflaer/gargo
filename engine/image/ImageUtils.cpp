@@ -13,6 +13,9 @@
 #include "mozilla/gfx/2D.h"
 #include "nsNetUtil.h"
 #include "nsStreamUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::image {
 
@@ -331,8 +334,13 @@ class AnonymousDecoderImpl final : public AnonymousDecoder {
 
     if (mOutputSize && !mMetadataResult.mAnimated && mFramesTask &&
         !mFramesTaskRunning) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_imgu_fits_size(mOutputSize->width, mOutputSize->height,
+                                size.width, size.height) != 0) {
+#else
       if (mOutputSize->width <= size.width &&
           mOutputSize->height <= size.height) {
+#endif
         MOZ_LOG(
             sLog, LogLevel::Debug,
             ("[%p] AnonymousDecoderImpl::OnMetadata -- use output size %dx%d",
@@ -390,7 +398,12 @@ class AnonymousDecoderImpl final : public AnonymousDecoder {
     // If the frame count task discovered more than one frame, the image is
     // actually animated even if the metadata decoder missed it (e.g. a GIF
     // whose first frame has delay_time=0).
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_imgu_has_anim_frames(mFrameCount,
+                                    mMetadataResult.mAnimated ? 1 : 0) != 0) {
+#else
     if (mFrameCount > 1 && !mMetadataResult.mAnimated) {
+#endif
       MOZ_LOG(sLog, LogLevel::Debug,
               ("[%p] AnonymousDecoderImpl::OnFrameCount -- discovered "
                "animation, frameCount %u",
@@ -453,9 +466,17 @@ class AnonymousDecoderImpl final : public AnonymousDecoder {
              this, mFramesToDecode, mPendingFramesResult.mFrames.Length()));
 
     // Check if we have satisfied the number of requested frames.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_imgu_want_more_frames(mFramesToDecode,
+                                     mPendingFramesResult.mFrames.Length()) !=
+        0) {
+      return true;
+    }
+#else
     if (mFramesToDecode > mPendingFramesResult.mFrames.Length()) {
       return true;
     }
+#endif
 
     mFramesToDecode = 0;
     if (!mFramesPromise.IsEmpty()) {
@@ -494,10 +515,18 @@ class AnonymousDecoderImpl final : public AnonymousDecoder {
       MOZ_LOG(sLog, LogLevel::Debug,
               ("[%p] AnonymousDecoderImpl::DecodeMetadata -- already complete",
                this));
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_imgu_meta_valid(mMetadataResult.mWidth,
+                                 mMetadataResult.mHeight) != 0) {
+        return DecodeMetadataPromise::CreateAndResolve(mMetadataResult,
+                                                       __func__);
+      }
+#else
       if (mMetadataResult.mWidth > 0 && mMetadataResult.mHeight > 0) {
         return DecodeMetadataPromise::CreateAndResolve(mMetadataResult,
                                                        __func__);
       }
+#endif
       return DecodeMetadataPromise::CreateAndReject(NS_ERROR_FAILURE, __func__);
     }
 

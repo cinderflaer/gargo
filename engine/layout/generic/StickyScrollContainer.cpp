@@ -18,6 +18,9 @@
 #include "nsIFrameInlines.h"
 #include "nsLayoutUtils.h"
 #include "nsPageContentFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -90,13 +93,28 @@ StickyScrollContainer* StickyScrollContainer::GetForFrame(
 bool StickyScrollContainer::CanBeStickyPositioned(const nsIFrame* aFrame) {
   // Sticky positioning has no effect on SVG internal frames and frames under
   // SVG resource elements, since they don't participate in the CSS box model.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ssc_can_be_sticky(
+             aFrame->HasAnyStateBits(NS_FRAME_IS_NONDISPLAY |
+                                     NS_FRAME_SVG_LAYOUT)
+                 ? 1
+                 : 0) != 0;
+#else
   return !aFrame->HasAnyStateBits(NS_FRAME_IS_NONDISPLAY | NS_FRAME_SVG_LAYOUT);
+#endif
 }
 
 bool StickyScrollContainer::UpdateShouldFlatten(bool aInViewTransitionCapture) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool shouldFlatten =
+      fb_gfx_ssc_should_flatten(
+          aInViewTransitionCapture ? 1 : 0,
+          ScrollContainer()->IsMaybeAsynchronouslyScrolled() ? 1 : 0) != 0;
+#else
   const bool shouldFlatten =
       aInViewTransitionCapture ||
       !ScrollContainer()->IsMaybeAsynchronouslyScrolled();
+#endif
   // The flattening decision stored on the StickyScrollContainer is shared
   // by every sticky frame that it scrolls, so only store decisions which
   // apply to all of them. Being inside a view transition capture flattens
@@ -266,10 +284,17 @@ StickyScrollContainer::StickyLimits StickyScrollContainer::ComputeStickyLimits(
     // box.
     nscoord stickyViewHeight =
         scrollport.mRect.height - computedOffsets->TopBottom();
+#ifdef MOZ_FIREBLOOD_GECKO
+    nscoord delta = fb_gfx_ssc_clamp_edge_delta(rect.height, stickyViewHeight);
+    if (delta > 0) {
+      effectiveOffsets.bottom -= delta;
+    }
+#else
     if (rect.height > stickyViewHeight) {
       nscoord delta = rect.height - stickyViewHeight;
       effectiveOffsets.bottom -= delta;
     }
+#endif
   }
 
   if (computedOffsets->left != NS_AUTOOFFSET &&
@@ -349,10 +374,17 @@ nsPoint StickyScrollContainer::DoComputePosition(
   // For each sticky direction (top, bottom, left, right), move the frame along
   // the appropriate axis, based on the scroll position, but limit this to keep
   // the element's margin box within the containing block.
+#ifdef MOZ_FIREBLOOD_GECKO
+  position.y = fb_gfx_ssc_clamp_pos(position.y, stick.y, stick.YMost(),
+                                    contain.y, contain.YMost());
+  position.x = fb_gfx_ssc_clamp_pos(position.x, stick.x, stick.XMost(),
+                                    contain.x, contain.XMost());
+#else
   position.y = std::max(position.y, std::min(stick.y, contain.YMost()));
   position.y = std::min(position.y, std::max(stick.YMost(), contain.y));
   position.x = std::max(position.x, std::min(stick.x, contain.XMost()));
   position.x = std::min(position.x, std::max(stick.XMost(), contain.x));
+#endif
 
   return position;
 }
@@ -365,7 +397,12 @@ nsPoint StickyScrollContainer::ComputeTranslationIgnoringScrolling(
 
 bool StickyScrollContainer::IsStuckInYDirection(nsIFrame* aFrame) const {
   nsPoint position = ComputePosition(aFrame);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ssc_is_stuck_delta(position.y, aFrame->GetNormalPosition().y) !=
+         0;
+#else
   return position.y != aFrame->GetNormalPosition().y;
+#endif
 }
 
 void StickyScrollContainer::GetScrollRanges(nsIFrame* aFrame,

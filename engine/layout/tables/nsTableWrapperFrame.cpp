@@ -23,6 +23,9 @@
 #include "nsTableCellFrame.h"
 #include "nsTableFrame.h"
 #include "prinrval.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::layout;
@@ -273,7 +276,12 @@ LogicalSize nsTableWrapperFrame::CaptionShrinkWrapSize(
 StyleSize nsTableWrapperFrame::ReduceStyleSizeBy(
     const StyleSize& aStyleSize, const nscoord aAmountToReduce) const {
   MOZ_ASSERT(aStyleSize.ConvertsToLength(), "Only handles 'Length' StyleSize!");
+#ifdef MOZ_FIREBLOOD_GECKO
+  const nscoord size =
+      fb_gfx_twf_reduce_size(aStyleSize.ToLength(), aAmountToReduce);
+#else
   const nscoord size = std::max(0, aStyleSize.ToLength() - aAmountToReduce);
+#endif
   return StyleSize::FromAppUnits(size);
 }
 
@@ -396,9 +404,14 @@ nscoord nsTableWrapperFrame::ComputeFinalBSize(
     const LogicalSize& aInnerSize, const LogicalSize& aCaptionSize,
     const LogicalMargin& aCaptionMargin, const WritingMode aWM) const {
   // negative sizes can upset overflow-area code
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_twf_final_bsize(aInnerSize.BSize(aWM), aCaptionSize.BSize(aWM),
+                                aCaptionMargin.BStartEnd(aWM));
+#else
   return std::max(0, aInnerSize.BSize(aWM) +
                          std::max(0, aCaptionSize.BSize(aWM) +
                                          aCaptionMargin.BStartEnd(aWM)));
+#endif
 }
 
 void nsTableWrapperFrame::GetCaptionOrigin(StyleCaptionSide aCaptionSide,
@@ -426,6 +439,11 @@ void nsTableWrapperFrame::GetCaptionOrigin(StyleCaptionSide aCaptionSide,
   aOrigin.I(aWM) = aCaptionMargin.IStart(aWM);
 
   // block-dir computation
+#ifdef MOZ_FIREBLOOD_GECKO
+  aOrigin.B(aWM) = fb_gfx_twf_caption_b_origin(
+      aCaptionSide == StyleCaptionSide::Bottom ? 1 : 0, aInnerSize.BSize(aWM),
+      aCaptionMargin.BStart(aWM));
+#else
   switch (aCaptionSide) {
     case StyleCaptionSide::Bottom:
       aOrigin.B(aWM) = aInnerSize.BSize(aWM) + aCaptionMargin.BStart(aWM);
@@ -434,6 +452,7 @@ void nsTableWrapperFrame::GetCaptionOrigin(StyleCaptionSide aCaptionSide,
       aOrigin.B(aWM) = aCaptionMargin.BStart(aWM);
       break;
   }
+#endif
 }
 
 void nsTableWrapperFrame::GetInnerOrigin(const MaybeCaptionSide& aCaptionSide,
@@ -488,10 +507,15 @@ void nsTableWrapperFrame::CreateReflowInputForInnerTable(
   const WritingMode wm = aTableFrame->GetWritingMode();
   // If we have a caption occupied our content-box area, reduce the available
   // block-size by the amount.
+#ifdef MOZ_FIREBLOOD_GECKO
+  nscoord availBSize = fb_gfx_twf_clamp_avail(
+      aOuterRI.AvailableBSize(), aBSizeOccupiedByCaption, NS_UNCONSTRAINEDSIZE);
+#else
   nscoord availBSize = aOuterRI.AvailableBSize();
   if (availBSize != NS_UNCONSTRAINEDSIZE) {
     availBSize = std::max(0, availBSize - aBSizeOccupiedByCaption);
   }
+#endif
   const LogicalSize availSize(wm, aAvailISize, availBSize);
 
   // For inner table frames, the containing block is the same as for the outer

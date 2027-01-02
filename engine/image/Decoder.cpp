@@ -15,6 +15,9 @@
 #include "nsComponentManagerUtils.h"
 #include "nsProxyRelease.h"
 #include "nsServiceManagerUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::gfx::IntPoint;
 using mozilla::gfx::IntRect;
@@ -339,11 +342,16 @@ RawAccessFrameRef Decoder::AllocateFrameInternal(
     const gfx::IntSize& aOutputSize, SurfaceFormat aFormat,
     const Maybe<AnimationParams>& aAnimParams,
     RawAccessFrameRef&& aPreviousFrame) {
+  uint32_t frameNum = aAnimParams ? aAnimParams->mFrameNum : 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dec_alloc_valid(HasError() ? 1 : 0, frameNum, mFrameCount,
+                             aOutputSize.width, aOutputSize.height) == 0) {
+    return RawAccessFrameRef();
+  }
+#else
   if (HasError()) {
     return RawAccessFrameRef();
   }
-
-  uint32_t frameNum = aAnimParams ? aAnimParams->mFrameNum : 0;
   if (frameNum != mFrameCount) {
     MOZ_ASSERT_UNREACHABLE("Allocating frames out of order");
     return RawAccessFrameRef();
@@ -353,6 +361,7 @@ RawAccessFrameRef Decoder::AllocateFrameInternal(
     NS_WARNING("Trying to add frame with zero or negative size");
     return RawAccessFrameRef();
   }
+#endif
 
   if (frameNum > 0) {
     if (aPreviousFrame->GetDisposalMethod() !=
@@ -467,9 +476,16 @@ void Decoder::PostSize(int32_t aWidth, int32_t aHeight,
     mOutputSize = Some(mImageMetadata.GetSize());
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_gfx_dec_is_upscale(mOutputSize->width, mOutputSize->height,
+                                   mImageMetadata.GetSize().width,
+                                   mImageMetadata.GetSize().height) == 0,
+             "Output size will result in upscaling");
+#else
   MOZ_ASSERT(mOutputSize->width <= mImageMetadata.GetSize().width &&
                  mOutputSize->height <= mImageMetadata.GetSize().height,
              "Output size will result in upscaling");
+#endif
 
   // Record this notification.
   mProgress |= FLAG_SIZE_AVAILABLE;
@@ -551,7 +567,12 @@ void Decoder::PostInvalidation(const OrientedIntRect& aRect,
 
   // Record this invalidation, unless we're not sending partial invalidations
   // or we're past the first frame.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dec_send_partial(ShouldSendPartialInvalidations() ? 1 : 0,
+                              mFrameCount) != 0) {
+#else
   if (ShouldSendPartialInvalidations() && mFrameCount == 1) {
+#endif
     mInvalidRect.UnionRect(mInvalidRect, aRect);
     mCurrentFrame->ImageUpdated(
         aRectAtOutputSize.valueOr(aRect).ToUnknownRect());
@@ -572,7 +593,11 @@ void Decoder::PostDecodeDone() {
   // image. If this is a first-frame-only decode, our accumulated loop length
   // and first frame refresh area only includes the first frame, so it's not
   // correct and we don't record it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dec_record_full_meta(IsFirstFrameDecode() ? 1 : 0) != 0) {
+#else
   if (!IsFirstFrameDecode()) {
+#endif
     mImageMetadata.SetLoopLength(mLoopLength);
     mImageMetadata.SetFirstFrameRefreshArea(mFirstFrameRefreshArea);
   }
@@ -604,6 +629,15 @@ uint8_t Decoder::ChooseTransferCharacteristics(uint8_t aTC) {
       StaticPrefs::gfx_color_management_rec709_gamma_as_srgb();
   const bool rec2020GammaAsRec709 =
       StaticPrefs::gfx_color_management_rec2020_gamma_as_rec709();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dec_choose_tc(
+      aTC, TransferCharacteristics::TC_BT709,
+      TransferCharacteristics::TC_BT601,
+      TransferCharacteristics::TC_BT2020_10BIT,
+      TransferCharacteristics::TC_BT2020_12BIT,
+      TransferCharacteristics::TC_SRGB, rec709GammaAsSrgb ? 1 : 0,
+      rec2020GammaAsRec709 ? 1 : 0);
+#else
   switch (aTC) {
     case TransferCharacteristics::TC_BT709:
     case TransferCharacteristics::TC_BT601:
@@ -624,6 +658,7 @@ uint8_t Decoder::ChooseTransferCharacteristics(uint8_t aTC) {
       break;
   }
   return aTC;
+#endif
 }
 
 }  // namespace image

@@ -26,6 +26,9 @@
 #include "nsNodeInfoManager.h"
 #include "nsPresContext.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef ACCESSIBILITY
 #  include "nsAccessibilityService.h"
@@ -338,13 +341,23 @@ Decimal nsRangeFrame::GetValueAtEventPoint(WidgetGUIEvent* aEvent) {
 
   Decimal fraction;
   if (IsHorizontal()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    nscoord traversableDistance =
+        fb_gfx_rng_traversable(rangeRect.width, thumbSize.width);
+#else
     nscoord traversableDistance = rangeRect.width - thumbSize.width;
+#endif
     if (traversableDistance <= 0) {
       return minimum;
     }
     nscoord posAtStart = rangeRect.x + thumbSize.width / 2;
     nscoord posAtEnd = posAtStart + traversableDistance;
+#ifdef MOZ_FIREBLOOD_GECKO
+    nscoord posOfPoint =
+        fb_gfx_rng_fraction_clamp(point.x, posAtStart, posAtEnd);
+#else
     nscoord posOfPoint = std::clamp(point.x, posAtStart, posAtEnd);
+#endif
     fraction = Decimal(posOfPoint - posAtStart) / Decimal(traversableDistance);
     if (IsRightToLeft()) {
       fraction = Decimal(1) - fraction;
@@ -481,12 +494,20 @@ void nsRangeFrame::DoUpdateThumbPosition(nsIFrame* aThumbFrame,
     if (thumbSize.width < aRangeContentBoxSize.width) {
       nscoord traversableDistance =
           aRangeContentBoxSize.width - thumbSize.width;
+#ifdef MOZ_FIREBLOOD_GECKO
+      newPosition.x += NSToCoordRound(fb_gfx_rng_thumb_offset(
+          fb_gfx_rng_orient_frac(fraction, IsRightToLeft() ? 1 : 0),
+          traversableDistance));
+      newPosition.y += fb_gfx_rng_center_offset(aRangeContentBoxSize.height,
+                                                thumbSize.height);
+#else
       if (IsRightToLeft()) {
         newPosition.x += NSToCoordRound((1.0 - fraction) * traversableDistance);
       } else {
         newPosition.x += NSToCoordRound(fraction * traversableDistance);
       }
       newPosition.y += (aRangeContentBoxSize.height - thumbSize.height) / 2;
+#endif
     }
   } else {
     if (thumbSize.height < aRangeContentBoxSize.height) {

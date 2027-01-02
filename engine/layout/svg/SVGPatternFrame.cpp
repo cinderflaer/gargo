@@ -25,6 +25,9 @@
 #include "mozilla/gfx/2D.h"
 #include "nsGkAtoms.h"
 #include "nsIFrameInlines.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 using namespace mozilla::dom::SVGUnitTypes_Binding;
@@ -118,6 +121,10 @@ gfxMatrix SVGPatternFrame::GetCanvasTM() {
 
 /** Calculate the maximum expansion of a matrix */
 static float MaxExpansion(const Matrix& aMatrix) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<float>(fb_gfx_svgpat_max_expansion(
+      aMatrix._11, aMatrix._12, aMatrix._21, aMatrix._22));
+#else
   // maximum expansion derivation from
   // http://lists.cairographics.org/archives/cairo/2004-October/001980.html
   // and also implemented in cairo_matrix_transformed_circle_major_axis
@@ -129,6 +136,7 @@ static float MaxExpansion(const Matrix& aMatrix) {
   double g = (a * a + b * b - c * c - d * d) / 2;
   double h = a * c + b * d;
   return std::sqrt(f + std::sqrt(g * g + h * h));
+#endif
 }
 
 // The SVG specification says that the 'patternContentUnits' attribute "has no
@@ -139,10 +147,17 @@ static float MaxExpansion(const Matrix& aMatrix) {
 static bool IncludeBBoxScale(const SVGAnimatedViewBox& aViewBox,
                              uint32_t aPatternContentUnits,
                              uint32_t aPatternUnits) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_svgpat_include_bbox(
+             aViewBox.HasRect() ? 1 : 0,
+             aPatternContentUnits == SVG_UNIT_TYPE_OBJECTBOUNDINGBOX ? 1 : 0,
+             aPatternUnits == SVG_UNIT_TYPE_OBJECTBOUNDINGBOX ? 1 : 0) != 0;
+#else
   return (!aViewBox.HasRect() &&
           aPatternContentUnits == SVG_UNIT_TYPE_OBJECTBOUNDINGBOX) ||
          (aViewBox.HasRect() &&
           aPatternUnits == SVG_UNIT_TYPE_OBJECTBOUNDINGBOX);
+#endif
 }
 
 // Given the matrix for the pattern element's own transform, this returns a
@@ -199,9 +214,15 @@ static nsresult GetTargetGeometry(gfxRect* aBBox,
   // OK, now fix up the bounding box to reflect user coordinates
   // We handle device unit scaling in pattern matrix
   float scale = MaxExpansion(aContextMatrix);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_svgpat_scale_invalid(scale) != 0) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (scale <= 0) {
     return NS_ERROR_FAILURE;
   }
+#endif
   aBBox->Scale(scale);
   return NS_OK;
 }
@@ -350,9 +371,15 @@ already_AddRefed<SourceSurface> SVGPatternFrame::PaintPattern(
       SVGUtils::ConvertToSurfaceSize(scaledSize, &resultOverflows);
 
   // 0 disables rendering, < 0 is an error
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_svgpat_surf_invalid(surfaceSize.width, surfaceSize.height) != 0) {
+    return nullptr;
+  }
+#else
   if (surfaceSize.width <= 0 || surfaceSize.height <= 0) {
     return nullptr;
   }
+#endif
 
   gfxFloat patternWidth = bbox.Width();
   gfxFloat patternHeight = bbox.Height();
@@ -638,9 +665,15 @@ gfxMatrix SVGPatternFrame::ConstructCTM(const SVGAnimatedViewBox& aViewBox,
                          ->GetAnimValueWithZoom(aTarget);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_svgpat_vp_invalid(viewportWidth, viewportHeight) != 0) {
+    return gfxMatrix(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);  // singular
+  }
+#else
   if (viewportWidth <= 0.0f || viewportHeight <= 0.0f) {
     return gfxMatrix(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);  // singular
   }
+#endif
 
   Matrix tm = SVGContentUtils::GetViewBoxTransform(
       viewportWidth * scaleX, viewportHeight * scaleY, viewBox.x, viewBox.y,
