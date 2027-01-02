@@ -44,6 +44,7 @@ LOCAL_INCLUDES += [
     "/docshell/shistory",
     "/dom/base",
     "/dom/html",
+    "/third_party/fireblood_gecko/include",
 ]
 
 SOURCE_HEADERS += [

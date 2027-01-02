@@ -20,6 +20,9 @@
 #include "nsIWidget.h"
 #include "nsPIDOMWindow.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using mozilla::dom::Event;
 using mozilla::dom::KeyboardEvent;
@@ -483,8 +486,18 @@ bool TextInputProcessor::IsValidEventTypeForComposition(
   }
   if (aKeyboardEvent.mMessage == eUnidentifiedEvent &&
       aKeyboardEvent.mSpecifiedEventType &&
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_tip_is_on_u16(
+          reinterpret_cast<const uint16_t*>(
+              nsDependentAtomString(aKeyboardEvent.mSpecifiedEventType)
+                  .BeginReading()),
+          static_cast<uint64_t>(
+              nsDependentAtomString(aKeyboardEvent.mSpecifiedEventType)
+                  .Length())) != 0) {
+#else
       nsDependentAtomString(aKeyboardEvent.mSpecifiedEventType)
           .EqualsLiteral("on")) {
+#endif
     return true;
   }
   return false;

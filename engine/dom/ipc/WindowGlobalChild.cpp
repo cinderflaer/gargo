@@ -58,6 +58,9 @@
 #include "nsIHttpChannelInternal.h"
 #include "nsITimer.h"
 #include "nsIURIMutator.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "nsNetUtil.h"
 #include "nsQueryObject.h"
 #include "nsScriptSecurityManager.h"
@@ -1361,7 +1364,13 @@ dom::BrowsingContext* WindowGlobalChild::FindBrowsingContextWithName(
   if (aName.IsEmpty()) {
     // You can't find a browsing context with an empty name.
     found = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_wgc_is_blank_u16(
+                 reinterpret_cast<const uint16_t*>(aName.BeginReading()),
+                 static_cast<uint64_t>(aName.Length())) != 0) {
+#else
   } else if (aName.LowerCaseEqualsLiteral("_blank")) {
+#endif
     // Just return null. Caller must handle creating a new window with
     // a blank name.
     found = nullptr;

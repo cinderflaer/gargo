@@ -30,6 +30,9 @@
 #include "nsParserConstants.h"
 #include "nsString.h"
 #include "nsUnicharUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -144,7 +147,13 @@ bool nsHTMLContentSerializer::SerializeHTMLAttributes(Element* aElement,
       // use the proper value, rather than what's in the document.
       nsAutoString header;
       aElement->GetAttr(nsGkAtoms::httpEquiv, header);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_xhtmlser_is_content_type_u16(
+              reinterpret_cast<const uint16_t*>(header.BeginReading()),
+              static_cast<uint64_t>(header.Length())) != 0) {
+#else
       if (header.LowerCaseEqualsLiteral("content-type")) {
+#endif
         valueStr = u"text/html; charset="_ns + NS_ConvertASCIItoUTF16(mCharset);
       }
     }

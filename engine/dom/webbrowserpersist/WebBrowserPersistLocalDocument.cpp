@@ -45,6 +45,9 @@
 #include "nsIWebPageDescriptor.h"
 #include "nsNetUtil.h"
 #include "nsQueryObject.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -418,7 +421,13 @@ nsresult ResourceReader::OnWalkDOMNode(nsINode* aNode) {
   if (auto nodeAsPI = dom::ProcessingInstruction::FromNode(aNode)) {
     nsAutoString target;
     nodeAsPI->GetTarget(target);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_persist_is_xml_stylesheet_u16(
+            reinterpret_cast<const uint16_t*>(target.BeginReading()),
+            static_cast<uint64_t>(target.Length())) != 0) {
+#else
     if (target.EqualsLiteral("xml-stylesheet")) {
+#endif
       nsAutoString href;
       GetXMLStyleSheetLink(nodeAsPI, href);
       if (!href.IsEmpty()) {
@@ -522,8 +531,14 @@ nsresult ResourceReader::OnWalkDOMNode(nsINode* aNode) {
         } while (current != end && !nsCRT::IsAsciiSpace(*current));
 
         // Store the link for fix up if it says "stylesheet"
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_persist_is_stylesheet_u16(
+                reinterpret_cast<const uint16_t*>(startWord),
+                static_cast<uint64_t>(current - startWord)) != 0) {
+#else
         if (Substring(startWord, current)
                 .LowerCaseEqualsLiteral("stylesheet")) {
+#endif
           OnWalkAttribute(aNode->AsElement(), nsIContentPolicy::TYPE_STYLESHEET,
                           "href");
           return NS_OK;
@@ -846,7 +861,13 @@ PersistNodeFixup::FixupNode(nsINode* aNodeIn, bool* aSerializeCloneKids,
   if (auto nodeAsPI = dom::ProcessingInstruction::FromNode(aNodeIn)) {
     nsAutoString target;
     nodeAsPI->GetTarget(target);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_persist_is_xml_stylesheet_u16(
+            reinterpret_cast<const uint16_t*>(target.BeginReading()),
+            static_cast<uint64_t>(target.Length())) != 0) {
+#else
     if (target.EqualsLiteral("xml-stylesheet")) {
+#endif
       nsresult rv = GetNodeToFixup(aNodeIn, aNodeOut);
       if (NS_SUCCEEDED(rv) && *aNodeOut) {
         MOZ_ASSERT((*aNodeOut)->IsProcessingInstruction());

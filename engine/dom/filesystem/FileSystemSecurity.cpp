@@ -8,6 +8,9 @@
 #include "mozilla/ClearOnShutdown.h"
 #include "mozilla/StaticPtr.h"
 #include "mozilla/ipc/BackgroundParent.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -124,7 +127,14 @@ bool FileSystemSecurity::ContentProcessHasAccessTo(ContentParentId aId,
   }
 #endif
   if (StringBeginsWith(aPath, u"../"_ns) || aPath.Contains(u"/../"_ns) ||
+#ifdef MOZ_FIREBLOOD_GECKO
+      StringEndsWith(aPath, u"/.."_ns) ||
+      fb_dom_fs_is_dotdot_u16(
+          reinterpret_cast<const uint16_t*>(aPath.BeginReading()),
+          static_cast<uint64_t>(aPath.Length())) != 0) {
+#else
       StringEndsWith(aPath, u"/.."_ns) || aPath.EqualsLiteral("..")) {
+#endif
     return false;
   }
 

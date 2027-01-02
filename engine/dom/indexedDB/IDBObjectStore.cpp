@@ -53,6 +53,9 @@
 
 // Include this last to avoid path problems on Windows.
 #include "ActorsChild.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -1653,7 +1656,14 @@ RefPtr<IDBIndex> IDBObjectStore::CreateIndex(
 
   // Valid locale names are always ASCII as per BCP-47.
   nsCString locale = NS_LossyConvertUTF16toASCII(aOptionalParameters.mLocale);
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool autoLocale =
+      fb_dom_idb_is_auto_locale_u8(
+          reinterpret_cast<const uint8_t*>(locale.BeginReading()),
+          static_cast<uint64_t>(locale.Length())) != 0;
+#else
   bool autoLocale = locale.EqualsASCII("auto");
+#endif
   if (autoLocale) {
     locale = IndexedDatabaseManager::GetLocale();
   }

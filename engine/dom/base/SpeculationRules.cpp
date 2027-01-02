@@ -34,6 +34,9 @@
 #include "nsRefreshObservers.h"
 #include "nsTArray.h"
 #include "nsTHashMap.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -630,7 +633,13 @@ NS_IMETHODIMP SpeculationRulesFetcher::OnStreamComplete(
   // Step 3.4.2.2.3.
   nsAutoCString contentType;
   if (NS_FAILED(channel->GetContentType(contentType)) ||
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_specrules_is_mime_u8(
+          reinterpret_cast<const uint8_t*>(contentType.BeginReading()),
+          static_cast<uint64_t>(contentType.Length())) == 0) {
+#else
       !contentType.EqualsLiteral("application/speculationrules+json")) {
+#endif
     return NS_OK;
   }
 

@@ -21,6 +21,9 @@
 #include "nsJSPrincipals.h"
 #include "nsJSUtils.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -83,11 +86,22 @@ WindowDestroyedEvent::Run() {
         // For the compartment nuking phase, we dispatch either an
         // inner-window-nuked or an outer-window-nuked notification.
         // This will allow tests to wait for compartment nuking to happen.
+#ifdef MOZ_FIREBLOOD_GECKO
+        const uint32_t topicKind = fb_dom_windestroy_topic_kind_u8(
+            reinterpret_cast<const uint8_t*>(mTopic.BeginReading()),
+            static_cast<uint64_t>(mTopic.Length()));
+        if (topicKind == 1) {
+          mTopic.AssignLiteral("inner-window-nuked");
+        } else if (topicKind == 2) {
+          mTopic.AssignLiteral("outer-window-nuked");
+        }
+#else
         if (mTopic.EqualsLiteral("inner-window-destroyed")) {
           mTopic.AssignLiteral("inner-window-nuked");
         } else if (mTopic.EqualsLiteral("outer-window-destroyed")) {
           mTopic.AssignLiteral("outer-window-nuked");
         }
+#endif
         mPhase = Phase::Nuking;
 
         nsCOMPtr<nsIRunnable> copy(this);

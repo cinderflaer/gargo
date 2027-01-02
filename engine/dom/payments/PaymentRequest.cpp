@@ -28,6 +28,9 @@
 #include "nsImportModule.h"
 #include "nsNetCID.h"
 #include "nsServiceManagerUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using mozilla::intl::LocaleService;
 
@@ -205,7 +208,14 @@ void PaymentRequest::IsValidPaymentMethodIdentifier(
     IsValidStandardizedPMI(aIdentifier, aRv);
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_payment_is_https_u16(
+          reinterpret_cast<const uint16_t*>(aIdentifier.BeginReading() +
+                                            schemePos),
+          static_cast<uint64_t>(schemeLen)) == 0) {
+#else
   if (!Substring(aIdentifier, schemePos, schemeLen).EqualsASCII("https")) {
+#endif
     nsAutoCString error;
     error.AssignLiteral("'");
     error.Append(NS_ConvertUTF16toUTF8(aIdentifier));

@@ -15,6 +15,9 @@
 #include "mozilla/dom/UserActivation.h"
 #include "nsIPermissionManager.h"
 #include "nsXULPopupManager.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -86,7 +89,13 @@ bool PopupAllowedForEvent(const char* eventName) {
 // static
 void OnPrefChange(const char* aPrefName, void*) {
   nsDependentCString prefName(aPrefName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_popup_is_allowed_events_pref_u8(
+          reinterpret_cast<const uint8_t*>(prefName.BeginReading()),
+          static_cast<uint64_t>(prefName.Length())) != 0) {
+#else
   if (prefName.EqualsLiteral("dom.popup_allowed_events")) {
+#endif
     PopupAllowedEventsChanged();
   }
 }

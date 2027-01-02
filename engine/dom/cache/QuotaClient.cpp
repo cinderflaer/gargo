@@ -293,7 +293,7 @@ Result<UsageInfo, nsresult> CacheQuotaClient::InitOrigin(
 
                 break;
 
-              case nsIFileKind::ExistsAsFile:
+              case nsIFileKind::ExistsAsFile: {
                 // Ignore transient sqlite files and marker files
 #ifdef MOZ_FIREBLOOD_GECKO
                 const uint32_t sqliteKind = fb_dom_cache_sqlite_file_kind_u16(
@@ -340,6 +340,7 @@ Result<UsageInfo, nsresult> CacheQuotaClient::InitOrigin(
                 NS_WARNING("Unknown Cache file found!");
 
                 break;
+              }
 
               case nsIFileKind::DoesNotExist:
                 // Ignore files that got removed externally while iterating.

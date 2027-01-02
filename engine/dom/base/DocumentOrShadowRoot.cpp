@@ -24,6 +24,9 @@
 #include "nsNameSpaceManager.h"
 #include "nsTHashtable.h"
 #include "nsWindowSizes.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -286,7 +289,13 @@ already_AddRefed<ContentList> DocumentOrShadowRoot::GetElementsByTagNameNS(
     ErrorResult& aResult) {
   int32_t nameSpaceId = kNameSpaceID_Wildcard;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_doc_is_wildcard_ns_u16(
+          reinterpret_cast<const uint16_t*>(aNamespaceURI.BeginReading()),
+          static_cast<uint64_t>(aNamespaceURI.Length())) == 0) {
+#else
   if (!aNamespaceURI.EqualsLiteral("*")) {
+#endif
     aResult = nsNameSpaceManager::GetInstance()->RegisterNameSpace(
         aNamespaceURI, nameSpaceId);
     if (aResult.Failed()) {

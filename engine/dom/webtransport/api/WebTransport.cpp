@@ -38,6 +38,9 @@
 #include "nsTHashSet.h"
 #include "nsThreadUtils.h"
 #include "nsUTF8Utils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::ipc;
 
@@ -354,7 +357,13 @@ void WebTransport::Init(const GlobalObject& aGlobal, const nsAString& aURL,
     RefPtr<InternalHeaders> requestHeaders =
         new InternalHeaders(HeadersGuardEnum::Request);
     for (const auto& entry : entries) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_wt_is_avail_protocols_hdr_u8(
+              reinterpret_cast<const uint8_t*>(entry.mName.BeginReading()),
+              static_cast<uint64_t>(entry.mName.Length())) != 0) {
+#else
       if (entry.mName.LowerCaseEqualsLiteral("wt-available-protocols")) {
+#endif
         aError.ThrowTypeError(
             "wt-available-protocols is not allowed in headers");
         return;

@@ -18,6 +18,9 @@
 #include "nsIFile.h"
 #include "nsIMIMEService.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -311,7 +314,13 @@ nsresult GetDirectoryListingTaskParent::IOWork() {
     nsAutoString token;
     while (tokenizer.hasMoreTokens()) {
       token = tokenizer.nextToken();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_fs_is_filter_sensitive_u16(
+              reinterpret_cast<const uint16_t*>(token.BeginReading()),
+              static_cast<uint64_t>(token.Length())) != 0) {
+#else
       if (token.EqualsLiteral("filter-out-sensitive")) {
+#endif
         filterOutSensitive = true;
       } else {
         MOZ_CRASH("Unrecognized filter");

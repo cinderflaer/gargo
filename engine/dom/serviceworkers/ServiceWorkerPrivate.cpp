@@ -58,6 +58,9 @@
 #include "mozilla/ipc/BackgroundChild.h"
 #include "mozilla/ipc/BackgroundUtils.h"
 #include "mozilla/ipc/IPCStreamUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/ipc/PBackgroundChild.h"
 #include "mozilla/ipc/PBackgroundSharedTypes.h"
 #include "mozilla/ipc/URIUtils.h"
@@ -1273,7 +1276,15 @@ nsresult ServiceWorkerPrivate::SendFetchEvent(
   scopeExit.release();
 
   bool preloadNavigation = isNonSubresourceRequest &&
+#ifdef MOZ_FIREBLOOD_GECKO
+                           fb_dom_sw_is_get_method_u8(
+                               reinterpret_cast<const uint8_t*>(
+                                   request.method().BeginReading()),
+                               static_cast<uint64_t>(
+                                   request.method().Length())) != 0 &&
+#else
                            request.method().LowerCaseEqualsASCII("get") &&
+#endif
                            registration->GetNavigationPreloadState().enabled();
 
   RefPtr<FetchServicePromises> preloadResponsePromises;

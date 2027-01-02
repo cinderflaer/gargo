@@ -58,6 +58,9 @@
 #include "mozilla/dom/ParentProcessMessageManager.h"
 #include "mozilla/dom/ProcessMessageManager.h"
 #include "mozilla/dom/RootedDictionary.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/dom/SameProcessMessageQueue.h"
 #include "mozilla/dom/ScriptLoader.h"
 #include "mozilla/dom/ScriptSettings.h"
@@ -1073,7 +1076,14 @@ nsMessageManagerScriptExecutor::TryCacheLoadAndCompileScript(
   // add-ons installed in the profile directory are updated.
   nsAutoCString scheme;
   uri->GetScheme(scheme);
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool isCacheable =
+      fb_dom_fmm_is_data_scheme_u8(
+          reinterpret_cast<const uint8_t*>(scheme.BeginReading()),
+          static_cast<uint64_t>(scheme.Length())) == 0;
+#else
   bool isCacheable = !scheme.EqualsLiteral("data");
+#endif
 
   nsAutoCString cachePath;
   scache::ResourceType resourceType;

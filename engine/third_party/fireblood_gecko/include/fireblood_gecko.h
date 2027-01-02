@@ -20611,6 +20611,33 @@ uint32_t fb_dom_webgpu_feature_level_u16(const uint16_t* src_ptr, uint64_t src_l
 uint32_t fb_dom_xr_allow_choice_u16(const uint16_t* src_ptr, uint64_t src_len);
 uint32_t fb_dom_focus_pref_kind_u8(const uint8_t* src_ptr, uint64_t src_len);
 uint32_t fb_dom_contentsink_is_css_mime_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_persist_is_xml_stylesheet_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_persist_is_stylesheet_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_browserparent_event_kind_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_contentchild_is_disable_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_content_ns_prefix_kind_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_windestroy_topic_kind_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_payment_is_https_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_wgc_is_blank_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_idb_is_auto_locale_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_fs_is_filter_sensitive_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_fs_is_dotdot_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_nodeinfo_is_android_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_fmm_is_data_scheme_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_copy_is_text_plain_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_tip_is_on_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_specrules_is_mime_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_popup_is_allowed_events_pref_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_popover_is_close_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_doc_is_wildcard_ns_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_wt_is_avail_protocols_hdr_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_sw_is_get_method_u8(const uint8_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_xul_is_star_attr_u16(const uint16_t* src_ptr, uint64_t src_len);
+uint32_t fb_dom_webgl_stencil_masks_match(uint32_t write_front, uint32_t write_back, uint32_t val_front, uint32_t val_back, int32_t ref_front, int32_t ref_back, uint32_t stencil_max);
+uint32_t fb_dom_webgl_clamp_mipmap_base(uint32_t base_level, uint32_t immut_count);
+uint32_t fb_dom_webgl_clamp_mipmap_max(uint32_t max_level, uint32_t base_level, uint32_t immut_count);
+uint32_t fb_dom_webgl_clamp_driver_level(uint32_t level, uint32_t max_level);
+float fb_dom_webgl_clamp_blur_stddev(float val);
 
 /* GARGO Wave 21 (xpcom/base, xpcom/io, intl/locale): */
 uint8_t fb_xpcom_log_level_byte(int32_t level);

@@ -58,6 +58,9 @@
 #include "mozilla/PresShell.h"
 #include "mozilla/StaticPrefs_clipboard.h"
 #include "mozilla/TextEditor.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/TextUtils.h"
 #include "mozilla/dom/Element.h"
 #include "mozilla/dom/HTMLInputElement.h"
@@ -547,7 +550,13 @@ nsresult nsCopySupport::GetContents(const nsACString& aMimeType,
 
   uint32_t flags = aFlags | nsIDocumentEncoder::SkipInvisibleContent;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_copy_is_text_plain_u8(
+          reinterpret_cast<const uint8_t*>(aMimeType.BeginReading()),
+          static_cast<uint64_t>(aMimeType.Length())) != 0)
+#else
   if (aMimeType.EqualsLiteral("text/plain"))
+#endif
     flags |= nsIDocumentEncoder::OutputPreformatted;
 
   NS_ConvertASCIItoUTF16 unicodeMimeType(aMimeType);

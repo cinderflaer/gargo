@@ -58,6 +58,9 @@
 #include "mozilla/dom/BlobImpl.h"
 #include "mozilla/dom/BrowserBridgeHost.h"
 #include "mozilla/dom/BrowsingContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/dom/BrowsingContextGroup.h"
 #include "mozilla/dom/ChildProcessChannelListener.h"
 #include "mozilla/dom/ChildProcessMessageManager.h"
@@ -5045,7 +5048,14 @@ OpenBSDPledgePromises(const nsACString& aPath) {
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (linenum == 1 &&
+        fb_dom_contentchild_is_disable_u8(
+            reinterpret_cast<const uint8_t*>(line.BeginReading()),
+            static_cast<uint64_t>(line.Length())) != 0) {
+#else
     if (linenum == 1 && line.EqualsLiteral("disable")) {
+#endif
       disabled = true;
       break;
     }
@@ -5162,7 +5172,14 @@ OpenBSDUnveilPaths(const nsACString& uPath, const nsACString& pledgePath) {
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (linenum == 1 &&
+        fb_dom_contentchild_is_disable_u8(
+            reinterpret_cast<const uint8_t*>(line.BeginReading()),
+            static_cast<uint64_t>(line.Length())) != 0) {
+#else
     if (linenum == 1 && line.EqualsLiteral("disable")) {
+#endif
       disabled = true;
       break;
     }

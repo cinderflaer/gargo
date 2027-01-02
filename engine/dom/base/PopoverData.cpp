@@ -9,6 +9,9 @@
 #include "mozilla/dom/Document.h"
 #include "nsGenericHTMLElement.h"
 #include "nsIDOMEventListener.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -26,7 +29,13 @@ class PopoverCloseWatcherListener : public nsIDOMEventListener {
             nsGenericHTMLElement::FromNodeOrNull(node)) {
       nsAutoString eventType;
       aEvent->GetType(eventType);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_popover_is_close_u16(
+              reinterpret_cast<const uint16_t*>(eventType.BeginReading()),
+              static_cast<uint64_t>(eventType.Length())) != 0) {
+#else
       if (eventType.EqualsLiteral("close")) {
+#endif
         popover->HidePopover(IgnoreErrors());
       }
     }

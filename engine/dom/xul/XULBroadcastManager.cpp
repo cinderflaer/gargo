@@ -10,6 +10,9 @@
 #include "nsCOMPtr.h"
 #include "nsContentUtils.h"
 #include "nsXULElement.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 struct nsAttrNameInfo {
   nsAttrNameInfo(int32_t aNamespaceID, nsAtom* aName, nsAtom* aPrefix)
@@ -115,7 +118,13 @@ void XULBroadcastManager::SynchronizeBroadcastListener(Element* aBroadcaster,
   }
   bool notify = mHandlingDelayedBroadcasters;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xul_is_star_attr_u16(
+          reinterpret_cast<const uint16_t*>(aAttr.BeginReading()),
+          static_cast<uint64_t>(aAttr.Length())) != 0) {
+#else
   if (aAttr.EqualsLiteral("*")) {
+#endif
     uint32_t count = aBroadcaster->GetAttrCount();
     nsTArray<nsAttrNameInfo> attributes(count);
     for (uint32_t i = 0; i < count; ++i) {
@@ -269,7 +278,13 @@ nsresult XULBroadcastManager::ExecuteOnBroadcastHandlerFor(
     child->AsElement()->GetAttr(nsGkAtoms::attribute, listeningToAttribute);
 
     if (!aAttr->Equals(listeningToAttribute) &&
-        !listeningToAttribute.EqualsLiteral("*")) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_xul_is_star_attr_u16(
+          reinterpret_cast<const uint16_t*>(listeningToAttribute.BeginReading()),
+          static_cast<uint64_t>(listeningToAttribute.Length())) == 0) {
+#else
+      !listeningToAttribute.EqualsLiteral("*")) {
+#endif
       continue;
     }
 

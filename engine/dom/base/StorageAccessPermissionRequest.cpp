@@ -8,6 +8,9 @@
 
 #include "mozilla/StaticPrefs_dom.h"
 #include "nsGlobalWindowInner.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -56,7 +59,14 @@ StorageAccessPermissionRequest::Allow(JS::Handle<JS::Value> aChoices) {
 
   if (!mCallbackCalled) {
     mCallbackCalled = true;
-    if (choices.Length() == 1 && choices[0].choice().EqualsLiteral("allow")) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (choices.Length() == 1 &&
+      fb_dom_xr_allow_choice_u16(
+          reinterpret_cast<const uint16_t*>(choices[0].choice().BeginReading()),
+          static_cast<uint64_t>(choices[0].choice().Length())) == 2) {
+#else
+  if (choices.Length() == 1 && choices[0].choice().EqualsLiteral("allow")) {
+#endif
       mAllowCallback();
     }
   }

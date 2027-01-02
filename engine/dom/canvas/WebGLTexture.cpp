@@ -19,6 +19,9 @@
 #include "mozilla/ScopeExit.h"
 #include "mozilla/dom/WebGLRenderingContextBinding.h"
 #include "mozilla/gfx/Logging.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace webgl {
@@ -671,10 +674,17 @@ void WebGLTexture::ClampLevelBaseAndMax() {
   MOZ_ASSERT(mImmutableLevelCount > 0);
   const auto oldBase = mBaseMipmapLevel;
   const auto oldMax = mMaxMipmapLevel;
+#ifdef MOZ_FIREBLOOD_GECKO
+  mBaseMipmapLevel =
+      fb_dom_webgl_clamp_mipmap_base(mBaseMipmapLevel, mImmutableLevelCount);
+  mMaxMipmapLevel = fb_dom_webgl_clamp_mipmap_max(
+      mMaxMipmapLevel, mBaseMipmapLevel, mImmutableLevelCount);
+#else
   mBaseMipmapLevel =
       std::clamp(mBaseMipmapLevel, 0u, mImmutableLevelCount - 1u);
   mMaxMipmapLevel =
       std::clamp(mMaxMipmapLevel, mBaseMipmapLevel, mImmutableLevelCount - 1u);
+#endif
   if (oldBase != mBaseMipmapLevel &&
       mBaseMipmapLevelState != MIPMAP_LEVEL_DEFAULT) {
     mBaseMipmapLevelState = MIPMAP_LEVEL_DIRTY;
@@ -723,10 +733,17 @@ bool WebGLTexture::BindTexture(TexTarget texTarget) {
   return true;
 }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+static inline GLint ClampMipmapLevelForDriver(uint32_t level) {
+  return static_cast<GLint>(fb_dom_webgl_clamp_driver_level(
+      level, static_cast<uint32_t>(WebGLTexture::kMaxLevelCount)));
+}
+#else
 static constexpr GLint ClampMipmapLevelForDriver(uint32_t level) {
   return static_cast<GLint>(
       std::clamp(level, 0u, (uint32_t)WebGLTexture::kMaxLevelCount));
 }
+#endif
 
 void WebGLTexture::GenerateMipmap() {
   // GLES 3.0.4 p160:

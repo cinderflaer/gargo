@@ -58,6 +58,9 @@
 #include "mozilla/gfx/GPUProcessManager.h"
 #include "mozilla/ipc/Endpoint.h"
 #include "mozilla/layers/AsyncDragMetrics.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/layers/InputAPZContext.h"
 #include "mozilla/layout/RemoteLayerTreeOwner.h"
 #include "mozilla/net/CookieJarSettings.h"
@@ -3974,9 +3977,17 @@ nsresult BrowserParent::HandleEvent(Event* aEvent) {
 
   nsAutoString eventType;
   aEvent->GetType(eventType);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t bpEv = fb_dom_browserparent_event_kind_u16(
+      reinterpret_cast<const uint16_t*>(eventType.BeginReading()),
+      static_cast<uint64_t>(eventType.Length()));
+  if (bpEv != 0) {
+    if (bpEv == 2 &&
+#else
   if (eventType.EqualsLiteral("MozUpdateWindowPos") ||
       eventType.EqualsLiteral("fullscreenchange")) {
     if (eventType.EqualsLiteral("fullscreenchange") &&
+#endif
         aEvent->GetComposedTarget() ==
             static_cast<EventTarget*>(mFrameElement)) {
       // The child resizes its document ahead of a fullscreen change (see

@@ -22,6 +22,9 @@
 #include "mozilla/ScopeExit.h"
 #include "mozilla/StaticPrefs_webgl.h"
 #include "nsPrintfCString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -234,6 +237,12 @@ bool WebGLContext::ValidateStencilParamsForDrawCall() const {
   }();
   const uint32_t stencilMax = (1 << stencilBits) - 1;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool ok = fb_dom_webgl_stencil_masks_match(
+                mStencilWriteMaskFront, mStencilWriteMaskBack,
+                mStencilValueMaskFront, mStencilValueMaskBack,
+                mStencilRefFront, mStencilRefBack, stencilMax) != 0;
+#else
   const auto fnMask = [&](const uint32_t x) { return x & stencilMax; };
   const auto fnClamp = [&](const int32_t x) {
     return std::clamp(x, 0, (int32_t)stencilMax);
@@ -243,6 +252,7 @@ bool WebGLContext::ValidateStencilParamsForDrawCall() const {
   ok &= (fnMask(mStencilWriteMaskFront) == fnMask(mStencilWriteMaskBack));
   ok &= (fnMask(mStencilValueMaskFront) == fnMask(mStencilValueMaskBack));
   ok &= (fnClamp(mStencilRefFront) == fnClamp(mStencilRefBack));
+#endif
 
   if (!ok) {
     ErrorInvalidOperation(

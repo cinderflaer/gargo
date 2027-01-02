@@ -25,6 +25,9 @@
 #include "nsIWebTransport.h"
 #include "nsIWebTransportStream.h"
 #include "nsStreamUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using IPCResult = mozilla::ipc::IPCResult;
 
@@ -104,7 +107,13 @@ void WebTransportParent::Create(
       new InternalHeaders(HeadersGuardEnum::Request);
   for (const auto& header : aHeaders) {
     IgnoredErrorResult erv;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wt_is_avail_protocols_hdr_u8(
+            reinterpret_cast<const uint8_t*>(header.name().BeginReading()),
+            static_cast<uint64_t>(header.name().Length())) != 0) {
+#else
     if (header.name().LowerCaseEqualsLiteral("wt-available-protocols")) {
+#endif
       erv.ThrowTypeError("wt-available-protocols is reserved");
     } else {
       requestHeaders->Append(header.name(), header.value(), erv);

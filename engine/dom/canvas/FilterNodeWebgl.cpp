@@ -14,6 +14,9 @@
 #include "mozilla/gfx/FilterNodeSoftware.h"
 #include "mozilla/gfx/Helpers.h"
 #include "mozilla/gfx/Logging.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::gfx {
 
@@ -601,7 +604,11 @@ void FilterNodeGaussianBlurWebgl::SetAttribute(uint32_t aIndex,
 void FilterNodeGaussianBlurWebgl::SetAttribute(uint32_t aIndex, float aValue) {
   MOZ_ASSERT(aIndex == ATT_GAUSSIAN_BLUR_STD_DEVIATION);
   // Match the FilterNodeSoftware blur limit.
+#ifdef MOZ_FIREBLOOD_GECKO
+  mStdDeviation = fb_dom_webgl_clamp_blur_stddev(aValue);
+#else
   mStdDeviation = std::clamp(aValue, 0.0f, 100.0f);
+#endif
   FilterNodeWebgl::SetAttribute(aIndex, aValue);
 }
 

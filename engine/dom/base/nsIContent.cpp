@@ -33,6 +33,9 @@
 #include "nsNodeInfoManager.h"
 #include "nsNodeSupportsWeakRefTearoff.h"
 #include "nsWrapperCache.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -203,6 +206,22 @@ Element* nsIContent::GetEditingHost() const {
 
 nsresult nsIContent::LookupNamespaceURIInternal(
     const nsAString& aNamespacePrefix, nsAString& aNamespaceURI) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t nsPrefixKind = fb_dom_content_ns_prefix_kind_u16(
+      reinterpret_cast<const uint16_t*>(aNamespacePrefix.BeginReading()),
+      static_cast<uint64_t>(aNamespacePrefix.Length()));
+  if (nsPrefixKind == 1) {
+    // Special-case for xml prefix
+    aNamespaceURI.AssignLiteral("http://www.w3.org/XML/1998/namespace");
+    return NS_OK;
+  }
+
+  if (nsPrefixKind == 2) {
+    // Special-case for xmlns prefix
+    aNamespaceURI.AssignLiteral("http://www.w3.org/2000/xmlns/");
+    return NS_OK;
+  }
+#else
   if (aNamespacePrefix.EqualsLiteral("xml")) {
     // Special-case for xml prefix
     aNamespaceURI.AssignLiteral("http://www.w3.org/XML/1998/namespace");
@@ -214,6 +233,7 @@ nsresult nsIContent::LookupNamespaceURIInternal(
     aNamespaceURI.AssignLiteral("http://www.w3.org/2000/xmlns/");
     return NS_OK;
   }
+#endif
 
   RefPtr<nsAtom> name;
   if (!aNamespacePrefix.IsEmpty()) {

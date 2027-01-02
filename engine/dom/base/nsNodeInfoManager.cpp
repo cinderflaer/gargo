@@ -34,6 +34,9 @@ using namespace mozilla;
 using mozilla::dom::NodeInfo;
 
 #include "mozilla/Logging.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 static LazyLogModule gNodeInfoManagerLeakPRLog("NodeInfoManagerLeak");
 static const uint32_t kInitialNodeInfoHashSize = 32;
@@ -349,7 +352,13 @@ static bool IsAndroidResource(nsIURI* aURI) {
     nsAutoCString host, path;
     aURI->GetHost(host);
     aURI->GetFilePath(path);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_nodeinfo_is_android_u8(
+            reinterpret_cast<const uint8_t*>(host.BeginReading()),
+            static_cast<uint64_t>(host.Length())) != 0 &&
+#else
     if (host.EqualsLiteral("android") &&
+#endif
         StringBeginsWith(path, "/assets/"_ns)) {
       return true;
     }
