@@ -1722,7 +1722,11 @@ bool EventListenerManager::HandleEventWithListenerArray(
       return aListener.mListenerType == Listener::eNoListener;
     });
     size_t newLength = aListeners->Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w82_29_eventlis_1(static_cast<int64_t>(newLength), static_cast<int64_t>(0)) != 0u) {
+#else
     if (newLength == 0) {
+#endif
       // Remove the entry that has now become empty.
       mListenerMap.mEntries.RemoveElementsBy([](EventListenerMapEntry& entry) {
         return entry.mListeners->IsEmpty();

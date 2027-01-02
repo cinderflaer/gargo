@@ -4069,7 +4069,11 @@ void ClientWebGLContext::FramebufferTexture2D(GLenum target, GLenum attachSlot,
 
   if (!mIsWebGL2 &&
       !IsExtensionEnabled(WebGLExtensionID::OES_fbo_render_mipmap)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w82_27_clientwe_1(static_cast<int64_t>(mipLevel), static_cast<int64_t>(0)) != 0u) {
+#else
     if (mipLevel != 0) {
+#endif
       EnqueueError(LOCAL_GL_INVALID_VALUE,
                    "mipLevel != 0 requires OES_fbo_render_mipmap.");
       return;

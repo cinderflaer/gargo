@@ -1071,7 +1071,11 @@ void DOMIntersectionObserver::Update(Document& aDocument,
     // are always between 0 and 1.
     if (isIntersecting) {
       thresholdIndex = mThresholds.IndexOfFirstElementGt(intersectionRatio);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w82_18_dominter_1(static_cast<int64_t>(thresholdIndex), static_cast<int64_t>(0)) != 0u) {
+#else
       if (thresholdIndex == 0) {
+#endif
         // Per the spec, we should leave threshold at 0 and distinguish between
         // "less than all thresholds and intersecting" and "not intersecting"
         // (queuing observer entries as both cases come to pass). However,

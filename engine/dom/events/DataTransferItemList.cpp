@@ -356,7 +356,11 @@ already_AddRefed<DataTransferItem> DataTransferItemList::SetDataWithPrincipal(
 
         mDataTransfer->TypesListMayHaveChanged();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w82_28_datatran_1(static_cast<int64_t>(aIndex), static_cast<int64_t>(0)) != 0u) {
+#else
         if (aIndex != 0) {
+#endif
           // If the item changes from being a file to not a file or vice-versa,
           // its presence in the mItems array may need to change.
           if (item->Kind() == DataTransferItem::KIND_FILE &&

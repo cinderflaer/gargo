@@ -448,7 +448,11 @@ DeltaValues WheelTransaction::AccelerateWheelDelta(WidgetWheelEvent* aEvent) {
   int32_t start = StaticPrefs::mousewheel_acceleration_start();
   if (start >= 0 && sScrollSeriesCounter >= start) {
     int32_t factor = StaticPrefs::mousewheel_acceleration_factor();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w82_30_wheelhan_1(static_cast<int64_t>(factor), static_cast<int64_t>(0)) != 0u) {
+#else
     if (factor > 0) {
+#endif
       result.deltaX = ComputeAcceleratedWheelDelta(result.deltaX, factor);
       result.deltaY = ComputeAcceleratedWheelDelta(result.deltaY, factor);
     }

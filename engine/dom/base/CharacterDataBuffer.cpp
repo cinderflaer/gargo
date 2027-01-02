@@ -248,7 +248,11 @@ bool CharacterDataBuffer::SetTo(const char16_t* aBuffer, uint32_t aLength,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w82_15_characte_1(static_cast<int64_t>(aLength), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aLength == 0) {
+#endif
     ReleaseBuffer();
     return true;
   }

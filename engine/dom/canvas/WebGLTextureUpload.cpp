@@ -913,7 +913,11 @@ static bool ValidateFormatAndSize(const WebGLContext* webgl,
 void WebGLTexture::TexStorage(TexTarget target, uint32_t levels,
                               GLenum sizedFormat, const uvec3& size) {
   // Check levels
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w82_9_webgltex_1(static_cast<int64_t>(levels), static_cast<int64_t>(1)) != 0u) {
+#else
   if (levels < 1) {
+#endif
     mContext->ErrorInvalidValue("`levels` must be >= 1.");
     return;
   }
@@ -1367,7 +1371,11 @@ void WebGLTexture::CompressedTexImage(bool sub, GLenum imageTarget,
   switch (usage->format->compression->family) {
     case webgl::CompressionFamily::BPTC:
     case webgl::CompressionFamily::RGTC:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w82_9_webgltex_2(static_cast<int64_t>(level), static_cast<int64_t>(0)) != 0u) {
+#else
       if (level == 0) {
+#endif
         if (size.x % 4 != 0 || size.y % 4 != 0) {
           mContext->ErrorInvalidOperation(
               "For level == 0, width and height must be multiples of 4.");

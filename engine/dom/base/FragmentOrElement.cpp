@@ -153,7 +153,11 @@ nsIContent* nsParentNodeChildContentList::Item(uint32_t aIndex) {
       return nullptr;
     }
     // Try to avoid the cache for some common cases, see bug 1917511.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w82_19_fragment_1(static_cast<int64_t>(aIndex), static_cast<int64_t>(0)) != 0u) {
+#else
     if (aIndex == 0) {
+#endif
       return mNode->GetFirstChild();
     }
     uint32_t childCount = mNode->GetChildCount();

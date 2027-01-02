@@ -2348,7 +2348,11 @@ nsresult UpgradeSchemaFrom19_0To20_0(nsIFile* aFMDirectory,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w82_11_schemaup_1(static_cast<int64_t>(count), static_cast<int64_t>(0)) != 0u) {
+#else
   if (count == 0) {
+#endif
     // Nothing to upgrade.
     rv = aConnection.SetSchemaVersion(MakeSchemaVersion(20, 0));
     if (NS_WARN_IF(NS_FAILED(rv))) {
@@ -2485,7 +2489,11 @@ UpgradeIndexDataValuesFunction::ReadOldCompressedIDVFromBlob(
       // Locale-aware indexes haven't been around long enough to have any users,
       // we can safely assume all sort key buffer lengths will be zero.
       // XXX This duplicates logic from ReadCompressedIndexId.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w82_11_schemaup_2(static_cast<int64_t>(maybeIndexId), static_cast<int64_t>(0)) != 0u) {
+#else
       if (maybeIndexId != 0) {
+#endif
         unique = maybeIndexId % 2 == 1;
         indexId = maybeIndexId / 2;
         nextIndexIdAlreadyRead = true;

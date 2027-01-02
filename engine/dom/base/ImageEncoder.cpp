@@ -451,7 +451,11 @@ nsresult ImageEncoder::ExtractDataInternal(
       }
       size_t length =
           BufferSizeFromStrideAndHeight(stride.value(), aSize.height);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w82_20_imageenc_1(static_cast<int64_t>(length), static_cast<int64_t>(0)) != 0u) {
+#else
       if (length == 0) {
+#endif
         return NS_ERROR_INVALID_ARG;
       }
       data.SetCapacity(length);

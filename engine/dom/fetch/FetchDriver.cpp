@@ -1283,7 +1283,11 @@ FetchDriver::OnStartRequest(nsIRequest* aRequest) MOZ_CAN_RUN_SCRIPT_BOUNDARY {
     response->Headers()->Append("Content-Type"_ns, contentType, result);
     MOZ_ASSERT(!result.Failed());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w82_32_fetchdri_1(static_cast<int64_t>(contentLength), static_cast<int64_t>(0)) != 0u) {
+#else
     if (contentLength >= 0) {
+#endif
       nsAutoCString contentLenStr;
       contentLenStr.AppendInt(contentLength);
 

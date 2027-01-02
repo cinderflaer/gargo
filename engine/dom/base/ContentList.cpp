@@ -629,7 +629,11 @@ void ContentList::ContentAppended(nsIContent* aFirstNewContent,
 
   uint32_t ourCount = mElements.Length();
   const bool appendingToList = [&] {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w82_17_contentl_1(static_cast<int64_t>(ourCount), static_cast<int64_t>(0)) != 0u) {
+#else
     if (ourCount == 0) {
+#endif
       return true;
     }
     if (mRootNode == container) {

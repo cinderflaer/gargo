@@ -696,7 +696,11 @@ EventStateManager::EventStateManager()
       mShouldAlwaysUseLineDeltasInitialized(false),
       mInTouchDrag(false),
       m_haveShutdown(false) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w82_5_eventsta_1(static_cast<int64_t>(sESMInstanceCount), static_cast<int64_t>(0)) != 0u) {
+#else
   if (sESMInstanceCount == 0) {
+#endif
     gUserInteractionTimerCallback = new UITimerCallback();
     if (gUserInteractionTimerCallback) NS_ADDREF(gUserInteractionTimerCallback);
     UpdateUserActivityTimer();
@@ -765,7 +769,11 @@ EventStateManager::~EventStateManager() {
   }
 
   --sESMInstanceCount;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w82_5_eventsta_2(static_cast<int64_t>(sESMInstanceCount), static_cast<int64_t>(0)) != 0u) {
+#else
   if (sESMInstanceCount == 0) {
+#endif
     WheelTransaction::Shutdown();
     if (gUserInteractionTimerCallback) {
       gUserInteractionTimerCallback->Notify(nullptr);
@@ -1029,7 +1037,11 @@ nsresult EventStateManager::PreHandleEvent(nsPresContext* aPresContext,
        aEvent->mClass == eKeyboardEventClass ||
        (aEvent->mClass == eDragEventClass && aEvent->mMessage == eDrop) ||
        IsMessageGamepadUserActivity(aEvent->mMessage))) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w82_5_eventsta_3(static_cast<int64_t>(gMouseOrKeyboardEventCounter), static_cast<int64_t>(0)) != 0u) {
+#else
     if (gMouseOrKeyboardEventCounter == 0) {
+#endif
       nsCOMPtr<nsIObserverService> obs =
           mozilla::services::GetObserverService();
       if (obs) {

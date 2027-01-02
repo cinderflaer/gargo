@@ -519,7 +519,11 @@ class ChildIndexCache {
       if (mValidLength == mChildren.Length()) {
         return;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w82_25_nsinode_1(static_cast<int64_t>(mValidLength), static_cast<int64_t>(0)) != 0u) {
+#else
       if (mValidLength == 0) {
+#endif
         mChildren.ClearAndRetainStorage();
         mIndexMap.ClearAndRetainStorage();
         return;

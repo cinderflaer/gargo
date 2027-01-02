@@ -757,7 +757,11 @@ void IdentifierMapEntry::AddIdElement(Element* aElement) {
   MOZ_ASSERT(!mIdList.Contains(nullptr), "Why is null in our list?");
 
   size_t index = mIdList.Insert(*aElement);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w82_7_document_1(static_cast<int64_t>(index), static_cast<int64_t>(0)) != 0u) {
+#else
   if (index == 0) {
+#endif
     Element* oldElement = mIdList.SafeElementAt(1, nullptr);
     FireChangeCallbacks(oldElement, aElement);
   }
@@ -14033,7 +14037,11 @@ MOZ_CAN_RUN_SCRIPT static void FireOrClearDelayedEvents(
 void Document::PreloadPictureClosed() {
   MOZ_ASSERT(mPreloadPictureDepth > 0);
   mPreloadPictureDepth--;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w82_7_document_2(static_cast<int64_t>(mPreloadPictureDepth), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mPreloadPictureDepth == 0) {
+#endif
     mPreloadPictureFoundSource.SetIsVoid(true);
   }
 }

@@ -144,7 +144,11 @@ void UserActivation::StartHandlingUserInput(EventMessage aMessage) {
 /* static */
 void UserActivation::StopHandlingUserInput(EventMessage aMessage) {
   --sUserInputEventDepth;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w82_22_useracti_1(static_cast<int64_t>(sUserInputEventDepth), static_cast<int64_t>(0)) != 0u) {
+#else
   if (sUserInputEventDepth == 0) {
+#endif
     sHandlingInputStart = TimeStamp();
   }
   if (WidgetEvent::IsKeyEventMessage(aMessage)) {

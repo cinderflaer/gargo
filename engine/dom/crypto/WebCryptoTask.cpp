@@ -3130,7 +3130,11 @@ class GenerateSymmetricKeyTask : public WebCryptoTask {
         mLength = MapHashAlgorithmNameToBlockSize(hashName);
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w82_4_webcrypt_1(static_cast<int64_t>(mLength), static_cast<int64_t>(0)) != 0u) {
+#else
       if (mLength == 0) {
+#endif
         mEarlyRv = NS_ERROR_DOM_DATA_ERR;
         return;
       }
@@ -3688,7 +3692,11 @@ class DeriveHkdfBitsTask : public ReturnArrayBufferViewTask {
     }
 
     // We are going to return an empty string, so we can skip the rest.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w82_4_webcrypt_2(static_cast<int64_t>(mLengthInBits), static_cast<int64_t>(0)) != 0u) {
+#else
     if (mLengthInBits == 0) {
+#endif
       mResult.Clear();
       return NS_OK;
     }
@@ -3852,7 +3860,11 @@ class DerivePbkdfBitsTask : public ReturnArrayBufferViewTask {
     }
 
     // We are going to return an empty string, so we can skip the rest.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w82_4_webcrypt_3(static_cast<int64_t>(mLength), static_cast<int64_t>(0)) != 0u) {
+#else
     if (mLength == 0) {
+#endif
       mResult.Clear();
       return NS_OK;
     }

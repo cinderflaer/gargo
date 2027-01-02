@@ -829,7 +829,11 @@ void MessageManagerReporter::CountReferents(
     nsAutoTObserverArray<nsMessageListenerInfo, 1>* listeners =
         entry.GetRawPtr();
     uint32_t listenerCount = listeners->Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w82_24_nsframem_1(static_cast<int64_t>(listenerCount), static_cast<int64_t>(0)) != 0u) {
+#else
     if (listenerCount == 0) {
+#endif
       continue;
     }
 

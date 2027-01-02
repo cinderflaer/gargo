@@ -580,11 +580,19 @@ void nsHTMLDocument::NamedGetter(JSContext* aCx, const nsAString& aName,
     }
 
     uint32_t len = list->Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w82_10_nshtmldo_1(static_cast<int64_t>(len), static_cast<int64_t>(0)) != 0u) {
+#else
     if (len == 0) {
+#endif
       return;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w82_10_nshtmldo_2(static_cast<int64_t>(len), static_cast<int64_t>(1)) != 0u) {
+#else
     if (len == 1) {
+#endif
       return OnlyOneElement(list->Item(0));
     }
 

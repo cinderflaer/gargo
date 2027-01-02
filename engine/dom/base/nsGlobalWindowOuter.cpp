@@ -6348,7 +6348,11 @@ void nsGlobalWindowOuter::ReallyCloseWindow() {
 }
 
 void nsGlobalWindowOuter::SuppressEventHandling() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w82_3_nsglobal_1(static_cast<int64_t>(mSuppressEventHandlingDepth), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mSuppressEventHandlingDepth == 0) {
+#endif
     if (BrowsingContext* bc = GetBrowsingContext()) {
       bc->PreOrderWalk([&](BrowsingContext* aBC) {
         if (nsCOMPtr<nsPIDOMWindowOuter> win = aBC->GetDOMWindow()) {
@@ -6470,7 +6474,11 @@ void nsGlobalWindowOuter::LeaveModalState() {
   mModalStateDepth--;
 
   nsGlobalWindowInner* inner = GetCurrentInnerWindowInternal(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w82_3_nsglobal_2(static_cast<int64_t>(mModalStateDepth), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mModalStateDepth == 0) {
+#endif
     if (inner) {
       inner->Resume();
     }
@@ -6483,7 +6491,11 @@ void nsGlobalWindowOuter::LeaveModalState() {
     bcg->SetLastDialogQuitTime(TimeStamp::Now());
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w82_3_nsglobal_3(static_cast<int64_t>(mModalStateDepth), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mModalStateDepth == 0) {
+#endif
     RefPtr<Event> event = NS_NewDOMEvent(inner, nullptr, nullptr);
     event->InitEvent(u"endmodalstate"_ns, true, false);
     event->SetTrusted(true);

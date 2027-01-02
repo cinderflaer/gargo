@@ -431,13 +431,21 @@ void VRDisplay::StartHandlingVRNavigationEvent() {
 void VRDisplay::StopHandlingVRNavigationEvent() {
   MOZ_ASSERT(mVRNavigationEventDepth > 0);
   --mVRNavigationEventDepth;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w82_13_vrdispla_1(static_cast<int64_t>(mVRNavigationEventDepth), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mVRNavigationEventDepth == 0) {
+#endif
     mClient->StopVRNavigation(TimeDuration::FromMilliseconds(0));
   }
 }
 
 bool VRDisplay::IsHandlingVRNavigationEvent() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w82_13_vrdispla_2(static_cast<int64_t>(mVRNavigationEventDepth), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mVRNavigationEventDepth == 0) {
+#endif
     return false;
   }
   if (mHandlingVRNavigationEventStart.IsNull()) {

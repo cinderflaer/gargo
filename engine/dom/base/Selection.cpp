@@ -1839,7 +1839,11 @@ nsresult Selection::StyledRanges::GetIndicesForInterval(
       intervalIsCollapsed ? RangeBoundaryFor::Collapsed : RangeBoundaryFor::End,
       &CompareToRangeStart);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w82_21_selectio_1(static_cast<int64_t>(endsBeforeIndex), static_cast<int64_t>(0)) != 0u) {
+#else
   if (endsBeforeIndex == 0) {
+#endif
     const AbstractRange* endRange = GetAbstractRangeAt(endsBeforeIndex);
 
     // If the interval is strictly before the range at index 0, we can optimize

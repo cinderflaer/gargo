@@ -240,7 +240,11 @@ NS_IMETHODIMP EncryptedRandomAccessStreamBase::WriteSegments(
     return NS_BASE_STREAM_CLOSED;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w82_12_encrypte_1(static_cast<int64_t>(aCount), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aCount == 0) {
+#endif
     return NS_OK;
   }
 
@@ -495,7 +499,11 @@ nsresult EncryptedRandomAccessStreamBase::LoadNewBlockAtEnd() {
 
 nsresult EncryptedRandomAccessStreamBase::GenerateRandomBytes(
     uint8_t* aBuffer, uint32_t aLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w82_12_encrypte_2(static_cast<int64_t>(aLength), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aLength == 0) {
+#endif
     return NS_OK;
   }
 

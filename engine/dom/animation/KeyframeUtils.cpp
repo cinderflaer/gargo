@@ -1125,7 +1125,11 @@ static void GetKeyframeListFromPropertyIndexedKeyframe(
   nsTHashMap<nsFloatHashKey, Keyframe> processedKeyframes;
   for (const PropertyValuesPair& pair : propertyValuesPairs) {
     size_t count = pair.mValues.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w82_14_keyframe_1(static_cast<int64_t>(count), static_cast<int64_t>(0)) != 0u) {
+#else
     if (count == 0) {
+#endif
       // No animation values for this property.
       continue;
     }

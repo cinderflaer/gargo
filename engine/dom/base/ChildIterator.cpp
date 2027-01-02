@@ -225,7 +225,11 @@ nsIContent* ChildIteratorBase<aKind>::GetPreviousChild() {
   if (mParentNodeAsSlot) {
     const Span assignedNodes = mParentNodeAsSlot->AssignedNodes();
     MOZ_ASSERT(mIndexInInserted <= assignedNodes.Length());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w82_16_childite_1(static_cast<int64_t>(mIndexInInserted), static_cast<int64_t>(0)) != 0u) {
+#else
     if (mIndexInInserted == 0) {
+#endif
       mIsFirst = true;
       return nullptr;
     }

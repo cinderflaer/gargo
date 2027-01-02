@@ -107,7 +107,11 @@ MiscContainer* nsAttrValue::AllocMiscContainer() {
   static_assert(sizeof(MiscContainer) <= 32);
 
   // Allocate MiscContainer objects in batches to improve performance.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w82_23_nsattrva_1(static_cast<int64_t>(gMiscContainerCount), static_cast<int64_t>(0)) != 0u) {
+#else
   if (gMiscContainerCount == 0) {
+#endif
     for (; gMiscContainerCount < kMiscContainerCacheSize;
          ++gMiscContainerCount) {
       gMiscContainerCache[gMiscContainerCount] =

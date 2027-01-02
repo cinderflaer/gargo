@@ -622,7 +622,11 @@ already_AddRefed<Promise> FetchRequest(nsIGlobalObject* aGlobal,
                         aGlobal->SerialEventTarget(), cookieJarSettings,
                         nullptr,  // PerformanceStorage
                         trackingFlags);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w82_31_fetch_1(static_cast<int64_t>(associatedBc), static_cast<int64_t>(0)) != 0u) {
+#else
     if (associatedBc > 0) {
+#endif
       fetch->SetAssociatedBrowsingContextID(associatedBc);
     }
     fetch->SetDocument(doc);

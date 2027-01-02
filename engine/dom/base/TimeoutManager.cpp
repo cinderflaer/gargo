@@ -160,13 +160,21 @@ void TimeoutManager::MoveIdleToActive() {
   // before a timeout for the same time already submitted.
   // See https://html.spec.whatwg.org/#dom-settimeout #16 and #17
   while (RefPtr<Timeout> timeout = mIdleTimeouts.GetLast()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w82_8_timeoutm_1(static_cast<int64_t>(num), static_cast<int64_t>(0)) != 0u) {
+#else
     if (num == 0) {
+#endif
       when = timeout->When();
     }
     timeout->remove();
     mTimeouts.InsertFront(timeout);
     if (profiler_thread_is_being_profiled_for_markers()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w82_8_timeoutm_2(static_cast<int64_t>(num), static_cast<int64_t>(0)) != 0u) {
+#else
       if (num == 0) {
+#endif
         now = TimeStamp::Now();
       }
       TimeDuration elapsed = now - timeout->SubmitTime();

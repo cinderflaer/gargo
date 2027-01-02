@@ -1836,7 +1836,11 @@ nsresult DeleteSecurityInfo(mozIStorageConnection& aConn, int32_t aId,
 
   // If the last reference to this security blob was removed we can
   // just remove the entire row.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w82_26_dbschema_1(static_cast<int64_t>(newCount), static_cast<int64_t>(0)) != 0u) {
+#else
   if (newCount == 0) {
+#endif
     QM_TRY_INSPECT(const auto& state,
                    MOZ_TO_RESULT_INVOKE_MEMBER_TYPED(
                        nsCOMPtr<mozIStorageStatement>, aConn, CreateStatement,

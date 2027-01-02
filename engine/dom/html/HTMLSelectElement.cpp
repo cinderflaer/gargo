@@ -992,7 +992,11 @@ bool HTMLSelectElement::SetOptionsSelectedByIndex(int32_t aStartIndex,
 
   // Don't bother if there are no options
   uint32_t numItems = Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w82_6_htmlsele_1(static_cast<int64_t>(numItems), static_cast<int64_t>(0)) != 0u) {
+#else
   if (numItems == 0) {
+#endif
     return false;
   }
 
@@ -2130,7 +2134,11 @@ void HTMLSelectElement::AdjustIndexForDisabledOpt(int32_t aStartIndex,
                                                   int32_t aNumOptions,
                                                   int32_t aDoAdjustInc,
                                                   int32_t aDoAdjustIncNext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w82_6_htmlsele_2(static_cast<int64_t>(aNumOptions), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aNumOptions == 0) {
+#endif
     aNewIndex = kNothingSelected;
     return;
   }
@@ -2198,7 +2206,11 @@ HTMLOptionElement* HTMLSelectElement::GetNonDisabledOptionFrom(
     int32_t aFromIndex, int32_t* aFoundIndex, int32_t aDirection) const {
   MOZ_ASSERT(aDirection == -1 || aDirection == 1);
   const int32_t length = AssertedCast<int32_t>(Length());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w82_6_htmlsele_3(static_cast<int64_t>(length), static_cast<int64_t>(0)) != 0u) {
+#else
   if (length == 0) {
+#endif
     return nullptr;
   }
 #ifdef MOZ_FIREBLOOD_GECKO

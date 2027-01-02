@@ -1723,7 +1723,11 @@ nsContentUtils::InternalSerializeAutocompleteAttribute(
     enumValue.ToString(credentialTypeStr);
     ASCIIToLower(credentialTypeStr);
     // category is Credential and the indexth token is "webauthn"
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w82_1_nsconten_1(static_cast<int64_t>(index), static_cast<int64_t>(0)) != 0u) {
+#else
     if (index == 0) {
+#endif
       aInfo.mFieldName.Assign(credentialTypeStr);
       aInfo.mCredentialType.Assign(credentialTypeStr);
       return eAutocompleteAttrState_Valid;
@@ -1860,7 +1864,11 @@ nsContentUtils::InternalSerializeAutocompleteAttribute(
       contactFieldHint.ToString(contactFieldHintString);
       ASCIIToLower(contactFieldHintString);
       aInfo.mContactType.Assign(contactFieldHintString);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w82_1_nsconten_2(static_cast<int64_t>(index), static_cast<int64_t>(0)) != 0u) {
+#else
       if (index == 0) {
+#endif
         return eAutocompleteAttrState_Valid;
       }
       --index;
@@ -1876,7 +1884,11 @@ nsContentUtils::InternalSerializeAutocompleteAttribute(
     fieldHint.ToString(fieldHintString);
     ASCIIToLower(fieldHintString);
     aInfo.mAddressType.Assign(fieldHintString);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w82_1_nsconten_3(static_cast<int64_t>(index), static_cast<int64_t>(0)) != 0u) {
+#else
     if (index == 0) {
+#endif
       return eAutocompleteAttrState_Valid;
     }
     --index;
@@ -1888,7 +1900,11 @@ nsContentUtils::InternalSerializeAutocompleteAttribute(
   if (section.LowerCaseEqualsASCII("section-")) {
     ASCIIToLower(tokenString);
     aInfo.mSection.Assign(tokenString);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w82_1_nsconten_4(static_cast<int64_t>(index), static_cast<int64_t>(0)) != 0u) {
+#else
     if (index == 0) {
+#endif
       return eAutocompleteAttrState_Valid;
     }
   }

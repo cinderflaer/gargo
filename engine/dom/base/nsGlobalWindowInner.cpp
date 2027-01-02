@@ -5902,14 +5902,22 @@ void nsGlobalWindowInner::Resume(bool aIncludeSubWindows) {
     CallOnInProcessDescendants(&nsGlobalWindowInner::Resume, false);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w82_2_nsglobal_1(static_cast<int64_t>(mSuspendDepth), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mSuspendDepth == 0) {
+#endif
     // Ignore if the window is not suspended.
     return;
   }
 
   mSuspendDepth -= 1;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w82_2_nsglobal_2(static_cast<int64_t>(mSuspendDepth), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mSuspendDepth != 0) {
+#endif
     return;
   }
 
@@ -6020,7 +6028,11 @@ void nsGlobalWindowInner::ThawInternal(bool aIncludeSubWindows) {
   MOZ_ASSERT(mFreezeDepth != 0);
   mFreezeDepth -= 1;
   MOZ_ASSERT(mSuspendDepth >= mFreezeDepth);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w82_2_nsglobal_3(static_cast<int64_t>(mFreezeDepth), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mFreezeDepth != 0) {
+#endif
     return;
   }
 
