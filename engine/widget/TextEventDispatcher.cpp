@@ -15,6 +15,10 @@
 #include "nsIFrame.h"
 #include "nsIWidget.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace widget {
 
@@ -1105,6 +1109,32 @@ bool TextEventDispatcher::DispatchKeyboardEventInternal(
       // Keep it only for the first eKeyPress event of the key press.
       keyEvent.mPseudoKeyCode = aIndexOfKeypress ? 0 : keyEvent.mKeyCode;
       keyEvent.mKeyCode = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+      uint32_t fbCharCode = static_cast<uint32_t>(ch);
+      uint8_t fbEmitLen = 0;
+      if (!fb_widget_ted_classify_keypress_u16(
+              reinterpret_cast<const uint16_t*>(keyEvent.mKeyValue.BeginReading()),
+              static_cast<uint64_t>(keyEvent.mKeyValue.Length()),
+              static_cast<uint64_t>(aIndexOfKeypress),
+              StaticPrefs::
+                      dom_event_keypress_dispatch_once_per_surrogate_pair()
+                  ? 1
+                  : 0,
+              StaticPrefs::dom_event_keypress_key_allow_lone_surrogate() ? 1
+                                                                         : 0,
+              &fbCharCode, &fbEmitLen)) {
+        return true;
+      }
+      keyEvent.SetCharCode(fbCharCode);
+      if (fbEmitLen == 0) {
+        keyEvent.mKeyValue.Truncate();
+      } else if (fbEmitLen == 1) {
+        keyEvent.mKeyValue.Assign(ch);
+      } else {
+        keyEvent.mKeyValue.Assign(
+            keyEvent.mKeyValue.BeginReading() + aIndexOfKeypress, 2);
+      }
+#else
       // eKeyPress events are dispatched for every character.
       // So, each key value of eKeyPress events should be a character.
       if (ch) {
@@ -1164,6 +1194,7 @@ bool TextEventDispatcher::DispatchKeyboardEventInternal(
       } else {
         keyEvent.mKeyValue.Truncate();
       }
+#endif
     }
   }
   if (aMessage == eKeyUp) {
@@ -1256,11 +1287,17 @@ bool TextEventDispatcher::MaybeDispatchKeypressEvents(
   // no character, we should dispatch only one keypress.  Otherwise, i.e.,
   // if the key is a printable key and inputs multiple characters, keypress
   // event should be dispatched the count of inputting characters times.
+#ifdef MOZ_FIREBLOOD_GECKO
+  size_t keypressCount = static_cast<size_t>(fb_widget_ted_keypress_count(
+      aKeyboardEvent.mKeyNameIndex == KEY_NAME_INDEX_USE_STRING ? 1 : 0,
+      static_cast<uint64_t>(aKeyboardEvent.mKeyValue.Length())));
+#else
   size_t keypressCount =
       aKeyboardEvent.mKeyNameIndex != KEY_NAME_INDEX_USE_STRING
           ? 1
           : std::max(static_cast<nsAString::size_type>(1),
                      aKeyboardEvent.mKeyValue.Length());
+#endif
   bool isDispatched = false;
   bool consumed = false;
   for (size_t i = 0; i < keypressCount; i++) {

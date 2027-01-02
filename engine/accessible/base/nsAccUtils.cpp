@@ -24,6 +24,10 @@
 #include "nsIDOMXULContainerElement.h"
 #include "nsIDocShellTreeOwner.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::a11y;
 
@@ -274,12 +278,24 @@ LayoutDeviceIntPoint nsAccUtils::ConvertToScreenCoords(
       break;
 
     case nsIAccessibleCoordinateType::COORDTYPE_WINDOW_RELATIVE: {
+#ifdef MOZ_FIREBLOOD_GECKO
+      LayoutDeviceIntPoint off = GetScreenCoordsForWindow(aAccessible);
+      fb_widget_a11y_apply_coord_offset(coords.x, coords.y, off.x, off.y, 0,
+                                        &coords.x.value, &coords.y.value);
+#else
       coords += GetScreenCoordsForWindow(aAccessible);
+#endif
       break;
     }
 
     case nsIAccessibleCoordinateType::COORDTYPE_PARENT_RELATIVE: {
+#ifdef MOZ_FIREBLOOD_GECKO
+      LayoutDeviceIntPoint off = GetScreenCoordsForParent(aAccessible);
+      fb_widget_a11y_apply_coord_offset(coords.x, coords.y, off.x, off.y, 0,
+                                        &coords.x.value, &coords.y.value);
+#else
       coords += GetScreenCoordsForParent(aAccessible);
+#endif
       break;
     }
 
@@ -301,15 +317,25 @@ void nsAccUtils::ConvertScreenCoordsTo(int32_t* aX, int32_t* aY,
 
     case nsIAccessibleCoordinateType::COORDTYPE_WINDOW_RELATIVE: {
       LayoutDeviceIntPoint coords = GetScreenCoordsForWindow(aAccessible);
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_widget_a11y_apply_coord_offset(*aX, *aY, coords.x, coords.y, 1, aX,
+                                        aY);
+#else
       *aX -= coords.x;
       *aY -= coords.y;
+#endif
       break;
     }
 
     case nsIAccessibleCoordinateType::COORDTYPE_PARENT_RELATIVE: {
       LayoutDeviceIntPoint coords = GetScreenCoordsForParent(aAccessible);
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_widget_a11y_apply_coord_offset(*aX, *aY, coords.x, coords.y, 1, aX,
+                                        aY);
+#else
       *aX -= coords.x;
       *aY -= coords.y;
+#endif
       break;
     }
 
@@ -482,9 +508,18 @@ Accessible* nsAccUtils::GetLiveRegionRoot(Accessible* aAcc) {
       return nullptr;
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (live.IsEmpty() ||
+      fb_widget_a11y_is_off_live_u16(
+          reinterpret_cast<const uint16_t*>(live.get()),
+          static_cast<uint64_t>(live.Length())) != 0) {
+    return nullptr;
+  }
+#else
   if (live.IsEmpty() || live.EqualsLiteral("off")) {
     return nullptr;
   }
+#endif
   return acc;
 }
 

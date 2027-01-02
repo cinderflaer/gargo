@@ -12,6 +12,9 @@
 #ifdef MOZ_WAYLAND
 #  include "WaylandSurface.h"
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_LOGGING
 #  include "Units.h"
@@ -239,11 +242,20 @@ void moz_container_size_allocate(GtkWidget* widget, GtkAllocation* allocation) {
 
   /* short circuit if you can */
   gtk_widget_get_allocation(widget, &tmp_allocation);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gtk_alloc_eq(tmp_allocation.x, tmp_allocation.y,
+                             tmp_allocation.width, tmp_allocation.height,
+                             allocation->x, allocation->y, allocation->width,
+                             allocation->height) != 0) {
+    return;
+  }
+#else
   if (tmp_allocation.x == allocation->x && tmp_allocation.y == allocation->y &&
       tmp_allocation.width == allocation->width &&
       tmp_allocation.height == allocation->height) {
     return;
   }
+#endif
 
   gtk_widget_set_allocation(widget, allocation);
 
@@ -265,8 +277,13 @@ void moz_container_entry_position(MozContainer* container, int x, int y,
     // We want to make GtkEntry widget small as possible.
     // Emoji picker is placed in the middle of GtkEntry so adjust x coordinate.
     static const int kEntryWidth = 20;
+#ifdef MOZ_FIREBLOOD_GECKO
+    GtkAllocation allocation{fb_widget_gtk_entry_pos_x(x, kEntryWidth), y,
+                             kEntryWidth, height};
+#else
     GtkAllocation allocation{(x < kEntryWidth / 2) ? 0 : x - kEntryWidth / 2, y,
                              kEntryWidth, height};
+#endif
     gtk_widget_size_allocate(container->entry_widget, &allocation);
   }
 }

@@ -37,6 +37,10 @@
 #include "nsTableWrapperFrame.h"
 #include "nsTextEquivUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::dom;
 using namespace mozilla::a11y;
@@ -241,6 +245,22 @@ role HTMLTableHeaderCellAccessible::NativeRole() const {
   }
   const bool nextIsHeader = nextEl && nsCoreUtils::IsHTMLTableHeader(nextEl);
   const bool prevIsHeader = prevEl && nsCoreUtils::IsHTMLTableHeader(prevEl);
+#ifdef MOZ_FIREBLOOD_GECKO
+  dom::Element* prevPrev = prevEl ? prevEl->GetPreviousElementSibling() : nullptr;
+  dom::Element* nextNext = nextEl ? nextEl->GetNextElementSibling() : nullptr;
+  const bool needRowExt =
+      (nextEl || prevEl) && !(prevIsHeader && nextIsHeader) &&
+      !(nextIsHeader && prevEl && !prevPrev) &&
+      !(prevIsHeader && nextEl && !nextNext) &&
+      !((nextEl && !nextIsHeader) || (prevEl && !prevIsHeader));
+  const uint8_t kind = fb_widget_a11y_th_header_role(
+      nextEl ? 1 : 0, prevEl ? 1 : 0, nextIsHeader ? 1 : 0,
+      prevIsHeader ? 1 : 0, prevPrev ? 1 : 0, nextNext ? 1 : 0,
+      needRowExt && RowExtent() > 1 ? 1 : 0,
+      prevPrev && nsCoreUtils::IsHTMLTableHeader(prevPrev) ? 1 : 0,
+      nextNext && nsCoreUtils::IsHTMLTableHeader(nextNext) ? 1 : 0);
+  return kind == 2 ? roles::ROWHEADER : roles::COLUMNHEADER;
+#else
   // If this has a header on both sides, it is a column header.
   if (prevIsHeader && nextIsHeader) {
     return roles::COLUMNHEADER;
@@ -274,6 +294,7 @@ role HTMLTableHeaderCellAccessible::NativeRole() const {
   }
   // Otherwise, assume it's a column header.
   return roles::COLUMNHEADER;
+#endif
 }
 
 ////////////////////////////////////////////////////////////////////////////////

@@ -14149,6 +14149,108 @@ uint8_t fb_widget_gtk_portal_resolve_pref(
 
 int32_t fb_widget_a11y_px_to_pt_rounded(float px);
 
+/* Wave 17: nsAccUtils, ARIAMap, AccGroupInfo, HTMLTableAccessible, TextEventDispatcher, MozContainer, ProtocolUtils (Pure Blood) */
+uint8_t fb_widget_a11y_is_off_live_u16(
+    const uint16_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_a11y_apply_coord_offset(
+    int32_t x,
+    int32_t y,
+    int32_t off_x,
+    int32_t off_y,
+    uint8_t subtract,
+    int32_t *out_x,
+    int32_t *out_y);
+
+uint8_t fb_widget_a11y_aria_role_idx_valid(
+    uint8_t idx,
+    uint8_t no_idx,
+    uint8_t empty_idx,
+    uint8_t landmark_idx,
+    uint32_t table_len);
+
+uint8_t fb_widget_a11y_aria_map_has_rule(
+    uint32_t m1,
+    uint32_t m2,
+    uint32_t m3,
+    uint32_t m4,
+    uint32_t rule);
+
+uint8_t fb_widget_a11y_aria_is_empty_or_ws_u16(
+    const uint16_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_a11y_aria_is_neg_one_u16(
+    const uint16_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_a11y_should_report_rel(
+    uint32_t role,
+    uint32_t parent_role,
+    uint32_t outline_role,
+    uint32_t outline_item_role,
+    uint32_t tree_table_role,
+    uint32_t row_role,
+    uint32_t list_role,
+    uint32_t list_item_role);
+
+uint32_t fb_widget_a11y_base_role(
+    uint32_t role,
+    uint32_t check_mi,
+    uint32_t parent_mi,
+    uint32_t radio_mi,
+    uint32_t menu_item,
+    uint32_t check_ro,
+    uint32_t rich_opt);
+
+uint8_t fb_widget_a11y_th_header_role(
+    uint8_t has_next,
+    uint8_t has_prev,
+    uint8_t next_is_hdr,
+    uint8_t prev_is_hdr,
+    uint8_t prev_has_prev,
+    uint8_t next_has_next,
+    uint8_t row_extent_gt_1,
+    uint8_t prev_prev_is_hdr,
+    uint8_t next_next_is_hdr);
+
+uint32_t fb_widget_ted_surrogate_to_ucs4(
+    uint16_t hi,
+    uint16_t lo);
+
+uint8_t fb_widget_ted_classify_keypress_u16(
+    const uint16_t *data_ptr,
+    uint64_t len,
+    uint64_t idx,
+    uint8_t dispatch_once_pair,
+    uint8_t allow_lone,
+    uint32_t *out_char_code,
+    uint8_t *out_emit_len);
+
+uint64_t fb_widget_ted_keypress_count(
+    uint8_t is_use_string,
+    uint64_t key_val_len);
+
+uint8_t fb_widget_gtk_alloc_eq(
+    int32_t x1,
+    int32_t y1,
+    int32_t w1,
+    int32_t h1,
+    int32_t x2,
+    int32_t y2,
+    int32_t w2,
+    int32_t h2);
+
+int32_t fb_widget_gtk_entry_pos_x(
+    int32_t x,
+    int32_t entry_width);
+
+uint8_t fb_widget_ipc_actor_id_valid(
+    int64_t actor_id,
+    uint8_t is_child_side,
+    int64_t max_routing_control);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,

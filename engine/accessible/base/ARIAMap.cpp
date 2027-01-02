@@ -17,6 +17,10 @@
 #include "nsUnicharUtils.h"
 #include "nsWhitespaceTokenizer.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::a11y;
 using namespace mozilla::a11y::aria;
@@ -1612,6 +1616,12 @@ uint8_t aria::GetIndexFromRoleMap(const nsRoleMapEntry* aRoleMapEntry) {
 }
 
 bool aria::IsRoleMapIndexValid(uint8_t aRoleMapIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_a11y_aria_role_idx_valid(
+             aRoleMapIndex, NO_ROLE_MAP_ENTRY_INDEX,
+             EMPTY_ROLE_MAP_ENTRY_INDEX, LANDMARK_ROLE_MAP_ENTRY_INDEX,
+             static_cast<uint32_t>(std::size(sWAIRoleMaps))) != 0;
+#else
   switch (aRoleMapIndex) {
     case NO_ROLE_MAP_ENTRY_INDEX:
     case EMPTY_ROLE_MAP_ENTRY_INDEX:
@@ -1619,6 +1629,7 @@ bool aria::IsRoleMapIndexValid(uint8_t aRoleMapIndex) {
       return true;
   }
   return aRoleMapIndex < std::size(sWAIRoleMaps);
+#endif
 }
 
 uint64_t aria::UniversalStatesFor(mozilla::dom::Element* aElement) {
@@ -1637,12 +1648,23 @@ void aria::MapToStateIfInRoleMapEntry(const nsRoleMapEntry* aRoleMapEntry,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_a11y_aria_map_has_rule(
+          static_cast<uint32_t>(aRoleMapEntry->attributeMap1),
+          static_cast<uint32_t>(aRoleMapEntry->attributeMap2),
+          static_cast<uint32_t>(aRoleMapEntry->attributeMap3),
+          static_cast<uint32_t>(aRoleMapEntry->attributeMap4),
+          static_cast<uint32_t>(aRule)) != 0) {
+    MapToState(aRule, aElement, aState);
+  }
+#else
   if (aRoleMapEntry->attributeMap1 == aRule ||
       aRoleMapEntry->attributeMap2 == aRule ||
       aRoleMapEntry->attributeMap3 == aRule ||
       aRoleMapEntry->attributeMap4 == aRule) {
     MapToState(aRule, aElement, aState);
   }
+#endif
 }
 
 uint8_t aria::AttrCharacteristicsFor(nsAtom* aAtom) {
@@ -1741,12 +1763,22 @@ bool AttrIterator::Next() {
       if (mAttrCharacteristics & ATTR_BYPASSOBJ_IF_EMPTY) {
         nsAutoString value;
         mAttrs->GetAttr(kNameSpaceID_None, mAttrAtom, value);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_a11y_aria_is_empty_or_ws_u16(
+                reinterpret_cast<const uint16_t*>(value.get()),
+                static_cast<uint64_t>(value.Length())) != 0) {
+          // only expose token based attribute if value is not whitespace or an
+          // empty string.
+          continue;
+        }
+#else
         value.CompressWhitespace();
         if (value.IsEmpty()) {
           // only expose token based attribute if value is not whitespace or an
           // empty string.
           continue;
         }
+#endif
       }
 
       return true;
@@ -1802,11 +1834,22 @@ bool AttrIterator::ExposeAttr(AccAttributes* aTargetAttrs) const {
     if (mAttrAtom == nsGkAtoms::aria_colcount ||
         mAttrAtom == nsGkAtoms::aria_rowcount) {
       // These attributes allow a value of -1.
+#ifdef MOZ_FIREBLOOD_GECKO
+      nsAutoString negVal;
+      if (mAttrs->GetAttr(kNameSpaceID_None, mAttrAtom, negVal) &&
+          fb_widget_a11y_aria_is_neg_one_u16(
+              reinterpret_cast<const uint16_t*>(negVal.get()),
+              static_cast<uint64_t>(negVal.Length())) != 0) {
+        aTargetAttrs->SetAttribute(mAttrAtom, -1);
+        return true;
+      }
+#else
       if (mAttrs->AttrValueIs(kNameSpaceID_None, mAttrAtom, u"-1"_ns,
                               eCaseMatters)) {
         aTargetAttrs->SetAttribute(mAttrAtom, -1);
         return true;
       }
+#endif
     }
     return false;  // Invalid value.
   }

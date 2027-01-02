@@ -23,6 +23,10 @@
 #include "nsReadableUtils.h"
 #include "prtime.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #if defined(MOZ_SANDBOX) && defined(XP_WIN)
 #  include "mozilla/sandboxTarget.h"
 #endif
@@ -713,11 +717,18 @@ IProtocol* IToplevelProtocol::Lookup(ActorId aId) {
 bool IToplevelProtocol::TryReserve(ActorId aId) {
   // The ID must be coming from the other side.
   // This logic should check for the opposite sign as NextId().
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_ipc_actor_id_valid(aId, GetSide() == ChildSide ? 1 : 0,
+                                    MSG_ROUTING_CONTROL)) {
+    return false;
+  }
+#else
   if (mozilla::Abs(aId) >= MSG_ROUTING_CONTROL ||
       (GetSide() == ChildSide && aId <= kNullActorId) ||
       (GetSide() == ParentSide && aId >= kNullActorId)) {
     return false;
   }
+#endif
 
   // Ensure the entry isn't already in use, and then insert it into our map.
   return mActorMap.WithEntryHandle(aId, [&](auto entry) {

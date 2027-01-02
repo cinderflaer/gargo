@@ -11,6 +11,10 @@
 #include "nsAccUtils.h"
 #include "nsIAccessiblePivot.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla::a11y;
 
 static role BaseRole(role aRole);
@@ -356,11 +360,22 @@ size_t AccGroupInfo::SizeOfIncludingThis(MallocSizeOf aMallocSizeOf) {
 bool AccGroupInfo::ShouldReportRelations(role aRole, role aParentRole) {
   // We only want to report hierarchy-based node relations for items in tree or
   // list form.  ARIA level/owns relations are always reported.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_a11y_should_report_rel(
+             static_cast<uint32_t>(aRole), static_cast<uint32_t>(aParentRole),
+             static_cast<uint32_t>(roles::OUTLINE),
+             static_cast<uint32_t>(roles::OUTLINEITEM),
+             static_cast<uint32_t>(roles::TREE_TABLE),
+             static_cast<uint32_t>(roles::ROW),
+             static_cast<uint32_t>(roles::LIST),
+             static_cast<uint32_t>(roles::LISTITEM)) != 0;
+#else
   if (aParentRole == roles::OUTLINE && aRole == roles::OUTLINEITEM) return true;
   if (aParentRole == roles::TREE_TABLE && aRole == roles::ROW) return true;
   if (aParentRole == roles::LIST && aRole == roles::LISTITEM) return true;
 
   return false;
+#endif
 }
 
 int32_t AccGroupInfo::GetARIAOrDefaultLevel(const Accessible* aAccessible) {
@@ -385,6 +400,16 @@ Accessible* AccGroupInfo::ConceptualParent() const {
 }
 
 static role BaseRole(role aRole) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<role>(fb_widget_a11y_base_role(
+      static_cast<uint32_t>(aRole),
+      static_cast<uint32_t>(roles::CHECK_MENU_ITEM),
+      static_cast<uint32_t>(roles::PARENT_MENUITEM),
+      static_cast<uint32_t>(roles::RADIO_MENU_ITEM),
+      static_cast<uint32_t>(roles::MENUITEM),
+      static_cast<uint32_t>(roles::CHECK_RICH_OPTION),
+      static_cast<uint32_t>(roles::RICH_OPTION)));
+#else
   if (aRole == roles::CHECK_MENU_ITEM || aRole == roles::PARENT_MENUITEM ||
       aRole == roles::RADIO_MENU_ITEM) {
     return roles::MENUITEM;
@@ -395,4 +420,5 @@ static role BaseRole(role aRole) {
   }
 
   return aRole;
+#endif
 }
