@@ -5,6 +5,9 @@
 #include <stdio.h>
 
 #include "HTMLEditor.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "HTMLEditorInlines.h"
 
 #include "AutoSelectionRestorer.h"
@@ -1831,8 +1834,13 @@ nsresult HTMLEditor::DeleteSelectedTableColumnsWithTransaction(
   // a column which contains first selection range.
   if (!scanner.IsInTableCellSelectionMode() ||
       SelectionRef().RangeCount() == 1) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t columnCountToRemove = fb_widget_table_delete_count(
+        aNumberOfColumnsToDelete, tableSize.mColumnCount, startColIndex);
+#else
     int32_t columnCountToRemove = std::min(
         aNumberOfColumnsToDelete, tableSize.mColumnCount - startColIndex);
+#endif
     for (int32_t i = 0; i < columnCountToRemove; i++) {
       nsresult rv = DeleteTableColumnWithTransaction(*table, startColIndex);
       if (NS_FAILED(rv)) {
@@ -2099,8 +2107,13 @@ nsresult HTMLEditor::DeleteSelectedTableRowsWithTransaction(
   // a row which contains first selection range.
   if (!scanner.IsInTableCellSelectionMode() ||
       SelectionRef().RangeCount() == 1) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t rowCountToRemove = fb_widget_table_delete_count(
+        aNumberOfRowsToDelete, tableSize.mRowCount, startRowIndex);
+#else
     int32_t rowCountToRemove =
         std::min(aNumberOfRowsToDelete, tableSize.mRowCount - startRowIndex);
+#endif
     for (int32_t i = 0; i < rowCountToRemove; i++) {
       nsresult rv = DeleteTableRowWithTransaction(*table, startRowIndex);
       // If failed in current row, try the next
@@ -2221,8 +2234,13 @@ nsresult HTMLEditor::DeleteTableRowWithTransaction(Element& aTableElement,
       if (cellData.mRowSpan > 0) {
         // Build list of cells to change rowspan.  We can't do it now since
         // it upsets cell map, so we will do it after deleting the row.
+#ifdef MOZ_FIREBLOOD_GECKO
+        int32_t newRowSpanValue = fb_widget_table_new_rowspan(
+            cellData.NumberOfPrecedingRows(), cellData.NumberOfFollowingRows());
+#else
         int32_t newRowSpanValue = std::max(cellData.NumberOfPrecedingRows(),
                                            cellData.NumberOfFollowingRows());
+#endif
         spanCellArray.AppendElement(
             SpanCell(cellData.mElement, newRowSpanValue));
       }
@@ -3186,7 +3204,12 @@ NS_IMETHODIMP HTMLEditor::JoinTableCells(bool aMergeNonContiguousContents) {
             // and keep previous lastColIndex
             // TODO: We could try to find the Maximum firstColInRow
             //      so our block can still extend down more rows?
+#ifdef MOZ_FIREBLOOD_GECKO
+            lastRowIndex =
+                fb_widget_table_prev_row_clamped(cellData.mCurrent.mRow);
+#else
             lastRowIndex = std::max(0, cellData.mCurrent.mRow - 1);
+#endif
             lastRowIsSet = true;
             break;
           }
@@ -3200,7 +3223,12 @@ NS_IMETHODIMP HTMLEditor::JoinTableCells(bool aMergeNonContiguousContents) {
             // Cell is in a column less than current right border in
             // the third or higher selected row, so stop block at the previous
             // row
+#ifdef MOZ_FIREBLOOD_GECKO
+            lastRowIndex =
+                fb_widget_table_prev_row_clamped(cellData.mCurrent.mRow);
+#else
             lastRowIndex = std::max(0, cellData.mCurrent.mRow - 1);
+#endif
             lastRowIsSet = true;
           }
           // We're done with this row
@@ -3223,7 +3251,11 @@ NS_IMETHODIMP HTMLEditor::JoinTableCells(bool aMergeNonContiguousContents) {
             // (don't think we ever get here?)
             // Cell is in a column less than current right boundary,
             // so stop block at the previous row
+#ifdef MOZ_FIREBLOOD_GECKO
+            lastRowIndex = fb_widget_table_prev_row_clamped(rowIndex);
+#else
             lastRowIndex = std::max(0, rowIndex - 1);
+#endif
           } else {
             // Go on to examine next row
             lastRowIndex = rowIndex + 1;

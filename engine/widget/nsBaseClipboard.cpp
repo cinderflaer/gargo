@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsBaseClipboard.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "ContentAnalysis.h"
 #include "mozilla/AutoRestore.h"
@@ -853,8 +856,15 @@ void nsBaseClipboard::MaybeRetryGetAvailableFlavors(
           if (!self->CanReadWebCustomFormats(aWhichClipboard,
                                              requestingPrincipal)) {
             flavorList.RemoveElementsBy([](const nsCString& aFlavor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+              return fb_widget_is_web_custom_flavor(
+                         reinterpret_cast<const uint8_t*>(
+                             aFlavor.BeginReading()),
+                         aFlavor.Length()) != 0;
+#else
               return StringBeginsWith(aFlavor,
                                       nsLiteralCString(kWebCustomFormatPrefix));
+#endif
             });
           }
           if (MOZ_CLIPBOARD_LOG_ENABLED()) {
@@ -997,9 +1007,17 @@ nsBaseClipboard::MaybeCreateGetRequestFromClipboardCache(
       }
 
       // Add web custom formats
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (addCustomFormats &&
+          fb_widget_is_web_custom_flavor(
+              reinterpret_cast<const uint8_t*>(
+                  transferableFlavor.BeginReading()),
+              transferableFlavor.Length())) {
+#else
       if (addCustomFormats &&
           StringBeginsWith(transferableFlavor,
                            nsLiteralCString(kWebCustomFormatPrefix))) {
+#endif
         MOZ_CLIPBOARD_LOG("    has custom flavor %s", transferableFlavor.get());
         results.AppendElement(transferableFlavor);
       }
@@ -1362,7 +1380,13 @@ void nsBaseClipboard::ClearClipboardCache(ClipboardType aClipboardType) {
 /*static*/
 bool nsBaseClipboard::IsValidFlavor(const nsACString& aFlavor) {
   nsLiteralCString customPrefix(kWebCustomFormatPrefix);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_is_web_custom_flavor(
+          reinterpret_cast<const uint8_t*>(aFlavor.BeginReading()),
+          aFlavor.Length())) {
+#else
   if (!StringBeginsWith(aFlavor, customPrefix)) {
+#endif
     // return true for any other mime type, even if with parameters
     return true;
   }
@@ -2076,8 +2100,15 @@ nsresult nsBaseClipboard::ClipboardCache::GetData(
       nsCOMPtr<nsIMutableArray> customFormats =
           do_CreateInstance(NS_ARRAY_CONTRACTID);
       for (const auto& transferableFlavor : transferableFlavors) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_is_web_custom_flavor(
+                reinterpret_cast<const uint8_t*>(
+                    transferableFlavor.BeginReading()),
+                transferableFlavor.Length())) {
+#else
         if (StringBeginsWith(transferableFlavor,
                              nsLiteralCString(kWebCustomFormatPrefix))) {
+#endif
           // XXX: Currently we use the `nsITransferable` passed for clipboard
           //      write as the clipboard cache directly, so it may contains
           //      types we don't support, e.g. a web custom format with

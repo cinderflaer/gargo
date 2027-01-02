@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "HTMLEditor.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <math.h>
 
@@ -119,7 +122,13 @@ HTMLEditor::GetAbsolutelyPositionedSelectionContainer() const {
         NS_WARN_IF(parentNode != element->GetParentNode())) {
       return nullptr;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_editor_is_absolute_u16(
+            reinterpret_cast<const uint16_t*>(positionValue.BeginReading()),
+            positionValue.Length())) {
+#else
     if (positionValue.EqualsLiteral("absolute")) {
+#endif
       return element.forget();
     }
   }
@@ -152,7 +161,11 @@ Result<int32_t, nsresult> HTMLEditor::AddZIndexWithTransaction(
   if (NS_WARN_IF(Destroyed())) {
     return Err(NS_ERROR_EDITOR_DESTROYED);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  zIndex = fb_widget_editor_zindex_clamp(zIndex, aChange);
+#else
   zIndex = std::max(zIndex + aChange, 0);
+#endif
   nsresult rv = SetZIndexWithTransaction(aStyledElement, zIndex);
   if (rv == NS_ERROR_EDITOR_DESTROYED) {
     NS_WARNING("HTMLEditor::SetZIndexWithTransaction() destroyed the editor");
@@ -218,7 +231,13 @@ int32_t HTMLEditor::GetZIndex(Element& aElement) {
     NS_WARNING("CSSEditUtils::GetSpecifiedProperty(nsGkAtoms::z_index) failed");
     return 0;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_editor_is_auto_u16(
+          reinterpret_cast<const uint16_t*>(zIndexValue.BeginReading()),
+          zIndexValue.Length())) {
+#else
   if (zIndexValue.EqualsLiteral("auto")) {
+#endif
     if (!aElement.GetParentElement()) {
       NS_WARNING("aElement was an orphan node or the root node");
       return 0;
@@ -243,7 +262,13 @@ int32_t HTMLEditor::GetZIndex(Element& aElement) {
           NS_WARN_IF(parentNode != element->GetParentNode())) {
         return 0;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (!fb_widget_editor_is_absolute_u16(
+              reinterpret_cast<const uint16_t*>(positionValue.BeginReading()),
+              positionValue.Length())) {
+#else
       if (!positionValue.EqualsLiteral("absolute")) {
+#endif
         continue;
       }
       // ah, we found one, what's its z-index ? If its z-index is auto,
@@ -259,13 +284,25 @@ int32_t HTMLEditor::GetZIndex(Element& aElement) {
           NS_WARN_IF(parentNode != element->GetParentNode())) {
         return 0;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (!fb_widget_editor_is_auto_u16(
+              reinterpret_cast<const uint16_t*>(zIndexValue.BeginReading()),
+              zIndexValue.Length())) {
+#else
       if (!zIndexValue.EqualsLiteral("auto")) {
+#endif
         break;
       }
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_editor_is_auto_u16(
+          reinterpret_cast<const uint16_t*>(zIndexValue.BeginReading()),
+          zIndexValue.Length())) {
+#else
   if (zIndexValue.EqualsLiteral("auto")) {
+#endif
     return 0;
   }
 
@@ -653,7 +690,13 @@ nsresult HTMLEditor::SetPositionToAbsoluteOrStatic(Element& aElement,
                        "CSSEditUtils::GetComputedProperty(nsGkAtoms::position) "
                        "failed, but ignored");
   // nothing to do if the element is already in the state we want
+#ifdef MOZ_FIREBLOOD_GECKO
+  if ((fb_widget_editor_is_absolute_u16(
+           reinterpret_cast<const uint16_t*>(positionValue.BeginReading()),
+           positionValue.Length()) != 0) == aEnabled) {
+#else
   if (positionValue.EqualsLiteral("absolute") == aEnabled) {
+#endif
     return NS_OK;
   }
 

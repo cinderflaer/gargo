@@ -13382,6 +13382,66 @@ int32_t fb_widget_x11_clamp_titlebar_offset(
     int32_t outer_dim,
     int32_t inner_dim);
 
+/* Wave 13: FilePicker CI glob, BaseClipboard, CSSEditUtils, HTMLTableEditor, AbsPosition (Pure Blood) */
+uint64_t fb_widget_ci_glob_len_u8(
+    const uint8_t *src_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_ci_glob_u8(
+    const uint8_t *src_ptr,
+    uint64_t len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+uint8_t fb_widget_is_web_custom_flavor(
+    const uint8_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_css_font_weight_kind_u16(
+    const uint16_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_css_is_italic_value_u16(
+    const uint16_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_css_is_monospace_prefix_u16(
+    const uint16_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_css_matches_legacy_font_size_u16(
+    int32_t size,
+    const uint16_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_css_is_invert_value_u16(
+    const uint16_t *s_ptr,
+    uint64_t len);
+
+int32_t fb_widget_table_delete_count(
+    int32_t requested,
+    int32_t total,
+    int32_t start_idx);
+
+int32_t fb_widget_table_new_rowspan(
+    int32_t preceding,
+    int32_t following);
+
+int32_t fb_widget_table_prev_row_clamped(int32_t row_idx);
+
+int32_t fb_widget_editor_zindex_clamp(
+    int32_t zindex,
+    int32_t delta);
+
+uint8_t fb_widget_editor_is_absolute_u16(
+    const uint16_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_editor_is_auto_u16(
+    const uint16_t *s_ptr,
+    uint64_t len);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,

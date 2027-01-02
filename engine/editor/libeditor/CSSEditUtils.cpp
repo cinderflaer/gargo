@@ -55,7 +55,14 @@ static void ProcessBValue(const nsAString* aInputString,
                           const char* /*aDefaultValueString*/,
                           const char* /*aPrependString*/,
                           const char* /*aAppendString*/) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aInputString &&
+      fb_widget_css_is_invert_value_u16(
+          reinterpret_cast<const uint16_t*>(aInputString->BeginReading()),
+          aInputString->Length())) {
+#else
   if (aInputString && aInputString->EqualsLiteral("-moz-editor-invert-value")) {
+#endif
     aOutputString.AssignLiteral("normal");
   } else {
     aOutputString.AssignLiteral("bold");
@@ -1084,6 +1091,33 @@ Result<bool, nsresult> CSSEditUtils::IsCSSEquivalentTo(
     }
 
     if (nsGkAtoms::b == aStyle.mHTMLProperty) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      const uint8_t fwKind = fb_widget_css_font_weight_kind_u16(
+          reinterpret_cast<const uint16_t*>(aInOutValue.BeginReading()),
+          aInOutValue.Length());
+      if (fwKind == 1) {
+        isSet = true;
+      } else if (fwKind == 2) {
+        isSet = false;
+      } else if (fwKind == 3) {
+        isSet = true;
+        aInOutValue.AssignLiteral("bold");
+      } else {
+        int32_t weight = 0;
+        nsresult rvIgnored;
+        nsAutoString value(aInOutValue);
+        weight = value.ToInteger(&rvIgnored);
+        NS_WARNING_ASSERTION(NS_SUCCEEDED(rvIgnored),
+                             "nsAString::ToInteger() failed, but ignored");
+        if (400 < weight) {
+          isSet = true;
+          aInOutValue.AssignLiteral(u"bold");
+        } else {
+          isSet = false;
+          aInOutValue.AssignLiteral(u"normal");
+        }
+      }
+#else
       if (aInOutValue.EqualsLiteral("bold")) {
         isSet = true;
       } else if (aInOutValue.EqualsLiteral("normal")) {
@@ -1106,11 +1140,20 @@ Result<bool, nsresult> CSSEditUtils::IsCSSEquivalentTo(
           aInOutValue.AssignLiteral(u"normal");
         }
       }
+#endif
     } else if (nsGkAtoms::i == aStyle.mHTMLProperty) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_css_is_italic_value_u16(
+              reinterpret_cast<const uint16_t*>(aInOutValue.BeginReading()),
+              aInOutValue.Length())) {
+        isSet = true;
+      }
+#else
       if (aInOutValue.EqualsLiteral(u"italic") ||
           aInOutValue.EqualsLiteral(u"oblique")) {
         isSet = true;
       }
+#endif
     } else if (nsGkAtoms::u == aStyle.mHTMLProperty) {
       isSet = ChangeStyleTransaction::ValueIncludes(
           NS_ConvertUTF16toUTF8(aInOutValue), "underline"_ns);
@@ -1123,7 +1166,13 @@ Result<bool, nsresult> CSSEditUtils::IsCSSEquivalentTo(
       isSet = htmlValueString.IsEmpty() ||
               HTMLEditUtils::IsSameCSSColorValue(htmlValueString, aInOutValue);
     } else if (nsGkAtoms::tt == aStyle.mHTMLProperty) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      isSet = fb_widget_css_is_monospace_prefix_u16(
+                  reinterpret_cast<const uint16_t*>(aInOutValue.BeginReading()),
+                  aInOutValue.Length()) != 0;
+#else
       isSet = StringBeginsWith(aInOutValue, u"monospace"_ns);
+#endif
     } else if (nsGkAtoms::font == aStyle.mHTMLProperty &&
                aStyle.mAttribute == nsGkAtoms::face) {
       if (!htmlValueString.IsEmpty()) {
@@ -1142,6 +1191,12 @@ Result<bool, nsresult> CSSEditUtils::IsCSSEquivalentTo(
       if (htmlValueString.IsEmpty()) {
         return true;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_widget_css_matches_legacy_font_size_u16(
+                 nsContentUtils::ParseLegacyFontSize(htmlValueString),
+                 reinterpret_cast<const uint16_t*>(aInOutValue.BeginReading()),
+                 aInOutValue.Length()) != 0;
+#else
       switch (nsContentUtils::ParseLegacyFontSize(htmlValueString)) {
         case 1:
           return aInOutValue.EqualsLiteral("x-small");
@@ -1159,6 +1214,7 @@ Result<bool, nsresult> CSSEditUtils::IsCSSEquivalentTo(
           return aInOutValue.EqualsLiteral("xxx-large");
       }
       return false;
+#endif
     } else if (aStyle.mAttribute == nsGkAtoms::align) {
       isSet = true;
     } else {
@@ -1171,7 +1227,13 @@ Result<bool, nsresult> CSSEditUtils::IsCSSEquivalentTo(
       isSet = true;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_css_is_invert_value_u16(
+            reinterpret_cast<const uint16_t*>(htmlValueString.BeginReading()),
+            htmlValueString.Length())) {
+#else
     if (htmlValueString.EqualsLiteral(u"-moz-editor-invert-value")) {
+#endif
       isSet = !isSet;
     }
 

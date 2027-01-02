@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsFilePicker.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <dlfcn.h>
 #include <gtk/gtk.h>
@@ -160,6 +163,20 @@ static nsAutoCString MakeCaseInsensitiveShellGlob(const char* aPattern) {
   // aPattern is UTF8
   nsAutoCString result;
   unsigned int len = strlen(aPattern);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t* src = reinterpret_cast<const uint8_t*>(aPattern);
+  uint64_t outCap = fb_widget_ci_glob_len_u8(src, len);
+  if (outCap > 0 && result.SetLength(outCap, fallible)) {
+    uint64_t written = 0;
+    if (fb_widget_ci_glob_u8(
+            src, len, reinterpret_cast<uint8_t*>(result.BeginWriting()), outCap,
+            &written)) {
+      result.Truncate(written);
+      return result;
+    }
+    result.Truncate();
+  }
+#endif
 
   for (unsigned int i = 0; i < len; i++) {
     if (!g_ascii_isalpha(aPattern[i])) {
