@@ -54,6 +54,9 @@
 #include "nsServiceManagerUtils.h"
 #include "nsTArray.h"
 #include "nsUnicharUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WIDGET_ANDROID
 #  include "AndroidBuild.h"
@@ -98,7 +101,13 @@ already_AddRefed<SharedFTFace> FT2FontEntry::GetFTFace(bool aCommit) {
   // have created the font entry. The only legitimate runtime failure
   // here would be memory allocation, in which case mFace remains null.
   RefPtr<SharedFTFace> face;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ffl_is_abs_path(
+          mFilename.IsEmpty() ? 1 : 0,
+          mFilename.IsEmpty() ? 0u : static_cast<uint32_t>(static_cast<uint8_t>(mFilename[0])))) {
+#else
   if (mFilename[0] != '/') {
+#endif
     RefPtr<nsZipArchive> reader = Omnijar::GetReader(Omnijar::Type::GRE);
     nsZipItem* item = reader->GetItem(mFilename);
     NS_ASSERTION(item, "failed to find zip entry");
@@ -206,7 +215,13 @@ gfxFont* FT2FontEntry::CreateFontInstance(const gfxFontStyle* aStyle) {
       // Create a separate FT_Face because we need to apply custom
       // variation settings to it.
       RefPtr<SharedFTFace> varFace;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_ffl_is_abs_path(
+              mFilename.IsEmpty() ? 1 : 0,
+              mFilename.IsEmpty() ? 0u : static_cast<uint32_t>(static_cast<uint8_t>(mFilename[0])))) {
+#else
       if (!mFilename.IsEmpty() && mFilename[0] == '/') {
+#endif
         varFace = Factory::NewSharedFTFace(mFilename.get(), mFTFontIndex);
       } else {
         varFace = face->CloneFace();
@@ -306,7 +321,12 @@ static void SetPropertiesFromFace(gfxFontEntry* aFontEntry,
   unsigned int len;
   const char* data = hb_blob_get_data(headBlob, &len);
   uint16_t style = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ffl_head_table_ok(static_cast<uint32_t>(len),
+                               static_cast<uint32_t>(sizeof(HeadTable)))) {
+#else
   if (len >= sizeof(HeadTable)) {
+#endif
     const HeadTable* head = reinterpret_cast<const HeadTable*>(data);
     style = head->macStyle;
   }
@@ -317,11 +337,22 @@ static void SetPropertiesFromFace(gfxFontEntry* aFontEntry,
   data = hb_blob_get_data(os2blob, &len);
   uint16_t os2weight = 400;
   float width = 100.0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ffl_os2_table_ok(static_cast<uint32_t>(len),
+                              static_cast<uint32_t>(offsetof(OS2Table, fsType)))) {
+#else
   if (len >= offsetof(OS2Table, fsType)) {
+#endif
     const OS2Table* os2 = reinterpret_cast<const OS2Table*>(data);
     os2weight = os2->usWeightClass;
     uint16_t os2width = os2->usWidthClass;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ffl_os2_width_valid(
+            static_cast<uint32_t>(os2width),
+            static_cast<uint32_t>(std::size(kOS2WidthToWidth)))) {
+#else
     if (os2width < std::size(kOS2WidthToWidth)) {
+#endif
       width = kOS2WidthToWidth[os2width];
     }
   }
@@ -391,7 +422,13 @@ nsresult FT2FontEntry::ReadCMAP(FontInfoData* aFontInfoData) {
   }
   mUVSOffset.exchange(uvsOffset);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ffl_should_munge_cmap(NS_SUCCEEDED(rv) ? 1 : 0,
+                                   mIsDataUserFont ? 1 : 0,
+                                   HasGraphiteTables() ? 1 : 0)) {
+#else
   if (NS_SUCCEEDED(rv) && !mIsDataUserFont && !HasGraphiteTables()) {
+#endif
     // For downloadable fonts, trust the author and don't
     // try to munge the cmap based on script shaping support.
 
@@ -469,7 +506,13 @@ hb_face_t* FT2FontEntry::CreateHBFace() {
   }
 
   hb_face_t* face = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ffl_is_abs_path(
+          mFilename.IsEmpty() ? 1 : 0,
+          mFilename.IsEmpty() ? 0u : static_cast<uint32_t>(static_cast<uint8_t>(mFilename[0])))) {
+#else
   if (mFilename[0] == '/') {
+#endif
     // An absolute path means a normal file in the filesystem, so we can use
     // hb_face_create_from_file_or_fail, and keep the face around.
     face = hb_face_create_from_file_or_fail(mFilename.get(), mFTFontIndex);

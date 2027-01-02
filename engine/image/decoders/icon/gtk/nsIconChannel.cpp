@@ -38,6 +38,9 @@
 #include "nsNetUtil.h"
 #include "nsServiceManagerUtils.h"
 #include "prlink.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using mozilla::ipc::ByteBuf;
@@ -45,10 +48,18 @@ using mozilla::ipc::ByteBuf;
 NS_IMPL_ISUPPORTS(nsIconChannel, nsIRequest, nsIChannel)
 
 static bool IsValidRGBAPixbuf(GdkPixbuf* aPixbuf) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ich_valid_rgba_pixbuf(
+             gdk_pixbuf_get_colorspace(aPixbuf) == GDK_COLORSPACE_RGB ? 1 : 0,
+             static_cast<int32_t>(gdk_pixbuf_get_bits_per_sample(aPixbuf)),
+             gdk_pixbuf_get_has_alpha(aPixbuf) ? 1 : 0,
+             static_cast<int32_t>(gdk_pixbuf_get_n_channels(aPixbuf))) != 0;
+#else
   return gdk_pixbuf_get_colorspace(aPixbuf) == GDK_COLORSPACE_RGB &&
          gdk_pixbuf_get_bits_per_sample(aPixbuf) == 8 &&
          gdk_pixbuf_get_has_alpha(aPixbuf) &&
          gdk_pixbuf_get_n_channels(aPixbuf) == 4;
+#endif
 }
 
 static already_AddRefed<gfx::DataSourceSurface> MozGdkPixbufToDataSurface(
@@ -58,7 +69,12 @@ static already_AddRefed<gfx::DataSourceSurface> MozGdkPixbufToDataSurface(
   }
   int width = gdk_pixbuf_get_width(aPixbuf);
   int height = gdk_pixbuf_get_height(aPixbuf);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ich_nonzero_dims(static_cast<int32_t>(width),
+                               static_cast<int32_t>(height))) {
+#else
   if (!width || !height) {
+#endif
     return nullptr;
   }
   guchar* const pixels = gdk_pixbuf_get_pixels(aPixbuf);
@@ -75,9 +91,16 @@ static already_AddRefed<gfx::DataSourceSurface> MozGdkPixbufToDataSurface(
 static nsresult MozGdkPixbufToByteBuf(GdkPixbuf* aPixbuf, ByteBuf* aByteBuf) {
   int width = gdk_pixbuf_get_width(aPixbuf);
   int height = gdk_pixbuf_get_height(aPixbuf);
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_TRUE(fb_gfx_ich_icon_size_valid(static_cast<int32_t>(width),
+                                            static_cast<int32_t>(height)) &&
+                     IsValidRGBAPixbuf(aPixbuf),
+                 NS_ERROR_UNEXPECTED);
+#else
   NS_ENSURE_TRUE(height < 256 && width < 256 && height > 0 && width > 0 &&
                      IsValidRGBAPixbuf(aPixbuf),
                  NS_ERROR_UNEXPECTED);
+#endif
   const int n_channels = 4;
   CheckedInt32 buf_size =
       4 + n_channels * CheckedInt32(height) * CheckedInt32(width);
@@ -133,7 +156,13 @@ static nsresult ByteBufToStream(ByteBuf&& aBuf, nsIInputStream** aStream) {
 }
 
 static GdkRGBA GeckoColorToGdk(nscolor aColor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  auto ToGdk = [](uint8_t aGecko) {
+    return fb_gfx_ich_channel_to_unit(static_cast<uint32_t>(aGecko));
+  };
+#else
   auto ToGdk = [](uint8_t aGecko) { return aGecko / 255.0; };
+#endif
   return GdkRGBA{
       .red = ToGdk(NS_GET_R(aColor)),
       .green = ToGdk(NS_GET_G(aColor)),
@@ -208,8 +237,14 @@ static nsresult GetIconWithGIO(nsIMozIconURI* aIconURI, ByteBuf* aDataOut) {
         // fileExt is a placeholder file name such as ".html", so a lone "."
         // means there is no extension at all. The mime service wants a bare
         // extension.
+#ifdef MOZ_FIREBLOOD_GECKO
+        const uint32_t dotlessIndex = fb_gfx_ich_dotless_index(
+            fileExt.IsEmpty() ? 1 : 0,
+            fileExt.IsEmpty() ? 0u : static_cast<uint32_t>(static_cast<uint8_t>(fileExt.First())));
+#else
         const uint32_t dotlessIndex =
             !fileExt.IsEmpty() && fileExt.First() == '.' ? 1 : 0;
+#endif
         ms->GetTypeFromExtension(Substring(fileExt, dotlessIndex), type);
       }
     }

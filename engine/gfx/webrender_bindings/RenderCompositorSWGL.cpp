@@ -6,6 +6,9 @@
 
 #include "mozilla/gfx/Logging.h"
 #include "mozilla/widget/CompositorWidget.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WIDGET_GTK
 #  include "mozilla/WidgetUtilsGtk.h"
@@ -57,7 +60,14 @@ bool RenderCompositorSWGL::MakeCurrent() {
 bool RenderCompositorSWGL::BeginFrame() {
   mRenderWidgetSize = Some(mWidget->GetClientSize());
 #ifdef MOZ_WIDGET_GTK
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rcs_size_differs(mLastRenderWidgetSize.width,
+                              mLastRenderWidgetSize.height,
+                              mRenderWidgetSize.value().width,
+                              mRenderWidgetSize.value().height)) {
+#else
   if (mLastRenderWidgetSize != mRenderWidgetSize.value()) {
+#endif
     mLastRenderWidgetSize = mRenderWidgetSize.value();
     mRequestFullRender = true;
   }
@@ -87,9 +97,17 @@ bool RenderCompositorSWGL::AllocateMappedBuffer(
   gfx::IntSize size;
   int32_t stride = 0;
   gfx::SurfaceFormat format = gfx::SurfaceFormat::UNKNOWN;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!mSurface && mDT->LockBits(&data, &size, &stride, &format) &&
+      !fb_gfx_rcs_valid_format(
+          static_cast<int32_t>(format),
+          static_cast<int32_t>(gfx::SurfaceFormat::B8G8R8A8),
+          static_cast<int32_t>(gfx::SurfaceFormat::B8G8R8X8))) {
+#else
   if (!mSurface && mDT->LockBits(&data, &size, &stride, &format) &&
       (format != gfx::SurfaceFormat::B8G8R8A8 &&
        format != gfx::SurfaceFormat::B8G8R8X8)) {
+#endif
     // We tried to lock the DT and it succeeded, but the size or format
     // of the data is not compatible, so just release it and fall back below...
     mDT->ReleaseBits(data);
@@ -121,7 +139,13 @@ bool RenderCompositorSWGL::AllocateMappedBuffer(
     // If we couldn't lock the DT above, then allocate a data surface and map
     // that for usage with SWGL.
     size = bounds.Size().ToUnknownSize();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_rcs_needs_new_surface(
+            mSurface != nullptr ? 1 : 0,
+            (mSurface != nullptr && mSurface->GetSize() == size) ? 1 : 0)) {
+#else
     if (!mSurface || mSurface->GetSize() != size) {
+#endif
       mSurface = gfx::Factory::CreateDataSourceSurface(
           size, gfx::SurfaceFormat::B8G8R8A8);
     }
@@ -185,6 +209,20 @@ void RenderCompositorSWGL::StartCompositing(
   // Now that the dirty rects have been supplied and the composition region
   // is known, allocate and install a framebuffer encompassing the composition
   // region.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rcs_needs_fallback_fb(
+          mDirtyRegion.IsEmpty() ? 1 : 0,
+          (!mDirtyRegion.IsEmpty() &&
+           AllocateMappedBuffer(aOpaqueRects, aNumOpaqueRects))
+              ? 1
+              : 0)) {
+    // If allocation of the mapped default framebuffer failed, then just install
+    // a temporary framebuffer (with a minimum size of 2x2) so compositing can
+    // still proceed.
+    auto bounds = mDirtyRegion.GetBounds();
+    bounds.width = fb_gfx_rcs_min_dim(bounds.width, 2);
+    bounds.height = fb_gfx_rcs_min_dim(bounds.height, 2);
+#else
   if (mDirtyRegion.IsEmpty() ||
       !AllocateMappedBuffer(aOpaqueRects, aNumOpaqueRects)) {
     // If allocation of the mapped default framebuffer failed, then just install
@@ -193,6 +231,7 @@ void RenderCompositorSWGL::StartCompositing(
     auto bounds = mDirtyRegion.GetBounds();
     bounds.width = std::max(bounds.width, 2);
     bounds.height = std::max(bounds.height, 2);
+#endif
     wr_swgl_init_default_framebuffer(mContext, bounds.x, bounds.y, bounds.width,
                                      bounds.height, 0, nullptr);
   }

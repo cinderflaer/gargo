@@ -17446,6 +17446,57 @@ int32_t fb_gfx_vsh_can_direct_reset(int32_t proc_enabled, int32_t is_main_thread
 int32_t fb_gfx_vsh_should_create_proc(int32_t need_proc, int32_t started);
 int32_t fb_gfx_vsh_skip_notify_started(int32_t started, int32_t child_created);
 int32_t fb_gfx_vsh_is_gpu_main_ok(int32_t is_gpu, int32_t is_main);
+
+int32_t fb_gfx_gkb_should_visit(int32_t has_style, int32_t seen);
+int32_t fb_gfx_gkb_is_private_browsing(int32_t has_ctx, int32_t is_private);
+double fb_gfx_gkb_auto_inset(double font_size);
+int32_t fb_gfx_gkb_is_dynamic_pres_ctx(int32_t has_ctx, int32_t is_dynamic);
+int32_t fb_gfx_gkb_has_animations(int32_t has_coll, int32_t is_empty);
+int32_t fb_gfx_flt_zero_scale(double sx, double sy);
+int32_t fb_gfx_flt_is_blob_fallback(int32_t status, int32_t fallback_val);
+int32_t fb_gfx_flt_valid_single_input(uint32_t num_inputs);
+int32_t fb_gfx_flt_color_space_op(int32_t prev_srgb, int32_t needs_srgb);
+int32_t fb_gfx_flt_transfer_values_ok(uint64_t num_values);
+int32_t fb_gfx_ffl_is_abs_path(int32_t is_empty, uint32_t first_byte);
+int32_t fb_gfx_ffl_head_table_ok(uint32_t len, uint32_t min_len);
+int32_t fb_gfx_ffl_os2_table_ok(uint32_t len, uint32_t min_len);
+int32_t fb_gfx_ffl_os2_width_valid(uint32_t width_class, uint32_t table_len);
+int32_t fb_gfx_ffl_should_munge_cmap(int32_t rv_ok, int32_t is_data_user, int32_t has_graphite);
+int32_t fb_gfx_ovr_can_init_pref(int32_t vr_en, int32_t openvr_en);
+int32_t fb_gfx_ovr_iface_failed(int32_t err, int32_t has_iface);
+int32_t fb_gfx_ovr_file_exists_guard(int32_t is_empty, int32_t stream_good);
+int32_t fb_gfx_ovr_should_remove_temp(int32_t is_empty, int32_t remove_rc);
+int32_t fb_gfx_ovr_need_manifest(uint64_t len, int32_t exists);
+int32_t fb_gfx_osv_can_init_pref(int32_t vr_en, int32_t osvr_en);
+int32_t fb_gfx_osv_all_ready(int32_t ctx_init, int32_t disp_init, int32_t iface_init);
+int32_t fb_gfx_osv_is_success(int32_t ret, int32_t ok_val);
+int32_t fb_gfx_osv_should_init_iface(int32_t iface_init, int32_t ctx_init);
+int32_t fb_gfx_osv_need_create_display(int32_t has_disp);
+int32_t fb_gfx_ich_valid_rgba_pixbuf(int32_t is_rgb, int32_t bps, int32_t has_alpha, int32_t channels);
+int32_t fb_gfx_ich_nonzero_dims(int32_t w, int32_t h);
+int32_t fb_gfx_ich_icon_size_valid(int32_t w, int32_t h);
+uint32_t fb_gfx_ich_dotless_index(int32_t is_empty, uint32_t first_byte);
+double fb_gfx_ich_channel_to_unit(uint32_t c);
+int32_t fb_gfx_rcs_valid_format(int32_t fmt, int32_t bgra, int32_t bgrx);
+int32_t fb_gfx_rcs_size_differs(int32_t w1, int32_t h1, int32_t w2, int32_t h2);
+int32_t fb_gfx_rcs_min_dim(int32_t v, int32_t min_v);
+int32_t fb_gfx_rcs_needs_new_surface(int32_t has_surf, int32_t size_matches);
+int32_t fb_gfx_rcs_needs_fallback_fb(int32_t dirty_empty, int32_t alloc_ok);
+int32_t fb_gfx_ldb_emit_html_link(int32_t dump_html, int32_t painted);
+int32_t fb_gfx_ldb_need_comma(uint32_t idx);
+int32_t fb_gfx_ldb_is_item_type(uint32_t item_type, uint32_t target_type);
+int32_t fb_gfx_ldb_should_dump_sublist(int32_t dump_sub, int32_t has_list);
+int32_t fb_gfx_ldb_has_zindex(int32_t zindex);
+int32_t fb_gfx_ldt_is_css_pixels(uint32_t flags, uint32_t css_bit);
+int32_t fb_gfx_ldt_is_deterministic(uint32_t flags, uint32_t det_bit);
+int32_t fb_gfx_ldt_has_root(int32_t has_ps, int32_t has_root);
+int32_t fb_gfx_ldt_is_pseudo_match(uint32_t cur_pseudo, uint32_t target_pseudo);
+int32_t fb_gfx_ldt_non_null(int32_t has_ptr);
+int32_t fb_gfx_is2_is_aligned16(uint64_t addr);
+int32_t fb_gfx_is2_pair_aligned16(uint64_t addr1, uint64_t addr2);
+int64_t fb_gfx_is2_row_byte_offset(int32_t y, int32_t stride);
+int32_t fb_gfx_is2_span_limit(int32_t width, int32_t tail);
+int32_t fb_gfx_is2_align_mode(int32_t a1, int32_t a2);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

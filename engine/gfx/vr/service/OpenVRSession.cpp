@@ -42,6 +42,9 @@
 #include "VRParent.h"
 #include "VRProcessChild.h"
 #include "VRThread.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #if !defined(M_PI)
 #  define M_PI 3.14159265358979323846264338327950288
@@ -72,7 +75,14 @@ class ControllerManifestFile {
   }
 
   bool IsExisting() {
-    if (mFileName.IsEmpty() || !std::ifstream(mFileName.get()).good()) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ovr_file_exists_guard(
+          mFileName.IsEmpty() ? 1 : 0,
+          (!mFileName.IsEmpty() && std::ifstream(mFileName.get()).good()) ? 1
+                                                                          : 0)) {
+#else
+  if (mFileName.IsEmpty() || !std::ifstream(mFileName.get()).good()) {
+#endif
       return false;
     }
     return true;
@@ -86,7 +96,14 @@ class ControllerManifestFile {
   ControllerManifestFile() = default;
 
   ~ControllerManifestFile() {
-    if (!mFileName.IsEmpty() && remove(mFileName.get()) != 0) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ovr_should_remove_temp(
+          mFileName.IsEmpty() ? 1 : 0,
+          !mFileName.IsEmpty() ? static_cast<int32_t>(remove(mFileName.get()))
+                               : 0)) {
+#else
+  if (!mFileName.IsEmpty() && remove(mFileName.get()) != 0) {
+#endif
       MOZ_ASSERT(false, "Delete controller manifest file failed.");
     }
     mFileName = "";
@@ -127,7 +144,13 @@ dom::GamepadHand GetControllerHandFromControllerRole(OpenVRHand aRole) {
 }
 
 bool FileIsExisting(const nsCString& aPath) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ovr_file_exists_guard(
+          aPath.IsEmpty() ? 1 : 0,
+          (!aPath.IsEmpty() && std::ifstream(aPath.get()).good()) ? 1 : 0)) {
+#else
   if (aPath.IsEmpty() || !std::ifstream(aPath.get()).good()) {
+#endif
     return false;
   }
   return true;
@@ -205,7 +228,12 @@ bool OpenVRSession::Initialize(mozilla::gfx::VRSystemState& aSystemState,
     // Ensure that tests using the VR Puppet do not find real hardware
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ovr_can_init_pref(StaticPrefs::dom_vr_enabled() ? 1 : 0,
+                                StaticPrefs::dom_vr_openvr_enabled() ? 1 : 0)) {
+#else
   if (!StaticPrefs::dom_vr_enabled() || !StaticPrefs::dom_vr_openvr_enabled()) {
+#endif
     return false;
   }
   if (mVRSystem != nullptr) {
@@ -233,19 +261,34 @@ bool OpenVRSession::Initialize(mozilla::gfx::VRSystemState& aSystemState,
 
   mVRSystem = (::vr::IVRSystem*)::vr::VR_GetGenericInterface(
       ::vr::IVRSystem_Version, &err);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ovr_iface_failed(static_cast<int32_t>(err),
+                              mVRSystem != nullptr ? 1 : 0)) {
+#else
   if (err || !mVRSystem) {
+#endif
     Shutdown();
     return false;
   }
   mVRChaperone = (::vr::IVRChaperone*)::vr::VR_GetGenericInterface(
       ::vr::IVRChaperone_Version, &err);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ovr_iface_failed(static_cast<int32_t>(err),
+                              mVRChaperone != nullptr ? 1 : 0)) {
+#else
   if (err || !mVRChaperone) {
+#endif
     Shutdown();
     return false;
   }
   mVRCompositor = (::vr::IVRCompositor*)::vr::VR_GetGenericInterface(
       ::vr::IVRCompositor_Version, &err);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ovr_iface_failed(static_cast<int32_t>(err),
+                              mVRCompositor != nullptr ? 1 : 0)) {
+#else
   if (err || !mVRCompositor) {
+#endif
     Shutdown();
     return false;
   }
@@ -307,7 +350,13 @@ bool OpenVRSession::SetupContollerActions() {
                                                   &output)) {
       viveManifest = output;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ovr_need_manifest(
+            static_cast<uint64_t>(viveManifest.Length()),
+            (viveManifest.Length() && FileIsExisting(viveManifest)) ? 1 : 0)) {
+#else
     if (!viveManifest.Length() || !FileIsExisting(viveManifest)) {
+#endif
       if (!GenerateTempFileName(viveManifest)) {
         return false;
       }

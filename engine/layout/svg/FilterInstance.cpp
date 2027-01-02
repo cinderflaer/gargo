@@ -27,6 +27,9 @@
 #include "mozilla/gfx/Logging.h"
 #include "mozilla/gfx/PatternHelpers.h"
 #include "nsLayoutUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 using namespace mozilla::gfx;
@@ -76,7 +79,11 @@ void FilterInstance::PaintFilteredFrame(
 
   gfxContextMatrixAutoSaveRestore autoSR(aCtx);
   auto scaleFactors = aCtx->CurrentMatrixDouble().ScaleFactors();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_flt_zero_scale(scaleFactors.xScale, scaleFactors.yScale)) {
+#else
   if (scaleFactors.xScale == 0 || scaleFactors.yScale == 0) {
+#endif
     return;
   }
 
@@ -139,11 +146,23 @@ WrFiltersStatus FilterInstance::BuildWebRenderFilters(
         BuildWebRenderSVGFiltersImpl(aFilteredFrame, aFilters, aStyleFilterType,
                                      aWrFilters, aOffsetForSVGFilters);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_flt_is_blob_fallback(
+          static_cast<int32_t>(status),
+          static_cast<int32_t>(WrFiltersStatus::BLOB_FALLBACK))) {
+#else
   if (status == WrFiltersStatus::BLOB_FALLBACK) {
+#endif
     status = BuildWebRenderFiltersImpl(aFilteredFrame, aFilters,
                                        aStyleFilterType, aWrFilters);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_flt_is_blob_fallback(
+          static_cast<int32_t>(status),
+          static_cast<int32_t>(WrFiltersStatus::BLOB_FALLBACK))) {
+#else
   if (status == WrFiltersStatus::BLOB_FALLBACK) {
+#endif
     aFilteredFrame->PresContext()->Document()->SetUseCounter(
         eUseCounter_custom_WrFilterFallback);
   }
@@ -223,7 +242,12 @@ WrFiltersStatus FilterInstance::BuildWebRenderFiltersImpl(
     const auto& primitive = instance.mFilterDescription.mPrimitives[i];
 
     // WebRender only supports filters with one input.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_gfx_flt_valid_single_input(
+            static_cast<uint32_t>(primitive.NumberOfInputs()))) {
+#else
     if (primitive.NumberOfInputs() != 1) {
+#endif
       return WrFiltersStatus::BLOB_FALLBACK;
     }
     // The first primitive must have the source graphic as the input, all
@@ -240,11 +264,21 @@ WrFiltersStatus FilterInstance::BuildWebRenderFiltersImpl(
 
     bool previousSrgb = srgb;
     bool primNeedsSrgb = primitive.InputColorSpace(0) == gfx::ColorSpace::SRGB;
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t csOp =
+        fb_gfx_flt_color_space_op(srgb ? 1 : 0, primNeedsSrgb ? 1 : 0);
+    if (csOp == 1) {
+      aWrFilters.filters.AppendElement(wr::FilterOp::SrgbToLinear());
+    } else if (csOp == 2) {
+      aWrFilters.filters.AppendElement(wr::FilterOp::LinearToSrgb());
+    }
+#else
     if (srgb && !primNeedsSrgb) {
       aWrFilters.filters.AppendElement(wr::FilterOp::SrgbToLinear());
     } else if (!srgb && primNeedsSrgb) {
       aWrFilters.filters.AppendElement(wr::FilterOp::LinearToSrgb());
     }
+#endif
     srgb = primitive.OutputColorSpace() == gfx::ColorSpace::SRGB;
 
     const PrimitiveAttributes& attr = primitive.Attributes();
@@ -327,7 +361,11 @@ WrFiltersStatus FilterInstance::BuildWebRenderFiltersImpl(
       size_t numValues =
           attributes.mValues[0].Length() + attributes.mValues[1].Length() +
           attributes.mValues[2].Length() + attributes.mValues[3].Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (!fb_gfx_flt_transfer_values_ok(static_cast<uint64_t>(numValues))) {
+#else
       if (numValues > 1024) {
+#endif
         // Depending on how the wr shaders are implemented we may need to
         // limit the total number of values.
         return WrFiltersStatus::BLOB_FALLBACK;

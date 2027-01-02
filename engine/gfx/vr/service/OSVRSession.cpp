@@ -10,6 +10,9 @@
 #include "mozilla/gfx/Quaternion.h"
 #include "nsString.h"
 #include "prenv.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #if defined(XP_WIN)
 #  include <d3d11.h>
@@ -211,7 +214,12 @@ bool OSVRSession::Initialize(mozilla::gfx::VRSystemState& aSystemState,
     // Ensure that tests using the VR Puppet do not find real hardware
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_osv_can_init_pref(StaticPrefs::dom_vr_enabled() ? 1 : 0,
+                                StaticPrefs::dom_vr_osvr_enabled() ? 1 : 0)) {
+#else
   if (!StaticPrefs::dom_vr_enabled() || !StaticPrefs::dom_vr_osvr_enabled()) {
+#endif
     return false;
   }
   if (mOSVRInitialized) {
@@ -264,8 +272,14 @@ void OSVRSession::CheckOSVRStatus() {
   InitializeDisplay();
 
   // OSVR is fully initialized now
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_osv_all_ready(mClientContextInitialized ? 1 : 0,
+                           mDisplayConfigInitialized ? 1 : 0,
+                           mInterfaceInitialized ? 1 : 0)) {
+#else
   if (mClientContextInitialized && mDisplayConfigInitialized &&
       mInterfaceInitialized) {
+#endif
     mOSVRInitialized = true;
   }
 }
@@ -283,7 +297,12 @@ void OSVRSession::InitializeClientContext() {
     // update context
     osvr_ClientUpdate(m_ctx);
     // verify we are connected
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_osv_is_success(static_cast<int32_t>(osvr_ClientCheckStatus(m_ctx)),
+                              static_cast<int32_t>(OSVR_RETURN_SUCCESS))) {
+#else
     if (OSVR_RETURN_SUCCESS == osvr_ClientCheckStatus(m_ctx)) {
+#endif
       mClientContextInitialized = true;
     }
   }
@@ -291,13 +310,30 @@ void OSVRSession::InitializeClientContext() {
   else {
     // update context
     osvr_ClientUpdate(m_ctx);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_osv_is_success(static_cast<int32_t>(osvr_ClientCheckStatus(m_ctx)),
+                              static_cast<int32_t>(OSVR_RETURN_SUCCESS))) {
+#else
     if (OSVR_RETURN_SUCCESS == osvr_ClientCheckStatus(m_ctx)) {
+#endif
       mClientContextInitialized = true;
     }
   }
 }
 
 void OSVRSession::InitializeInterface() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_osv_should_init_iface(mInterfaceInitialized ? 1 : 0,
+                                   mClientContextInitialized ? 1 : 0)) {
+    // m_iface will remain nullptr if no interface is returned
+    if (fb_gfx_osv_is_success(
+            static_cast<int32_t>(
+                osvr_ClientGetInterface(m_ctx, "/me/head", &m_iface)),
+            static_cast<int32_t>(OSVR_RETURN_SUCCESS))) {
+      mInterfaceInitialized = true;
+    }
+  }
+#else
   // already initialized
   if (mInterfaceInitialized) {
     return;
@@ -310,6 +346,7 @@ void OSVRSession::InitializeInterface() {
       mInterfaceInitialized = true;
     }
   }
+#endif
 }
 
 void OSVRSession::InitializeDisplay() {
@@ -321,7 +358,11 @@ void OSVRSession::InitializeDisplay() {
   // Client context must be initialized before getting interface
   if (mClientContextInitialized) {
     // first time creating display object
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_osv_need_create_display(m_display != nullptr ? 1 : 0)) {
+#else
     if (m_display == nullptr) {
+#endif
       OSVR_ReturnCode ret = osvr_ClientGetDisplay(m_ctx, &m_display);
 
       if (ret == OSVR_RETURN_SUCCESS) {

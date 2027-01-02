@@ -80,6 +80,9 @@
 #include "nsTArray.h"
 #include "nsTransitionManager.h"
 #include "nsWindowSizes.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #if defined(MOZ_MEMORY)
 #  include "mozmemory.h"
@@ -181,7 +184,15 @@ void ServoComputedData::AddSizeOfExcludingThis(nsWindowSizes& aSizes) const {
   FOR_EACH_STYLE_STRUCT(MEASURE_STRUCT, MEASURE_STRUCT)
 #undef MEASURE_STRUCT
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gkb_should_visit(visited_style != nullptr ? 1 : 0,
+                              (visited_style != nullptr &&
+                               aSizes.mState.HaveSeenPtr(visited_style))
+                                  ? 1
+                                  : 0)) {
+#else
   if (visited_style && !aSizes.mState.HaveSeenPtr(visited_style)) {
+#endif
     visited_style->AddSizeOfIncludingThis(aSizes,
                                           &aSizes.mLayoutComputedValuesVisited);
   }
@@ -229,7 +240,14 @@ bool Gecko_VisitedStylesEnabled(const Document* aDoc) {
   }
 
   nsILoadContext* loadContext = aDoc->GetLoadContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gkb_is_private_browsing(
+          loadContext != nullptr ? 1 : 0,
+          (loadContext != nullptr && loadContext->UsePrivateBrowsing()) ? 1
+                                                                        : 0)) {
+#else
   if (loadContext && loadContext->UsePrivateBrowsing()) {
+#endif
     return false;
   }
 
@@ -348,7 +366,12 @@ float Gecko_CalcAutoDecorationInset(float aFontSize) {
 
   // Use the em size multiplied by kAutoInsetFactor, with a minimum of one
   // CSS pixel to ensure that at least some separation occurs.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<float>(
+      fb_gfx_gkb_auto_inset(static_cast<double>(aFontSize)));
+#else
   return std::max(1.0f, aFontSize * kAutoInsetFactor);
+#endif
 }
 
 const ServoElementSnapshot* Gecko_GetElementSnapshot(
@@ -501,7 +524,13 @@ void Gecko_UpdateAnimations(const Element* aElement,
   }
 
   nsPresContext* presContext = nsContentUtils::GetContextForContent(aElement);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_gkb_is_dynamic_pres_ctx(
+          presContext != nullptr ? 1 : 0,
+          (presContext != nullptr && presContext->IsDynamic()) ? 1 : 0)) {
+#else
   if (!presContext || !presContext->IsDynamic()) {
+#endif
     return;
   }
 
@@ -612,14 +641,30 @@ bool Gecko_ElementHasCSSAnimations(const Element* aElement) {
   const auto [element, pseudo] = AnimationUtils::GetElementPseudoPair(aElement);
   auto* collection =
       nsAnimationManager::CSSAnimationCollection::Get(element, pseudo);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gkb_has_animations(
+             collection != nullptr ? 1 : 0,
+             (collection != nullptr && collection->mAnimations.IsEmpty()) ? 1
+                                                                          : 0) !=
+         0;
+#else
   return collection && !collection->mAnimations.IsEmpty();
+#endif
 }
 
 bool Gecko_ElementHasCSSTransitions(const Element* aElement) {
   const auto [element, pseudo] = AnimationUtils::GetElementPseudoPair(aElement);
   auto* collection =
       nsTransitionManager::CSSTransitionCollection::Get(element, pseudo);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gkb_has_animations(
+             collection != nullptr ? 1 : 0,
+             (collection != nullptr && collection->mAnimations.IsEmpty()) ? 1
+                                                                          : 0) !=
+         0;
+#else
   return collection && !collection->mAnimations.IsEmpty();
+#endif
 }
 
 size_t Gecko_ElementTransitions_Length(const Element* aElement) {

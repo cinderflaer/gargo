@@ -10,6 +10,9 @@
 #include "nsDisplayList.h"
 #include "nsIFrame.h"
 #include "nsPrintfCString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::layers;
@@ -66,7 +69,11 @@ static void PrintDisplayItemTo(nsDisplayListBuilder* aBuilder,
       aBuilder ? aItem->GetOpaqueRegion(aBuilder, &snap) : nsRect();
 
 #ifdef MOZ_DUMP_PAINTING
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ldb_emit_html_link(aDumpHtml ? 1 : 0, aItem->Painted() ? 1 : 0)) {
+#else
   if (aDumpHtml && aItem->Painted()) {
+#endif
     nsCString string(aItem->Name());
     string.Append('-');
     string.AppendInt((uint64_t)aItem);
@@ -80,7 +87,13 @@ static void PrintDisplayItemTo(nsDisplayListBuilder* aBuilder,
       "componentAlpha(%d,%d,%d,%d) clip(%s) asr(%s) clipChain(%s) ",
       aItem->Name(), aItem, (void*)f, NS_ConvertUTF16toUTF8(contentData).get(),
       aItem->GetPerFrameKey(),
+#ifdef MOZ_FIREBLOOD_GECKO
+      (fb_gfx_ldb_has_zindex(aItem->ZIndex())
+           ? nsPrintfCString("z=%d ", aItem->ZIndex()).get()
+           : ""),
+#else
       (aItem->ZIndex() ? nsPrintfCString("z=%d ", aItem->ZIndex()).get() : ""),
+#endif
       rect.x, rect.y, rect.width, rect.height, component.x, component.y,
       component.width, component.height, clip.ToString().get(),
       ActiveScrolledRoot::ToString(aItem->GetActiveScrolledRoot()).get(),
@@ -96,7 +109,11 @@ static void PrintDisplayItemTo(nsDisplayListBuilder* aBuilder,
   if (!willChange.features.IsEmpty()) {
     aStream << " (will-change=";
     for (size_t i = 0; i < willChange.features.Length(); i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_ldb_need_comma(static_cast<uint32_t>(i))) {
+#else
       if (i > 0) {
+#endif
         aStream << ",";
       }
       nsDependentAtomString buffer(willChange.features.AsSpan()[i].AsAtom());
@@ -138,18 +155,32 @@ static void PrintDisplayItemTo(nsDisplayListBuilder* aBuilder,
   aItem->WriteDebugInfo(aStream);
 
 #ifdef MOZ_DUMP_PAINTING
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ldb_emit_html_link(aDumpHtml ? 1 : 0, aItem->Painted() ? 1 : 0)) {
+#else
   if (aDumpHtml && aItem->Painted()) {
+#endif
     aStream << "</a>";
   }
 #endif
 #ifdef MOZ_DUMP_PAINTING
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ldb_is_item_type(static_cast<uint32_t>(aItem->GetType()),
+                              static_cast<uint32_t>(DisplayItemType::TYPE_MASK))) {
+#else
   if (aItem->GetType() == DisplayItemType::TYPE_MASK) {
+#endif
     nsCString str;
     (static_cast<nsDisplayMasksAndClipPaths*>(aItem))->PrintEffects(str);
     aStream << str.get();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ldb_is_item_type(static_cast<uint32_t>(aItem->GetType()),
+                              static_cast<uint32_t>(DisplayItemType::TYPE_FILTER))) {
+#else
   if (aItem->GetType() == DisplayItemType::TYPE_FILTER) {
+#endif
     nsCString str;
     (static_cast<nsDisplayFilters*>(aItem))->PrintEffects(str);
     aStream << str.get();
@@ -157,7 +188,11 @@ static void PrintDisplayItemTo(nsDisplayListBuilder* aBuilder,
 #endif
   aStream << "\n";
 #ifdef MOZ_DUMP_PAINTING
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ldb_emit_html_link(aDumpHtml ? 1 : 0, aItem->Painted() ? 1 : 0)) {
+#else
   if (aDumpHtml && aItem->Painted()) {
+#endif
     nsCString string(aItem->Name());
     string.Append('-');
     string.AppendInt((uint64_t)aItem);
@@ -165,7 +200,12 @@ static void PrintDisplayItemTo(nsDisplayListBuilder* aBuilder,
   }
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ldb_should_dump_sublist(aDumpSublist ? 1 : 0,
+                                     list != nullptr ? 1 : 0)) {
+#else
   if (aDumpSublist && list) {
+#endif
     PrintDisplayListTo(aBuilder, *list, aStream, aIndent + 1, aDumpHtml);
   }
 }

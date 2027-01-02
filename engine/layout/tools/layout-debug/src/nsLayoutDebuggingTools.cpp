@@ -25,6 +25,9 @@
 #include "nsLayoutUtils.h"
 #include "nsPIDOMWindow.h"
 #include "nsPIDOMWindowInlines.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using mozilla::dom::Document;
@@ -82,7 +85,12 @@ nsLayoutDebuggingTools::Init(mozIDOMWindow* aWin) {
 
 NS_IMETHODIMP
 nsLayoutDebuggingTools::SetReflowCounts(bool aShow) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_TRUE(fb_gfx_ldt_non_null(mDocShell != nullptr ? 1 : 0),
+                 NS_ERROR_NOT_INITIALIZED);
+#else
   NS_ENSURE_TRUE(mDocShell, NS_ERROR_NOT_INITIALIZED);
+#endif
 #ifdef MOZ_REFLOW_PERF
   if (PresShell* presShell = GetPresShell(mDocShell)) {
     presShell->SetPaintFrameCount(aShow);
@@ -162,8 +170,14 @@ static void DumpContentRecur(nsIDocShell* aDocShell, FILE* out,
 
       fputs("--\n", out);
       if (current->IsElement() &&
-          current->AsElement()->GetPseudoElementType() ==
-              PseudoStyleType::MozSnapshotContainingBlock) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_ldt_is_pseudo_match(
+              static_cast<uint32_t>(current->AsElement()->GetPseudoElementType()),
+              static_cast<uint32_t>(PseudoStyleType::MozSnapshotContainingBlock))) {
+#else
+      if (current->AsElement()->GetPseudoElementType() ==
+          PseudoStyleType::MozSnapshotContainingBlock) {
+#endif
         fprintf(out,
                 "View Transition Tree "
                 "[parent=%p][active-view-transition=%p]:\n",
@@ -181,7 +195,12 @@ static void DumpContentRecur(nsIDocShell* aDocShell, FILE* out,
 
 NS_IMETHODIMP
 nsLayoutDebuggingTools::DumpContent(bool aAnonymousSubtrees) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_TRUE(fb_gfx_ldt_non_null(mDocShell != nullptr ? 1 : 0),
+                 NS_ERROR_NOT_INITIALIZED);
+#else
   NS_ENSURE_TRUE(mDocShell, NS_ERROR_NOT_INITIALIZED);
+#endif
   DumpContentRecur(mDocShell, stdout, aAnonymousSubtrees);
   return NS_OK;
 }
@@ -189,7 +208,13 @@ nsLayoutDebuggingTools::DumpContent(bool aAnonymousSubtrees) {
 static void DumpFramesRecur(
     nsIDocShell* aDocShell, FILE* out,
     nsIFrame::ListFlags aFlags = nsIFrame::ListFlags()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ldt_is_css_pixels(
+          static_cast<uint32_t>(aFlags.contains(nsIFrame::ListFlag::DisplayInCSSPixels) ? 1 : 0),
+          1u)) {
+#else
   if (aFlags.contains(nsIFrame::ListFlag::DisplayInCSSPixels)) {
+#endif
     fprintf(out, "Frame tree in CSS pixels:\n");
   } else {
     fprintf(out, "Frame tree in app units:\n");
@@ -198,7 +223,11 @@ static void DumpFramesRecur(
   fprintf(out, "docshell=%p \n", aDocShell);
   if (PresShell* presShell = GetPresShell(aDocShell)) {
     nsIFrame* root = presShell->GetRootFrame();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ldt_has_root(1, root != nullptr ? 1 : 0)) {
+#else
     if (root) {
+#endif
       root->List(out, "", aFlags);
     }
   } else {
@@ -212,7 +241,11 @@ static void DumpTextRunsRecur(nsIDocShell* aDocShell, FILE* out) {
   fprintf(out, "docshell=%p \n", aDocShell);
   if (PresShell* presShell = GetPresShell(aDocShell)) {
     nsIFrame* root = presShell->GetRootFrame();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ldt_has_root(1, root != nullptr ? 1 : 0)) {
+#else
     if (root) {
+#endif
       root->ListTextRuns(out);
     }
   } else {
@@ -222,28 +255,56 @@ static void DumpTextRunsRecur(nsIDocShell* aDocShell, FILE* out) {
 
 NS_IMETHODIMP
 nsLayoutDebuggingTools::DumpFrames(uint8_t aFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_TRUE(fb_gfx_ldt_non_null(mDocShell != nullptr ? 1 : 0),
+                 NS_ERROR_NOT_INITIALIZED);
+#else
   NS_ENSURE_TRUE(mDocShell, NS_ERROR_NOT_INITIALIZED);
+#endif
   nsIFrame::ListFlags flags{};
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ldt_is_css_pixels(
+          static_cast<uint32_t>(aFlags),
+          static_cast<uint32_t>(nsILayoutDebuggingTools::DUMP_FRAME_FLAGS_CSS_PIXELS))) {
+    flags += nsIFrame::ListFlag::DisplayInCSSPixels;
+  }
+  if (fb_gfx_ldt_is_deterministic(
+          static_cast<uint32_t>(aFlags),
+          static_cast<uint32_t>(nsILayoutDebuggingTools::DUMP_FRAME_FLAGS_DETERMINISTIC))) {
+    flags += nsIFrame::ListFlag::OnlyListDeterministicInfo;
+  }
+#else
   if (aFlags & nsILayoutDebuggingTools::DUMP_FRAME_FLAGS_CSS_PIXELS) {
     flags += nsIFrame::ListFlag::DisplayInCSSPixels;
   }
   if (aFlags & nsILayoutDebuggingTools::DUMP_FRAME_FLAGS_DETERMINISTIC) {
     flags += nsIFrame::ListFlag::OnlyListDeterministicInfo;
   }
+#endif
   DumpFramesRecur(mDocShell, stdout, flags);
   return NS_OK;
 }
 
 NS_IMETHODIMP
 nsLayoutDebuggingTools::DumpTextRuns() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_TRUE(fb_gfx_ldt_non_null(mDocShell != nullptr ? 1 : 0),
+                 NS_ERROR_NOT_INITIALIZED);
+#else
   NS_ENSURE_TRUE(mDocShell, NS_ERROR_NOT_INITIALIZED);
+#endif
   DumpTextRunsRecur(mDocShell, stdout);
   return NS_OK;
 }
 
 NS_IMETHODIMP
 nsLayoutDebuggingTools::DumpCounterManager() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_TRUE(fb_gfx_ldt_non_null(mDocShell != nullptr ? 1 : 0),
+                 NS_ERROR_NOT_INITIALIZED);
+#else
   NS_ENSURE_TRUE(mDocShell, NS_ERROR_NOT_INITIALIZED);
+#endif
   if (PresShell* presShell = GetPresShell(mDocShell)) {
     presShell->FrameConstructor()->GetContainStyleScopeManager().DumpCounters();
   }
@@ -252,7 +313,12 @@ nsLayoutDebuggingTools::DumpCounterManager() {
 
 NS_IMETHODIMP
 nsLayoutDebuggingTools::DumpRetainedDisplayList() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_TRUE(fb_gfx_ldt_non_null(mDocShell != nullptr ? 1 : 0),
+                 NS_ERROR_NOT_INITIALIZED);
+#else
   NS_ENSURE_TRUE(mDocShell, NS_ERROR_NOT_INITIALIZED);
+#endif
   PresShell* presShell = GetPresShell(mDocShell);
   if (!presShell) {
     fputs("null pres shell\n", stdout);
@@ -288,7 +354,12 @@ nsLayoutDebuggingTools::DumpRetainedDisplayList() {
 
 NS_IMETHODIMP
 nsLayoutDebuggingTools::DumpStyleSheets() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_TRUE(fb_gfx_ldt_non_null(mDocShell != nullptr ? 1 : 0),
+                 NS_ERROR_NOT_INITIALIZED);
+#else
   NS_ENSURE_TRUE(mDocShell, NS_ERROR_NOT_INITIALIZED);
+#endif
 #if defined(DEBUG) || defined(MOZ_LAYOUT_DEBUGGER)
   FILE* out = stdout;
   if (PresShell* presShell = GetPresShell(mDocShell)) {
@@ -301,7 +372,12 @@ nsLayoutDebuggingTools::DumpStyleSheets() {
 }
 
 NS_IMETHODIMP nsLayoutDebuggingTools::DumpMatchedRules() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_TRUE(fb_gfx_ldt_non_null(mDocShell != nullptr ? 1 : 0),
+                 NS_ERROR_NOT_INITIALIZED);
+#else
   NS_ENSURE_TRUE(mDocShell, NS_ERROR_NOT_INITIALIZED);
+#endif
   FILE* out = stdout;
   if (PresShell* presShell = GetPresShell(mDocShell)) {
     nsIFrame* root = presShell->GetRootFrame();
@@ -316,7 +392,12 @@ NS_IMETHODIMP nsLayoutDebuggingTools::DumpMatchedRules() {
 
 NS_IMETHODIMP
 nsLayoutDebuggingTools::DumpComputedStyles() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_TRUE(fb_gfx_ldt_non_null(mDocShell != nullptr ? 1 : 0),
+                 NS_ERROR_NOT_INITIALIZED);
+#else
   NS_ENSURE_TRUE(mDocShell, NS_ERROR_NOT_INITIALIZED);
+#endif
 #ifdef DEBUG
   FILE* out = stdout;
   if (PresShell* presShell = GetPresShell(mDocShell)) {
@@ -330,7 +411,12 @@ nsLayoutDebuggingTools::DumpComputedStyles() {
 
 NS_IMETHODIMP
 nsLayoutDebuggingTools::DumpReflowStats() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_TRUE(fb_gfx_ldt_non_null(mDocShell != nullptr ? 1 : 0),
+                 NS_ERROR_NOT_INITIALIZED);
+#else
   NS_ENSURE_TRUE(mDocShell, NS_ERROR_NOT_INITIALIZED);
+#endif
 #ifdef DEBUG
   if (RefPtr<PresShell> presShell = GetPresShell(mDocShell)) {
 #  ifdef MOZ_REFLOW_PERF
@@ -351,7 +437,12 @@ nsresult nsLayoutDebuggingTools::ForceRefresh() {
 
 nsresult nsLayoutDebuggingTools::SetBoolPrefAndRefresh(const char* aPrefName,
                                                        bool aNewVal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_TRUE(fb_gfx_ldt_non_null(mDocShell != nullptr ? 1 : 0),
+                 NS_ERROR_NOT_INITIALIZED);
+#else
   NS_ENSURE_TRUE(mDocShell, NS_ERROR_NOT_INITIALIZED);
+#endif
 
   nsIPrefService* prefService = Preferences::GetService();
   NS_ENSURE_TRUE(prefService && aPrefName, NS_OK);

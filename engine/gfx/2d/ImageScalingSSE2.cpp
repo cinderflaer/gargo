@@ -5,6 +5,9 @@
 #include "ImageScaling.h"
 #include "SSEHelpers.h"
 #include "mozilla/Attributes.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 /* The functions below use the following system for averaging 4 pixels:
  *
@@ -142,9 +145,22 @@ void ImageHalfScaler::HalfImage2D_SSE2(uint8_t* aSource, int32_t aSourceStride,
     __m128i* storage = (__m128i*)(aDest + (y / 2) * aDestStride);
     int x = 0;
     // Run a loop depending on alignment.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint64_t upAddr = static_cast<uint64_t>(
+        reinterpret_cast<uintptr_t>(aSource + fb_gfx_is2_row_byte_offset(y, aSourceStride)));
+    const uint64_t loAddr = static_cast<uint64_t>(
+        reinterpret_cast<uintptr_t>(aSource + fb_gfx_is2_row_byte_offset(y + 1, aSourceStride)));
+    const int32_t alignMode = fb_gfx_is2_align_mode(
+        fb_gfx_is2_is_aligned16(upAddr),
+        fb_gfx_is2_is_aligned16(loAddr));
+    if (alignMode == 0) {
+      const int32_t limit = fb_gfx_is2_span_limit(aSourceSize.width, 7);
+      for (; x < limit; x += 8) {
+#else
     if (!(uintptr_t(aSource + (y * aSourceStride)) % 16) &&
         !(uintptr_t(aSource + ((y + 1) * aSourceStride)) % 16)) {
       for (; x < (aSourceSize.width - 7); x += 8) {
+#endif
         __m128i* upperRow = (__m128i*)(aSource + (y * aSourceStride + x * Bpp));
         __m128i* lowerRow =
             (__m128i*)(aSource + ((y + 1) * aSourceStride + x * Bpp));
@@ -156,7 +172,11 @@ void ImageHalfScaler::HalfImage2D_SSE2(uint8_t* aSource, int32_t aSourceStride,
 
         *storage++ = avg_sse2_8x2(&a, &b, &c, &d);
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (alignMode == 1) {
+#else
     } else if (!(uintptr_t(aSource + (y * aSourceStride)) % 16)) {
+#endif
       for (; x < (aSourceSize.width - 7); x += 8) {
         __m128i* upperRow = (__m128i*)(aSource + (y * aSourceStride + x * Bpp));
         __m128i* lowerRow =
@@ -169,7 +189,11 @@ void ImageHalfScaler::HalfImage2D_SSE2(uint8_t* aSource, int32_t aSourceStride,
 
         *storage++ = avg_sse2_8x2(&a, &b, &c, &d);
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (alignMode == 2) {
+#else
     } else if (!(uintptr_t(aSource + ((y + 1) * aSourceStride)) % 16)) {
+#endif
       for (; x < (aSourceSize.width - 7); x += 8) {
         __m128i* upperRow = (__m128i*)(aSource + (y * aSourceStride + x * Bpp));
         __m128i* lowerRow =
@@ -227,9 +251,19 @@ void ImageHalfScaler::HalfImageVertical_SSE2(uint8_t* aSource,
     __m128i* storage = (__m128i*)(aDest + (y / 2) * aDestStride);
     int x = 0;
     // Run a loop depending on alignment.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint64_t upAddr = static_cast<uint64_t>(
+        reinterpret_cast<uintptr_t>(aSource + fb_gfx_is2_row_byte_offset(y, aSourceStride)));
+    const uint64_t loAddr = static_cast<uint64_t>(
+        reinterpret_cast<uintptr_t>(aSource + fb_gfx_is2_row_byte_offset(y + 1, aSourceStride)));
+    if (fb_gfx_is2_pair_aligned16(upAddr, loAddr)) {
+      const int32_t limit = fb_gfx_is2_span_limit(aSourceSize.width, 3);
+      for (; x < limit; x += 4) {
+#else
     if (!(uintptr_t(aSource + (y * aSourceStride)) % 16) &&
         !(uintptr_t(aSource + ((y + 1) * aSourceStride)) % 16)) {
       for (; x < (aSourceSize.width - 3); x += 4) {
+#endif
         uint8_t* upperRow = aSource + (y * aSourceStride + x * 4);
         uint8_t* lowerRow = aSource + ((y + 1) * aSourceStride + x * 4);
 
