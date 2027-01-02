@@ -173,8 +173,14 @@ nsAppStartup::nsAppStartup()
   /* When calling PR_SetEnv() with an empty value the existing variable may
    * be unset or set to the empty string depending on the underlying platform
    * thus we have to check if the variable is present and not empty. */
+#ifdef MOZ_FIREBLOOD_GECKO
+  mWasSilentlyStarted = fb_media_astp_env_non_empty(
+      mozAppSilentStart != nullptr,
+      mozAppSilentStart ? static_cast<uint8_t>(mozAppSilentStart[0]) : 0u);
+#else
   mWasSilentlyStarted =
       mozAppSilentStart && (strcmp(mozAppSilentStart, "") != 0);
+#endif
 
   // Make sure to clear this in case we restart again non-silently.
   PR_SetEnv("MOZ_APP_SILENT_START=");
@@ -198,7 +204,11 @@ nsresult nsAppStartup::Init() {
   NS_ENSURE_SUCCESS(rv, rv);
 
   nsCOMPtr<nsIObserverService> os = mozilla::services::GetObserverService();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_astp_has_observer_svc(os != nullptr)) return NS_ERROR_FAILURE;
+#else
   if (!os) return NS_ERROR_FAILURE;
+#endif
 
   os->AddObserver(this, "quit-application", true);
   os->AddObserver(this, "quit-application-forced", true);
@@ -249,12 +259,20 @@ nsresult nsAppStartup::Init() {
 }
 
 void nsAppStartup::AnnotateHang(BackgroundHangAnnotations& aAnnotations) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_astp_before_hang_ended(mStartupCrashAndHangTrackingEnded)) {
+#else
   if (!mStartupCrashAndHangTrackingEnded) {
+#endif
     aAnnotations.AddAnnotation(u"BeforeStartupCrashAndHangTrackingEnded"_ns,
                                true);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_astp_is_impending(AppShutdown::IsShutdownImpending())) {
+#else
   if (AppShutdown::IsShutdownImpending()) {
+#endif
     aAnnotations.AddAnnotation(u"ShutdownImpending"_ns, true);
   }
 }
@@ -305,7 +323,11 @@ nsAppStartup::Run(void) {
   // quit, don't bother running the event loop which would probably leave us
   // with a zombie process.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_astp_should_run_loop(mShuttingDown, mConsiderQuitStopper)) {
+#else
   if (!mShuttingDown && mConsiderQuitStopper != 0) {
+#endif
 #ifdef XP_MACOSX
     EnterLastWindowClosingSurvivalArea();
 #elif defined(XP_WIN)
@@ -317,7 +339,11 @@ nsAppStartup::Run(void) {
     mRunning = true;
 
     nsresult rv = mAppShell->Run();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_astp_rv_failed(static_cast<uint32_t>(rv))) return rv;
+#else
     if (NS_FAILED(rv)) return rv;
+#endif
   }
 
   // Make sure that the appropriate quit notifications have been dispatched
@@ -326,7 +352,11 @@ nsAppStartup::Run(void) {
   Quit(eForceQuit, 0);
 
   nsresult retval = NS_OK;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_astp_is_restarting(mozilla::AppShutdown::IsRestarting())) {
+#else
   if (mozilla::AppShutdown::IsRestarting()) {
+#endif
     retval = NS_SUCCESS_RESTART_APP;
   }
 
@@ -335,12 +365,20 @@ nsAppStartup::Run(void) {
 
 NS_IMETHODIMP
 nsAppStartup::Quit(uint32_t aMode, int aExitCode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_astp_silent_without_restart(aMode, eSilently, eRestart)) {
+#else
   if ((aMode & eSilently) != 0 && (aMode & eRestart) == 0) {
+#endif
     // eSilently is only valid when combined with eRestart.
     return NS_ERROR_INVALID_ARG;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t ferocity = fb_media_astp_quit_ferocity(aMode);
+#else
   uint32_t ferocity = (aMode & 0xF);
+#endif
 
   // A call to Quit with a ferocity of eConsiderQuit will escalate under three
   // circumstances, and in none of those cases do we want to fire the
@@ -351,7 +389,12 @@ nsAppStartup::Quit(uint32_t aMode, int aExitCode) {
   // because the last window closed asynchronously, we already sent out the
   // signal in an earlier call to Quit. If we're here because the last
   // survival area process just finished, there's no window to prompt from.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool explicitQuit =
+      fb_media_astp_is_explicit_quit(ferocity, eAttemptQuit);
+#else
   const bool explicitQuit = (ferocity == eAttemptQuit);
+#endif
 
   // Quit the application. We will asynchronously call the appshell's
   // Exit() method via nsAppExitEvent to allow one last pass
@@ -359,10 +402,17 @@ nsAppStartup::Quit(uint32_t aMode, int aExitCode) {
   nsresult rv = NS_OK;
   bool postedExitEvent = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_astp_is_shutting_down(mShuttingDown)) return NS_OK;
+
+  // If we're considering quitting, we will only do so if:
+  if (fb_media_astp_is_consider_quit(ferocity, eConsiderQuit)) {
+#else
   if (mShuttingDown) return NS_OK;
 
   // If we're considering quitting, we will only do so if:
   if (ferocity == eConsiderQuit) {
+#endif
 #ifdef XP_MACOSX
     nsCOMPtr<nsIAppShellService> appShell(
         do_GetService(NS_APPSHELLSERVICE_CONTRACTID));

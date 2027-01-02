@@ -54,7 +54,11 @@ AntiTrackingUtils::GetInnerWindow(BrowsingContext* aBrowsingContext) {
   MOZ_ASSERT(aBrowsingContext);
 
   nsCOMPtr<nsPIDOMWindowOuter> outer = aBrowsingContext->GetDOMWindow();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_atu2_has_outer(outer != nullptr)) {
+#else
   if (!outer) {
+#endif
     return nullptr;
   }
 
@@ -65,19 +69,31 @@ AntiTrackingUtils::GetInnerWindow(BrowsingContext* aBrowsingContext) {
 /* static */ already_AddRefed<nsPIDOMWindowOuter>
 AntiTrackingUtils::GetTopWindow(nsPIDOMWindowInner* aWindow) {
   Document* document = aWindow->GetExtantDoc();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_atu2_has_doc(document != nullptr)) {
+#else
   if (!document) {
+#endif
     return nullptr;
   }
 
   nsIChannel* channel = document->GetChannel();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_atu2_has_channel(channel != nullptr)) {
+#else
   if (!channel) {
+#endif
     return nullptr;
   }
 
   nsCOMPtr<nsPIDOMWindowOuter> pwin =
       aWindow->GetBrowsingContext()->Top()->GetDOMWindow();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_atu2_has_top_win(pwin != nullptr)) {
+#else
   if (!pwin) {
+#endif
     return nullptr;
   }
 
@@ -93,7 +109,11 @@ already_AddRefed<nsIURI> AntiTrackingUtils::MaybeGetDocumentURIBeingLoaded(
   if (NS_WARN_IF(NS_FAILED(rv))) {
     return nullptr;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_atu2_is_doc_uri(loadFlags, nsIChannel::LOAD_DOCUMENT_URI)) {
+#else
   if (loadFlags & nsIChannel::LOAD_DOCUMENT_URI) {
+#endif
     // If the channel being loaded is a document channel, this call may be
     // coming from an OnStopRequest notification, which might mean that our
     // document may still be in the loading process, so we may need to pass in
@@ -122,7 +142,11 @@ void AntiTrackingUtils::CreateStoragePermissionKey(
 // static
 bool AntiTrackingUtils::CreateStoragePermissionKey(nsIPrincipal* aPrincipal,
                                                    nsACString& aKey) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_atu2_has_principal(aPrincipal != nullptr)) {
+#else
   if (!aPrincipal) {
+#endif
     return false;
   }
 
@@ -182,7 +206,11 @@ bool AntiTrackingUtils::IsStorageAccessPermission(nsIPermission* aPermission,
   // input permission to see if it is a storage access permission or not.
   nsAutoCString permissionKey;
   bool result = CreateStoragePermissionKey(aPrincipal, permissionKey);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(!fb_media_atu2_create_key_ok(result))) {
+#else
   if (NS_WARN_IF(!result)) {
+#endif
     return false;
   }
 
@@ -199,7 +227,11 @@ bool AntiTrackingUtils::IsStorageAccessPermission(nsIPermission* aPermission,
 Maybe<size_t> AntiTrackingUtils::CountSitesAllowStorageAccess(
     nsIPrincipal* aPrincipal) {
   RefPtr<PermissionManager> permManager = PermissionManager::GetInstance();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(!fb_media_atu2_has_perm_mgr(permManager != nullptr))) {
+#else
   if (NS_WARN_IF(!permManager)) {
+#endif
     return Nothing();
   }
 
@@ -242,7 +274,11 @@ Maybe<size_t> AntiTrackingUtils::CountSitesAllowStorageAccess(
     // Let's make sure that we're not looking at a permission for
     // https://exampletracker.company when we mean to look for the
     // permission for https://exampletracker.com!
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_atu2_type_mismatch(type == prefix, type == framePrefix)) {
+#else
     if (type != prefix && type != framePrefix) {
+#endif
       continue;
     }
 
@@ -285,7 +321,12 @@ bool AntiTrackingUtils::CheckStoragePermission(nsIPrincipal* aPrincipal,
               "permission of type %s for %s",
               aType.get(), _spec),
              aPrincipal);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_media_atu2_perm_available(
+            permManager->PermissionAvailable(aPrincipal, aType))) {
+#else
     if (!permManager->PermissionAvailable(aPrincipal, aType)) {
+#endif
       LOG(
           ("Permission isn't available for this principal in the current "
            "process"));
@@ -300,7 +341,11 @@ bool AntiTrackingUtils::CheckStoragePermission(nsIPrincipal* aPrincipal,
 
     bool found = false;
     for (const auto& permission : permissions) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (!fb_media_atu2_has_perm(permission != nullptr)) {
+#else
       if (!permission) {
+#endif
         LOG(("Couldn't get the permission for unknown reasons"));
         continue;
       }
@@ -313,8 +358,14 @@ bool AntiTrackingUtils::CheckStoragePermission(nsIPrincipal* aPrincipal,
       }
 
       uint32_t capability = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_SUCCEEDED(permission->GetCapability(&capability)) &&
+          fb_media_atu2_cap_mismatch(capability,
+                                     nsIPermissionManager::ALLOW_ACTION)) {
+#else
       if (NS_SUCCEEDED(permission->GetCapability(&capability)) &&
           capability != nsIPermissionManager::ALLOW_ACTION) {
+#endif
         LOG(("Non-matching permission capability: %d", capability));
         continue;
       }
@@ -327,8 +378,13 @@ bool AntiTrackingUtils::CheckStoragePermission(nsIPrincipal* aPrincipal,
       }
 
       int64_t expirationTime = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_SUCCEEDED(permission->GetExpireTime(&expirationTime)) &&
+          fb_media_atu2_exp_time_nonzero(expirationTime)) {
+#else
       if (NS_SUCCEEDED(permission->GetExpireTime(&expirationTime)) &&
           expirationTime != 0) {
+#endif
         LOG(("Non-matching permission expiration time: %" PRId64,
              expirationTime));
         continue;

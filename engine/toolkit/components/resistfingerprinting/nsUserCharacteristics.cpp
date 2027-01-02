@@ -107,6 +107,17 @@ static void CollectMathMLPrefs() {
       {"mathml.legacy_mathvariant_attribute.disabled", "leg"},
   };
   for (const auto& p : kMathMLPrefs) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_uchr_has_user_val(Preferences::HasUserValue(p.pref))) {
+      if (fb_media_uchr_not_empty(mathmlPrefs.IsEmpty())) {
+        mathmlPrefs.Append(',');
+      }
+      mathmlPrefs.Append(p.shortName);
+      mathmlPrefs.Append('=');
+      mathmlPrefs.Append(
+          static_cast<char>(fb_media_uchr_bool_char(Preferences::GetBool(p.pref))));
+    }
+#else
     if (Preferences::HasUserValue(p.pref)) {
       if (!mathmlPrefs.IsEmpty()) {
         mathmlPrefs.Append(',');
@@ -115,6 +126,7 @@ static void CollectMathMLPrefs() {
       mathmlPrefs.Append('=');
       mathmlPrefs.Append(Preferences::GetBool(p.pref) ? '1' : '0');
     }
+#endif
   }
   glean::characteristics::mathml_diag_prefs_modified.Set(mathmlPrefs);
 }
@@ -169,7 +181,11 @@ already_AddRefed<PopulatePromise> ContentPageStuff() {
   nsresult rv = ucp->CreateContentPage(
       nsContentUtils::GetFingerprintingProtectionPrincipal(),
       getter_AddRefs(promise));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uchr_rv_failed(static_cast<uint32_t>(rv))) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     MOZ_LOG(gUserCharacteristicsLog, mozilla::LogLevel::Error,
             ("Could not create Content Page"));
     REJECT_AND_FORGET(populatePromise, __func__, rv, "CREATION_FAILED");
@@ -177,13 +193,21 @@ already_AddRefed<PopulatePromise> ContentPageStuff() {
   MOZ_LOG(gUserCharacteristicsLog, mozilla::LogLevel::Debug,
           ("Created Content Page"));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uchr_has_promise(promise != nullptr)) {
+#else
   if (promise) {
+#endif
     promise->AddCallbacksWithCycleCollectedArgs(
         [=](JSContext*, JS::Handle<JS::Value>, mozilla::ErrorResult&) {
           populatePromise->Resolve(void_t(), __func__);
         },
         [=](JSContext*, JS::Handle<JS::Value>, mozilla::ErrorResult& error) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_media_uchr_err_failed(error.Failed())) {
+#else
           if (error.Failed()) {
+#endif
             REJECT_VOID(populatePromise, "ContentPageStuff",
                         error.StealNSResult(), "REJECTED_WITH_ERROR");
           }
@@ -214,19 +238,33 @@ void PopulateCSSProperties() {
 
   StylePrefersContrast prefersContrast = [&colors] {
     // Replicates Gecko_MediaFeatures_PrefersContrast but without a Document
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_uchr_prefers_no_contrast(
+            PreferenceSheet::ContentPrefs().mUseAccessibilityTheme,
+            PreferenceSheet::ContentPrefs().mUseDocumentColors)) {
+#else
     if (!PreferenceSheet::ContentPrefs().mUseAccessibilityTheme &&
         PreferenceSheet::ContentPrefs().mUseDocumentColors) {
+#endif
       return StylePrefersContrast::NoPreference;
     }
 
     float ratio = RelativeLuminanceUtils::ContrastRatio(
         colors.mDefaultBackground, colors.mDefault);
     // https://www.w3.org/TR/WCAG21/#contrast-minimum
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_uchr_contrast_less(ratio)) {
+#else
     if (ratio < 4.5f) {
+#endif
       return StylePrefersContrast::Less;
     }
     // https://www.w3.org/TR/WCAG21/#contrast-enhanced
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_uchr_contrast_more(ratio)) {
+#else
     if (ratio >= 7.0f) {
+#endif
       return StylePrefersContrast::More;
     }
     return StylePrefersContrast::Custom;
@@ -298,23 +336,39 @@ void PopulateScreenProperties() {
 
   nsCOMPtr<nsPIDOMWindowInner> innerWindow =
       do_QueryInterface(dom::GetEntryGlobal());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_uchr_has_inner_win(innerWindow != nullptr)) {
+#else
   if (!innerWindow) {
+#endif
     return;
   }
 
   nsCOMPtr<nsIDocShellTreeOwner> treeOwner;
   innerWindow->GetDocShell()->GetTreeOwner(getter_AddRefs(treeOwner));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_uchr_has_tree_owner(treeOwner != nullptr)) {
+#else
   if (!treeOwner) {
+#endif
     return;
   }
 
   nsCOMPtr<nsIBaseWindow> treeOwnerAsWin(do_QueryInterface(treeOwner));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_uchr_has_base_win(treeOwnerAsWin != nullptr)) {
+#else
   if (!treeOwnerAsWin) {
+#endif
     return;
   }
 
   nsCOMPtr<nsIWidget> mainWidget = treeOwnerAsWin->GetMainWidget();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_uchr_has_main_widget(mainWidget != nullptr)) {
+#else
   if (!mainWidget) {
+#endif
     return;
   }
 

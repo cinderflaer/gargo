@@ -78,20 +78,34 @@ BounceTrackingProtection::GetSingleton() {
   }
 
   // Init previously failed, don't try again.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_btp2_init_failed(sInitFailed)) {
+#else
   if (sInitFailed) {
+#endif
     return nullptr;
   }
 
   RecordModePrefTelemetry();
 
   // Feature is disabled.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_btp2_mode_disabled(
+          StaticPrefs::privacy_bounceTrackingProtection_mode(),
+          nsIBounceTrackingProtection::MODE_DISABLED)) {
+#else
   if (StaticPrefs::privacy_bounceTrackingProtection_mode() ==
       nsIBounceTrackingProtection::MODE_DISABLED) {
+#endif
     return nullptr;
   }
 
   // Feature is enabled, lazily create singleton instance.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_btp2_has_singleton(sBounceTrackingProtection != nullptr)) {
+#else
   if (!sBounceTrackingProtection) {
+#endif
     sBounceTrackingProtection = new BounceTrackingProtection();
     RunOnShutdown([] { sBounceTrackingProtection = nullptr; });
 
@@ -111,8 +125,16 @@ void BounceTrackingProtection::RecordModePrefTelemetry() {
   uint32_t featureMode = StaticPrefs::privacy_bounceTrackingProtection_mode();
 
   // Record mode telemetry, but only if the mode changed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_btp2_mode_changed(
+          sLastRecordedModeTelemetry.isNothing(),
+          sLastRecordedModeTelemetry.isSome() ? sLastRecordedModeTelemetry.value()
+                                              : 0u,
+          featureMode)) {
+#else
   if (sLastRecordedModeTelemetry.isNothing() ||
       sLastRecordedModeTelemetry.value() != featureMode) {
+#endif
     glean::bounce_tracking_protection::mode.Set(featureMode);
     sLastRecordedModeTelemetry = Some(featureMode);
   }
@@ -169,12 +191,20 @@ nsresult BounceTrackingProtection::UpdateBounceTrackingPurgeTimer(
   // If disabling: we're done now.
   // If enabling: schedule a new timer so interval changes (as controlled by the
   // pref) are taken into account.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_btp2_has_timer(mBounceTrackingPurgeTimer != nullptr)) {
+#else
   if (mBounceTrackingPurgeTimer) {
+#endif
     mBounceTrackingPurgeTimer->Cancel();
     mBounceTrackingPurgeTimer = nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_btp2_should_enable(aShouldEnable)) {
+#else
   if (!aShouldEnable) {
+#endif
     return NS_OK;
   }
 
@@ -184,7 +214,11 @@ nsresult BounceTrackingProtection::UpdateBounceTrackingPurgeTimer(
       privacy_bounceTrackingProtection_bounceTrackingPurgeTimerPeriodSec();
 
   // The pref can be set to 0 to disable interval purging.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_btp2_period_disabled(purgeTimerPeriod)) {
+#else
   if (purgeTimerPeriod == 0) {
+#endif
     return NS_OK;
   }
 
@@ -249,10 +283,18 @@ nsresult BounceTrackingProtection::OnModeChange(bool aIsStartup) {
   }
 
   // On disable
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_btp2_should_stop_purge(
+          mode, nsIBounceTrackingProtection::MODE_DISABLED,
+          nsIBounceTrackingProtection::MODE_ENABLED_STANDBY)) {
+    // No further cleanup needed if we're just starting up.
+    if (fb_media_btp2_is_startup(aIsStartup)) {
+#else
   if (mode == nsIBounceTrackingProtection::MODE_DISABLED ||
       mode == nsIBounceTrackingProtection::MODE_ENABLED_STANDBY) {
     // No further cleanup needed if we're just starting up.
     if (aIsStartup) {
+#endif
       MOZ_ASSERT(!mBounceTrackingPurgeTimer);
       return result;
     }
@@ -293,7 +335,11 @@ nsresult BounceTrackingProtection::RecordStatefulBounces(
   // Assert: navigable’s bounce tracking record is not null.
   BounceTrackingRecord* record =
       aBounceTrackingState->GetBounceTrackingRecord();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_btp2_has_record(record != nullptr)) {
+#else
   if (!record) {
+#endif
     MOZ_LOG_FMT(gBounceTrackingProtectionLog, LogLevel::Debug,
                 "GetBounceTrackingRecord returned nothing");
     return NS_ERROR_FAILURE;
@@ -325,20 +371,32 @@ nsresult BounceTrackingProtection::RecordStatefulBounces(
   // For each site in navigable’s bounce tracking record's bounce set:
   for (const BounceTrackingSite& site : record->BounceSites()) {
     // Skip null sites, they are only used for logging purposes.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_btp2_site_is_null(site.IsNull())) {
+#else
     if (site.IsNull()) {
+#endif
       continue;
     }
 
     // If site equals navigable’s bounce tracking record's initial site,
     // continue.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_btp2_site_eq_initial(site == record->InitialSite())) {
+#else
     if (site == record->InitialSite()) {
+#endif
       MOZ_LOG_FMT(gBounceTrackingProtectionLog, LogLevel::Debug,
                   "{}: Skip site == initialSite: {}", __FUNCTION__, site);
       continue;
     }
     // If site equals navigable’s bounce tracking record's final site,
     // continue.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_btp2_site_eq_final(site == record->FinalSite())) {
+#else
     if (site == record->FinalSite()) {
+#endif
       MOZ_LOG_FMT(gBounceTrackingProtectionLog, LogLevel::Debug,
                   "{}: Skip site == finalSite: {}", __FUNCTION__, site);
       continue;
