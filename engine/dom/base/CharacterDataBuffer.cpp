@@ -22,6 +22,9 @@
 #include "nsCRT.h"
 #include "nsReadableUtils.h"
 #include "nsUnicharUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #define TEXTFRAG_WHITE_AFTER_NEWLINE 50
 #define TEXTFRAG_MAX_NEWLINES 7
@@ -138,11 +141,20 @@ static inline int32_t FirstNon8BitUnvectorized(const char16_t* str,
   int32_t i = 0;
 
   // Align ourselves to a word boundary.
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t alignLen = fb_dom_cdb_align_len_u16(
+      len, static_cast<uint32_t>(NS_PTR_TO_UINT32(str)),
+      static_cast<uint32_t>(alignMask));
+  for (; i < alignLen; i++) {
+    if (fb_dom_cdb_is_non_8bit(str[i]) != 0) return i;
+  }
+#else
   int32_t alignLen = std::min(
       len, int32_t(((-NS_PTR_TO_INT32(str)) & alignMask) / sizeof(char16_t)));
   for (; i < alignLen; i++) {
     if (str[i] > 255) return i;
   }
+#endif
 
   // Check one word at a time.
   const int32_t wordWalkEnd =

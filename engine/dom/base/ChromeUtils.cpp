@@ -18,6 +18,9 @@
 #include "js/Object.h"              // JS::GetClass
 #include "js/PropertyAndElement.h"  // JS_DefineProperty, JS_DefinePropertyById, JS_Enumerate, JS_GetProperty, JS_GetPropertyById, JS_SetProperty, JS_SetPropertyById, JS::IdVector
 #include "js/PropertyDescriptor.h"  // JS::PropertyDescriptor, JS_GetOwnPropertyDescriptorById
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "js/SavedFrameAPI.h"
 #include "js/Value.h"  // JS::Value, JS::StringValue
 #include "jsapi.h"
@@ -2740,7 +2743,13 @@ bool ChromeUtils::IsDarkBackground(GlobalObject&, Element& aElement) {
   return nsNativeTheme::IsDarkBackground(f);
 }
 
-double ChromeUtils::DateNow(GlobalObject&) { return JS_Now() / 1000.0; }
+double ChromeUtils::DateNow(GlobalObject&) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_chrome_ms_from_usec(JS_Now());
+#else
+  return JS_Now() / 1000.0;
+#endif
+}
 
 /* static */
 double ChromeUtils::Now(GlobalObject&) {
@@ -2893,7 +2902,13 @@ void ChromeUtils::CallFunctionAndLogException(
 static Atomic<uint32_t, Relaxed> sDevToolsOpenedCount{0};
 
 /* static */
-bool ChromeUtils::IsDevToolsOpened() { return sDevToolsOpenedCount > 0; }
+bool ChromeUtils::IsDevToolsOpened() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_chrome_devtools_open(uint32_t(sDevToolsOpenedCount)) != 0;
+#else
+  return sDevToolsOpenedCount > 0;
+#endif
+}
 
 /* static */
 bool ChromeUtils::IsDevToolsOpened(GlobalObject& aGlobal) {

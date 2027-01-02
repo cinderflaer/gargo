@@ -17,6 +17,9 @@
 #include "mozilla/Sprintf.h"
 #include "mozilla/dom/ScriptSettings.h"
 #include "mozilla/gfx/Logging.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "nsPrintfCString.h"
 #include "nsServiceManagerUtils.h"
 
@@ -400,6 +403,9 @@ void WebGLContext::ErrorInvalidEnumInfo(const char* const info,
 #ifdef DEBUG
 // For NaNs, etc.
 static bool IsCacheCorrect(float cached, float actual) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_webgl_is_float_cache_eq(cached, actual) != 0;
+#else
   if (std::isnan(cached)) {
     // GL is allowed to do anything it wants for NaNs, so if we're shadowing
     // a NaN, then whatever `actual` is might be correct.
@@ -407,6 +413,7 @@ static bool IsCacheCorrect(float cached, float actual) {
   }
 
   return cached == actual;
+#endif
 }
 
 void AssertUintParamCorrect(gl::GLContext* gl, GLenum pname, GLuint shadow) {

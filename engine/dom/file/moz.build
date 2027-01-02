@@ -51,6 +51,7 @@ UNIFIED_SOURCES += [
 
 LOCAL_INCLUDES += [
     "/dom/file/ipc",
+    "/third_party/fireblood_gecko/include",
 ]
 
 MOCHITEST_MANIFESTS += ["tests/mochitest.toml"]

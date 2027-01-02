@@ -47,23 +47,42 @@ Maybe<ImageInfo> ImageInfo::NextMip(const GLenum target) const {
   auto next = *this;
 
   if (target == LOCAL_GL_TEXTURE_3D) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_webgl_mip_is_base_3d(mWidth, mHeight, mDepth) != 0) {
+      return {};
+    }
+
+    next.mDepth = fb_dom_webgl_mip_next_dim(next.mDepth);
+#else
     if (mWidth <= 1 && mHeight <= 1 && mDepth <= 1) {
       return {};
     }
 
     next.mDepth = std::max(uint32_t(1), next.mDepth / 2);
+#endif
   } else {
     // TEXTURE_2D_ARRAY may have depth != 1, but that's normal.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_webgl_mip_is_base_2d(mWidth, mHeight) != 0) {
+      return {};
+    }
+#else
     if (mWidth <= 1 && mHeight <= 1) {
       return {};
     }
+#endif
   }
   if (next.mUninitializedSlices) {
     next.mUninitializedSlices.emplace(next.mDepth, true);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  next.mWidth = fb_dom_webgl_mip_next_dim(next.mWidth);
+  next.mHeight = fb_dom_webgl_mip_next_dim(next.mHeight);
+#else
   next.mWidth = std::max(uint32_t(1), next.mWidth / 2);
   next.mHeight = std::max(uint32_t(1), next.mHeight / 2);
+#endif
   return Some(next);
 }
 
@@ -419,6 +438,16 @@ uint32_t WebGLTexture::Es3_q() const {
   const auto& imageInfo = BaseImageInfo();
   if (!imageInfo.IsDefined()) return mBaseMipmapLevel;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t largestDim = fb_dom_webgl_mip_largest_dim(
+      imageInfo.mWidth, imageInfo.mHeight, imageInfo.mDepth,
+      mTarget == LOCAL_GL_TEXTURE_3D ? 1u : 0u);
+  if (fb_dom_webgl_mip_is_dim_defined(largestDim, 1u) == 0)
+    return mBaseMipmapLevel;
+
+  // GLES 3.0.4, 3.8 - Mipmapping: `floor(log2(largest_of_dims)) + 1`
+  const auto numLevels = fb_dom_webgl_mip_num_levels(largestDim);
+#else
   uint32_t largestDim = std::max(imageInfo.mWidth, imageInfo.mHeight);
   if (mTarget == LOCAL_GL_TEXTURE_3D) {
     largestDim = std::max(largestDim, imageInfo.mDepth);
@@ -427,6 +456,7 @@ uint32_t WebGLTexture::Es3_q() const {
 
   // GLES 3.0.4, 3.8 - Mipmapping: `floor(log2(largest_of_dims)) + 1`
   const auto numLevels = FloorLog2Size(largestDim) + 1;
+#endif
 
   const auto maxLevelBySize = mBaseMipmapLevel + numLevels - 1;
   return std::min<uint32_t>(maxLevelBySize, mMaxMipmapLevel);

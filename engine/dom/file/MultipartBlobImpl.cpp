@@ -19,6 +19,9 @@
 #include "nsReadableUtils.h"
 #include "nsStringStream.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -124,8 +127,13 @@ already_AddRefed<BlobImpl> MultipartBlobImpl::CreateSlice(
       return nullptr;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_blob_skip_past_len(skipStart, l) != 0) {
+      uint64_t upperBound = fb_dom_blob_slice_upper(l - skipStart, length);
+#else
     if (skipStart < l) {
       uint64_t upperBound = std::min<uint64_t>(l - skipStart, length);
+#endif
 
       RefPtr<BlobImpl> firstBlobImpl =
           blobImpl->CreateSlice(skipStart, upperBound, aContentType, aRv);
@@ -166,7 +174,11 @@ already_AddRefed<BlobImpl> MultipartBlobImpl::CreateSlice(
     } else {
       blobImpls.AppendElement(blobImpl);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    length = fb_dom_blob_rem_after_part(length, l);
+#else
     length -= std::min<uint64_t>(l, length);
+#endif
   }
 
   // we can create our blob now

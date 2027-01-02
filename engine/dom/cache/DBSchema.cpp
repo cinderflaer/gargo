@@ -18,6 +18,9 @@
 #include "mozilla/dom/RequestBinding.h"
 #include "mozilla/dom/ResponseBinding.h"
 #include "mozilla/dom/cache/CacheCommon.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/dom/cache/CacheTypes.h"
 #include "mozilla/dom/cache/FileUtils.h"
 #include "mozilla/dom/cache/SavedTypes.h"
@@ -1550,7 +1553,12 @@ static nsresult DeleteEntriesInternal(
   do {
     // Sqlite limits the number of entries allowed for an IN clause,
     // so split up larger operations.
+#ifdef MOZ_FIREBLOOD_GECKO
+    auto currLen = fb_dom_dbschema_batch_len(kMaxEntriesPerStatement, remaining);
+    currPos = fb_dom_dbschema_next_pos(currPos, 0);
+#else
     auto currLen = std::min(kMaxEntriesPerStatement, remaining);
+#endif
 
     QM_TRY(MOZ_TO_RESULT(SelectAndDeleteEntriesInternal(
         aConn, Span<const EntryId>(aEntryIdList.Elements() + currPos, currLen),

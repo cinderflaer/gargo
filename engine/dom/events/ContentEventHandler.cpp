@@ -1018,8 +1018,13 @@ nsresult ContentEventHandler::GenerateFlatFontRanges(
               nsLayoutUtils::
                   GetTransformToAncestorScaleCrossProcessForFrameMetrics(frame);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+          float scale = fb_dom_ceh_font_scale_f32(cumulativeResolution.xScale,
+                                                  cumulativeResolution.yScale);
+#else
           float scale = std::max(cumulativeResolution.xScale,
                                  cumulativeResolution.yScale);
+#endif
 
           fontRange->mFontSize = frame->PresContext()->CSSPixelsToDevPixels(
               font.size.ToCSSPixels() * scale);

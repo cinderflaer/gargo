@@ -8,6 +8,9 @@
 #include "mozilla/dom/BrowsingContext.h"
 #include "mozilla/dom/UserActivationBinding.h"
 #include "mozilla/dom/WindowGlobalChild.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -72,7 +75,13 @@ static bool sHandlingKeyboardEventHasAssociatedPasteCommands = false;
 }  // namespace
 
 /* static */
-bool UserActivation::IsHandlingUserInput() { return sUserInputEventDepth > 0; }
+bool UserActivation::IsHandlingUserInput() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_ua_has_user_input(int32_t(sUserInputEventDepth)) != 0;
+#else
+  return sUserInputEventDepth > 0;
+#endif
+}
 
 /* static */
 bool UserActivation::IsHandlingKeyboardInput() {

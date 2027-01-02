@@ -18,6 +18,9 @@
 #include "mozilla/StaticPrefs_dom.h"
 #include "mozilla/StaticPrefs_intl.h"
 #include "mozilla/TextEvents.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/dom/BrowserParent.h"
 #include "mozilla/dom/EditContext.h"
 #include "nsContentUtils.h"
@@ -309,7 +312,11 @@ void TextComposition::OnCompositionEventDiscarded(
 }
 
 static inline bool IsControlChar(uint32_t aCharCode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_textcomp_is_ctrl_char(aCharCode) != 0;
+#else
   return aCharCode < ' ' || aCharCode == 0x7F;
+#endif
 }
 
 static size_t FindFirstControlCharacter(const nsAString& aStr) {
@@ -317,7 +324,11 @@ static size_t FindFirstControlCharacter(const nsAString& aStr) {
   const char16_t* sourceEnd = aStr.EndReading();
 
   for (const char16_t* source = sourceBegin; source < sourceEnd; ++source) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_textcomp_is_non_tab_ctrl(*source) != 0) {
+#else
     if (*source != '\t' && IsControlChar(*source)) {
+#endif
       return source - sourceBegin;
     }
   }

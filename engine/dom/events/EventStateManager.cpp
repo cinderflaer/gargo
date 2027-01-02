@@ -236,7 +236,12 @@ static nsINode* GetCommonAncestorForMouseUp(
   uint32_t pos1 = parents1.Length();
   uint32_t pos2 = parents2.Length();
   nsINode* parent = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  for (uint32_t len = fb_dom_esm_common_parent_steps(pos1, pos2); len > 0;
+       --len) {
+#else
   for (uint32_t len = std::min(pos1, pos2); len > 0; --len) {
+#endif
     nsINode* child1 = parents1.ElementAt(--pos1);
     nsINode* child2 = parents2.ElementAt(--pos2);
     if (child1 != child2) {
@@ -3810,6 +3815,19 @@ void EventStateManager::DoScrollText(
   nsSize pageSize = aScrollContainerFrame->GetPageScrollAmount();
   nsIntSize devPixelPageSize(pc->AppUnitsToDevPixels(pageSize.width),
                              pc->AppUnitsToDevPixels(pageSize.height));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!WheelPrefs::GetInstance()->IsOverOnePageScrollAllowedX(aEvent)) {
+    actualDevPixelScrollAmount.x = fb_dom_esm_clamp_wheel_page(
+        actualDevPixelScrollAmount.x.value,
+        static_cast<int32_t>(fb_dom_esm_nonneg_page_dim(devPixelPageSize.width)));
+  }
+
+  if (!WheelPrefs::GetInstance()->IsOverOnePageScrollAllowedY(aEvent)) {
+    actualDevPixelScrollAmount.y = fb_dom_esm_clamp_wheel_page(
+        actualDevPixelScrollAmount.y.value,
+        static_cast<int32_t>(fb_dom_esm_nonneg_page_dim(devPixelPageSize.height)));
+  }
+#else
   if (!WheelPrefs::GetInstance()->IsOverOnePageScrollAllowedX(aEvent) &&
       Abs(actualDevPixelScrollAmount.x.value) >
           (unsigned)std::max(devPixelPageSize.width, 0)) {
@@ -3825,6 +3843,7 @@ void EventStateManager::DoScrollText(
                                        ? devPixelPageSize.height
                                        : -devPixelPageSize.height;
   }
+#endif
 
   bool isDeltaModePixel =
       (aEvent->mDeltaMode == WheelEvent_Binding::DOM_DELTA_PIXEL);

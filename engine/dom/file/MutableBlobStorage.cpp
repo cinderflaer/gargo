@@ -17,6 +17,9 @@
 #include "nsAnonymousTemporaryFile.h"
 #include "nsNetCID.h"
 #include "nsProxyRelease.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #define BLOB_MEMORY_TEMPORARY_FILE 1048576
 
@@ -448,12 +451,24 @@ bool MutableBlobStorage::ExpandBufferSize(const MutexAutoLock& aProofOfLock,
     return true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t nextCap = fb_dom_mblob_next_pow2_cap(
+      fb_dom_mblob_init_buf_len(static_cast<uint32_t>(mDataBufferLen)),
+      static_cast<uint32_t>(mDataLen + aSize));
+  CheckedUint32 bufferLen = nextCap;
+  if (nextCap == 0 &&
+      fb_dom_mblob_needs_grow(static_cast<uint32_t>(mDataBufferLen),
+                              static_cast<uint32_t>(mDataLen + aSize)) != 0) {
+    return NS_ERROR_OUT_OF_MEMORY;
+  }
+#else
   // Start at 1 or we'll loop forever.
   CheckedUint32 bufferLen =
       std::max<uint32_t>(static_cast<uint32_t>(mDataBufferLen), 1);
   while (bufferLen.isValid() && bufferLen.value() < mDataLen + aSize) {
     bufferLen *= 2;
   }
+#endif
 
   if (!bufferLen.isValid()) {
     return false;

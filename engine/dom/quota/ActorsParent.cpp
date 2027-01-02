@@ -5231,9 +5231,15 @@ nsresult QuotaManager::InitializeOrigin(
 
                           MOZ_ASSERT(!clientUsages[clientType]);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+                          maxLastModifiedTime = fb_dom_quota_max_mtime(
+                              maxLastModifiedTime,
+                              usageInfo.LastModifiedTime());
+#else
                           maxLastModifiedTime =
                               std::max(maxLastModifiedTime,
                                        usageInfo.LastModifiedTime());
+#endif
 
                           if (usageInfo.TotalUsage()) {
                             // XXX(Bug 1683863) Until we identify the root cause
@@ -6734,8 +6740,13 @@ void QuotaManager::FlushDirtyOriginInfos() {
   AssertIsOnIOThread();
   MOZ_ASSERT(mStorageConnection);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t writeQuiescentThresholdMs = fb_dom_quota_min_100ms(
+      StaticPrefs::dom_quotaManager_originWriteQuiescentThresholdMs());
+#else
   const uint32_t writeQuiescentThresholdMs = std::max(
       100u, StaticPrefs::dom_quotaManager_originWriteQuiescentThresholdMs());
+#endif
   const auto writeQuiescentThresholdDuration =
       TimeDuration::FromMilliseconds(writeQuiescentThresholdMs);
   const uint32_t maxOriginsToSaveInOneBatch =
@@ -8306,8 +8317,13 @@ nsresult QuotaManager::InitializeFlushTimer() {
   // timer is about to start, new dirty registrations should be accepted.
   mUsageModificationDisabled.store(false);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t flushInterval = fb_dom_quota_min_100ms(
+      StaticPrefs::dom_quotaManager_originMetadataFlushCheckIntervalMs());
+#else
   const uint32_t flushInterval = std::max(
       100u, StaticPrefs::dom_quotaManager_originMetadataFlushCheckIntervalMs());
+#endif
   const auto originInfoFlushInterval =
       TimeDuration::FromMilliseconds(flushInterval);
 

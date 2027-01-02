@@ -2287,6 +2287,33 @@ UniquePtr<SelectionDetails> Selection::LookUpSelection(
 
     Maybe<uint32_t> start, end;
     if (startNode == aContent && endNode == aContent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_sel_range_overlaps(startOffset, endOffset, aContentOffset,
+                                    aContentLength) != 0) {
+        // this range is totally inside the requested content range
+        start.emplace(fb_dom_sel_rel_start(startOffset, aContentOffset));
+        end.emplace(
+            fb_dom_sel_rel_end(aContentLength, endOffset, aContentOffset));
+      }
+      // otherwise, range is inside the requested node, but does not intersect
+      // the requested content range, so ignore it
+    } else if (startNode == aContent) {
+      if (fb_dom_sel_range_starts_in(startOffset, aContentOffset,
+                                     aContentLength) != 0) {
+        // the beginning of the range is inside the requested node, but the
+        // end is outside, select everything from there to the end
+        start.emplace(fb_dom_sel_rel_start(startOffset, aContentOffset));
+        end.emplace(aContentLength);
+      }
+    } else if (endNode == aContent) {
+      if (fb_dom_sel_range_ends_in(endOffset, aContentOffset) != 0) {
+        // the end of the range is inside the requested node, but the beginning
+        // is outside, select everything from the beginning to there
+        start.emplace(0u);
+        end.emplace(
+            fb_dom_sel_rel_end(aContentLength, endOffset, aContentOffset));
+      }
+#else
       if (startOffset < (aContentOffset + aContentLength) &&
           endOffset > aContentOffset) {
         // this range is totally inside the requested content range
@@ -2311,6 +2338,7 @@ UniquePtr<SelectionDetails> Selection::LookUpSelection(
         start.emplace(0u);
         end.emplace(std::min(aContentLength, endOffset - aContentOffset));
       }
+#endif
     } else {
       // this range does not begin or end in the requested node, but since
       // GetRangesForInterval returned this range, we know it overlaps.
@@ -4831,7 +4859,12 @@ nsresult Selection::SelectionLanguageChange(bool aLangRTL) {
     // the orientation of that character) and this level plus 1 (if the new
     // language corresponds to the opposite orientation)
     if ((level != levelBefore) && (level != levelAfter)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      level = mozilla::intl::BidiEmbeddingLevel(
+          fb_dom_sel_min_bidi_level(levelBefore.Value(), levelAfter.Value()));
+#else
       level = std::min(levelBefore, levelAfter);
+#endif
     }
     if (level.IsSameDirection(kbdBidiLevel)) {
       frameSelection->SetCaretBidiLevelAndMaybeSchedulePaint(level);
