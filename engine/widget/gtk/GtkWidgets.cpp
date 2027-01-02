@@ -12,6 +12,10 @@
 #include "mozilla/PodOperations.h"
 #include "mozilla/WidgetUtilsGtk.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 namespace mozilla::widget::GtkWidgets {
 
 static EnumeratedArray<Type, GtkWidget*, kTypeCount> sWidgetStorage;
@@ -25,7 +29,11 @@ static GtkStyleContext* CreateCSSNode(const char* aName,
           dlsym(RTLD_DEFAULT, "gtk_widget_path_iter_set_object_name"));
 
   GtkWidgetPath* path;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gtkwidgets_has_parent(aParentStyle ? 1u : 0u)) {
+#else
   if (aParentStyle) {
+#endif
     path = gtk_widget_path_copy(gtk_style_context_get_path(aParentStyle));
     // Copy classes from the parent style context to its corresponding node in
     // the path, because GTK will only match against ancestor classes if they
@@ -241,7 +249,11 @@ static GtkWidget* CreateWidget(Type aType) {
 
 GtkWidget* Get(Type aType) {
   GtkWidget* widget = sWidgetStorage[aType];
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_gtkwidgets_has_widget(widget ? 1u : 0u)) {
+#else
   if (!widget) {
+#endif
     widget = CreateWidget(aType);
     sWidgetStorage[aType] = widget;
   }
@@ -306,9 +318,15 @@ static GtkStyleContext* CreateStyleForWidget(GtkWidget* aWidget,
 // This is used by all GTK versions.
 static GtkStyleContext* GetWidgetRootStyle(Type aType) {
   GtkStyleContext* style = sStyleStorage[aType];
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gtkwidgets_has_style(style ? 1u : 0u)) {
+    return style;
+  }
+#else
   if (style) {
     return style;
   }
+#endif
 
   switch (aType) {
     case Type::Menuitem:
@@ -516,9 +534,16 @@ static void StyleContextSetScale(GtkStyleContext* style, gint aScaleFactor) {
   static auto sGtkStyleContextSetScalePtr =
       (void (*)(GtkStyleContext*, gint))dlsym(RTLD_DEFAULT,
                                               "gtk_style_context_set_scale");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gtkwidgets_can_set_scale(sGtkStyleContextSetScalePtr ? 1u : 0u,
+                                         style ? 1u : 0u)) {
+    sGtkStyleContextSetScalePtr(style, aScaleFactor);
+  }
+#else
   if (sGtkStyleContextSetScalePtr && style) {
     sGtkStyleContextSetScalePtr(style, aScaleFactor);
   }
+#endif
 }
 
 GtkStyleContext* GetStyle(Type aType, int aScale, GtkStateFlags aState) {
@@ -529,9 +554,17 @@ GtkStyleContext* GetStyle(Type aType, int aScale, GtkStateFlags aState) {
     style = GetCssNodeStyleInternal(aType);
     StyleContextSetScale(style, aScale);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gtkwidgets_state_differs(
+          static_cast<uint32_t>(gtk_style_context_get_state(style)),
+          static_cast<uint32_t>(aState))) {
+    gtk_style_context_set_state(style, aState);
+  }
+#else
   if (gtk_style_context_get_state(style) != aState) {
     gtk_style_context_set_state(style, aState);
   }
+#endif
   return style;
 }
 

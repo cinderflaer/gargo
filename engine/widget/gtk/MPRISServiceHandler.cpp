@@ -26,6 +26,10 @@
 #include "nsXULAppAPI.h"
 #include "prio.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #define LOGMPRIS(msg, ...)                   \
   MOZ_LOG(gMediaControlLog, LogLevel::Debug, \
           ("MPRISServiceHandler=%p, " msg, this, ##__VA_ARGS__))
@@ -41,11 +45,19 @@ static uint32_t gImageNumber = 0;
 // nothing for a time that doesn't fit in an int64.
 static Maybe<int64_t> SecondsToMicroseconds(double aSeconds) {
   const double microseconds = aSeconds * 1.e6;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_mpris_usecs_valid(
+          microseconds,
+          static_cast<double>(std::numeric_limits<int64_t>::max()))) {
+    return Nothing();
+  }
+#else
   if (!(microseconds >= 0 &&
         microseconds <
             static_cast<double>(std::numeric_limits<int64_t>::max()))) {
     return Nothing();
   }
+#endif
   return Some(static_cast<int64_t>(microseconds));
 }
 
@@ -76,7 +88,11 @@ static void HandleMethodCall(GDBusConnection* aConnection, const gchar* aSender,
   MOZ_ASSERT(NS_IsMainThread());
 
   Maybe<dom::MediaControlKey> key = GetMediaControlKey(aMethodName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_mpris_has_key(key.isNothing() ? 1u : 0u)) {
+#else
   if (key.isNothing()) {
+#endif
     g_dbus_method_invocation_return_error(
         aInvocation, G_DBUS_ERROR, G_DBUS_ERROR_NOT_SUPPORTED,
         "Method %s.%s.%s not supported", aObjectPath, aInterfaceName,
@@ -102,7 +118,13 @@ static void HandleMethodCall(GDBusConnection* aConnection, const gchar* aSender,
     if (key.value() == dom::MediaControlKey::Seekto) {
       actionParams =
           dom::MediaControlActionParams(seekValue, false /* fast seek */);
-    } else if (seekValue > 0.0) {
+    } else if (
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_widget_mpris_seek_forward(seekValue)
+#else
+        seekValue > 0.0
+#endif
+    ) {
       actionParams = dom::MediaControlActionParams(seekValue);
     } else {
       key = Some(dom::MediaControlKey::Seekbackward);
@@ -111,7 +133,14 @@ static void HandleMethodCall(GDBusConnection* aConnection, const gchar* aSender,
   }
 
   MPRISServiceHandler* handler = static_cast<MPRISServiceHandler*>(aUserData);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_mpris_press_ok(
+          handler->PressKey(dom::MediaControlAction(key.value(), actionParams))
+              ? 1u
+              : 0u)) {
+#else
   if (handler->PressKey(dom::MediaControlAction(key.value(), actionParams))) {
+#endif
     g_dbus_method_invocation_return_value(aInvocation, nullptr);
   } else {
     g_dbus_method_invocation_return_error(

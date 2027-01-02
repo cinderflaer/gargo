@@ -7,6 +7,10 @@
 #include "mozilla/embedding/PPrintingTypes.h"
 #include "nsPrintSettingsGTK.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla::embedding;
 
 static void serialize_gtk_printsettings_to_printdata(const gchar* key,
@@ -26,10 +30,17 @@ nsPrintSettingsServiceGTK::SerializeToPrintData(nsIPrintSettings* aSettings,
   NS_ENSURE_SUCCESS(rv, rv);
 
   nsCOMPtr<nsPrintSettingsGTK> settingsGTK(do_QueryInterface(aSettings));
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_STATE(fb_widget_gtkprint_has_settings(settingsGTK ? 1u : 0u));
+
+  GtkPrintSettings* gtkPrintSettings = settingsGTK->GetGtkPrintSettings();
+  NS_ENSURE_STATE(fb_widget_gtkprint_has_gtk_obj(gtkPrintSettings ? 1u : 0u));
+#else
   NS_ENSURE_STATE(settingsGTK);
 
   GtkPrintSettings* gtkPrintSettings = settingsGTK->GetGtkPrintSettings();
   NS_ENSURE_STATE(gtkPrintSettings);
+#endif
 
   gtk_print_settings_foreach(gtkPrintSettings,
                              serialize_gtk_printsettings_to_printdata, data);

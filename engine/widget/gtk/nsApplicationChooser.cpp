@@ -20,6 +20,10 @@
 #include "nsIWidget.h"
 #include "nsPIDOMWindow.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 
 NS_IMPL_ISUPPORTS(nsApplicationChooser, nsIApplicationChooser)
@@ -31,7 +35,13 @@ nsApplicationChooser::~nsApplicationChooser() = default;
 NS_IMETHODIMP
 nsApplicationChooser::Init(mozIDOMWindowProxy* aParent,
                            const nsACString& aTitle) {
-  NS_ENSURE_TRUE(aParent, NS_ERROR_FAILURE);
+  NS_ENSURE_TRUE(
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_widget_appchooser_has_parent(aParent ? 1u : 0u),
+#else
+      aParent,
+#endif
+      NS_ERROR_FAILURE);
   auto* parent = nsPIDOMWindowOuter::From(aParent);
   mParentWidget = widget::WidgetUtils::DOMWindowToWidget(parent);
   mWindowTitle.Assign(aTitle);
@@ -42,7 +52,11 @@ NS_IMETHODIMP
 nsApplicationChooser::Open(const nsACString& aContentType,
                            nsIApplicationChooserFinishedCallback* aCallback) {
   MOZ_ASSERT(aCallback);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_appchooser_has_cb(mCallback ? 1u : 0u)) {
+#else
   if (mCallback) {
+#endif
     NS_WARNING("Chooser is already in progress.");
     return NS_ERROR_ALREADY_INITIALIZED;
   }
@@ -80,9 +94,15 @@ void nsApplicationChooser::Done(GtkWidget* chooser, gint response) {
   // A null callback means a re-entrant call; the outer one owns the teardown.
   nsCOMPtr<nsIApplicationChooserFinishedCallback> callback =
       std::move(mCallback);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_appchooser_cb_missing(callback ? 1u : 0u)) {
+    return;
+  }
+#else
   if (!callback) {
     return;
   }
+#endif
 
   nsCOMPtr<nsIGIOHandlerApp> gioHandler;
   switch (response) {
@@ -91,7 +111,11 @@ void nsApplicationChooser::Done(GtkWidget* chooser, gint response) {
       RefPtr<GAppInfo> app_info =
           gtk_app_chooser_get_app_info(GTK_APP_CHOOSER(chooser));
       nsCOMPtr<nsIGIOService> giovfs = do_GetService(NS_GIOSERVICE_CONTRACTID);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_appchooser_has_appinfo(app_info ? 1u : 0u)) {
+#else
       if (app_info) {
+#endif
         giovfs->CreateHandlerAppFromAppId(g_app_info_get_id(app_info),
                                           getter_AddRefs(gioHandler));
       } else {

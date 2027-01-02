@@ -11,6 +11,10 @@
 #include "mozilla/JSONWriter.h"
 #include "mozilla/Logging.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 static mozilla::LazyLogModule gWebCustomFormatLog("WebCustomFormat");
 
 #ifdef LOG
@@ -47,9 +51,15 @@ class WebCustomFormatMapJSONHandler final : public JS::JSONParseHandler {
   bool stringValue(const JS::Latin1Char* str, size_t length) override {
     nsAutoCString value(reinterpret_cast<const char*>(str), length);
     if (!mResult.WithEntryHandle(mCurrentProperty, [&value](auto&& entry) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_widget_webcf_has_entry(entry.HasEntry() ? 1u : 0u)) {
+            return false;
+          }
+#else
           if (entry.HasEntry()) {
             return false;
           }
+#endif
           entry.Insert(std::move(value));
           return true;
         })) {
@@ -69,14 +79,26 @@ class WebCustomFormatMapJSONHandler final : public JS::JSONParseHandler {
   }
 
   bool startObject() override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_widget_webcf_can_start_obj(mStartTopLevelObject ? 1u : 0u)) {
+      return false;
+    }
+#else
     if (mStartTopLevelObject) {
       return false;
     }
+#endif
     mStartTopLevelObject = true;
     return true;
   }
 
-  bool endObject() override { return mStartTopLevelObject; }
+  bool endObject() override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_webcf_can_end_obj(mStartTopLevelObject ? 1u : 0u) != 0u;
+#else
+    return mStartTopLevelObject;
+#endif
+  }
 
   bool startArray() override { return false; }
 
@@ -108,9 +130,18 @@ bool JSONToWebCustomFormatMap(const nsACString& aJSON,
   const nsPromiseFlatCString flatJSON(aJSON);
   WebCustomFormatMap parsed;
   WebCustomFormatMapJSONHandler handler(parsed);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_webcf_parse_ok(
+          JS::ParseJSONWithHandler(
+              reinterpret_cast<const JS::Latin1Char*>(flatJSON.get()),
+              flatJSON.Length(), &handler)
+              ? 1u
+              : 0u)) {
+#else
   if (!JS::ParseJSONWithHandler(
           reinterpret_cast<const JS::Latin1Char*>(flatJSON.get()),
           flatJSON.Length(), &handler)) {
+#endif
     LOG("Fail to parse JSON string data: %s to WebCustomFormatMap",
         flatJSON.get());
     return false;

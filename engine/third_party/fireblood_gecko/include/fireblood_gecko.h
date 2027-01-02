@@ -17742,6 +17742,75 @@ uint8_t fb_widget_mockdrag_is_enter(
 uint8_t fb_widget_mockdrag_has_source(
     uint8_t has_src);
 
+/* Wave 33 (Milestone 500+): nsPrintSettingsServiceGTK, GtkWidgets,
+ * nsApplicationChooser, MPRISServiceHandler, WebCustomFormatUtils,
+ * nsDragSessionSource & ForkServiceChild. */
+uint8_t fb_widget_gtkprint_has_settings(
+    uint8_t has_ptr);
+uint8_t fb_widget_gtkprint_has_gtk_obj(
+    uint8_t has_ptr);
+uint8_t fb_widget_gtkwidgets_has_widget(
+    uint8_t has_ptr);
+uint8_t fb_widget_gtkwidgets_has_style(
+    uint8_t has_ptr);
+uint8_t fb_widget_gtkwidgets_has_parent(
+    uint8_t has_ptr);
+uint8_t fb_widget_gtkwidgets_can_set_scale(
+    uint8_t has_fn,
+    uint8_t has_style);
+uint8_t fb_widget_gtkwidgets_state_differs(
+    uint32_t cur_state,
+    uint32_t new_state);
+uint8_t fb_widget_appchooser_has_cb(
+    uint8_t has_cb);
+uint8_t fb_widget_appchooser_has_parent(
+    uint8_t has_parent);
+uint8_t fb_widget_appchooser_cb_missing(
+    uint8_t has_cb);
+uint8_t fb_widget_appchooser_has_appinfo(
+    uint8_t has_info);
+uint8_t fb_widget_mpris_usecs_valid(
+    double usecs,
+    double max_i64);
+uint8_t fb_widget_mpris_has_key(
+    uint8_t is_nothing);
+uint8_t fb_widget_mpris_seek_forward(
+    double seek_val);
+uint8_t fb_widget_mpris_press_ok(
+    uint8_t pressed);
+uint8_t fb_widget_webcf_can_start_obj(
+    uint8_t already_started);
+uint8_t fb_widget_webcf_can_end_obj(
+    uint8_t started);
+uint8_t fb_widget_webcf_has_entry(
+    uint8_t has_entry);
+uint8_t fb_widget_webcf_parse_ok(
+    uint8_t ok);
+uint8_t fb_widget_dragsrc_scheme_fits(
+    uint32_t disallowed_len,
+    uint32_t url_len);
+uint8_t fb_widget_dragsrc_has_source_node(
+    uint8_t has_node);
+uint8_t fb_widget_dragsrc_has_items(
+    uint8_t has_items);
+uint8_t fb_widget_dragsrc_has_origin_win(
+    uint8_t has_win);
+uint8_t fb_widget_dragsrc_has_target_list(
+    uint8_t has_list);
+uint8_t fb_widget_dragsrc_should_cancel(
+    uint8_t gtk_ending,
+    uint8_t has_ctx);
+uint8_t fb_widget_forksvc_sp_failed(
+    int32_t rc);
+uint8_t fb_widget_forksvc_launch_ok(
+    uint8_t ok);
+uint8_t fb_widget_forksvc_is_failed(
+    uint8_t failed);
+uint8_t fb_widget_forksvc_send_ok(
+    uint8_t ok);
+uint8_t fb_widget_forksvc_exec_send_ok(
+    uint8_t ok);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,

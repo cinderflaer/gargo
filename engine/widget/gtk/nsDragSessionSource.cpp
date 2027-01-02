@@ -40,6 +40,10 @@
 #include "nsWidgetsCID.h"
 #include "nsWindow.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::widget;
 using namespace mozilla::gfx;
@@ -135,7 +139,11 @@ static void UTF16ToNewUTF8(const char16_t* aUTF16, uint32_t aUTF16Len,
 static bool CanExportAsURLTarget(const char16_t* aURLData, uint32_t aURLLen) {
   for (const nsLiteralString& disallowed : kDisallowedExportedSchemes) {
     auto len = disallowed.AsString().Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_dragsrc_scheme_fits(static_cast<uint32_t>(len), aURLLen)) {
+#else
     if (len < aURLLen) {
+#endif
       if (!memcmp(disallowed.get(), aURLData,
                   /* len is char16_t char count */ len * 2)) {
         LOGDRAGSERVICESTATIC("rejected URL scheme %s\n",
@@ -310,7 +318,13 @@ nsDragSessionSource::InvokeDragSession(
     nsContentPolicyType aContentPolicyType = nsIContentPolicy::TYPE_OTHER) {
   LOGDRAGSERVICE("nsDragSessionSource::InvokeDragSession");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dragsrc_has_source_node(mSourceNode ? 1u : 0u)) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+#else
   if (mSourceNode) return NS_ERROR_NOT_AVAILABLE;
+#endif
 
   return nsBaseDragSession::InvokeDragSession(
       aWidget, aDOMNode, aPrincipal, aPolicyContainer, aCookieJarSettings,
@@ -320,7 +334,13 @@ nsDragSessionSource::InvokeDragSession(
 nsresult nsDragSessionSource::InvokeDragSessionImpl(
     nsIWidget* aWidget, nsIArray* aArrayTransferables,
     const Maybe<CSSIntRegion>& aRegion, uint32_t aActionType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_dragsrc_has_items(aArrayTransferables ? 1u : 0u)) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   if (!aArrayTransferables) return NS_ERROR_INVALID_ARG;
+#endif
   mSourceDataItems = aArrayTransferables;
 
   // Use the device that pressed the button, which GTK also drags with.
@@ -334,7 +354,11 @@ nsresult nsDragSessionSource::InvokeDragSessionImpl(
   if (widget::GdkIsWaylandDisplay() || widget::IsXWaylandProtocol()) {
     originGdkWindow =
         gdk_device_get_window_at_position(device, nullptr, nullptr);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_widget_dragsrc_has_origin_win(originGdkWindow ? 1u : 0u)) {
+#else
     if (!originGdkWindow) {
+#endif
       NS_WARNING(
           "nsDragSessionSource::InvokeDragSessionImpl(): Missing origin "
           "GdkWindow!");
@@ -352,9 +376,15 @@ nsresult nsDragSessionSource::InvokeDragSessionImpl(
 #endif
 
   GtkTargetList* sourceList = GetSourceList();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_dragsrc_has_target_list(sourceList ? 1u : 0u)) {
+    return NS_OK;
+  }
+#else
   if (!sourceList) {
     return NS_OK;
   }
+#endif
 
   GdkDragAction action = GDK_ACTION_DEFAULT;
 
@@ -454,9 +484,16 @@ nsresult nsDragSessionSource::EndDragSessionImpl(bool aDoneDrag,
   // This must come after the base class ended the session: gtk_drag_cancel()
   // runs SourceEndDragSession() synchronously, which would otherwise take this
   // for a user cancel and report that in dragend.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (mGtkSourceEnding) {
+    mSourceDragContext = nullptr;
+  } else if (fb_widget_dragsrc_should_cancel(mGtkSourceEnding ? 1u : 0u,
+                                             mSourceDragContext ? 1u : 0u)) {
+#else
   if (mGtkSourceEnding) {
     mSourceDragContext = nullptr;
   } else if (mSourceDragContext) {
+#endif
     LOGDRAGSERVICE("  GTK drag is still running, cancel it");
     // Nothing may read the drag data once the session has ended, so release
     // it before cancelling the GTK drag.

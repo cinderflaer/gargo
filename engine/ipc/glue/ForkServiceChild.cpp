@@ -17,6 +17,10 @@
 #include <unistd.h>
 #include <fcntl.h>
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace ipc {
 
@@ -43,7 +47,11 @@ static Result<Ok, LaunchError> CreateSocketPair(UniqueFileHandle& aFD0,
   constexpr int type = SOCK_STREAM;
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_forksvc_sp_failed(socketpair(AF_UNIX, type, 0, fds))) {
+#else
   if (socketpair(AF_UNIX, type, 0, fds) < 0) {
+#endif
     return Err(LaunchError("FSC::CSP::sp", errno));
   }
 
@@ -75,7 +83,14 @@ void ForkServiceChild::StartForkServer() {
   geckoargs::sIPCHandle.Put(std::move(client), extraOpts);
   geckoargs::sSignalPipe.Put(ProcessWatcher::GetSignalPipe(), extraOpts);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_forksvc_launch_ok(
+          subprocess->LaunchAndWaitForProcessHandle(std::move(extraOpts))
+              ? 1u
+              : 0u)) {
+#else
   if (!subprocess->LaunchAndWaitForProcessHandle(std::move(extraOpts))) {
+#endif
     MOZ_LOG(gForkServiceLog, LogLevel::Error, ("failed to launch fork server"));
     return;
   }
@@ -125,7 +140,11 @@ Result<Ok, LaunchError> ForkServiceChild::SendForkNewSubprocess(
   MOZ_ASSERT(aOptions.fds_to_remap.size() == aArgs.mFiles.size());
 
   MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_forksvc_is_failed(mFailed ? 1u : 0u)) {
+#else
   if (mFailed) {
+#endif
     return Err(LaunchError("FSC::SFNS::Failed"));
   }
 
@@ -142,7 +161,11 @@ Result<Ok, LaunchError> ForkServiceChild::SendForkNewSubprocess(
     WriteParam(&writer, std::move(aOptions.sandbox_chroot_server));
 #endif
     WriteParam(&writer, std::move(execChild));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_widget_forksvc_send_ok(mTcver->Send(msg) ? 1u : 0u)) {
+#else
     if (!mTcver->Send(msg)) {
+#endif
       MOZ_LOG(gForkServiceLog, LogLevel::Verbose,
               ("the pipe to the fork server is closed or having errors"));
       OnError();
@@ -157,7 +180,11 @@ Result<Ok, LaunchError> ForkServiceChild::SendForkNewSubprocess(
     WriteParam(&execWriter, aOptions.env_map);
     WriteParam(&execWriter, aArgs.mArgs);
     WriteParam(&execWriter, std::move(aArgs.mFiles));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_widget_forksvc_exec_send_ok(execTcver.Send(execMsg) ? 1u : 0u)) {
+#else
     if (!execTcver.Send(execMsg)) {
+#endif
       MOZ_LOG(gForkServiceLog, LogLevel::Verbose,
               ("failed to send exec info to the fork server"));
       OnError();
@@ -192,7 +219,11 @@ Result<Ok, LaunchError> ForkServiceChild::SendForkNewSubprocess(
 auto ForkServiceChild::SendWaitPid(pid_t aPid, bool aBlock)
     -> Result<ProcStatus, int> {
   MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_forksvc_is_failed(mFailed ? 1u : 0u)) {
+#else
   if (mFailed) {
+#endif
     return Err(ECONNRESET);
   }
 
