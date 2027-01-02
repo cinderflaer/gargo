@@ -11,6 +11,9 @@
 #include "nsIInterfaceRequestorUtils.h"
 #include "nsPIDOMWindow.h"
 #include "nsPIDOMWindowInlines.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace widget {
@@ -53,6 +56,9 @@ already_AddRefed<nsIWidget> WidgetUtils::DOMWindowToWidget(
 
 // static
 uint32_t WidgetUtils::ComputeKeyCodeFromChar(uint32_t aCharCode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_compute_keycode_from_char(aCharCode);
+#else
   if (aCharCode >= 'A' && aCharCode <= 'Z') {
     return aCharCode - 'A' + NS_VK_A;
   }
@@ -133,6 +139,7 @@ uint32_t WidgetUtils::ComputeKeyCodeFromChar(uint32_t aCharCode) {
       return NS_VK_QUOTE;
   }
   return 0;
+#endif
 }
 
 // static
@@ -143,6 +150,14 @@ void WidgetUtils::GetLatinCharCodeForKeyCode(uint32_t aKeyCode,
   MOZ_ASSERT(aUnshiftedCharCode && aShiftedCharCode,
              "aUnshiftedCharCode and aShiftedCharCode must not be NULL");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_latin_char_for_keycode(aKeyCode, aIsCapsLock ? 1 : 0,
+                                       aUnshiftedCharCode, aShiftedCharCode)) {
+    return;
+  }
+  *aUnshiftedCharCode = 0;
+  *aShiftedCharCode = 0;
+#else
   if (aKeyCode >= NS_VK_A && aKeyCode <= NS_VK_Z) {
     *aUnshiftedCharCode = *aShiftedCharCode = aKeyCode;
     if (aIsCapsLock) {
@@ -265,6 +280,7 @@ void WidgetUtils::GetLatinCharCodeForKeyCode(uint32_t aKeyCode,
       *aUnshiftedCharCode = 0;
       break;
   }
+#endif
 }
 
 }  // namespace widget

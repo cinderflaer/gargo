@@ -9,6 +9,9 @@
 #include "mozilla/StaticPrefs_layout.h"
 #include "mozilla/StaticPrefs_widget.h"
 #include "nsNativeTheme.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -49,8 +52,14 @@ struct ColorPalette {
     // The luminance from the light color divided by the one of the accent color
     // in the default palette.
     constexpr float kLightLuminanceScale = 25.048f / 13.693f;
-    const float lightLuminanceAdjust = ThemeColors::ScaleLuminanceBy(
-        RelativeLuminanceUtils::Compute(aAccent), kLightLuminanceScale);
+    const float lightLuminanceAdjust =
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_widget_scale_luminance(RelativeLuminanceUtils::Compute(aAccent),
+                                  kLightLuminanceScale);
+#else
+        ThemeColors::ScaleLuminanceBy(
+            RelativeLuminanceUtils::Compute(aAccent), kLightLuminanceScale);
+#endif
     nscolor lightColor =
         RelativeLuminanceUtils::Adjust(aAccent, lightLuminanceAdjust);
     return NS_RGBA(NS_GET_R(lightColor), NS_GET_G(lightColor),
@@ -60,16 +69,28 @@ struct ColorPalette {
   static nscolor GetDark(nscolor aAccent) {
     // Same deal as above (but without the alpha).
     constexpr float kDarkLuminanceScale = 9.338f / 13.693f;
-    const float darkLuminanceAdjust = ThemeColors::ScaleLuminanceBy(
-        RelativeLuminanceUtils::Compute(aAccent), kDarkLuminanceScale);
+    const float darkLuminanceAdjust =
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_widget_scale_luminance(RelativeLuminanceUtils::Compute(aAccent),
+                                  kDarkLuminanceScale);
+#else
+        ThemeColors::ScaleLuminanceBy(
+            RelativeLuminanceUtils::Compute(aAccent), kDarkLuminanceScale);
+#endif
     return RelativeLuminanceUtils::Adjust(aAccent, darkLuminanceAdjust);
   }
 
   static nscolor GetDarker(nscolor aAccent) {
     // Same deal as above.
     constexpr float kDarkerLuminanceScale = 5.901f / 13.693f;
-    const float darkerLuminanceAdjust = ThemeColors::ScaleLuminanceBy(
-        RelativeLuminanceUtils::Compute(aAccent), kDarkerLuminanceScale);
+    const float darkerLuminanceAdjust =
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_widget_scale_luminance(RelativeLuminanceUtils::Compute(aAccent),
+                                  kDarkerLuminanceScale);
+#else
+        ThemeColors::ScaleLuminanceBy(
+            RelativeLuminanceUtils::Compute(aAccent), kDarkerLuminanceScale);
+#endif
     return RelativeLuminanceUtils::Adjust(aAccent, darkerLuminanceAdjust);
   }
 
@@ -282,10 +303,18 @@ nscolor ThemeColors::AdjustUnthemedScrollbarThumbColor(
   float luminance = RelativeLuminanceUtils::Compute(aFaceColor);
   if (isActive) {
     // 11.7 / 61.0
+#ifdef MOZ_FIREBLOOD_GECKO
+    luminance = fb_widget_scale_luminance(luminance, 0.192f);
+#else
     luminance = ScaleLuminanceBy(luminance, 0.192f);
+#endif
   } else {
     // 38.1 / 61.0
+#ifdef MOZ_FIREBLOOD_GECKO
+    luminance = fb_widget_scale_luminance(luminance, 0.625f);
+#else
     luminance = ScaleLuminanceBy(luminance, 0.625f);
+#endif
   }
   return RelativeLuminanceUtils::Adjust(aFaceColor, luminance);
 }

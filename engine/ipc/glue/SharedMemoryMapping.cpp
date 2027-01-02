@@ -7,6 +7,9 @@
 
 #include "mozilla/ipc/SharedMemoryHandle.h"
 #include "mozilla/ipc/SharedMemoryMapping.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "SharedMemoryPlatform.h"
 
 #include "mozilla/Atomics.h"
@@ -191,8 +194,12 @@ size_t SystemAllocationGranularity() {
 
 size_t PageAlignedSize(size_t aMinimum) {
   const size_t pageSize = Platform::PageSize();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<size_t>(fb_widget_page_aligned_size(aMinimum, pageSize));
+#else
   size_t nPagesNeeded = size_t(ceil(double(aMinimum) / double(pageSize)));
   return pageSize * nPagesNeeded;
+#endif
 }
 
 }  // namespace mozilla::ipc::shared_memory

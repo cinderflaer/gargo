@@ -9,6 +9,9 @@
 #include "CacheConstants.h"
 #include "DocAccessible-inl.h"
 #include "TextLeafAccessible.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::a11y;
 
@@ -21,10 +24,16 @@ void TextUpdater::Run(DocAccessible* aDocument, TextLeafAccessible* aTextLeaf,
   uint32_t minLen = std::min(oldLen, newLen);
 
   // Skip coinciding begin substrings.
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t skipStart = static_cast<uint32_t>(fb_widget_common_prefix_u16(
+      reinterpret_cast<const uint16_t*>(aNewText.BeginReading()), newLen,
+      reinterpret_cast<const uint16_t*>(oldText.BeginReading()), oldLen));
+#else
   uint32_t skipStart = 0;
   for (; skipStart < minLen; skipStart++) {
     if (aNewText[skipStart] != oldText[skipStart]) break;
   }
+#endif
 
   // The text was changed. Do update.
   if (skipStart != minLen || oldLen != newLen) {
@@ -74,14 +83,21 @@ void TextUpdater::DoUpdate(const nsAString& aNewText, const nsAString& aOldText,
   }
 
   uint32_t oldLen = aOldText.Length(), newLen = aNewText.Length();
-  uint32_t minLen = std::min(oldLen, newLen);
 
   // Trim coinciding substrings from the end.
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t skipEnd = static_cast<uint32_t>(fb_widget_common_suffix_u16(
+      reinterpret_cast<const uint16_t*>(aNewText.BeginReading()), newLen,
+      reinterpret_cast<const uint16_t*>(aOldText.BeginReading()), oldLen,
+      aSkipStart));
+#else
+  uint32_t minLen = std::min(oldLen, newLen);
   uint32_t skipEnd = 0;
   while (minLen - skipEnd > aSkipStart &&
          aNewText[newLen - skipEnd - 1] == aOldText[oldLen - skipEnd - 1]) {
     skipEnd++;
   }
+#endif
 
   uint32_t strLen1 = oldLen - aSkipStart - skipEnd;
   uint32_t strLen2 = newLen - aSkipStart - skipEnd;
@@ -126,21 +142,32 @@ void TextUpdater::DoUpdate(const nsAString& aNewText, const nsAString& aOldText,
   uint32_t len1 = strLen1 + 1, len2 = strLen2 + 1;
   uint32_t* entries = new uint32_t[len1 * len2];
 
-  for (uint32_t colIdx = 0; colIdx < len1; colIdx++) entries[colIdx] = colIdx;
+  bool matrixFilled = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  matrixFilled =
+      fb_widget_levenshtein_matrix_u16(
+          reinterpret_cast<const uint16_t*>(str1.BeginReading()), strLen1,
+          reinterpret_cast<const uint16_t*>(str2.BeginReading()), strLen2,
+          entries,
+          static_cast<uint64_t>(len1) * static_cast<uint64_t>(len2)) != 0;
+#endif
+  if (!matrixFilled) {
+    for (uint32_t colIdx = 0; colIdx < len1; colIdx++) entries[colIdx] = colIdx;
 
-  uint32_t* row = entries;
-  for (uint32_t rowIdx = 1; rowIdx < len2; rowIdx++) {
-    uint32_t* prevRow = row;
-    row += len1;
-    row[0] = rowIdx;
-    for (uint32_t colIdx = 1; colIdx < len1; colIdx++) {
-      if (str1[colIdx - 1] != str2[rowIdx - 1]) {
-        uint32_t left = row[colIdx - 1];
-        uint32_t up = prevRow[colIdx];
-        uint32_t upleft = prevRow[colIdx - 1];
-        row[colIdx] = std::min(upleft, std::min(left, up)) + 1;
-      } else {
-        row[colIdx] = prevRow[colIdx - 1];
+    uint32_t* row = entries;
+    for (uint32_t rowIdx = 1; rowIdx < len2; rowIdx++) {
+      uint32_t* prevRow = row;
+      row += len1;
+      row[0] = rowIdx;
+      for (uint32_t colIdx = 1; colIdx < len1; colIdx++) {
+        if (str1[colIdx - 1] != str2[rowIdx - 1]) {
+          uint32_t left = row[colIdx - 1];
+          uint32_t up = prevRow[colIdx];
+          uint32_t upleft = prevRow[colIdx - 1];
+          row[colIdx] = std::min(upleft, std::min(left, up)) + 1;
+        } else {
+          row[colIdx] = prevRow[colIdx - 1];
+        }
       }
     }
   }

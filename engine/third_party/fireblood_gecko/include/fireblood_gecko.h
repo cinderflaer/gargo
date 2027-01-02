@@ -11383,6 +11383,68 @@ int32_t fb_gfx_value_includes_u16(
 
 float fb_gfx_color_component_to_float(
     uint8_t alpha);
+/* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
+uint8_t fb_widget_rotate_rect(
+    int32_t x,
+    int32_t y,
+    int32_t w,
+    int32_t h,
+    int32_t bw,
+    int32_t bh,
+    uint32_t rot,
+    int32_t *out_x,
+    int32_t *out_y,
+    int32_t *out_w,
+    int32_t *out_h);
+
+uint32_t fb_widget_compute_keycode_from_char(uint32_t ch);
+
+uint8_t fb_widget_latin_char_for_keycode(
+    uint32_t key_code,
+    uint8_t is_caps_lock,
+    uint32_t *out_unshifted,
+    uint32_t *out_shifted);
+
+double fb_widget_swipe_target_value(uint32_t swipe_dir, uint32_t dir_right);
+
+double fb_widget_swipe_clamp_range(
+    double gesture_amount,
+    uint32_t swipe_dir,
+    uint32_t dir_left,
+    uint32_t dir_right);
+
+uint8_t fb_widget_swipe_compute_success(
+    double gesture_amount,
+    double velocity,
+    double target_value,
+    double twitch_tol,
+    double vel_contrib,
+    double threshold);
+
+float fb_widget_scale_luminance(float luminance, float factor);
+
+uint64_t fb_widget_common_prefix_u16(
+    const uint16_t *a_ptr,
+    uint64_t a_len,
+    const uint16_t *b_ptr,
+    uint64_t b_len);
+
+uint64_t fb_widget_common_suffix_u16(
+    const uint16_t *a_ptr,
+    uint64_t a_len,
+    const uint16_t *b_ptr,
+    uint64_t b_len,
+    uint64_t skip_start);
+
+uint8_t fb_widget_levenshtein_matrix_u16(
+    const uint16_t *s1_ptr,
+    uint64_t n1,
+    const uint16_t *s2_ptr,
+    uint64_t n2,
+    uint32_t *out_ptr,
+    uint64_t out_cap);
+
+uint64_t fb_widget_page_aligned_size(uint64_t minimum, uint64_t page_size);
 
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(

@@ -121,6 +121,9 @@ else:
 
 FINAL_LIBRARY = "xul"
 
+if CONFIG["MOZ_FIREBLOOD_GECKO"]:
+    LOCAL_INCLUDES += ["/third_party/fireblood_gecko/include"]
+
 include("/ipc/chromium/chromium-config.mozbuild")
 
 SOURCE_HEADERS += [

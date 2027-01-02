@@ -13,6 +13,9 @@
 #include "nsIStringBundle.h"
 #include "nsTArray.h"
 #include "prenv.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -70,6 +73,16 @@ gfx::Matrix ComputeTransformForUnRotation(const nsIntRect& aBounds,
 
 nsIntRect RotateRect(nsIntRect aRect, const nsIntRect& aBounds,
                      ScreenRotation aRotation) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t rx = 0, ry = 0, rw = 0, rh = 0;
+  if (fb_widget_rotate_rect(aRect.X(), aRect.Y(), aRect.Width(), aRect.Height(),
+                            aBounds.Width(), aBounds.Height(),
+                            static_cast<uint32_t>(aRotation), &rx, &ry, &rw,
+                            &rh)) {
+    return nsIntRect(rx, ry, rw, rh);
+  }
+  MOZ_CRASH("Unknown rotation");
+#else
   switch (aRotation) {
     case ROTATION_0:
       return aRect;
@@ -86,6 +99,7 @@ nsIntRect RotateRect(nsIntRect aRect, const nsIntRect& aBounds,
     default:
       MOZ_CRASH("Unknown rotation");
   }
+#endif
 }
 
 namespace widget {

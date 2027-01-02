@@ -15,6 +15,9 @@
 #include "mozilla/dom/SimpleGestureEventBinding.h"
 #include "nsIWidget.h"
 #include "nsRefreshDriver.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 // These values were tweaked to make the physics feel similar to the native
 // swipe.
@@ -64,12 +67,23 @@ SwipeTracker::~SwipeTracker() {
 }
 
 double SwipeTracker::SwipeSuccessTargetValue() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_swipe_target_value(
+      mSwipeDirection, dom::SimpleGestureEvent_Binding::DIRECTION_RIGHT);
+#else
   return mSwipeDirection == dom::SimpleGestureEvent_Binding::DIRECTION_RIGHT
              ? -1.0
              : 1.0;
+#endif
 }
 
 double SwipeTracker::ClampToAllowedRange(double aGestureAmount) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_swipe_clamp_range(
+      aGestureAmount, mSwipeDirection,
+      dom::SimpleGestureEvent_Binding::DIRECTION_LEFT,
+      dom::SimpleGestureEvent_Binding::DIRECTION_RIGHT);
+#else
   // gestureAmount needs to stay between -1 and 0 when swiping right and
   // between 0 and 1 when swiping left.
   double min =
@@ -79,11 +93,19 @@ double SwipeTracker::ClampToAllowedRange(double aGestureAmount) const {
       mSwipeDirection == dom::SimpleGestureEvent_Binding::DIRECTION_LEFT ? 1.0
                                                                          : 0.0;
   return std::clamp(aGestureAmount, min, max);
+#endif
 }
 
 bool SwipeTracker::ComputeSwipeSuccess() const {
   double targetValue = SwipeSuccessTargetValue();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_swipe_compute_success(
+             mGestureAmount, mCurrentVelocity, targetValue,
+             StaticPrefs::widget_swipe_velocity_twitch_tolerance(),
+             StaticPrefs::widget_swipe_success_velocity_contribution(),
+             kSwipeSuccessThreshold) != 0;
+#else
   // If the fingers were moving away from the target direction when they were
   // lifted from the touchpad, abort the swipe.
   if (mCurrentVelocity * targetValue <
@@ -95,6 +117,7 @@ bool SwipeTracker::ComputeSwipeSuccess() const {
           mCurrentVelocity * targetValue *
               StaticPrefs::widget_swipe_success_velocity_contribution()) >=
          kSwipeSuccessThreshold;
+#endif
 }
 
 nsEventStatus SwipeTracker::ProcessEvent(

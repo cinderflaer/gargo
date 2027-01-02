@@ -435,6 +435,9 @@ if CONFIG["ENABLE_TESTS"]:
 
 FINAL_LIBRARY = "xul"
 
+if CONFIG["MOZ_FIREBLOOD_GECKO"]:
+    LOCAL_INCLUDES += ["/third_party/fireblood_gecko/include"]
+
 if CONFIG["MOZ_WIDGET_TOOLKIT"] == "gtk":
     CXXFLAGS += CONFIG["MOZ_GTK3_CFLAGS"]
 if CONFIG["MOZ_WAYLAND"]:
