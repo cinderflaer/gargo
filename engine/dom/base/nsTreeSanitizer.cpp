@@ -4,6 +4,10 @@
 
 #include "nsTreeSanitizer.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <algorithm>
 #include <iterator>
 
@@ -982,6 +986,16 @@ StaticAutoPtr<StaticAtomSet> nsTreeSanitizer::sAttributesMathML;
 StaticRefPtr<nsIPrincipal> nsTreeSanitizer::sNullPrincipal;
 
 nsTreeSanitizer::nsTreeSanitizer(uint32_t aFlags)
+#ifdef MOZ_FIREBLOOD_GECKO
+    : mAllowStyles(fb_dom_san_allow_style(aFlags, nsIParserUtils::SanitizerAllowStyle)),
+      mAllowComments(fb_dom_san_allow_comments(aFlags, nsIParserUtils::SanitizerAllowComments)),
+      mDropNonCSSPresentation(fb_dom_san_drop_non_css(aFlags, nsIParserUtils::SanitizerDropNonCSSPresentation)),
+      mDropForms(fb_dom_san_drop_forms(aFlags, nsIParserUtils::SanitizerDropForms)),
+      mCidEmbedsOnly(fb_dom_san_cid_embeds_only(aFlags, nsIParserUtils::SanitizerCidEmbedsOnly)),
+      mDropMedia(fb_dom_san_drop_media(aFlags, nsIParserUtils::SanitizerDropMedia)),
+      mFullDocument(false),
+      mLogRemovals(fb_dom_san_log_removals(aFlags, nsIParserUtils::SanitizerLogRemovals)) {
+#else
     : mAllowStyles(aFlags & nsIParserUtils::SanitizerAllowStyle),
       mAllowComments(aFlags & nsIParserUtils::SanitizerAllowComments),
       mDropNonCSSPresentation(aFlags &
@@ -991,6 +1005,7 @@ nsTreeSanitizer::nsTreeSanitizer(uint32_t aFlags)
       mDropMedia(aFlags & nsIParserUtils::SanitizerDropMedia),
       mFullDocument(false),
       mLogRemovals(aFlags & nsIParserUtils::SanitizerLogRemovals) {
+#endif
   if (mCidEmbedsOnly) {
     // Sanitizing styles for external references is not supported.
     mAllowStyles = false;

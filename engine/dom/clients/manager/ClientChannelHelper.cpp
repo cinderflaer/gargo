@@ -4,6 +4,10 @@
 
 #include "ClientChannelHelper.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "ClientManager.h"
 #include "ClientSource.h"
 #include "MainThreadUtils.h"
@@ -172,7 +176,12 @@ class ClientChannelHelper : public nsIInterfaceRequestor,
     // configured to *not* follow redirects.  This prevents any further
     // service workers from intercepting.  The first service worker that
     // had a shot at the FetchEvent remains the controller in this case.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cch_not_internal_redirect(
+            aFlags, nsIChannelEventSink::REDIRECT_INTERNAL) &&
+#else
     if (!(aFlags & nsIChannelEventSink::REDIRECT_INTERNAL) &&
+#endif
         redirectMode != nsIHttpChannelInternal::REDIRECT_MODE_FOLLOW) {
       newLoadInfo->ClearController();
     }

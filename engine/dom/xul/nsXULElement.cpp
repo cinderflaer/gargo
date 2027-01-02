@@ -4,6 +4,10 @@
 
 #include "nsXULElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <new>
 #include <utility>
 
@@ -338,7 +342,14 @@ nsXULElement::XULFocusability nsXULElement::GetXULFocusability(
   // On Mac, mouse interactions only focus the element if it's a list,
   // or if it's a remote target, since the remote target must handle
   // the focus.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xul_focus_with_mouse(
+          static_cast<uint32_t>(aFlags),
+          static_cast<uint32_t>(IsFocusableFlags::WithMouse)) &&
+      IsNonList(mNodeInfo) &&
+#else
   if ((aFlags & IsFocusableFlags::WithMouse) && IsNonList(mNodeInfo) &&
+#endif
       !EventStateManager::IsTopLevelRemoteTarget(this)) {
     return XULFocusability::NeverFocusable();
   }
@@ -350,7 +361,13 @@ nsXULElement::XULFocusability nsXULElement::GetXULFocusability(
     // A disabled element cannot be focused and is not part of the tab order
     bool disabled;
     xulControl->GetDisabled(&disabled);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_xul_disabled_blocked(
+            disabled ? 1u : 0u, static_cast<uint32_t>(aFlags),
+            static_cast<uint32_t>(IsFocusableFlags::IgnoreDisabled))) {
+#else
     if (disabled && !(aFlags & IsFocusableFlags::IgnoreDisabled)) {
+#endif
       return XULFocusability::NeverFocusable();
     }
     result.mDefaultFocusable = true;

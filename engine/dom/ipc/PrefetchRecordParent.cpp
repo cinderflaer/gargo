@@ -5,6 +5,10 @@
 
 #include "mozilla/dom/PrefetchRecordParent.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/DebugOnly.h"
 #include "mozilla/LoadInfo.h"
 #include "mozilla/Preferences.h"
@@ -632,7 +636,12 @@ PrefetchRecordParent::AsyncOnChannelRedirect(
   // InterceptedHttpChannel with the same URL; skip the prefetch-record
   // bookkeeping (redirect chain, Sec-Purpose, cross-site checks) since
   // the hop is synthetic and keeps the record on the same URL.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_pref_is_internal_redirect(
+          aFlags, nsIChannelEventSink::REDIRECT_INTERNAL)) {
+#else
   if (aFlags & nsIChannelEventSink::REDIRECT_INTERNAL) {
+#endif
     aCb->OnRedirectVerifyCallback(NS_OK);
     return NS_OK;
   }

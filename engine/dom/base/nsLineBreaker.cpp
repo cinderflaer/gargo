@@ -4,6 +4,10 @@
 
 #include "nsLineBreaker.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "gfxTextRun.h"  // for the gfxTextRun::CompressedGlyph::FLAG_BREAK_TYPE_* values
 #include "mozilla/AutoRestore.h"
 #include "mozilla/ClearOnShutdown.h"
@@ -188,7 +192,11 @@ nsresult nsLineBreaker::FlushCurrentWord() {
   uint32_t i;
   for (i = 0; autoHyphenate && i < mTextItems.Length(); ++i) {
     TextItem* ti = &mTextItems[i];
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_dom_lb_use_auto_hyphen(ti->mFlags, BREAK_USE_AUTO_HYPHENATION)) {
+#else
     if (!(ti->mFlags & BREAK_USE_AUTO_HYPHENATION)) {
+#endif
       autoHyphenate = false;
     }
   }
@@ -208,10 +216,19 @@ nsresult nsLineBreaker::FlushCurrentWord() {
     TextItem* ti = &mTextItems[i];
     NS_ASSERTION(ti->mLength > 0, "Zero length word contribution?");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_lb_suppress_initial(ti->mFlags, BREAK_SUPPRESS_INITIAL,
+                                   ti->mSinkOffset)) {
+#else
     if ((ti->mFlags & BREAK_SUPPRESS_INITIAL) && ti->mSinkOffset == 0) {
+#endif
       breakState[offset] = gfxTextRun::CompressedGlyph::FLAG_BREAK_TYPE_NONE;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_lb_suppress_inside(ti->mFlags, BREAK_SUPPRESS_INSIDE)) {
+#else
     if (ti->mFlags & BREAK_SUPPRESS_INSIDE) {
+#endif
       uint32_t exclude = ti->mSinkOffset == 0 ? 1 : 0;
       memset(breakState.Elements() + offset + exclude,
              gfxTextRun::CompressedGlyph::FLAG_BREAK_TYPE_NONE,
@@ -226,7 +243,12 @@ nsresult nsLineBreaker::FlushCurrentWord() {
       ti->mSink->SetBreaks(ti->mSinkOffset + skipSet, ti->mLength - skipSet,
                            breakState.Elements() + offset + skipSet);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_lb_need_cap(mWordContinuation ? 1u : 0u, ti->mFlags,
+                             BREAK_NEED_CAPITALIZATION)) {
+#else
       if (!mWordContinuation && (ti->mFlags & BREAK_NEED_CAPITALIZATION)) {
+#endif
         if (capitalizationState.Length() == 0) {
           if (!capitalizationState.AppendElements(length, mozilla::fallible)) {
             return NS_ERROR_OUT_OF_MEMORY;

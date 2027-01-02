@@ -4,6 +4,10 @@
 
 #include "PlacesObservers.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "PlacesWeakCallbackWrapper.h"
 #include "mozilla/ClearOnShutdown.h"
 #include "nsIWeakReferenceUtils.h"
@@ -225,11 +229,19 @@ void PlacesObservers::RemoveListener(uint32_t aFlags,
     if (!(*l.value == aCallback)) {
       continue;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_po_flags_covered(l.flags, aFlags)) {
+#else
     if (l.flags == (aFlags & l.flags)) {
+#endif
       listeners->RemoveElementAt(i);
       i--;
     } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+      l.flags = fb_dom_po_clear_flags(l.flags, aFlags);
+#else
       l.flags &= ~aFlags;
+#endif
     }
   }
 }
@@ -247,11 +259,19 @@ void PlacesObservers::RemoveListener(uint32_t aFlags,
     if (unwrapped != &aCallback) {
       continue;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_po_flags_covered(l.flags, aFlags)) {
+#else
     if (l.flags == (aFlags & l.flags)) {
+#endif
       listeners->RemoveElementAt(i);
       i--;
     } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+      l.flags = fb_dom_po_clear_flags(l.flags, aFlags);
+#else
       l.flags &= ~aFlags;
+#endif
     }
   }
 }
@@ -270,11 +290,19 @@ void PlacesObservers::RemoveListener(
     if (unwrapped != aCallback) {
       continue;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_po_flags_covered(l.flags, aFlags)) {
+#else
     if (l.flags == (aFlags & l.flags)) {
+#endif
       listeners->RemoveElementAt(i);
       i--;
     } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+      l.flags = fb_dom_po_clear_flags(l.flags, aFlags);
+#else
       l.flags &= ~aFlags;
+#endif
     }
   }
 }

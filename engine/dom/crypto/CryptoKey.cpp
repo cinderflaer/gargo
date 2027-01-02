@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/CryptoKey.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <cstddef>
 #include <cstring>
 #include <new>
@@ -106,7 +110,11 @@ JSObject* CryptoKey::WrapObject(JSContext* aCx,
 }
 
 void CryptoKey::GetType(nsString& aRetVal) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t type = fb_dom_ck_type_bits(mAttributes, TYPE_MASK);
+#else
   uint32_t type = mAttributes & TYPE_MASK;
+#endif
   switch (type) {
     case PUBLIC:
       aRetVal.AssignLiteral(WEBCRYPTO_KEY_TYPE_PUBLIC);
@@ -120,7 +128,13 @@ void CryptoKey::GetType(nsString& aRetVal) const {
   }
 }
 
-bool CryptoKey::Extractable() const { return (mAttributes & EXTRACTABLE); }
+bool CryptoKey::Extractable() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_ck_is_extractable(mAttributes, EXTRACTABLE);
+#else
+  return (mAttributes & EXTRACTABLE);
+#endif
+}
 
 void CryptoKey::GetAlgorithm(JSContext* aCx,
                              JS::MutableHandle<JSObject*> aRetVal,
@@ -168,51 +182,99 @@ void CryptoKey::GetAlgorithm(JSContext* aCx,
 }
 
 void CryptoKey::GetUsages(nsTArray<nsString>& aRetVal) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ck_has_encrypt(mAttributes, ENCRYPT)) {
+#else
   if (mAttributes & ENCRYPT) {
+#endif
     aRetVal.AppendElement(
         NS_LITERAL_STRING_FROM_CSTRING(WEBCRYPTO_KEY_USAGE_ENCRYPT));
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ck_has_decrypt(mAttributes, DECRYPT)) {
+#else
   if (mAttributes & DECRYPT) {
+#endif
     aRetVal.AppendElement(
         NS_LITERAL_STRING_FROM_CSTRING(WEBCRYPTO_KEY_USAGE_DECRYPT));
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ck_has_sign(mAttributes, SIGN)) {
+#else
   if (mAttributes & SIGN) {
+#endif
     aRetVal.AppendElement(
         NS_LITERAL_STRING_FROM_CSTRING(WEBCRYPTO_KEY_USAGE_SIGN));
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ck_has_verify(mAttributes, VERIFY)) {
+#else
   if (mAttributes & VERIFY) {
+#endif
     aRetVal.AppendElement(
         NS_LITERAL_STRING_FROM_CSTRING(WEBCRYPTO_KEY_USAGE_VERIFY));
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ck_has_derive_key(mAttributes, DERIVEKEY)) {
+#else
   if (mAttributes & DERIVEKEY) {
+#endif
     aRetVal.AppendElement(
         NS_LITERAL_STRING_FROM_CSTRING(WEBCRYPTO_KEY_USAGE_DERIVEKEY));
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ck_has_derive_bits(mAttributes, DERIVEBITS)) {
+#else
   if (mAttributes & DERIVEBITS) {
+#endif
     aRetVal.AppendElement(
         NS_LITERAL_STRING_FROM_CSTRING(WEBCRYPTO_KEY_USAGE_DERIVEBITS));
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ck_has_wrap_key(mAttributes, WRAPKEY)) {
+#else
   if (mAttributes & WRAPKEY) {
+#endif
     aRetVal.AppendElement(
         NS_LITERAL_STRING_FROM_CSTRING(WEBCRYPTO_KEY_USAGE_WRAPKEY));
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ck_has_unwrap_key(mAttributes, UNWRAPKEY)) {
+#else
   if (mAttributes & UNWRAPKEY) {
+#endif
     aRetVal.AppendElement(
         NS_LITERAL_STRING_FROM_CSTRING(WEBCRYPTO_KEY_USAGE_UNWRAPKEY));
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ck_has_encap_key(mAttributes, ENCAPSULATEKEY)) {
+#else
   if (mAttributes & ENCAPSULATEKEY) {
+#endif
     aRetVal.AppendElement(
         NS_LITERAL_STRING_FROM_CSTRING(WEBCRYPTO_KEY_USAGE_ENCAPSULATEKEY));
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ck_has_encap_bits(mAttributes, ENCAPSULATEBITS)) {
+#else
   if (mAttributes & ENCAPSULATEBITS) {
+#endif
     aRetVal.AppendElement(
         NS_LITERAL_STRING_FROM_CSTRING(WEBCRYPTO_KEY_USAGE_ENCAPSULATEBITS));
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ck_has_decap_key(mAttributes, DECAPSULATEKEY)) {
+#else
   if (mAttributes & DECAPSULATEKEY) {
+#endif
     aRetVal.AppendElement(
         NS_LITERAL_STRING_FROM_CSTRING(WEBCRYPTO_KEY_USAGE_DECAPSULATEKEY));
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ck_has_decap_bits(mAttributes, DECAPSULATEBITS)) {
+#else
   if (mAttributes & DECAPSULATEBITS) {
+#endif
     aRetVal.AppendElement(
         NS_LITERAL_STRING_FROM_CSTRING(WEBCRYPTO_KEY_USAGE_DECAPSULATEBITS));
   }
@@ -223,11 +285,19 @@ KeyAlgorithmProxy& CryptoKey::Algorithm() { return mAlgorithm; }
 const KeyAlgorithmProxy& CryptoKey::Algorithm() const { return mAlgorithm; }
 
 CryptoKey::KeyType CryptoKey::GetKeyType() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<CryptoKey::KeyType>(fb_dom_ck_type_bits(mAttributes, TYPE_MASK));
+#else
   return static_cast<CryptoKey::KeyType>(mAttributes & TYPE_MASK);
+#endif
 }
 
 nsresult CryptoKey::SetType(const nsString& aType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  mAttributes = fb_dom_ck_clear_type(mAttributes, CLEAR_TYPE);
+#else
   mAttributes &= CLEAR_TYPE;
+#endif
   if (aType.EqualsLiteral(WEBCRYPTO_KEY_TYPE_SECRET)) {
     mAttributes |= SECRET;
   } else if (aType.EqualsLiteral(WEBCRYPTO_KEY_TYPE_PUBLIC)) {
@@ -367,16 +437,36 @@ nsresult CryptoKey::AddAllowedUsageIntersecting(const nsString& aUsage,
   return NS_OK;
 }
 
-void CryptoKey::AddUsage(CryptoKey::KeyUsage aUsage) { mAttributes |= aUsage; }
+void CryptoKey::AddUsage(CryptoKey::KeyUsage aUsage) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  mAttributes = fb_dom_ck_add_usage(mAttributes, aUsage);
+#else
+  mAttributes |= aUsage;
+#endif
+}
 
-bool CryptoKey::HasAnyUsage() { return !!(mAttributes & USAGES_MASK); }
+bool CryptoKey::HasAnyUsage() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_ck_has_any_usage(mAttributes, USAGES_MASK);
+#else
+  return !!(mAttributes & USAGES_MASK);
+#endif
+}
 
 bool CryptoKey::HasUsage(CryptoKey::KeyUsage aUsage) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_ck_has_usage(mAttributes, aUsage);
+#else
   return !!(mAttributes & aUsage);
+#endif
 }
 
 bool CryptoKey::HasUsageOtherThan(uint32_t aUsages) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_ck_has_usage_other_than(mAttributes, USAGES_MASK, aUsages);
+#else
   return !!(mAttributes & USAGES_MASK & ~aUsages);
+#endif
 }
 
 bool CryptoKey::IsRecognizedUsage(const nsString& aUsage) {

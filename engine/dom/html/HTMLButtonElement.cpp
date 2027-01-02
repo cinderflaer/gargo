@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLButtonElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "HTMLFormSubmissionConstants.h"
 #include "mozAutoDocUpdate.h"
 #include "mozilla/ContentEvents.h"
@@ -170,7 +174,14 @@ bool HTMLButtonElement::IsHTMLFocusable(IsFocusableFlags aFlags,
   }
   *aIsFocusable =
       IsFormControlDefaultFocusable(aFlags) &&
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_btn_focus_allowed(
+          static_cast<uint32_t>(aFlags),
+          static_cast<uint32_t>(IsFocusableFlags::IgnoreDisabled),
+          IsDisabled() ? 1u : 0u);
+#else
       ((aFlags & IsFocusableFlags::IgnoreDisabled) || !IsDisabled());
+#endif
   return false;
 }
 

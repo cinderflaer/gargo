@@ -9,6 +9,10 @@
 
 #include <utility>
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/Encoding.h"
 #include "mozilla/IntegerRange.h"
 #include "mozilla/Maybe.h"
@@ -271,7 +275,11 @@ class nsDocumentEncoder : public nsIDocumentEncoder {
    */
   static bool IsInvisibleNodeAndShouldBeSkipped(const nsINode& aNode,
                                                 const uint32_t aFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_docenc_skip_invisible(aFlags, SkipInvisibleContent)) {
+#else
     if (aFlags & SkipInvisibleContent) {
+#endif
       // Treat the visibility of the ShadowRoot as if it were
       // the host content.
       //
@@ -321,7 +329,12 @@ class nsDocumentEncoder : public nsIDocumentEncoder {
         : mEncoder(aEncoder) {}
 
     ~AutoReleaseDocumentIfNeeded() {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_docenc_needs_reinit(mEncoder->mFlags,
+                                     RequiresReinitAfterOutput)) {
+#else
       if (mEncoder->mFlags & RequiresReinitAfterOutput) {
+#endif
         const bool clearCachedSerializer = false;
         mEncoder->ReleaseDocumentReferenceAndInitialize(clearCachedSerializer);
       }
@@ -576,7 +589,12 @@ static bool ParentIsTR(nsIContent* aContent) {
 
 static AllowRangeCrossShadowBoundary GetAllowRangeCrossShadowBoundary(
     const uint32_t aFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_docenc_allow_cross_shadow(
+             aFlags, nsIDocumentEncoder::AllowCrossShadowBoundary)
+#else
   return (aFlags & nsIDocumentEncoder::AllowCrossShadowBoundary)
+#endif
              ? AllowRangeCrossShadowBoundary::Yes
              : AllowRangeCrossShadowBoundary::No;
 }
