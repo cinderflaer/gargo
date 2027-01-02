@@ -1687,7 +1687,11 @@ static bool HasInvalidCallbackDomains(const nsACString& aDomain) {
 
 static bool HasInvalidCallbackDomains(Span<const char* const> aDomains) {
   for (const char* domain : aDomains) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref10_bad_domain(domain ? 1 : 0, (domain && DomainEndsWithMultipleDots(nsDependentCString(domain))) ? 1 : 0) != 0) {
+#else
     if (!domain || DomainEndsWithMultipleDots(nsDependentCString(domain))) {
+#endif
       return true;
     }
   }
@@ -6224,7 +6228,11 @@ nsresult PreferencesImpl::SavePrefFileInternal(nsIFile* aFile,
   // should, but it does give us a "force" save on the unmodified pref file
   // (see the original bug 160377 when we added this.)
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref10_null_file(aFile ? 1 : 0) != 0) {
+#else
   if (nullptr == aFile) {
+#endif
     mSavePending = false;
 
     // Off main thread writing only if allowed.
@@ -6441,7 +6449,11 @@ static nsresult pref_LoadPrefsInDir(nsIFile* aDir) {
   if (NS_FAILED(rv)) {
     // If the directory doesn't exist, then we have no reason to complain. We
     // loaded everything (and nothing) successfully.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref10_file_not_found(static_cast<uint32_t>(rv), static_cast<uint32_t>(NS_ERROR_FILE_NOT_FOUND)) != 0) {
+#else
     if (rv == NS_ERROR_FILE_NOT_FOUND) {
+#endif
       rv = NS_OK;
     }
     return rv;
@@ -6611,7 +6623,11 @@ nsresult PreferencesImpl::GetSharedPrefValue(const char* aName, T* aResult) {
 // is a heads-up, not a hard error. Opt in with MOZ_PREF_TRIE_AUDIT=1; the
 // warning fires at registration time, where the stack identifies the caller.
 static void WarnIfPrefixObserverDiverges(const nsACString& aRawDomain) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref10_empty_dom_or_no_ht(aRawDomain.IsEmpty() ? 1 : 0, HashTable() ? 1 : 0) != 0) {
+#else
   if (aRawDomain.IsEmpty() || !HashTable()) {
+#endif
     // An empty domain registers at the root and matches every pref, so it
     // never diverges.
     return;
@@ -6694,7 +6710,11 @@ nsresult PreferencesImpl::RegisterCallbackImpl(PrefChangedFunc aCallback,
 
 #ifdef DEBUG
   static const bool sTriePrefAudit = !!getenv("MOZ_PREF_TRIE_AUDIT");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref10_prefix_and_audit(aIsPrefix ? 1 : 0, sTriePrefAudit ? 1 : 0) != 0) {
+#else
   if (aIsPrefix && sTriePrefAudit) {
+#endif
     if (node->Domain().is<nsCString>()) {
       WarnIfPrefixObserverDiverges(node->RawDomain());
     } else {
@@ -7526,7 +7546,11 @@ static void InitPref_float(const nsCString& aName, float aDefaultValue) {
   // them in about:config.
   nsAutoCString defaultValue;
   defaultValue.AppendFloat(aDefaultValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref10_need_dot_zero(defaultValue.Contains('.') ? 1 : 0, defaultValue.Contains('e') ? 1 : 0) != 0) {
+#else
   if (!defaultValue.Contains('.') && !defaultValue.Contains('e')) {
+#endif
     defaultValue.AppendLiteral(".0");
   }
   value.mStringVal = defaultValue.get();
@@ -8118,7 +8142,11 @@ static bool ShouldSanitizePreference(const Pref* const aPref) {
 
   // Then check if it's a dynamically named string preference and not
   // in the override list
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref10_str_no_default((aPref->Type() == PrefType::String) ? 1 : 0, aPref->HasDefaultValue() ? 1 : 0) != 0) {
+#else
   if (aPref->Type() == PrefType::String && !aPref->HasDefaultValue()) {
+#endif
     for (const auto& entry : sDynamicPrefOverrideList) {
 #ifdef MOZ_FIREBLOOD_GECKO
       if (fb_mod_pref_has_prefix(

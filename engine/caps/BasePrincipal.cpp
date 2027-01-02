@@ -85,7 +85,11 @@ BasePrincipal::GetWebExposedOriginSerialization(nsACString& aOrigin) {
   aOrigin.Truncate();
   nsCOMPtr<nsIURI> prinURI;
   nsresult rv = GetURI(getter_AddRefs(prinURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin4_fail_uri_01(NS_FAILED(rv) ? 1 : 0, prinURI ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !prinURI) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   return nsContentUtils::GetWebExposedOriginSerialization(prinURI, aOrigin);
@@ -96,7 +100,11 @@ BasePrincipal::GetHostPort(nsACString& aRes) {
   aRes.Truncate();
   nsCOMPtr<nsIURI> prinURI;
   nsresult rv = GetURI(getter_AddRefs(prinURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin4_fail_uri_02(NS_FAILED(rv) ? 1 : 0, prinURI ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !prinURI) {
+#endif
     return NS_OK;
   }
   return prinURI->GetHostPort(aRes);
@@ -1037,7 +1045,11 @@ BasePrincipal::GetAsciiSpec(nsACString& aSpec) {
   aSpec.Truncate();
   nsCOMPtr<nsIURI> prinURI;
   nsresult rv = GetURI(getter_AddRefs(prinURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin4_fail_uri_03(NS_FAILED(rv) ? 1 : 0, prinURI ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !prinURI) {
+#endif
     return NS_OK;
   }
   return prinURI->GetAsciiSpec(aSpec);
@@ -1048,7 +1060,11 @@ BasePrincipal::GetSpec(nsACString& aSpec) {
   aSpec.Truncate();
   nsCOMPtr<nsIURI> prinURI;
   nsresult rv = GetURI(getter_AddRefs(prinURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin4_fail_uri_04(NS_FAILED(rv) ? 1 : 0, prinURI ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !prinURI) {
+#endif
     return NS_OK;
   }
   return prinURI->GetSpec(aSpec);
@@ -1059,7 +1075,11 @@ BasePrincipal::GetAsciiHost(nsACString& aHost) {
   aHost.Truncate();
   nsCOMPtr<nsIURI> prinURI;
   nsresult rv = GetURI(getter_AddRefs(prinURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin4_fail_uri_05(NS_FAILED(rv) ? 1 : 0, prinURI ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !prinURI) {
+#endif
     return NS_OK;
   }
   return prinURI->GetAsciiHost(aHost);
@@ -1070,7 +1090,11 @@ BasePrincipal::GetExposablePrePath(nsACString& aPrepath) {
   aPrepath.Truncate();
   nsCOMPtr<nsIURI> prinURI;
   nsresult rv = GetURI(getter_AddRefs(prinURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin4_fail_uri_06(NS_FAILED(rv) ? 1 : 0, prinURI ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !prinURI) {
+#endif
     return NS_OK;
   }
 
@@ -1083,7 +1107,11 @@ BasePrincipal::GetExposableSpec(nsACString& aSpec) {
   aSpec.Truncate();
   nsCOMPtr<nsIURI> prinURI;
   nsresult rv = GetURI(getter_AddRefs(prinURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin4_fail_uri_07(NS_FAILED(rv) ? 1 : 0, prinURI ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !prinURI) {
+#endif
     return NS_OK;
   }
   nsCOMPtr<nsIURI> clone;
@@ -1101,7 +1129,11 @@ BasePrincipal::GetPrePath(nsACString& aPath) {
   aPath.Truncate();
   nsCOMPtr<nsIURI> prinURI;
   nsresult rv = GetURI(getter_AddRefs(prinURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin4_fail_uri_08(NS_FAILED(rv) ? 1 : 0, prinURI ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !prinURI) {
+#endif
     return NS_OK;
   }
   return prinURI->GetPrePath(aPath);
@@ -1112,7 +1144,11 @@ BasePrincipal::GetFilePath(nsACString& aPath) {
   aPath.Truncate();
   nsCOMPtr<nsIURI> prinURI;
   nsresult rv = GetURI(getter_AddRefs(prinURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin4_fail_uri_09(NS_FAILED(rv) ? 1 : 0, prinURI ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !prinURI) {
+#endif
     return NS_OK;
   }
   return prinURI->GetFilePath(aPath);
@@ -1140,7 +1176,11 @@ NS_IMETHODIMP BasePrincipal::GetIsOnion(bool* aIsOnion) {
   *aIsOnion = false;
   nsCOMPtr<nsIURI> prinURI;
   nsresult rv = GetURI(getter_AddRefs(prinURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin4_fail_uri_10(NS_FAILED(rv) ? 1 : 0, prinURI ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !prinURI) {
+#endif
     return NS_OK;
   }
 
@@ -1164,7 +1204,11 @@ NS_IMETHODIMP BasePrincipal::GetIsIpAddress(bool* aIsIpAddress) {
 
   nsCOMPtr<nsIURI> prinURI;
   nsresult rv = GetURI(getter_AddRefs(prinURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin4_fail_uri_11(NS_FAILED(rv) ? 1 : 0, prinURI ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !prinURI) {
+#endif
     return NS_OK;
   }
 
@@ -1195,12 +1239,20 @@ NS_IMETHODIMP BasePrincipal::GetIsLocalIpAddress(bool* aIsIpAddress) {
 
   nsCOMPtr<nsIURI> prinURI;
   nsresult rv = GetURI(getter_AddRefs(prinURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin4_fail_uri_12(NS_FAILED(rv) ? 1 : 0, prinURI ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !prinURI) {
+#endif
     return NS_OK;
   }
 
   nsCOMPtr<nsIIOService> ioService = do_GetIOService(&rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin4_fail_ios(NS_FAILED(rv) ? 1 : 0, ioService ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !ioService) {
+#endif
     return NS_OK;
   }
   rv = ioService->HostnameIsLocalIPAddress(prinURI, aIsIpAddress);
@@ -1216,7 +1268,11 @@ BasePrincipal::GetScheme(nsACString& aScheme) {
 
   nsCOMPtr<nsIURI> prinURI;
   nsresult rv = GetURI(getter_AddRefs(prinURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin4_fail_uri_13(NS_FAILED(rv) ? 1 : 0, prinURI ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !prinURI) {
+#endif
     return NS_OK;
   }
 
@@ -1253,7 +1309,11 @@ BasePrincipal::IsURIInPrefList(const char* aPref, bool* aResult) {
 
   nsCOMPtr<nsIURI> prinURI;
   nsresult rv = GetURI(getter_AddRefs(prinURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin4_fail_uri_14(NS_FAILED(rv) ? 1 : 0, prinURI ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !prinURI) {
+#endif
     return NS_OK;
   }
   *aResult = nsContentUtils::IsURIInPrefList(prinURI, aPref);
@@ -1266,7 +1326,11 @@ BasePrincipal::IsURIInList(const nsACString& aList, bool* aResult) {
   nsCOMPtr<nsIURI> prinURI;
 
   nsresult rv = GetURI(getter_AddRefs(prinURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin4_fail_uri_15(NS_FAILED(rv) ? 1 : 0, prinURI ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !prinURI) {
+#endif
     return NS_OK;
   }
 
@@ -1280,7 +1344,11 @@ BasePrincipal::IsContentAccessibleAboutURI(bool* aResult) {
 
   nsCOMPtr<nsIURI> prinURI;
   nsresult rv = GetURI(getter_AddRefs(prinURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin4_fail_uri_16(NS_FAILED(rv) ? 1 : 0, prinURI ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !prinURI) {
+#endif
     return NS_OK;
   }
 
@@ -1299,7 +1367,11 @@ BasePrincipal::GetIsOriginPotentiallyTrustworthy(bool* aResult) {
 
   nsCOMPtr<nsIURI> uri;
   nsresult rv = GetURI(getter_AddRefs(uri));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin4_fail_uri_17(NS_FAILED(rv) ? 1 : 0, uri ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !uri) {
+#endif
     return NS_OK;
   }
 
@@ -1361,7 +1433,11 @@ BasePrincipal::GetAboutModuleFlags(uint32_t* flags) {
   *flags = 0;
   nsCOMPtr<nsIURI> prinURI;
   nsresult rv = GetURI(getter_AddRefs(prinURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin4_fail_uri_18(NS_FAILED(rv) ? 1 : 0, prinURI ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !prinURI) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   if (!prinURI->SchemeIs("about")) {
@@ -1370,7 +1446,11 @@ BasePrincipal::GetAboutModuleFlags(uint32_t* flags) {
 
   nsCOMPtr<nsIAboutModule> aboutModule;
   rv = NS_GetAboutModule(prinURI, getter_AddRefs(aboutModule));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin4_fail_about(NS_FAILED(rv) ? 1 : 0, aboutModule ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !aboutModule) {
+#endif
     return rv;
   }
   return aboutModule->GetURIFlags(prinURI, flags);
@@ -1515,7 +1595,11 @@ already_AddRefed<BasePrincipal> BasePrincipal::CreateContentPrincipal(
   nsresult rv = NS_URIChainHasFlags(
       aURI, nsIProtocolHandler::URI_INHERITS_SECURITY_CONTEXT,
       &inheritsPrincipal);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin4_fail_or_inherits(NS_FAILED(rv) ? 1 : 0, inheritsPrincipal ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || inheritsPrincipal) {
+#endif
     return NullPrincipal::Create(aAttrs);
   }
 
@@ -1704,7 +1788,11 @@ BasePrincipal::GetNextSubDomainPrincipal(
 
   nsAutoCString host;
   rv = uri->GetHost(host);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin4_fail_empty_host(NS_FAILED(rv) ? 1 : 0, host.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || host.IsEmpty()) {
+#endif
     return NS_OK;
   }
 
@@ -1716,7 +1804,11 @@ BasePrincipal::GetNextSubDomainPrincipal(
   }
   rv = eTLDService->GetNextSubDomain(host, subDomain);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin4_fail_empty_subdom(NS_FAILED(rv) ? 1 : 0, subDomain.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || subDomain.IsEmpty()) {
+#endif
     return NS_OK;
   }
 

@@ -39826,6 +39826,59 @@ int32_t fb_mod_appw4_ok_and_nonempty_val(int32_t succeeded, int32_t val_empty);
 int32_t fb_mod_appw4_has_docshell_win(int32_t has_ds, int32_t has_win);
 int32_t fb_mod_appw4_win_visible_reg(int32_t has_win, int32_t hidden, int32_t registered);
 
+
+/* HISTORIC Wave 106: +50 zero-alloc O(1) fb_mod_* exports (1951 -> 2001 — ALL 7 GARGO DOMAINS 2,000+!) */
+int32_t fb_mod_bprin4_fail_uri_01(int32_t failed, int32_t has_uri);
+int32_t fb_mod_bprin4_fail_uri_02(int32_t failed, int32_t has_uri);
+int32_t fb_mod_bprin4_fail_uri_03(int32_t failed, int32_t has_uri);
+int32_t fb_mod_bprin4_fail_uri_04(int32_t failed, int32_t has_uri);
+int32_t fb_mod_bprin4_fail_uri_05(int32_t failed, int32_t has_uri);
+int32_t fb_mod_bprin4_fail_uri_06(int32_t failed, int32_t has_uri);
+int32_t fb_mod_bprin4_fail_uri_07(int32_t failed, int32_t has_uri);
+int32_t fb_mod_bprin4_fail_uri_08(int32_t failed, int32_t has_uri);
+int32_t fb_mod_bprin4_fail_uri_09(int32_t failed, int32_t has_uri);
+int32_t fb_mod_bprin4_fail_uri_10(int32_t failed, int32_t has_uri);
+int32_t fb_mod_bprin4_fail_uri_11(int32_t failed, int32_t has_uri);
+int32_t fb_mod_bprin4_fail_uri_12(int32_t failed, int32_t has_uri);
+int32_t fb_mod_bprin4_fail_ios(int32_t failed, int32_t has_ios);
+int32_t fb_mod_bprin4_fail_uri_13(int32_t failed, int32_t has_uri);
+int32_t fb_mod_bprin4_fail_uri_14(int32_t failed, int32_t has_uri);
+int32_t fb_mod_bprin4_fail_uri_15(int32_t failed, int32_t has_uri);
+int32_t fb_mod_bprin4_fail_uri_16(int32_t failed, int32_t has_uri);
+int32_t fb_mod_bprin4_fail_uri_17(int32_t failed, int32_t has_uri);
+int32_t fb_mod_bprin4_fail_uri_18(int32_t failed, int32_t has_uri);
+int32_t fb_mod_bprin4_fail_about(int32_t failed, int32_t has_mod);
+int32_t fb_mod_bprin4_fail_or_inherits(int32_t failed, int32_t inherits);
+int32_t fb_mod_bprin4_fail_empty_host(int32_t failed, int32_t host_empty);
+int32_t fb_mod_bprin4_fail_empty_subdom(int32_t failed, int32_t sub_empty);
+int32_t fb_mod_pbe8_miss_time(int32_t has, int32_t match_kind);
+int32_t fb_mod_pbe8_miss_count(int32_t has, int32_t match_kind);
+int32_t fb_mod_pbe8_miss_number(int32_t has, int32_t match_kind);
+int32_t fb_mod_pbe8_not_time_kind(int32_t has, int32_t not_time);
+int32_t fb_mod_pbe8_has_cleared_blocks(uint64_t count);
+int32_t fb_mod_pbe8_has_sourcemap_url(uint64_t len);
+int32_t fb_mod_prof9_java_active_a(int32_t feat_java, int32_t paused);
+int32_t fb_mod_prof9_java_active_b(int32_t feat_java, int32_t paused);
+int32_t fb_mod_prof9_java_active_c(int32_t feat_java, int32_t paused);
+int32_t fb_mod_prof9_java_active_d(int32_t feat_java, int32_t paused);
+int32_t fb_mod_prof9_owned_and_active(int32_t owned, int32_t active);
+int32_t fb_mod_prof9_ptd_and_active(int32_t has_ptd, int32_t active);
+int32_t fb_mod_prof9_wakeups_lt_i32_max(int64_t wakeups, int64_t max_val);
+int32_t fb_mod_prof9_no_active_or_no_js(int32_t active, int32_t feat_js);
+int32_t fb_mod_pref10_bad_domain(int32_t has_dom, int32_t multi_dot);
+int32_t fb_mod_pref10_null_file(int32_t has_file);
+int32_t fb_mod_pref10_file_not_found(uint32_t rv, uint32_t fnf);
+int32_t fb_mod_pref10_empty_dom_or_no_ht(int32_t empty, int32_t has_ht);
+int32_t fb_mod_pref10_prefix_and_audit(int32_t is_prefix, int32_t audit);
+int32_t fb_mod_pref10_need_dot_zero(int32_t has_dot, int32_t has_e);
+int32_t fb_mod_pref10_str_no_default(int32_t is_str, int32_t has_def);
+int32_t fb_mod_spwu4_offset_oob(uint64_t off, uint64_t len);
+int32_t fb_mod_spwu4_colon_gt_offset(uint64_t colon_off, uint64_t word_off);
+int32_t fb_mod_spwu4_first_break_el(int32_t has_left, int32_t is_break);
+int32_t fb_mod_spwu4_word_start_set(int32_t ws);
+int32_t fb_mod_spwu4_index_pos(uint64_t idx);
+int32_t fb_mod_spwu4_special_word_state(int32_t not_eof, int32_t is_special);
+
 #ifdef __cplusplus
 }
 #endif

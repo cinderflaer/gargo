@@ -724,7 +724,11 @@ void WordSplitState<T>::AdvanceThroughWord() {
 // WordSplitState::IsSpecialWord
 template <class T>
 bool WordSplitState<T>::IsSpecialWord() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_mod_spwu4_offset_oob(static_cast<uint64_t>(mDOMWordOffset), static_cast<uint64_t>(mDOMWordText.Length())) != 0)) {
+#else
   if (NS_WARN_IF(mDOMWordOffset > mDOMWordText.Length())) {
+#endif
     return false;
   }
 
@@ -772,7 +776,11 @@ bool WordSplitState<T>::IsSpecialWord() const {
   // is impossible to check against all protocols, especially since you can
   // plug in new protocols. We also don't want to waste time here checking
   // against a lot of obscure protocols.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_spwu4_colon_gt_offset(static_cast<uint64_t>(firstColon.valueOr(0)), static_cast<uint64_t>(mDOMWordOffset)) != 0) {
+#else
   if (firstColon.valueOr(0) > mDOMWordOffset) {
+#endif
     nsString protocol(Substring(mDOMWordText, mDOMWordOffset,
                                 firstColon.value() - mDOMWordOffset));
     if (protocol.EqualsIgnoreCase("http") ||
@@ -979,7 +987,11 @@ struct CheckLeavingBreakElementClosure {
 static void CheckLeavingBreakElement(nsINode* aNode, void* aClosure) {
   CheckLeavingBreakElementClosure* cl =
       static_cast<CheckLeavingBreakElementClosure*>(aClosure);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_spwu4_first_break_el(cl->mLeftBreakElement ? 1 : 0, (!cl->mLeftBreakElement && IsBreakElement(aNode)) ? 1 : 0) != 0) {
+#else
   if (!cl->mLeftBreakElement && IsBreakElement(aNode)) {
+#endif
     cl->mLeftBreakElement = true;
   }
 }
@@ -1168,7 +1180,11 @@ auto mozInlineSpellWordUtil::BuildRealWords() const
       }
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_spwu4_word_start_set(static_cast<int32_t>(wordStart)) != 0) {
+#else
   if (wordStart >= 0) {
+#endif
     nsresult rv = SplitDOMWordAndAppendTo(
         wordStart, mSoftText.GetValue().Length(), realWords);
     if (NS_FAILED(rv)) {
@@ -1234,7 +1250,11 @@ bool FindLastNongreaterOffset(const nsTArray<T>& aContainer,
 
   BinarySearchIf(aContainer, 0, aContainer.Length(),
                  FirstLargerOffset<T>(aSoftTextOffset), aIndex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_spwu4_index_pos(static_cast<uint64_t>(*aIndex)) != 0) {
+#else
   if (*aIndex > 0) {
+#endif
     // There was at least one mapping with offset <= aSoftTextOffset. Step back
     // to find the last element with |mSoftTextOffset <= aSoftTextOffset|.
     *aIndex -= 1;
@@ -1410,7 +1430,11 @@ nsresult mozInlineSpellWordUtil::SplitDOMWordAndAppendTo(
       0, TreatConditionalPunctuationAs::MaybeMiddleOfWord);
 
   state.AdvanceThroughSeparators();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_spwu4_special_word_state((state.mCurCharClass != CHAR_CLASS_END_OF_INPUT) ? 1 : 0, (state.mCurCharClass != CHAR_CLASS_END_OF_INPUT && state.IsSpecialWord()) ? 1 : 0) != 0) {
+#else
   if (state.mCurCharClass != CHAR_CLASS_END_OF_INPUT && state.IsSpecialWord()) {
+#endif
     int32_t specialWordLength =
         state.mDOMWordText.Length() - state.mDOMWordOffset;
     if (!aRealWords.AppendElement(

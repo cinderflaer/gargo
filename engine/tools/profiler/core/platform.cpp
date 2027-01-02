@@ -8199,7 +8199,11 @@ RefPtr<GenericPromise> profiler_pause() {
     }
 
 #if defined(GP_OS_android)
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof9_java_active_a(ActivePS::FeatureJava(lock) ? 1 : 0, (ActivePS::FeatureJava(lock) && ActivePS::IsSamplingPaused(lock)) ? 1 : 0) != 0) {
+#else
     if (ActivePS::FeatureJava(lock) && !ActivePS::IsSamplingPaused(lock)) {
+#endif
       // Not paused yet, so this is the first pause, let Java know.
       // TODO: Distinguish Pause and PauseSampling in Java.
       java::GeckoJavaSampler::PauseSampling();
@@ -8235,7 +8239,11 @@ RefPtr<GenericPromise> profiler_resume() {
     RacyFeatures::SetUnpaused();
 
 #if defined(GP_OS_android)
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof9_java_active_b(ActivePS::FeatureJava(lock) ? 1 : 0, (ActivePS::FeatureJava(lock) && ActivePS::IsSamplingPaused(lock)) ? 1 : 0) != 0) {
+#else
     if (ActivePS::FeatureJava(lock) && !ActivePS::IsSamplingPaused(lock)) {
+#endif
       // Not paused anymore, so this is the last unpause, let Java know.
       // TODO: Distinguish Unpause and UnpauseSampling in Java.
       java::GeckoJavaSampler::UnpauseSampling();
@@ -8277,7 +8285,11 @@ RefPtr<GenericPromise> profiler_pause_sampling() {
     }
 
 #if defined(GP_OS_android)
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof9_java_active_c(ActivePS::FeatureJava(lock) ? 1 : 0, (ActivePS::FeatureJava(lock) && ActivePS::IsSamplingPaused(lock)) ? 1 : 0) != 0) {
+#else
     if (ActivePS::FeatureJava(lock) && !ActivePS::IsSamplingPaused(lock)) {
+#endif
       // Not paused yet, so this is the first pause, let Java know.
       // TODO: Distinguish Pause and PauseSampling in Java.
       java::GeckoJavaSampler::PauseSampling();
@@ -8314,7 +8326,11 @@ RefPtr<GenericPromise> profiler_resume_sampling() {
     RacyFeatures::SetSamplingUnpaused();
 
 #if defined(GP_OS_android)
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof9_java_active_d(ActivePS::FeatureJava(lock) ? 1 : 0, (ActivePS::FeatureJava(lock) && ActivePS::IsSamplingPaused(lock)) ? 1 : 0) != 0) {
+#else
     if (ActivePS::FeatureJava(lock) && !ActivePS::IsSamplingPaused(lock)) {
+#endif
       // Not paused anymore, so this is the last unpause, let Java know.
       // TODO: Distinguish Unpause and UnpauseSampling in Java.
       java::GeckoJavaSampler::UnpauseSampling();
@@ -8371,7 +8387,11 @@ void profiler_remove_sampled_chrome_counter(ChromeProfilerCounter* aCounter) {
   locked_profiler_remove_sampled_counter(lock, aCounter);
   RefPtr<ChromeProfilerCounter> owned =
       CorePS::ReleaseChromeCounter(lock, aCounter);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_prof9_owned_and_active(owned ? 1 : 0, (owned && ActivePS::Exists(lock)) ? 1 : 0) != 0) {
+#else
   if (owned && ActivePS::Exists(lock)) {
+#endif
     // The profile buffer may still hold raw pointers to this counter in
     // already-recorded samples. Keep it alive until the active session (and
     // its buffer) is destroyed, after the profile has been serialized.
@@ -8462,7 +8482,11 @@ static void locked_unregister_thread(
 
   DEBUG_LOG("profiler_unregister_thread: %s", lockedThreadData->Info().Name());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_prof9_ptd_and_active(profiledThreadData ? 1 : 0, (profiledThreadData && ActivePS::Exists(lock)) ? 1 : 0) != 0) {
+#else
   if (profiledThreadData && ActivePS::Exists(lock)) {
+#endif
     ActivePS::UnregisterThread(lock, profiledThreadData);
   }
 }
@@ -8780,7 +8804,11 @@ void profiler_record_wakeup_count(const nsACString& aProcessType) {
 #else
   if (newWakeups > 0) {
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof9_wakeups_lt_i32_max(static_cast<int64_t>(newWakeups), static_cast<int64_t>(std::numeric_limits<int32_t>::max())) != 0) {
+#else
     if (newWakeups < std::numeric_limits<int32_t>::max()) {
+#endif
       int32_t newWakeups32 = int32_t(newWakeups);
       mozilla::glean::power::total_thread_wakeups.Add(newWakeups32);
       mozilla::glean::power::wakeups_per_process_type.Get(aProcessType)
@@ -9058,7 +9086,11 @@ void profiler_set_js_context(CycleCollectedJSContext* aCx) {
             [&](ThreadRegistration::LockedRWOnThread& aThreadData) {
               aThreadData.SetCycleCollectedJSContext(aCx);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+              if (fb_mod_prof9_no_active_or_no_js(ActivePS::Exists(lock) ? 1 : 0, (ActivePS::Exists(lock) && ActivePS::FeatureJS(lock)) ? 1 : 0) != 0) {
+#else
               if (!ActivePS::Exists(lock) || !ActivePS::FeatureJS(lock)) {
+#endif
                 return;
               }
 

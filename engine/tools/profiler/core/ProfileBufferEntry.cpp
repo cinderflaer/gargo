@@ -2449,7 +2449,11 @@ void ProfileBuffer::StreamCountersToJSON(
         void* id = e.Get().GetPtr();
         CounterSamples& data = LookupOrAdd(counters, id);
         e.Next();
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_pbe8_miss_time(e.Has() ? 1 : 0, (e.Has() && e.Get().IsTime()) ? 1 : 0) != 0) {
+#else
         if (!e.Has() || !e.Get().IsTime()) {
+#endif
           ERROR_AND_CONTINUE("expected a Time entry");
         }
         double time = e.Get().GetDouble();
@@ -2459,13 +2463,21 @@ void ProfileBuffer::StreamCountersToJSON(
 #else
         if (time >= aSinceTime) {
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_mod_pbe8_miss_count(e.Has() ? 1 : 0, (e.Has() && e.Get().IsCount()) ? 1 : 0) != 0) {
+#else
           if (!e.Has() || !e.Get().IsCount()) {
+#endif
             ERROR_AND_CONTINUE("expected a Count entry");
           }
           int64_t count = e.Get().GetUint64();
           e.Next();
           uint64_t number;
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_mod_pbe8_miss_number(e.Has() ? 1 : 0, (e.Has() && e.Get().IsNumber()) ? 1 : 0) != 0) {
+#else
           if (!e.Has() || !e.Get().IsNumber()) {
+#endif
             number = 0;
           } else {
             number = e.Get().GetInt64();
@@ -2852,7 +2864,11 @@ bool ProfileBuffer::DuplicateLastSample(ProfilerThreadId aThreadId,
           // fallen off the end of the buffer, but Time (and Number/Count)
           // are still in the buffer).
           e.Next();
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_mod_pbe8_not_time_kind(e.Has() ? 1 : 0, (e.Has() && e.Get().GetKind() != ProfileBufferEntry::Kind::Time) ? 1 : 0) != 0) {
+#else
           if (e.Has() && e.Get().GetKind() != ProfileBufferEntry::Kind::Time) {
+#endif
             // this would only happen if there was an invalid sequence
             // in the buffer.  Don't skip it.
             continue;
@@ -2909,7 +2925,11 @@ bool ProfileBuffer::DuplicateLastSample(ProfilerThreadId aThreadId,
   }
 
   // If the buffer was big enough, there won't be any cleared blocks.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pbe8_has_cleared_blocks(static_cast<uint64_t>(tempBuffer.GetState().mClearedBlockCount)) != 0) {
+#else
   if (tempBuffer.GetState().mClearedBlockCount != 0) {
+#endif
     // No need to try to read stack again as it won't fit. Reset the stored
     // buffer position to Nothing().
     aLastSample.reset();
@@ -2999,7 +3019,11 @@ void ProfileBuffer::StreamSourceTableToJSON(
         aWriter.StringElement(MakeStringSpan(entry.sourceData.filePath()));
         aWriter.IntElement(entry.sourceData.startLine());
         aWriter.IntElement(entry.sourceData.startColumn());
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_pbe8_has_sourcemap_url(static_cast<uint64_t>(entry.sourceData.sourceMapURLLength())) != 0) {
+#else
         if (entry.sourceData.sourceMapURLLength() > 0) {
+#endif
           aWriter.StringElement(
               NS_ConvertUTF16toUTF8(entry.sourceData.sourceMapURL()));
         }
