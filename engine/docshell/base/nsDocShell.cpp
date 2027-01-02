@@ -3089,6 +3089,18 @@ NS_IMETHODIMP
 nsDocShell::GetMayEnableCharacterEncodingMenu(
     bool* aMayEnableCharacterEncodingMenu) {
   *aMayEnableCharacterEncodingMenu = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh5_no_viewer_menu(mDocumentViewer != nullptr)) {
+    return NS_OK;
+  }
+  Document* doc = mDocumentViewer->GetDocument();
+  if (fb_media_dsh5_no_doc_menu(doc != nullptr)) {
+    return NS_OK;
+  }
+  if (fb_media_dsh5_ignore_charset_menu(doc->WillIgnoreCharsetOverride())) {
+    return NS_OK;
+  }
+#else
   if (!mDocumentViewer) {
     return NS_OK;
   }
@@ -3099,6 +3111,7 @@ nsDocShell::GetMayEnableCharacterEncodingMenu(
   if (doc->WillIgnoreCharsetOverride()) {
     return NS_OK;
   }
+#endif
 
   *aMayEnableCharacterEncodingMenu = true;
   return NS_OK;
@@ -3110,6 +3123,22 @@ nsDocShell::GetAllDocShellsInSubtree(int32_t aItemType,
                                      nsTArray<RefPtr<nsIDocShell>>& aResult) {
   aResult.Clear();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsDocShellEnumerator docShellEnum(
+      static_cast<nsDocShellEnumerator::EnumerationDirection>(
+          fb_media_dsh5_enum_dir(
+              aDirection == ENUMERATE_FORWARDS,
+              static_cast<int32_t>(
+                  nsDocShellEnumerator::EnumerationDirection::Forwards),
+              static_cast<int32_t>(
+                  nsDocShellEnumerator::EnumerationDirection::Backwards))),
+      aItemType, *this);
+
+  nsresult rv = docShellEnum.BuildDocShellArray(aResult);
+  if (fb_media_dsh5_enum_failed(static_cast<uint32_t>(rv))) {
+    return rv;
+  }
+#else
   nsDocShellEnumerator docShellEnum(
       (aDirection == ENUMERATE_FORWARDS)
           ? nsDocShellEnumerator::EnumerationDirection::Forwards
@@ -3120,6 +3149,7 @@ nsDocShell::GetAllDocShellsInSubtree(int32_t aItemType,
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
 
   return NS_OK;
 }
@@ -3138,7 +3168,11 @@ nsDocShell::SetAppType(AppType aAppType) {
 
 NS_IMETHODIMP
 nsDocShell::GetAllowAuth(bool* aAllowAuth) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aAllowAuth = fb_media_dsh5_get_allow_auth(mAllowAuth);
+#else
   *aAllowAuth = mAllowAuth;
+#endif
   return NS_OK;
 }
 
@@ -3151,7 +3185,11 @@ nsDocShell::SetAllowAuth(bool aAllowAuth) {
 NS_IMETHODIMP
 nsDocShell::GetZoom(float* aZoom) {
   NS_ENSURE_ARG_POINTER(aZoom);
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aZoom = fb_media_dsh5_get_zoom();
+#else
   *aZoom = 1.0f;
+#endif
   return NS_OK;
 }
 
@@ -3162,7 +3200,11 @@ NS_IMETHODIMP
 nsDocShell::GetBusyFlags(BusyFlags* aBusyFlags) {
   NS_ENSURE_ARG_POINTER(aBusyFlags);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aBusyFlags = static_cast<BusyFlags>(fb_media_dsh5_get_busy_flags(mBusyFlags));
+#else
   *aBusyFlags = mBusyFlags;
+#endif
   return NS_OK;
 }
 
@@ -3174,8 +3216,14 @@ nsDocShell::GetLoadURIDelegate(nsILoadURIDelegate** aLoadURIDelegate) {
 }
 
 already_AddRefed<nsILoadURIDelegate> nsDocShell::GetLoadURIDelegate() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (nsCOMPtr<nsILoadURIDelegate> result =
+          do_QueryActor("LoadURIDelegate", GetDocument());
+      fb_media_dsh5_has_uri_delegate(result != nullptr)) {
+#else
   if (nsCOMPtr<nsILoadURIDelegate> result =
           do_QueryActor("LoadURIDelegate", GetDocument())) {
+#endif
     return result.forget();
   }
 
@@ -3195,13 +3243,21 @@ nsDocShell::SetUseErrorPages(bool aUseErrorPages) {
 
 NS_IMETHODIMP
 nsDocShell::GetPreviousEntryIndex(int32_t* aPreviousEntryIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aPreviousEntryIndex = fb_media_dsh5_get_prev_idx(mPreviousEntryIndex);
+#else
   *aPreviousEntryIndex = mPreviousEntryIndex;
+#endif
   return NS_OK;
 }
 
 NS_IMETHODIMP
 nsDocShell::GetLoadedEntryIndex(int32_t* aLoadedEntryIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aLoadedEntryIndex = fb_media_dsh5_get_loaded_idx(mLoadedEntryIndex);
+#else
   *aLoadedEntryIndex = mLoadedEntryIndex;
+#endif
   return NS_OK;
 }
 
@@ -3242,6 +3298,10 @@ nsresult nsDocShell::HistoryEntryRemoved(int32_t aIndex) {
   // eviction.  We need to adjust by the number of entries that we
   // just purged from history, so that we look at the right session history
   // entries during eviction.
+#ifdef MOZ_FIREBLOOD_GECKO
+  mPreviousEntryIndex = fb_media_dsh5_hist_prev_step(mPreviousEntryIndex, aIndex);
+  mLoadedEntryIndex = fb_media_dsh5_hist_loaded_step(mLoadedEntryIndex, aIndex);
+#else
   if (aIndex == mPreviousEntryIndex) {
     mPreviousEntryIndex = -1;
   } else if (aIndex < mPreviousEntryIndex) {
@@ -3252,6 +3312,7 @@ nsresult nsDocShell::HistoryEntryRemoved(int32_t aIndex) {
   } else if (aIndex < mLoadedEntryIndex) {
     --mLoadedEntryIndex;
   }
+#endif
 
   for (auto* child : mChildList.ForwardRange()) {
     nsCOMPtr<nsIDocShell> shell = do_QueryObject(child);
@@ -3275,8 +3336,16 @@ nsresult nsDocShell::Now(DOMHighResTimeStamp* aWhen) {
 NS_IMETHODIMP
 nsDocShell::SetWindowDraggingAllowed(bool aValue) {
   RefPtr<nsDocShell> parent;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh5_disallow_drag_top_chrome(
+          aValue, mItemType == typeChrome,
+          (!aValue && mItemType == typeChrome)
+              ? ((parent = GetInProcessParentDocshell()) != nullptr)
+              : true)) {
+#else
   if (!aValue && mItemType == typeChrome &&
       !(parent = GetInProcessParentDocshell())) {
+#endif
     // Window dragging is always allowed for top level
     // chrome docshells.
     return NS_ERROR_FAILURE;
@@ -3291,12 +3360,21 @@ nsDocShell::GetWindowDraggingAllowed(bool* aValue) {
   // can be slow. Default behavior is to only allow it for
   // chrome top level windows.
   RefPtr<nsDocShell> parent;
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aValue = fb_media_dsh5_pick_drag_allowed(
+      mItemType == typeChrome,
+      (mItemType == typeChrome)
+          ? ((parent = GetInProcessParentDocshell()) != nullptr)
+          : true,
+      mWindowDraggingAllowed);
+#else
   if (mItemType == typeChrome && !(parent = GetInProcessParentDocshell())) {
     // Top level chrome window
     *aValue = true;
   } else {
     *aValue = mWindowDraggingAllowed;
   }
+#endif
   return NS_OK;
 }
 
@@ -3307,9 +3385,15 @@ nsDocShell::GetCurrentDocumentChannel(nsIChannel** aResult) {
 }
 
 nsIChannel* nsDocShell::GetCurrentDocChannel() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh5_cur_doc_has_viewer(mDocumentViewer != nullptr)) {
+    Document* doc = mDocumentViewer->GetDocument();
+    if (fb_media_dsh5_cur_doc_has_doc(doc != nullptr)) {
+#else
   if (mDocumentViewer) {
     Document* doc = mDocumentViewer->GetDocument();
     if (doc) {
+#endif
       return doc->GetChannel();
     }
   }
@@ -3319,7 +3403,11 @@ nsIChannel* nsDocShell::GetCurrentDocChannel() {
 NS_IMETHODIMP
 nsDocShell::AddWeakScrollObserver(nsIScrollObserver* aObserver) {
   nsWeakPtr weakObs = do_GetWeakReference(aObserver);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh5_no_weak_scroll(weakObs != nullptr)) {
+#else
   if (!weakObs) {
+#endif
     return NS_ERROR_FAILURE;
   }
   mScrollObservers.AppendElement(weakObs);
@@ -3329,15 +3417,28 @@ nsDocShell::AddWeakScrollObserver(nsIScrollObserver* aObserver) {
 NS_IMETHODIMP
 nsDocShell::RemoveWeakScrollObserver(nsIScrollObserver* aObserver) {
   nsWeakPtr obs = do_GetWeakReference(aObserver);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_media_dsh5_remove_scroll_rv(
+      mScrollObservers.RemoveElement(obs), static_cast<uint32_t>(NS_OK),
+      static_cast<uint32_t>(NS_ERROR_FAILURE)));
+#else
   return mScrollObservers.RemoveElement(obs) ? NS_OK : NS_ERROR_FAILURE;
+#endif
 }
 
 void nsDocShell::NotifyAsyncPanZoomStarted() {
   nsTObserverArray<nsWeakPtr>::ForwardIterator iter(mScrollObservers);
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_media_dsh5_apz_start_more(iter.HasMore())) {
+    nsWeakPtr ref = iter.GetNext();
+    nsCOMPtr<nsIScrollObserver> obs = do_QueryReferent(ref);
+    if (fb_media_dsh5_apz_start_has_obs(obs != nullptr)) {
+#else
   while (iter.HasMore()) {
     nsWeakPtr ref = iter.GetNext();
     nsCOMPtr<nsIScrollObserver> obs = do_QueryReferent(ref);
     if (obs) {
+#endif
       obs->AsyncPanZoomStarted();
     } else {
       iter.Remove();
@@ -3347,10 +3448,17 @@ void nsDocShell::NotifyAsyncPanZoomStarted() {
 
 void nsDocShell::NotifyAsyncPanZoomStopped() {
   nsTObserverArray<nsWeakPtr>::ForwardIterator iter(mScrollObservers);
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_media_dsh5_apz_stop_more(iter.HasMore())) {
+    nsWeakPtr ref = iter.GetNext();
+    nsCOMPtr<nsIScrollObserver> obs = do_QueryReferent(ref);
+    if (fb_media_dsh5_apz_stop_has_obs(obs != nullptr)) {
+#else
   while (iter.HasMore()) {
     nsWeakPtr ref = iter.GetNext();
     nsCOMPtr<nsIScrollObserver> obs = do_QueryReferent(ref);
     if (obs) {
+#endif
       obs->AsyncPanZoomStopped();
     } else {
       iter.Remove();
@@ -3361,10 +3469,17 @@ void nsDocShell::NotifyAsyncPanZoomStopped() {
 NS_IMETHODIMP
 nsDocShell::NotifyScrollObservers() {
   nsTObserverArray<nsWeakPtr>::ForwardIterator iter(mScrollObservers);
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_media_dsh5_scroll_more(iter.HasMore())) {
+    nsWeakPtr ref = iter.GetNext();
+    nsCOMPtr<nsIScrollObserver> obs = do_QueryReferent(ref);
+    if (fb_media_dsh5_scroll_has_obs(obs != nullptr)) {
+#else
   while (iter.HasMore()) {
     nsWeakPtr ref = iter.GetNext();
     nsCOMPtr<nsIScrollObserver> obs = do_QueryReferent(ref);
     if (obs) {
+#endif
       obs->ScrollPositionChanged();
     } else {
       iter.Remove();
@@ -3403,7 +3518,11 @@ nsDocShell::GetCustomUserAgent(nsACString& aCustomUserAgent) {
 
 NS_IMETHODIMP
 nsDocShell::SetCustomUserAgent(const nsACString& aCustomUserAgent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh5_will_change_proc(mWillChangeProcess)) {
+#else
   if (mWillChangeProcess) {
+#endif
     NS_WARNING("SetCustomUserAgent: Process is changing. Ignoring set");
     return NS_ERROR_FAILURE;
   }
@@ -3415,9 +3534,15 @@ NS_IMETHODIMP
 nsDocShell::ClearCachedPlatform() {
   nsCOMPtr<nsPIDOMWindowInner> win =
       mScriptGlobal ? mScriptGlobal->GetCurrentInnerWindow() : nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh5_plat_has_win(win != nullptr)) {
+    Navigator* navigator = win->Navigator();
+    if (fb_media_dsh5_plat_has_nav(navigator != nullptr)) {
+#else
   if (win) {
     Navigator* navigator = win->Navigator();
     if (navigator) {
+#endif
       navigator->ClearPlatformCache();
     }
   }
@@ -3429,9 +3554,15 @@ NS_IMETHODIMP
 nsDocShell::ClearCachedUserAgent() {
   nsCOMPtr<nsPIDOMWindowInner> win =
       mScriptGlobal ? mScriptGlobal->GetCurrentInnerWindow() : nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh5_ua_has_win(win != nullptr)) {
+    Navigator* navigator = win->Navigator();
+    if (fb_media_dsh5_ua_has_nav(navigator != nullptr)) {
+#else
   if (win) {
     Navigator* navigator = win->Navigator();
     if (navigator) {
+#endif
       navigator->ClearUserAgentCache();
     }
   }
@@ -3440,7 +3571,13 @@ nsDocShell::ClearCachedUserAgent() {
 }
 
 /* virtual */
-int32_t nsDocShell::ItemType() { return mItemType; }
+int32_t nsDocShell::ItemType() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_dsh5_get_item_type(mItemType);
+#else
+  return mItemType;
+#endif
+}
 
 NS_IMETHODIMP
 nsDocShell::GetItemType(int32_t* aItemType) {
@@ -3454,7 +3591,11 @@ nsDocShell::GetItemType(int32_t* aItemType) {
 
 NS_IMETHODIMP
 nsDocShell::GetInProcessParent(nsIDocShellTreeItem** aParent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh5_no_parent_item(mParent != nullptr)) {
+#else
   if (!mParent) {
+#endif
     *aParent = nullptr;
   } else {
     CallQueryInterface(mParent, aParent);
@@ -3481,6 +3622,46 @@ void nsDocShell::MaybeCreateInitialClientSource(nsIPrincipal* aPrincipal) {
 
   // If there is an existing document then there is no need to create
   // a client for a future initial about:blank document.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh5_has_extant_doc(
+          mScriptGlobal != nullptr,
+          mScriptGlobal ? mScriptGlobal->GetCurrentInnerWindow() != nullptr
+                        : false,
+          (mScriptGlobal && mScriptGlobal->GetCurrentInnerWindow())
+              ? mScriptGlobal->GetCurrentInnerWindow()->GetExtantDoc() !=
+                    nullptr
+              : false)) {
+    MOZ_DIAGNOSTIC_ASSERT(
+        mScriptGlobal->GetCurrentInnerWindow()->GetClientInfo().isSome());
+    MOZ_DIAGNOSTIC_ASSERT(!mInitialClientSource);
+    return;
+  }
+
+  if (fb_media_dsh5_has_init_client_src(mInitialClientSource != nullptr)) {
+    return;
+  }
+
+  if (fb_media_dsh5_sandboxed_no_prin(aPrincipal != nullptr,
+                                      mBrowsingContext->GetSandboxFlags())) {
+    return;
+  }
+
+  nsIPrincipal* principal =
+      fb_media_dsh5_prin_has_arg(aPrincipal != nullptr)
+          ? aPrincipal
+          : GetInheritedPrincipal(
+                false, StoragePrincipalHelper::
+                           ShouldUsePartitionPrincipalForServiceWorker(this));
+
+  if (fb_media_dsh5_no_principal(principal != nullptr)) {
+    return;
+  }
+
+  nsCOMPtr<nsPIDOMWindowOuter> win = GetWindow();
+  if (fb_media_dsh5_no_win_client(win != nullptr)) {
+    return;
+  }
+#else
   if (mScriptGlobal && mScriptGlobal->GetCurrentInnerWindow() &&
       mScriptGlobal->GetCurrentInnerWindow()->GetExtantDoc()) {
     MOZ_DIAGNOSTIC_ASSERT(
@@ -3525,6 +3706,7 @@ void nsDocShell::MaybeCreateInitialClientSource(nsIPrincipal* aPrincipal) {
   if (!win) {
     return;
   }
+#endif
 
   mInitialClientSource = ClientManager::CreateSource(
       ClientType::Window, GetMainThreadSerialEventTarget(), principal);
@@ -3590,6 +3772,30 @@ void VerifyClientPrincipalInfosMatch(
 void nsDocShell::MaybeInheritController(
     mozilla::dom::ClientSource* aClientSource, nsIPrincipal* aPrincipal) {
   nsCOMPtr<nsIDocShell> parent = GetInProcessParentDocshell();
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsPIDOMWindowOuter* parentOuter =
+      fb_media_dsh5_has_parent_outer(parent != nullptr) ? parent->GetWindow()
+                                                        : nullptr;
+  nsPIDOMWindowInner* parentInner =
+      fb_media_dsh5_has_parent_inner(parentOuter != nullptr)
+          ? parentOuter->GetCurrentInnerWindow()
+          : nullptr;
+  if (fb_media_dsh5_no_parent_inner(parentInner != nullptr)) {
+    return;
+  }
+
+  nsCOMPtr<nsIURI> uri;
+  MOZ_ALWAYS_SUCCEEDS(NS_NewURI(getter_AddRefs(uri), "about:blank"_ns));
+
+  Maybe<ServiceWorkerDescriptor> controller(parentInner->GetController());
+  if (fb_media_dsh5_skip_inherit_ctrl(
+          controller.isNothing(),
+          !controller.isNothing()
+              ? ServiceWorkerAllowedToControlWindow(aPrincipal, uri)
+              : false)) {
+    return;
+  }
+#else
   nsPIDOMWindowOuter* parentOuter = parent ? parent->GetWindow() : nullptr;
   nsPIDOMWindowInner* parentInner =
       parentOuter ? parentOuter->GetCurrentInnerWindow() : nullptr;
@@ -3607,6 +3813,7 @@ void nsDocShell::MaybeInheritController(
       !ServiceWorkerAllowedToControlWindow(aPrincipal, uri)) {
     return;
   }
+#endif
 
   VerifyClientPrincipalInfosMatch(aClientSource->Info().PrincipalInfo(),
                                   controller->PrincipalInfo());
@@ -3614,6 +3821,26 @@ void nsDocShell::MaybeInheritController(
 }
 
 Maybe<ClientInfo> nsDocShell::GetInitialClientInfo() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh5_has_init_cs_info(mInitialClientSource != nullptr)) {
+    Maybe<ClientInfo> result;
+    result.emplace(mInitialClientSource->Info());
+    return result;
+  }
+
+  nsPIDOMWindowInner* innerWindow =
+      fb_media_dsh5_has_sg_info(mScriptGlobal != nullptr)
+          ? mScriptGlobal->GetCurrentInnerWindow()
+          : nullptr;
+  Document* doc = fb_media_dsh5_has_inner_info(innerWindow != nullptr)
+                      ? innerWindow->GetExtantDoc()
+                      : nullptr;
+
+  if (fb_media_dsh5_no_uncommitted_doc(
+          doc != nullptr, doc ? doc->IsUncommittedInitialDocument() : false)) {
+    return Maybe<ClientInfo>();
+  }
+#else
   if (mInitialClientSource) {
     Maybe<ClientInfo> result;
     result.emplace(mInitialClientSource->Info());
@@ -3628,6 +3855,7 @@ Maybe<ClientInfo> nsDocShell::GetInitialClientInfo() const {
     // We won't reuse the inner window so let the channel determine one
     return Maybe<ClientInfo>();
   }
+#endif
 
   return innerWindow->GetClientInfo();
 }
@@ -3639,6 +3867,33 @@ nsresult nsDocShell::SetDocLoaderParent(nsDocLoader* aParent) {
   NS_ENSURE_SUCCESS(rv, rv);
 
   nsCOMPtr<nsISupportsPriority> priorityGroup = do_QueryInterface(mLoadGroup);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh5_adjust_prio_needed(wasFrame, IsSubframe(),
+                                       priorityGroup != nullptr)) {
+    priorityGroup->AdjustPriority(fb_media_dsh5_prio_delta(wasFrame));
+  }
+
+  nsISupports* parent = GetAsSupports(aParent);
+
+  bool value;
+  nsCOMPtr<nsIDocShell> parentAsDocShell(do_QueryInterface(parent));
+
+  if (fb_media_dsh5_has_parent_ds(parentAsDocShell != nullptr)) {
+    if (fb_media_dsh5_inherit_meta(
+            mAllowMetaRedirects,
+            mAllowMetaRedirects
+                ? static_cast<uint32_t>(
+                      parentAsDocShell->GetAllowMetaRedirects(&value))
+                : static_cast<uint32_t>(NS_ERROR_FAILURE))) {
+      SetAllowMetaRedirects(value);
+    }
+    if (fb_media_dsh5_inherit_subframes(
+            mAllowSubframes,
+            mAllowSubframes
+                ? static_cast<uint32_t>(
+                      parentAsDocShell->GetAllowSubframes(&value))
+                : static_cast<uint32_t>(NS_ERROR_FAILURE))) {
+#else
   if (wasFrame != IsSubframe() && priorityGroup) {
     priorityGroup->AdjustPriority(wasFrame ? -1 : 1);
   }
@@ -3658,6 +3913,7 @@ nsresult nsDocShell::SetDocLoaderParent(nsDocLoader* aParent) {
     }
     if (mAllowSubframes &&
         NS_SUCCEEDED(parentAsDocShell->GetAllowSubframes(&value))) {
+#endif
       SetAllowSubframes(value);
     }
     if (mAllowImages &&
