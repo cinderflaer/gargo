@@ -128,6 +128,9 @@ void nsHtml5Highlighter::UpdateCharsetSource(nsCharsetSource aCharsetSource) {
 int32_t nsHtml5Highlighter::Transition(int32_t aState, bool aReconsume,
                                        int32_t aPos) {
   mPos = aPos;
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_hl4_state_identity(mState) == mState);
+#endif
   switch (mState) {
     case nsHtml5Tokenizer::SCRIPT_DATA:
     case nsHtml5Tokenizer::RAWTEXT:
@@ -135,7 +138,12 @@ int32_t nsHtml5Highlighter::Transition(int32_t aState, bool aReconsume,
     case nsHtml5Tokenizer::DATA:
       // We can transition on < and on &. Either way, we don't yet know the
       // role of the token, so open a span without class.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_hl4_is_char_ref(
+              aState, nsHtml5Tokenizer::CONSUME_CHARACTER_REFERENCE) != 0u) {
+#else
       if (aState == nsHtml5Tokenizer::CONSUME_CHARACTER_REFERENCE) {
+#endif
         StartSpan();
         // Start another span for highlighting the ampersand
         StartSpan();
@@ -147,12 +155,26 @@ int32_t nsHtml5Highlighter::Transition(int32_t aState, bool aReconsume,
     case nsHtml5Tokenizer::TAG_OPEN:
       switch (aState) {
         case nsHtml5Tokenizer::TAG_NAME:
+#ifdef MOZ_FIREBLOOD_GECKO
+          MOZ_ASSERT(
+              fb_xpcom_hl4_is_tag_name(aState, nsHtml5Tokenizer::TAG_NAME) !=
+              0u);
+#endif
           StartSpan(u"start-tag");
           break;
         case nsHtml5Tokenizer::DATA:
+#ifdef MOZ_FIREBLOOD_GECKO
+          MOZ_ASSERT(fb_xpcom_hl4_is_data_state(aState, nsHtml5Tokenizer::DATA) !=
+                     0u);
+#endif
           FinishTag();  // DATA
           break;
         case nsHtml5Tokenizer::PROCESSING_INSTRUCTION:
+#ifdef MOZ_FIREBLOOD_GECKO
+          MOZ_ASSERT(fb_xpcom_hl4_is_pi_state(
+                         aState, nsHtml5Tokenizer::PROCESSING_INSTRUCTION) !=
+                     0u);
+#endif
           AddClass(u"pi");
           break;
       }
@@ -160,9 +182,19 @@ int32_t nsHtml5Highlighter::Transition(int32_t aState, bool aReconsume,
     case nsHtml5Tokenizer::TAG_NAME:
       switch (aState) {
         case nsHtml5Tokenizer::BEFORE_ATTRIBUTE_NAME:
+#ifdef MOZ_FIREBLOOD_GECKO
+          MOZ_ASSERT(fb_xpcom_hl4_is_before_attr(
+                         aState, nsHtml5Tokenizer::BEFORE_ATTRIBUTE_NAME) !=
+                     0u);
+#endif
           EndSpanOrA();  // nsHtml5Tokenizer::TAG_NAME
           break;
         case nsHtml5Tokenizer::SELF_CLOSING_START_TAG:
+#ifdef MOZ_FIREBLOOD_GECKO
+          MOZ_ASSERT(fb_xpcom_hl4_is_self_closing(
+                         aState, nsHtml5Tokenizer::SELF_CLOSING_START_TAG) !=
+                     0u);
+#endif
           EndSpanOrA();  // nsHtml5Tokenizer::TAG_NAME
           StartSpan();   // for highlighting the slash
           mSlash = CurrentNode();
@@ -175,6 +207,10 @@ int32_t nsHtml5Highlighter::Transition(int32_t aState, bool aReconsume,
     case nsHtml5Tokenizer::BEFORE_ATTRIBUTE_NAME:
       switch (aState) {
         case nsHtml5Tokenizer::ATTRIBUTE_NAME:
+#ifdef MOZ_FIREBLOOD_GECKO
+          MOZ_ASSERT(fb_xpcom_hl4_is_attr_name(
+                         aState, nsHtml5Tokenizer::ATTRIBUTE_NAME) != 0u);
+#endif
           StartSpan(u"attribute-name");
           break;
         case nsHtml5Tokenizer::SELF_CLOSING_START_TAG:
@@ -298,14 +334,22 @@ int32_t nsHtml5Highlighter::Transition(int32_t aState, bool aReconsume,
     case nsHtml5Tokenizer::COMMENT_START_DASH:
     case nsHtml5Tokenizer::BOGUS_COMMENT_HYPHEN:
     case nsHtml5Tokenizer::COMMENT_LESSTHAN_BANG_DASH_DASH:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_hl4_is_comment_data(aState, nsHtml5Tokenizer::DATA) != 0u) {
+#else
       if (aState == nsHtml5Tokenizer::DATA) {
+#endif
         FinishTag();
       }
       break;
     // most cdata states are omitted, because they don't matter to
     // highlighting
     case nsHtml5Tokenizer::CDATA_RSQB_RSQB:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_hl4_is_state_eq(aState, nsHtml5Tokenizer::DATA) != 0u) {
+#else
       if (aState == nsHtml5Tokenizer::DATA) {
+#endif
         AddClass(u"cdata");
         FinishTag();
       }
@@ -323,14 +367,23 @@ int32_t nsHtml5Highlighter::Transition(int32_t aState, bool aReconsume,
       }
       break;
     case nsHtml5Tokenizer::CHARACTER_REFERENCE_HILO_LOOKUP:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_hl4_is_tail_state(
+              aState, nsHtml5Tokenizer::CHARACTER_REFERENCE_TAIL) != 0u) {
+#else
       if (aState == nsHtml5Tokenizer::CHARACTER_REFERENCE_TAIL) {
+#endif
         break;
       }
       // not actually a character reference
       EndSpanOrA();
       break;
     case nsHtml5Tokenizer::CHARACTER_REFERENCE_TAIL:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_hl4_is_not_reconsume(aReconsume ? 1u : 0u) != 0u) {
+#else
       if (!aReconsume) {
+#endif
         FlushCurrent();
       }
       EndSpanOrA();
@@ -339,10 +392,19 @@ int32_t nsHtml5Highlighter::Transition(int32_t aState, bool aReconsume,
     case nsHtml5Tokenizer::HEX_NCR_LOOP:
       switch (aState) {
         case nsHtml5Tokenizer::HANDLE_NCR_VALUE:
+#ifdef MOZ_FIREBLOOD_GECKO
+          MOZ_ASSERT(fb_xpcom_hl4_is_ncr_val(
+                         aState, nsHtml5Tokenizer::HANDLE_NCR_VALUE) != 0u);
+#endif
           AddClass(u"entity");
           FlushCurrent();
           break;
         case nsHtml5Tokenizer::HANDLE_NCR_VALUE_RECONSUME:
+#ifdef MOZ_FIREBLOOD_GECKO
+          MOZ_ASSERT(fb_xpcom_hl4_is_ncr_reconsume(
+                         aState, nsHtml5Tokenizer::HANDLE_NCR_VALUE_RECONSUME) !=
+                     0u);
+#endif
           AddClass(u"entity");
           break;
       }
@@ -359,7 +421,12 @@ int32_t nsHtml5Highlighter::Transition(int32_t aState, bool aReconsume,
       }
       break;
     case nsHtml5Tokenizer::RAWTEXT_RCDATA_LESS_THAN_SIGN:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_hl4_is_non_data_end(
+              aState, nsHtml5Tokenizer::NON_DATA_END_TAG_NAME) != 0u) {
+#else
       if (aState == nsHtml5Tokenizer::NON_DATA_END_TAG_NAME) {
+#endif
         FlushCurrent();
         StartSpan();  // don't know if it is "end-tag" yet :-(
         break;
@@ -400,7 +467,13 @@ int32_t nsHtml5Highlighter::Transition(int32_t aState, bool aReconsume,
     case nsHtml5Tokenizer::SCRIPT_DATA_ESCAPED_DASH_DASH:
     case nsHtml5Tokenizer::SCRIPT_DATA_ESCAPED:
     case nsHtml5Tokenizer::SCRIPT_DATA_ESCAPED_DASH:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_hl4_is_escaped_lt(
+              aState, nsHtml5Tokenizer::SCRIPT_DATA_ESCAPED_LESS_THAN_SIGN) !=
+          0u) {
+#else
       if (aState == nsHtml5Tokenizer::SCRIPT_DATA_ESCAPED_LESS_THAN_SIGN) {
+#endif
         EndCharactersAndStartMarkupRun();
       }
       break;

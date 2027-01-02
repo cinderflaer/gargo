@@ -38288,6 +38288,60 @@ uint8_t fb_xpcom_prs3_not_processing_net(uint8_t flag);
 uint8_t fb_xpcom_prs3_has_channel(uint8_t has_ptr);
 uint8_t fb_xpcom_prs3_has_pws(uint8_t has_ptr);
 
+/* GARGO XPCOM/Parser/Intl Wave 70 (nsMultiplexInputStream mis3_*, CollectorLogAnalyzer cla4_*, nsHtml5Highlighter hl4_*): */
+uint8_t fb_xpcom_mis3_is_not_avail(uint32_t rv, uint32_t not_avail);
+uint8_t fb_xpcom_mis3_is_would_block(uint32_t rv, uint32_t wb);
+uint8_t fb_xpcom_mis3_is_closed(uint32_t rv, uint32_t closed);
+uint8_t fb_xpcom_mis3_is_neg_size(int64_t sz);
+uint8_t fb_xpcom_mis3_rv_failed_not_wb(uint32_t rv, uint32_t wb);
+uint8_t fb_xpcom_mis3_wait_skip_empty(uint8_t is_empty, uint8_t neg_size);
+uint8_t fb_xpcom_mis3_has_valid_len(uint8_t neg_size, uint8_t is_valid);
+uint8_t fb_xpcom_mis3_already_notified(uint8_t flag);
+uint8_t fb_xpcom_mis3_need_wait_more(uint8_t neg_size, uint8_t is_empty);
+uint8_t fb_xpcom_mis3_has_target(uint8_t has_ptr);
+uint8_t fb_xpcom_mis3_has_callback(uint8_t has_ptr);
+uint8_t fb_xpcom_mis3_has_helper(uint8_t has_ptr);
+uint8_t fb_xpcom_mis3_has_async_stream(uint8_t has_ptr);
+uint8_t fb_xpcom_mis3_has_len_stream(uint8_t has_ptr);
+uint8_t fb_xpcom_mis3_is_all_eq(uint64_t cnt, uint64_t total);
+uint8_t fb_xpcom_mis3_set_async_flag(uint8_t cur, uint8_t has_async);
+uint8_t fb_xpcom_mis3_is_flag_set(uint8_t flag);
+
+uint8_t fb_xpcom_cla4_is_zero_proc(uint64_t proc);
+uint8_t fb_xpcom_cla4_is_new_wm_src(uint64_t idx, uint32_t prev_src, uint32_t cur_src);
+uint8_t fb_xpcom_cla4_is_cc_root(uint32_t flags, uint32_t cc_mask, uint32_t root_mask);
+uint8_t fb_xpcom_cla4_is_soft_root(uint32_t observed, uint32_t declared);
+uint8_t fb_xpcom_cla4_is_only_soft(uint8_t flag);
+uint8_t fb_xpcom_cla4_worklist_active(uint8_t is_empty);
+uint8_t fb_xpcom_cla4_is_target_node(uint32_t cur, uint32_t target);
+uint8_t fb_xpcom_cla4_is_found(uint8_t flag);
+uint8_t fb_xpcom_cla4_has_path_from(uint32_t from_node, uint32_t invalid_node);
+uint8_t fb_xpcom_cla4_is_first_path(uint8_t flag);
+uint8_t fb_xpcom_cla4_node_oob(uint32_t idx, uint64_t len);
+uint8_t fb_xpcom_cla4_not_found_cc(uint8_t flag);
+uint8_t fb_xpcom_cla4_results_at_max(uint64_t len, uint64_t max_len);
+uint8_t fb_xpcom_cla4_is_valid_edge_idx(int64_t idx);
+uint8_t fb_xpcom_cla4_is_edge_unset(int64_t idx);
+uint8_t fb_xpcom_cla4_is_src_match(uint32_t a, uint32_t b);
+uint8_t fb_xpcom_cla4_has_wm_unseen(uint32_t wm, uint8_t seen);
+
+uint8_t fb_xpcom_hl4_is_state_eq(int32_t a, int32_t b);
+uint8_t fb_xpcom_hl4_is_char_ref(int32_t state, int32_t target);
+uint8_t fb_xpcom_hl4_is_tag_name(int32_t state, int32_t target);
+uint8_t fb_xpcom_hl4_is_data_state(int32_t state, int32_t target);
+uint8_t fb_xpcom_hl4_is_pi_state(int32_t state, int32_t target);
+uint8_t fb_xpcom_hl4_is_tail_state(int32_t state, int32_t target);
+uint8_t fb_xpcom_hl4_is_not_reconsume(uint8_t reconsume);
+uint8_t fb_xpcom_hl4_is_non_data_end(int32_t state, int32_t target);
+uint8_t fb_xpcom_hl4_is_escaped_lt(int32_t state, int32_t target);
+int32_t fb_xpcom_hl4_state_identity(int32_t state);
+uint8_t fb_xpcom_hl4_is_before_attr(int32_t state, int32_t target);
+uint8_t fb_xpcom_hl4_is_self_closing(int32_t state, int32_t target);
+uint8_t fb_xpcom_hl4_is_attr_name(int32_t state, int32_t target);
+uint8_t fb_xpcom_hl4_is_ncr_val(int32_t state, int32_t target);
+uint8_t fb_xpcom_hl4_is_ncr_reconsume(int32_t state, int32_t target);
+uint8_t fb_xpcom_hl4_is_comment_data(int32_t state, int32_t target);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

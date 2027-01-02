@@ -1397,24 +1397,46 @@ nsMultiplexInputStream::Length(int64_t* aLength) {
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mis3_is_not_avail(
+            static_cast<uint32_t>(rv),
+            static_cast<uint32_t>(NS_ERROR_NOT_AVAILABLE)) != 0u) {
+#else
     if (rv == NS_ERROR_NOT_AVAILABLE) {
+#endif
       return rv;
     }
 
     // If one stream blocks, we all block.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mis3_rv_failed_not_wb(
+            static_cast<uint32_t>(rv),
+            static_cast<uint32_t>(NS_BASE_STREAM_WOULD_BLOCK)) != 0u) {
+#else
     if (rv != NS_BASE_STREAM_WOULD_BLOCK && NS_WARN_IF(NS_FAILED(rv))) {
+#endif
       return rv;
     }
 
     // We want to return WOULD_BLOCK if there is 1 stream that blocks. But want
     // to see if there are other streams with length = -1.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mis3_is_would_block(
+            static_cast<uint32_t>(rv),
+            static_cast<uint32_t>(NS_BASE_STREAM_WOULD_BLOCK)) != 0u) {
+#else
     if (rv == NS_BASE_STREAM_WOULD_BLOCK) {
+#endif
       retval = NS_BASE_STREAM_WOULD_BLOCK;
       continue;
     }
 
     // If one of the stream doesn't know the size, we all don't know the size.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mis3_is_neg_size(size) != 0u) {
+#else
     if (size == -1) {
+#endif
       *aLength = -1;
       return NS_OK;
     }
@@ -1459,10 +1481,19 @@ class nsMultiplexInputStream::AsyncWaitLengthHelper final
     MOZ_ASSERT(!mStream);
 
     // If we don't need to wait, let's inform the callback immediately.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mis3_wait_skip_empty(mPendingStreams.IsEmpty() ? 1u : 0u,
+                                      mNegativeSize ? 1u : 0u) != 0u) {
+      RefPtr<nsMultiplexInputStream> parentStream = aParentStream;
+      int64_t length = -1;
+      if (fb_xpcom_mis3_has_valid_len(mNegativeSize ? 1u : 0u,
+                                      mLength.isValid() ? 1u : 0u) != 0u) {
+#else
     if (mPendingStreams.IsEmpty() || mNegativeSize) {
       RefPtr<nsMultiplexInputStream> parentStream = aParentStream;
       int64_t length = -1;
       if (!mNegativeSize && mLength.isValid()) {
+#endif
         length = mLength.value();
       }
       nsCOMPtr<nsIRunnable> r = NS_NewRunnableFunction(
@@ -1481,7 +1512,13 @@ class nsMultiplexInputStream::AsyncWaitLengthHelper final
     // Let's activate all the pending streams.
     for (nsIAsyncInputStreamLength* stream : mPendingStreams) {
       nsresult rv = stream->AsyncLengthWait(this, aEventTarget);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_mis3_is_closed(
+              static_cast<uint32_t>(rv),
+              static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)) != 0u) {
+#else
       if (rv == NS_BASE_STREAM_CLOSED) {
+#endif
         continue;
       }
 
@@ -1506,7 +1543,11 @@ class nsMultiplexInputStream::AsyncWaitLengthHelper final
     mPendingStreams.RemoveElement(aStream);
 
     // Already notified.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mis3_already_notified(mStreamNotified ? 1u : 0u) != 0u) {
+#else
     if (mStreamNotified) {
+#endif
       return NS_OK;
     }
 
@@ -1520,7 +1561,13 @@ class nsMultiplexInputStream::AsyncWaitLengthHelper final
     }
 
     // We need to wait.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mis3_need_wait_more(mNegativeSize ? 1u : 0u,
+                                     mPendingStreams.IsEmpty() ? 1u : 0u) !=
+        0u) {
+#else
     if (!mNegativeSize && !mPendingStreams.IsEmpty()) {
+#endif
       return NS_OK;
     }
 
@@ -1548,7 +1595,11 @@ NS_IMPL_ISUPPORTS(nsMultiplexInputStream::AsyncWaitLengthHelper,
 NS_IMETHODIMP
 nsMultiplexInputStream::AsyncLengthWait(nsIInputStreamLengthCallback* aCallback,
                                         nsIEventTarget* aEventTarget) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_mis3_has_target(aEventTarget ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!aEventTarget)) {
+#endif
     return NS_ERROR_NULL_POINTER;
   }
 
@@ -1562,13 +1613,21 @@ nsMultiplexInputStream::AsyncLengthWait(nsIInputStreamLengthCallback* aCallback,
     return NS_ERROR_NOT_AVAILABLE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mis3_has_callback(aCallback ? 1u : 0u) == 0u) {
+#else
   if (!aCallback) {
+#endif
     mAsyncWaitLengthCallback = nullptr;
     return NS_OK;
   }
 
   // We have a pending operation! Let's use this instead of creating a new one.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mis3_has_helper(mAsyncWaitLengthHelper ? 1u : 0u) != 0u) {
+#else
   if (mAsyncWaitLengthHelper) {
+#endif
     mAsyncWaitLengthCallback = aCallback;
     return NS_OK;
   }
@@ -1578,7 +1637,11 @@ nsMultiplexInputStream::AsyncLengthWait(nsIInputStreamLengthCallback* aCallback,
   for (uint32_t i = 0, len = mStreams.Length(); i < len; ++i) {
     nsCOMPtr<nsIAsyncInputStreamLength> asyncStream =
         do_QueryInterface(mStreams[i].mBufferedStream);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mis3_has_async_stream(asyncStream ? 1u : 0u) != 0u) {
+#else
     if (asyncStream) {
+#endif
       if (NS_WARN_IF(!helper->AddStream(asyncStream))) {
         return NS_ERROR_OUT_OF_MEMORY;
       }
@@ -1587,7 +1650,11 @@ nsMultiplexInputStream::AsyncLengthWait(nsIInputStreamLengthCallback* aCallback,
 
     nsCOMPtr<nsIInputStreamLength> stream =
         do_QueryInterface(mStreams[i].mBufferedStream);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mis3_has_len_stream(stream ? 1u : 0u) == 0u) {
+#else
     if (!stream) {
+#endif
       // Let's use available as fallback.
       uint64_t streamAvail = 0;
       nsresult rv = AvailableMaybeSeek(mStreams[i], &streamAvail);
@@ -1690,16 +1757,28 @@ void nsMultiplexInputStream::UpdateQIMap(StreamData& aStream) {
   auto length = mStreams.Length();
 
   MAYBE_UPDATE_VALUE_REAL(mSeekableStreams, aStream.mSeekableStream)
+#ifdef MOZ_FIREBLOOD_GECKO
+  mIsSeekableStream =
+      fb_xpcom_mis3_is_all_eq(static_cast<uint64_t>(mSeekableStreams),
+                              static_cast<uint64_t>(length)) != 0u;
+#else
   mIsSeekableStream = (mSeekableStreams == length);
+#endif
   MAYBE_UPDATE_VALUE(mIPCSerializableStreams, nsIIPCSerializableInputStream)
   mIsIPCSerializableStream = (mIPCSerializableStreams == length);
   MAYBE_UPDATE_VALUE(mCloneableStreams, nsICloneableInputStream)
   mIsCloneableStream = (mCloneableStreams == length);
   // nsMultiplexInputStream is nsIAsyncInputStream if at least 1 of the
   // substream implements that interface
+#ifdef MOZ_FIREBLOOD_GECKO
+  mIsAsyncInputStream =
+      fb_xpcom_mis3_set_async_flag(mIsAsyncInputStream ? 1u : 0u,
+                                   aStream.mAsyncStream ? 1u : 0u) != 0u;
+#else
   if (!mIsAsyncInputStream && aStream.mAsyncStream) {
     mIsAsyncInputStream = true;
   }
+#endif
   MAYBE_UPDATE_BOOL(mIsInputStreamLength, nsIInputStreamLength)
   MAYBE_UPDATE_BOOL(mIsAsyncInputStreamLength, nsIAsyncInputStreamLength)
 }
@@ -1708,7 +1787,13 @@ void nsMultiplexInputStream::UpdateQIMap(StreamData& aStream) {
 #undef MAYBE_UPDATE_VALUE_REAL
 #undef MAYBE_UPDATE_BOOL
 
-bool nsMultiplexInputStream::IsSeekable() const { return mIsSeekableStream; }
+bool nsMultiplexInputStream::IsSeekable() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_mis3_is_flag_set(mIsSeekableStream ? 1u : 0u) != 0u;
+#else
+  return mIsSeekableStream;
+#endif
+}
 
 bool nsMultiplexInputStream::IsIPCSerializable() const {
   return mIsIPCSerializableStream;

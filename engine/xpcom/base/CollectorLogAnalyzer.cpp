@@ -1494,7 +1494,11 @@ Result<Ok, LogError> CollectorLogAnalyzerBackground::InitImpl(
       bool containsFileEnd = offset + int64_t(bytesRead) == totalCCFileSize;
       size_t processed = MOZ_TRY(IngestCycleCollectorLog(
           nsDependentCString(buffer.get(), bytesRead), containsFileEnd));
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_cla4_is_zero_proc(static_cast<uint64_t>(processed)) != 0u) {
+#else
       if (processed == 0) {
+#endif
         return Err(
             LogError(NS_ERROR_FILE_CORRUPTED, "Failed to parse CC file"));
       }
@@ -1538,7 +1542,11 @@ Result<Ok, LogError> CollectorLogAnalyzerBackground::InitImpl(
       bool containsFileEnd = offset + int64_t(bytesRead) == totalGCFileSize;
       size_t processed = MOZ_TRY(IngestGarbageCollectorLog(
           nsDependentCString(buffer.get(), bytesRead), containsFileEnd));
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_cla4_is_zero_proc(static_cast<uint64_t>(processed)) != 0u) {
+#else
       if (processed == 0) {
+#endif
         return Err(
             LogError(NS_ERROR_FILE_CORRUPTED, "Failed to parse GC file"));
       }
@@ -1574,7 +1582,14 @@ Result<Ok, LogError> CollectorLogAnalyzerBackground::FinishInitialization() {
               return a.source() < b.source();
             });
   for (size_t i = 0; i < mWeakMapEdges.length(); ++i) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cla4_is_new_wm_src(
+            static_cast<uint64_t>(i),
+            i > 0 ? mWeakMapEdges[i - 1].source() : 0u,
+            mWeakMapEdges[i].source()) != 0u) {
+#else
     if (i == 0 || mWeakMapEdges[i].source() != mWeakMapEdges[i - 1].source()) {
+#endif
       MOZ_ASSERT(mNodeEdges[mWeakMapEdges[i].source()].mWeakMap ==
                  INVALID_NODE);
       MOZ_ASSERT(mNodeEdges[mWeakMapEdges[i].source()].mWeakMapCount > 0);
@@ -1610,12 +1625,23 @@ Result<Ok, LogError> CollectorLogAnalyzerBackground::FinishInitialization() {
 
   // Classify CC-managed roots as hard or soft based on observed vs declared RC.
   for (NodeTableIndex current = 0; current < mNodeFlags.length(); ++current) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cla4_is_cc_root(
+            mNodeFlags[current], dom::CollectorNodeFlags_Binding::CC_MANAGED,
+            dom::CollectorNodeFlags_Binding::ROOT) != 0u) {
+#else
     if (mNodeFlags[current] & dom::CollectorNodeFlags_Binding::CC_MANAGED &&
         mNodeFlags[current] & dom::CollectorNodeFlags_Binding::ROOT) {
+#endif
       auto rcPtr = mCCReferenceCounts.lookup(current);
       uint32_t declaredRefCount = rcPtr ? rcPtr->value() : 0;
       uint32_t observedRefCount = mObservedReferenceCounts[current];
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_cla4_is_soft_root(observedRefCount, declaredRefCount) !=
+          0u) {
+#else
       if (observedRefCount >= declaredRefCount) {
+#endif
         mNodeFlags[current] &= ~dom::CollectorNodeFlags_Binding::ROOT;
         mNodeFlags[current] |= dom::CollectorNodeFlags_Binding::SOFT_ROOT;
 
@@ -1692,7 +1718,11 @@ CollectorLogAnalyzerBackground::GetPathToRootInner(NodeTableIndex aNodeIndex,
   }
 
   bool found = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_xpcom_cla4_worklist_active(worklist.empty() ? 1u : 0u) != 0u) {
+#else
   while (!worklist.empty()) {
+#endif
     mQueryProgress++;
     mQuerySize = mQueryProgress + worklist.size();
 
@@ -1707,7 +1737,11 @@ CollectorLogAnalyzerBackground::GetPathToRootInner(NodeTableIndex aNodeIndex,
     uint64_t distance = path.mDistance;
     uint64_t nextDistance = distance + 1;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cla4_is_target_node(current, aNodeIndex) != 0u) {
+#else
     if (current == aNodeIndex) {
+#endif
       found = true;
       break;
     }
@@ -1749,8 +1783,13 @@ CollectorLogAnalyzerBackground::GetPathToRootInner(NodeTableIndex aNodeIndex,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cla4_is_only_soft(aOnlyUseSoftRoots ? 1u : 0u) != 0u) {
+    if (fb_xpcom_cla4_is_found(found ? 1u : 0u) != 0u) {
+#else
   if (aOnlyUseSoftRoots) {
     if (found) {
+#endif
       result.mKind = dom::CollectorLogRootKind::Soft;
     } else {
       result.mKind = dom::CollectorLogRootKind::None;
@@ -1783,16 +1822,29 @@ CollectorLogAnalyzerBackground::GetPathToRootInner(NodeTableIndex aNodeIndex,
       dom::CollectorLogEdge edge;
       edge.mOther = MakeResultNode(current);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_cla4_has_path_from(pathNode.mFrom, INVALID_NODE) != 0u) {
+#else
       if (pathNode.mFrom != INVALID_NODE) {
+#endif
         const NodeEdgesDescriptor& edges = mNodeEdges[pathNode.mFrom];
         int64_t edgeIndex = -1;
         for (size_t i = 0; i < edges.mCCCount; i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_xpcom_cla4_is_src_match(mEdges[edges.mCC + i], current) !=
+              0u) {
+#else
           if (mEdges[edges.mCC + i] == current) {
+#endif
             edgeIndex = int64_t(edges.mCC) + int64_t(i);
             break;
           }
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_cla4_is_edge_unset(edgeIndex) != 0u) {
+#else
         if (edgeIndex == -1) {
+#endif
           for (size_t i = 0; i < edges.mGCCount; i++) {
             if (mEdges[edges.mGC + i] == current) {
               edgeIndex = int64_t(edges.mGC) + int64_t(i);
@@ -1800,7 +1852,11 @@ CollectorLogAnalyzerBackground::GetPathToRootInner(NodeTableIndex aNodeIndex,
             }
           }
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_cla4_is_valid_edge_idx(edgeIndex) != 0u) {
+#else
         if (edgeIndex != -1) {
+#endif
           edge.mLabel = nsCString(&mStrings[mEdgeLabels[edgeIndex]]);
         }
       }
@@ -1808,7 +1864,13 @@ CollectorLogAnalyzerBackground::GetPathToRootInner(NodeTableIndex aNodeIndex,
       path.AppendElement(edge);
       current = pathNode.mFrom;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_cla4_has_wm_unseen(
+              pathNode.mWeakMap, processed.has(pathNode.mWeakMap) ? 1u : 0u) !=
+          0u) {
+#else
       if (pathNode.mWeakMap && !processed.has(pathNode.mWeakMap)) {
+#endif
         MOZ_TRY(PutInSet(processed, pathNode.mWeakMap));
         resultWorklist.push(pathNode.mWeakMap);
         weakMapKeysToProcess.push(pathNode.mFrom);
@@ -1817,7 +1879,11 @@ CollectorLogAnalyzerBackground::GetPathToRootInner(NodeTableIndex aNodeIndex,
 
     std::reverse(path.begin(), path.end());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cla4_is_first_path(firstPath ? 1u : 0u) != 0u) {
+#else
     if (firstPath) {
+#endif
       result.mPath = std::move(path);
       firstPath = false;
     } else {
@@ -1842,7 +1908,13 @@ CollectorLogAnalyzerBackground::GetNodeAdjacentsImpl(
     NodeTableIndex aNodeIndex) {
   MOZ_TRY(EnsureInitialized());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_cla4_node_oob(aNodeIndex,
+                             static_cast<uint64_t>(mNodeEdges.length())) !=
+      0u) {
+#else
   if (aNodeIndex >= mNodeEdges.length()) {
+#endif
     return Err(LogError(NS_ERROR_ILLEGAL_INPUT,
                         "Invalid node supplied to getNodeAdjacents"));
   }
@@ -1873,7 +1945,11 @@ CollectorLogAnalyzerBackground::GetNodeAdjacentsImpl(
     // CC log. As a best effort attempt to not confuse, we
     // simply exclude GC edges from A -> B if we already have
     // a CC-reported edge from A -> B
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cla4_not_found_cc(foundCC ? 1u : 0u) != 0u) {
+#else
     if (!foundCC) {
+#endif
       for (EdgeTableIndex j = 0; j < edges.mGCCount; ++j) {
         if (mEdges[edges.mGC + j] == aNodeIndex) {
           dom::CollectorLogEdge edge;
@@ -1885,7 +1961,13 @@ CollectorLogAnalyzerBackground::GetNodeAdjacentsImpl(
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_cla4_results_at_max(static_cast<uint64_t>(toSelf.Length()),
+                                     static_cast<uint64_t>(MAX_QUERY_RESULTS)) !=
+        0u) {
+#else
     if (toSelf.Length() >= MAX_QUERY_RESULTS) {
+#endif
       break;
     }
   }
