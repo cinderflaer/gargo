@@ -10,11 +10,17 @@
 #include "DataSurfaceHelpers.h"
 #include "mozilla/LSX.h"
 #include "mozilla/SSE.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gfx {
 
 inline uint32_t Avg2x2(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_avg_2x2_rgba(a, b, c, d);
+#endif
   // Prepare half-adder work
   uint32_t sum = a ^ b ^ c;
   uint32_t carry = (a & b) | (a & c) | (b & c);
@@ -30,6 +36,9 @@ inline uint32_t Avg2x2(uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
 }
 
 inline uint32_t Avg2(uint32_t a, uint32_t b) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_avg_2_rgba(a, b);
+#endif
   // Prepare half-adder work
   uint32_t sum = a ^ b;
   uint32_t carry = (a & b);

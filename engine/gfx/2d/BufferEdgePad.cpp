@@ -8,6 +8,9 @@
 #include "Point.h"  // for IntSize
 #include "Types.h"  // for SurfaceFormat
 #include "nsRegion.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gfx {
@@ -20,6 +23,9 @@ void PadDrawTargetOutFromRegion(DrawTarget* aDrawTarget,
     int32_t stride;
     SurfaceFormat format;
     static int clamp(int x, int min, int max) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_edge_pad_clamp(x, min, max);
+#endif
       if (x < min) x = min;
       if (x > max) x = max;
       return x;

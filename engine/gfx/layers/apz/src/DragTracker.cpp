@@ -6,6 +6,9 @@
 
 #include "InputData.h"
 #include "mozilla/Logging.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 static mozilla::LazyLogModule sApzDrgLog("apz.drag");
 #define DRAG_LOG(...) MOZ_LOG(sApzDrgLog, LogLevel::Debug, (__VA_ARGS__))
@@ -17,11 +20,22 @@ DragTracker::DragTracker() : mInDrag(false) {}
 
 /*static*/
 bool DragTracker::StartsDrag(const MouseInput& aInput) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_drag_starts(aInput.IsLeftButton() ? 1 : 0,
+                            aInput.mType == MouseInput::MOUSE_DOWN ? 1 : 0) !=
+         0;
+#endif
   return aInput.IsLeftButton() && aInput.mType == MouseInput::MOUSE_DOWN;
 }
 
 /*static*/
 bool DragTracker::EndsDrag(const MouseInput& aInput) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_drag_ends(
+             aInput.IsLeftButton() ? 1 : 0,
+             aInput.mType == MouseInput::MOUSE_UP ? 1 : 0,
+             aInput.mType == MouseInput::MOUSE_DRAG_END ? 1 : 0) != 0;
+#endif
   // On Windows, we don't receive a MOUSE_UP at the end of a drag if an
   // actual drag session took place. As a backup, we detect the end of the
   // drag using the MOUSE_DRAG_END event, which normally is routed directly

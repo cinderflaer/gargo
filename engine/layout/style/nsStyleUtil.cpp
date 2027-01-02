@@ -152,6 +152,23 @@ void nsStyleUtil::AppendQuotedCSSString(const nsACString& aString,
                                         nsACString& aReturn, char aQuoteChar) {
   MOZ_ASSERT(aQuoteChar == '\'' || aQuoteChar == '"',
              "CSS strings must be quoted with ' or \"");
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint64_t srcLen = static_cast<uint64_t>(aString.Length());
+  const auto* srcPtr = reinterpret_cast<const uint8_t*>(aString.BeginReading());
+  const uint8_t q = static_cast<uint8_t>(aQuoteChar);
+  const uint64_t need = fb_gfx_quote_css_string_len(srcPtr, srcLen, q);
+  const uint32_t oldLen = aReturn.Length();
+  aReturn.SetLength(oldLen + static_cast<uint32_t>(need));
+  uint64_t written = 0;
+  if (fb_gfx_quote_css_string(
+          srcPtr, srcLen, q,
+          reinterpret_cast<uint8_t*>(aReturn.BeginWriting() + oldLen), need,
+          &written) == 0) {
+    aReturn.Truncate(oldLen + static_cast<uint32_t>(written));
+    return;
+  }
+  aReturn.Truncate(oldLen);
+#endif
 
   aReturn.Append(aQuoteChar);
 

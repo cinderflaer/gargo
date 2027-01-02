@@ -5,6 +5,9 @@
 #include "Baseline.h"
 
 #include "nsIFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -12,6 +15,11 @@ static inline nscoord ComputeBStartOffset(WritingMode aWM,
                                           BaselineSharingGroup aGroup,
                                           nscoord aBSize,
                                           const LogicalMargin& aMargin) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_baseline_bstart_offset(
+      aGroup == BaselineSharingGroup::First ? 1 : 0, aBSize,
+      aMargin.BStart(aWM));
+#endif
   return aGroup == BaselineSharingGroup::First ? -aMargin.BStart(aWM)
                                                : aBSize + aMargin.BStart(aWM);
 }
@@ -20,6 +28,10 @@ static inline nscoord ComputeBEndOffset(WritingMode aWM,
                                         BaselineSharingGroup aGroup,
                                         nscoord aBSize,
                                         const LogicalMargin& aMargin) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_baseline_bend_offset(
+      aGroup == BaselineSharingGroup::First ? 1 : 0, aBSize, aMargin.BEnd(aWM));
+#endif
   return aGroup == BaselineSharingGroup::First ? aBSize + aMargin.BEnd(aWM)
                                                : -aMargin.BEnd(aWM);
 }

@@ -12113,6 +12113,78 @@ int32_t fb_gfx_column_intrinsic_isize(
 int32_t fb_gfx_clamp_used_column_width(
     int32_t app_units_per_px,
     int32_t col_width);
+
+/* ---------- GARGO Wave 4: gfx/2d, gfx/layers/apz, gfx/src, layout (13 more -> 52 total) ---------- */
+
+uint32_t fb_gfx_avg_2x2_rgba(
+    uint32_t a,
+    uint32_t b,
+    uint32_t c,
+    uint32_t d);
+
+uint32_t fb_gfx_avg_2_rgba(
+    uint32_t a,
+    uint32_t b);
+
+int32_t fb_gfx_edge_pad_clamp(
+    int32_t x,
+    int32_t lo,
+    int32_t hi);
+
+uint32_t fb_gfx_checkerboard_severity(
+    uint64_t total_pixel_ms);
+
+float fb_gfx_fling_accelerate(
+    float base,
+    float supp,
+    float base_mult,
+    float supp_mult);
+
+int32_t fb_gfx_drag_starts(
+    int32_t is_left_btn,
+    int32_t is_mouse_down);
+
+int32_t fb_gfx_drag_ends(
+    int32_t is_left_btn,
+    int32_t is_mouse_up,
+    int32_t is_drag_end);
+
+int32_t fb_gfx_scroll_bezier_duration_ms(
+    int32_t events_delta_ms,
+    double interval_ratio,
+    int32_t min_ms,
+    int32_t max_ms);
+
+int32_t fb_gfx_baseline_bstart_offset(
+    int32_t is_first,
+    int32_t bsize,
+    int32_t margin_bstart);
+
+int32_t fb_gfx_baseline_bend_offset(
+    int32_t is_first,
+    int32_t bsize,
+    int32_t margin_bend);
+
+uint64_t fb_gfx_quote_css_string_len(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t quote_ch);
+
+int32_t fb_gfx_quote_css_string(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t quote_ch,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+int32_t fb_gfx_transform2d_coord(
+    float m00,
+    float m11,
+    float m20,
+    float m21,
+    int32_t *pt_x,
+    int32_t *pt_y);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

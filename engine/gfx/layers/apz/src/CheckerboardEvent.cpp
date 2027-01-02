@@ -7,6 +7,9 @@
 #include <algorithm>  // for std::sort
 
 #include "mozilla/Logging.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 static mozilla::LazyLogModule sApzCheckLog("apz.checkerboard");
 
@@ -43,6 +46,9 @@ CheckerboardEvent::CheckerboardEvent(bool aRecordTrace)
       mRendertraceLock("Rendertrace") {}
 
 uint32_t CheckerboardEvent::GetSeverity() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_checkerboard_severity(mTotalPixelMs);
+#endif
   // Scale the total into a 32-bit value
   return (uint32_t)sqrt((double)mTotalPixelMs);
 }

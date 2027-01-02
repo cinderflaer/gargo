@@ -5,6 +5,9 @@
 #include "ScrollAnimationBezierPhysics.h"
 
 #include "mozilla/StaticPrefs_general.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -69,8 +72,13 @@ TimeDuration ScrollAnimationBezierPhysics::ComputeDuration(
   // duration, we average event intervals using the recent 4 timestamps (now +
   // three prev -> 3 intervals).
   int32_t durationMS =
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_gfx_scroll_bezier_duration_ms(eventsDeltaMs, mSettings.mIntervalRatio,
+                                       mSettings.mMinMS, mSettings.mMaxMS);
+#else
       std::clamp<int32_t>(eventsDeltaMs * mSettings.mIntervalRatio,
                           mSettings.mMinMS, mSettings.mMaxMS);
+#endif
 
   return TimeDuration::FromMilliseconds(durationMS);
 }

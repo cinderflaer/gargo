@@ -28,6 +28,11 @@ static bool SameDirection(float aVelocity1, float aVelocity2) {
 }
 
 static float Accelerate(float aBase, float aSupplemental) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fling_accelerate(
+      aBase, aSupplemental, StaticPrefs::apz_fling_accel_base_mult(),
+      StaticPrefs::apz_fling_accel_supplemental_mult());
+#endif
   return (aBase * StaticPrefs::apz_fling_accel_base_mult()) +
          (aSupplemental * StaticPrefs::apz_fling_accel_supplemental_mult());
 }
