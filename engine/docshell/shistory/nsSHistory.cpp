@@ -147,6 +147,17 @@ template <typename F>
 static void NotifyListeners(nsAutoTObserverArray<nsWeakPtr, 2>& aListeners,
                             F&& f) {
   nsAutoTObserverArray<nsWeakPtr, 2>::EndLimitedIterator iter(aListeners);
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_media_shi2_has_more(iter.HasMore() ? 1 : 0) != 0) {
+    nsCOMPtr<nsISHistoryListener> listener = do_QueryReferent(iter.GetNext());
+    if (fb_media_shi2_has_listener(listener != nullptr ? 1 : 0) == 0) {
+      NS_WARNING("Removing destroyed session history listener");
+      iter.Remove();
+      continue;
+    }
+    f(listener);
+  }
+#else
   while (iter.HasMore()) {
     nsCOMPtr<nsISHistoryListener> listener = do_QueryReferent(iter.GetNext());
     if (!listener) {
@@ -156,6 +167,7 @@ static void NotifyListeners(nsAutoTObserverArray<nsWeakPtr, 2>& aListeners,
     }
     f(listener);
   }
+#endif
 }
 
 class MOZ_STACK_CLASS SHistoryChangeNotifier {
@@ -163,14 +175,38 @@ class MOZ_STACK_CLASS SHistoryChangeNotifier {
   explicit SHistoryChangeNotifier(nsSHistory* aHistory) {
     // If we're already in an update, the outermost change notifier will
     // update browsing context in the destructor.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_shi2_should_start_update(aHistory->HasOngoingUpdate() ? 1
+                                                                       : 0) !=
+        0) {
+      aHistory->SetHasOngoingUpdate(true);
+      mSHistory = aHistory;
+    }
+#else
     if (!aHistory->HasOngoingUpdate()) {
       aHistory->SetHasOngoingUpdate(true);
       mSHistory = aHistory;
     }
+#endif
   }
 
   MOZ_CAN_RUN_SCRIPT
   ~SHistoryChangeNotifier() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_shi2_has_history(mSHistory != nullptr ? 1 : 0) != 0) {
+      MOZ_ASSERT(
+          fb_media_shi2_has_ongoing_update(mSHistory->HasOngoingUpdate() ? 1
+                                                                         : 0) !=
+          0);
+      mSHistory->SetHasOngoingUpdate(false);
+
+      RefPtr<BrowsingContext> rootBC = mSHistory->GetBrowsingContext();
+      if (fb_media_shi2_has_root_bc(rootBC != nullptr ? 1 : 0) != 0) {
+        RefPtr canonical = rootBC->Canonical();
+        canonical->HistoryCommitIndexAndLength();
+      }
+    }
+#else
     if (mSHistory) {
       MOZ_ASSERT(mSHistory->HasOngoingUpdate());
       mSHistory->SetHasOngoingUpdate(false);
@@ -181,6 +217,7 @@ class MOZ_STACK_CLASS SHistoryChangeNotifier {
         canonical->HistoryCommitIndexAndLength();
       }
     }
+#endif
   }
 
   RefPtr<nsSHistory> mSHistory;
@@ -220,9 +257,10 @@ NS_IMETHODIMP
 nsSHistoryObserver::Observe(nsISupports* /*aSubject*/, const char* aTopic,
                             const char16_t* /*aData*/) {
 #ifdef MOZ_FIREBLOOD_GECKO
-  if (aTopic && fb_media_shistory_is_evict_topic(
-                    reinterpret_cast<const uint8_t*>(aTopic),
-                    static_cast<uint64_t>(strlen(aTopic)))) {
+  if (fb_media_shi2_has_topic(aTopic != nullptr ? 1 : 0) != 0 &&
+      fb_media_shi2_is_evict_match(fb_media_shistory_is_evict_topic(
+          reinterpret_cast<const uint8_t*>(aTopic),
+          static_cast<uint64_t>(strlen(aTopic)))) != 0) {
 #else
   if (!strcmp(aTopic, "cacheservice:empty-cache") ||
       !strcmp(aTopic, "memory-pressure")) {
@@ -234,7 +272,37 @@ nsSHistoryObserver::Observe(nsISupports* /*aSubject*/, const char* aTopic,
 }
 
 void nsSHistory::EvictDocumentViewerForEntry(SessionHistoryEntry* aEntry) {
-  if (RefPtr<nsFrameLoader> frameLoader = aEntry->GetFrameLoader()) {
+  RefPtr<nsFrameLoader> frameLoader = aEntry->GetFrameLoader();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_shi2_has_frameloader(frameLoader != nullptr ? 1 : 0) != 0) {
+    nsCOMPtr<nsFrameLoaderOwner> owner =
+        do_QueryInterface(frameLoader->GetOwnerContent());
+    RefPtr<nsFrameLoader> currentFrameLoader;
+    if (fb_media_shi2_has_owner(owner != nullptr ? 1 : 0) != 0) {
+      currentFrameLoader = owner->GetFrameLoader();
+    }
+
+    // Only destroy non-current frameloader when evicting from the bfcache.
+    if (fb_media_shi2_is_non_current_fl(
+            currentFrameLoader != frameLoader ? 1 : 0) != 0) {
+      MOZ_LOG(gSHIPBFCacheLog, LogLevel::Debug,
+              ("nsSHistory::EvictDocumentViewerForEntry "
+               "destroying an nsFrameLoader."));
+      NotifyListenersDocumentViewerEvicted(1);
+      aEntry->SetFrameLoader(nullptr);
+      frameLoader->Destroy();
+    }
+  }
+
+  // When dropping bfcache, we have to remove associated dynamic entries as
+  // well.
+  int32_t index = GetIndexOfEntry(aEntry);
+  MOZ_DIAGNOSTIC_ASSERT(
+      fb_media_shi2_has_uri(aEntry->GetURI() != nullptr ? 1 : 0) >= 0);
+  if (fb_media_shi2_index_valid(index) != 0) {
+    RemoveDynEntries(index, aEntry);
+#else
+  if (frameLoader) {
     nsCOMPtr<nsFrameLoaderOwner> owner =
         do_QueryInterface(frameLoader->GetOwnerContent());
     RefPtr<nsFrameLoader> currentFrameLoader;
@@ -258,6 +326,7 @@ void nsSHistory::EvictDocumentViewerForEntry(SessionHistoryEntry* aEntry) {
   int32_t index = GetIndexOfEntry(aEntry);
   if (index != -1) {
     RemoveDynEntries(index, aEntry);
+#endif
   }
 }
 

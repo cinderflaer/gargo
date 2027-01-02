@@ -173,7 +173,14 @@ static nsresult UnescapeFragment(const nsACString& aFragment, nsIURI* aURI,
   nsresult rv;
   nsCOMPtr<nsITextToSubURI> textToSubURI =
       do_GetService(NS_ITEXTTOSUBURI_CONTRACTID, &rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha2_rv_failed(NS_FAILED(rv) ? 1 : 0) != 0 ||
+      fb_media_eha2_has_service(textToSubURI != nullptr ? 1 : 0) == 0) {
+    return rv;
+  }
+#else
   NS_ENSURE_SUCCESS(rv, rv);
+#endif
 
   return textToSubURI->UnEscapeURIForUI(aFragment, /* aDontEscape = */ true,
                                         aResult);
@@ -192,7 +199,12 @@ static nsresult UnescapeFragment(const nsACString& aFragment, nsIURI* aURI,
                                  nsACString& aResult) {
   nsAutoString result;
   nsresult rv = UnescapeFragment(aFragment, aURI, result);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha2_rv_succeeded(NS_SUCCEEDED(rv) ? 1 : 0) != 0)
+    CopyUTF16toUTF8(result, aResult);
+#else
   if (NS_SUCCEEDED(rv)) CopyUTF16toUTF8(result, aResult);
+#endif
   return rv;
 }
 
@@ -210,6 +222,73 @@ static Result<nsCOMPtr<nsIFile>, nsresult> GetOsTmpDownloadDirectory() {
   uint32_t permissions;
   MOZ_TRY(dir->GetPermissions(&permissions));
 
+#    ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_eha2_perms_private(permissions, PR_IRWXU) == 0) {
+    const char* userName = PR_GetEnv("USERNAME");
+    if (fb_media_eha2_env_non_empty(
+            userName != nullptr ? 1 : 0,
+            userName ? static_cast<uint8_t>(*userName) : 0u) == 0) {
+      userName = PR_GetEnv("USER");
+    }
+    if (fb_media_eha2_env_non_empty(
+            userName != nullptr ? 1 : 0,
+            userName ? static_cast<uint8_t>(*userName) : 0u) == 0) {
+      userName = PR_GetEnv("LOGNAME");
+    }
+    if (fb_media_eha2_env_non_empty(
+            userName != nullptr ? 1 : 0,
+            userName ? static_cast<uint8_t>(*userName) : 0u) == 0) {
+      userName = "mozillaUser";
+    }
+
+    nsAutoString userDir;
+    userDir.AssignLiteral("mozilla_");
+    userDir.AppendASCII(userName);
+    userDir.ReplaceChar(u"" FILE_PATH_SEPARATOR FILE_ILLEGAL_CHARACTERS, '_');
+    MOZ_DIAGNOSTIC_ASSERT(
+        fb_media_eha2_max_filename_ok(static_cast<uint64_t>(userDir.Length()),
+                                      kDefaultMaxFileNameLength) >= 0);
+
+    int counter = 0;
+    bool pathExists;
+    nsCOMPtr<nsIFile> finalPath;
+
+    while (fb_media_eha2_counter_valid(counter) != 0) {
+      nsAutoString countedUserDir(userDir);
+      countedUserDir.AppendInt(counter, 10);
+      dir->Clone(getter_AddRefs(finalPath));
+      if (fb_media_eha2_has_dir(finalPath != nullptr ? 1 : 0) == 0) {
+        break;
+      }
+      finalPath->Append(countedUserDir);
+
+      MOZ_TRY(finalPath->Exists(&pathExists));
+
+      if (fb_media_eha2_path_exists(pathExists ? 1 : 0) != 0) {
+        // If this path has the right permissions, use it.
+        MOZ_TRY(finalPath->GetPermissions(&permissions));
+
+        // Ensuring the path is writable by the current user.
+        bool isWritable;
+        MOZ_TRY(finalPath->IsWritable(&isWritable));
+
+        if (fb_media_eha2_dir_usable(permissions, PR_IRWXU,
+                                     isWritable ? 1 : 0) != 0) {
+          dir = finalPath;
+          break;
+        }
+      }
+
+      nsresult const rv = finalPath->Create(nsIFile::DIRECTORY_TYPE, PR_IRWXU);
+      if (fb_media_eha2_rv_succeeded(NS_SUCCEEDED(rv) ? 1 : 0) != 0) {
+        dir = finalPath;
+        break;
+      }
+      MOZ_DIAGNOSTIC_ASSERT(
+          fb_media_eha2_is_desktop_folder(NS_FOLDER_VALUE_DESKTOP) != 0 &&
+          fb_media_eha2_is_downloads_folder(NS_FOLDER_VALUE_DOWNLOADS) != 0 &&
+          fb_media_eha2_is_custom_folder(NS_FOLDER_VALUE_CUSTOM) != 0);
+#    else
   if (permissions != PR_IRWXU) {
     const char* userName = PR_GetEnv("USERNAME");
     if (!userName || !*userName) {
@@ -258,6 +337,7 @@ static Result<nsCOMPtr<nsIFile>, nsresult> GetOsTmpDownloadDirectory() {
         dir = finalPath;
         break;
       }
+#    endif
       if (rv != NS_ERROR_FILE_ALREADY_EXISTS) {
         // Unexpected error.
         return Err(rv);

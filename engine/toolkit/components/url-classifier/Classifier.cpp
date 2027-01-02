@@ -100,7 +100,14 @@ void Classifier::SplitTables(const nsACString& str,
 nsresult Classifier::GetPrivateStoreDirectory(
     nsIFile* aRootStoreDirectory, const nsACString& aTableName,
     const nsACString& aProvider, nsIFile** aPrivateStoreDirectory) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_clf2_has_out_ptr(aPrivateStoreDirectory != nullptr ? 1 : 0) ==
+      0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   NS_ENSURE_ARG_POINTER(aPrivateStoreDirectory);
+#endif
 
   // Determine the provider directory name for this table.
   nsAutoCString providerDirectoryName;
@@ -110,11 +117,11 @@ nsresult Classifier::GetPrivateStoreDirectory(
       static_cast<uint64_t>(aTableName.Length()),
       reinterpret_cast<const uint8_t*>(aProvider.BeginReading()),
       static_cast<uint64_t>(aProvider.Length()));
-  if (dirKind == 0) {
+  if (fb_media_clf2_is_root_dir_kind(dirKind) != 0) {
     nsCOMPtr<nsIFile>(aRootStoreDirectory).forget(aPrivateStoreDirectory);
     return NS_OK;
   }
-  if (dirKind == 1) {
+  if (fb_media_clf2_is_google4_kind(dirKind) != 0) {
     providerDirectoryName.AssignLiteral("google4");
   } else {
     providerDirectoryName = aProvider;
@@ -150,6 +157,44 @@ nsresult Classifier::GetPrivateStoreDirectory(
 
   // Clone first since we are gonna create a new directory.
   nsresult rv = aRootStoreDirectory->Clone(getter_AddRefs(providerDirectory));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_clf2_rv_failed(NS_FAILED(rv) ? 1 : 0) != 0) {
+    return rv;
+  }
+
+  // Append the provider directory name to the root store directory.
+  rv = providerDirectory->AppendNative(providerDirectoryName);
+  if (fb_media_clf2_rv_failed(NS_FAILED(rv) ? 1 : 0) != 0) {
+    return rv;
+  }
+
+  // Ensure existence of the provider directory.
+  bool dirExists;
+  rv = providerDirectory->Exists(&dirExists);
+  if (fb_media_clf2_rv_failed(NS_FAILED(rv) ? 1 : 0) != 0) {
+    return rv;
+  }
+
+  if (fb_media_clf2_dir_exists(dirExists ? 1 : 0) == 0) {
+    LOG(("Creating private directory for %s", nsCString(aTableName).get()));
+    rv = providerDirectory->Create(nsIFile::DIRECTORY_TYPE, 0755);
+    if (fb_media_clf2_rv_failed(NS_FAILED(rv) ? 1 : 0) != 0) {
+      return rv;
+    }
+    providerDirectory.forget(aPrivateStoreDirectory);
+    return rv;
+  }
+
+  // Store directory exists. Check if it's a directory.
+  bool isDir;
+  rv = providerDirectory->IsDirectory(&isDir);
+  if (fb_media_clf2_rv_failed(NS_FAILED(rv) ? 1 : 0) != 0) {
+    return rv;
+  }
+  if (fb_media_clf2_is_directory(isDir ? 1 : 0) == 0) {
+    return NS_ERROR_FILE_DESTINATION_NOT_DIR;
+  }
+#else
   NS_ENSURE_SUCCESS(rv, rv);
 
   // Append the provider directory name to the root store directory.
@@ -176,6 +221,7 @@ nsresult Classifier::GetPrivateStoreDirectory(
   if (!isDir) {
     return NS_ERROR_FILE_DESTINATION_NOT_DIR;
   }
+#endif
 
   providerDirectory.forget(aPrivateStoreDirectory);
 
@@ -195,6 +241,23 @@ void SafeBrowsingV5EnabledPrefChangedCallback(const char* aPrefName, void*) {
 
 // static
 bool Classifier::IsRealTimeModeEnabled() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_clf2_v5_is_nothing(sIsV5Enabled.isNothing() ? 1 : 0) != 0) {
+    Preferences::RegisterCallbackAndCall(
+        SafeBrowsingV5EnabledPrefChangedCallback,
+        kSafeBrowsingV5EnabledPrefName);
+
+    RunOnShutdown([]() {
+      Preferences::UnregisterCallback(SafeBrowsingV5EnabledPrefChangedCallback,
+                                      kSafeBrowsingV5EnabledPrefName);
+    });
+  }
+
+  return fb_media_clf2_realtime_active(
+             StaticPrefs::browser_safebrowsing_realTime_enabled() ? 1 : 0,
+             StaticPrefs::browser_safebrowsing_globalCache_enabled() ? 1 : 0,
+             sIsV5Enabled.valueOr(false) ? 1 : 0) != 0;
+#else
   if (sIsV5Enabled.isNothing()) {
     Preferences::RegisterCallbackAndCall(
         SafeBrowsingV5EnabledPrefChangedCallback,
@@ -209,15 +272,16 @@ bool Classifier::IsRealTimeModeEnabled() {
   return StaticPrefs::browser_safebrowsing_realTime_enabled() &&
          StaticPrefs::browser_safebrowsing_globalCache_enabled() &&
          sIsV5Enabled.valueOr(false);
+#endif
 }
 
 static bool IsV5Table(const nsACString& aTable, const nsACString& aProvider) {
 #ifdef MOZ_FIREBLOOD_GECKO
-  return fb_media_uc_is_v5_table(
+  return fb_media_clf2_is_v5_match(fb_media_uc_is_v5_table(
              reinterpret_cast<const uint8_t*>(aTable.BeginReading()),
              static_cast<uint64_t>(aTable.Length()),
              reinterpret_cast<const uint8_t*>(aProvider.BeginReading()),
-             static_cast<uint64_t>(aProvider.Length())) == 1;
+             static_cast<uint64_t>(aProvider.Length()))) != 0;
 #else
   return aProvider.EqualsLiteral("google5") ||
          (aProvider.EqualsLiteral(TESTING_TABLE_PROVIDER_NAME) &&
@@ -238,10 +302,18 @@ Classifier::Classifier()
 }
 
 Classifier::~Classifier() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_clf2_has_update_thread(mUpdateThread != nullptr ? 1 : 0) != 0) {
+    mUpdateThread->Shutdown();
+    mUpdateThread = nullptr;
+  }
+  MOZ_DIAGNOSTIC_ASSERT(fb_media_clf2_is_closed(mIsClosed ? 1 : 0) >= 0);
+#else
   if (mUpdateThread) {
     mUpdateThread->Shutdown();
     mUpdateThread = nullptr;
   }
+#endif
 
   Close();
 }
@@ -249,15 +321,23 @@ Classifier::~Classifier() {
 nsresult Classifier::SetupPathNames() {
   // Get the root directory where to store all the databases.
   nsresult rv = mCacheDirectory->Clone(getter_AddRefs(mRootStoreDirectory));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_clf2_rv_succeeded(NS_SUCCEEDED(rv) ? 1 : 0) == 0) {
+    return rv;
+  }
+  rv = mRootStoreDirectory->AppendNative(STORE_DIRECTORY);
+  if (fb_media_clf2_rv_succeeded(NS_SUCCEEDED(rv) ? 1 : 0) == 0) {
+    return rv;
+  }
+  MOZ_DIAGNOSTIC_ASSERT(
+      fb_media_clf2_has_cache_count(
+          static_cast<uint32_t>(mLookupCaches.Length())) >= 0);
+#else
   NS_ENSURE_SUCCESS(rv, rv);
 
   rv = mRootStoreDirectory->AppendNative(STORE_DIRECTORY);
   NS_ENSURE_SUCCESS(rv, rv);
-
-  // Make sure LookupCaches (which are persistent and survive updates)
-  // are reading/writing in the right place. We will be moving their
-  // files "underneath" them during backup/restore.
-  for (uint32_t i = 0; i < mLookupCaches.Length(); i++) {
+#endif
     mLookupCaches[i]->UpdateRootDirHandle(mRootStoreDirectory);
   }
 

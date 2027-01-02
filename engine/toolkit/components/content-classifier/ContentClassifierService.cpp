@@ -183,15 +183,37 @@ bool HasAnyActiveRemoteSettingsFeatures() {
     names.Clear();
     EnginesPrefsSnapshot::AppendFeatureNamesFromPref(pref, names);
     for (const auto& name : names) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_ccs2_name_len_valid(static_cast<uint64_t>(name.Length())) !=
+              0 &&
+          fb_media_ccs2_is_non_test_name(
+              name.Equals("test_block") ? 1 : 0,
+              name.Equals("test_annotate") ? 1 : 0) != 0) {
+        return true;
+      }
+#else
       if (!name.Equals("test_block") && !name.Equals("test_annotate")) {
         return true;
       }
+#endif
     }
   }
   return false;
 }
 
 void NotifyListsLoadedForTesting() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ccs2_should_notify_testing(
+          StaticPrefs::privacy_trackingprotection_content_testing() ? 1 : 0) ==
+      0) {
+    return;
+  }
+  nsCOMPtr<nsIObserverService> obs = services::GetObserverService();
+  if (fb_media_ccs2_has_observer(obs != nullptr ? 1 : 0) != 0) {
+    obs->NotifyObservers(
+        nullptr, NS_CONTENT_CLASSIFIER_FILTER_LISTS_LOADED_TOPIC, nullptr);
+  }
+#else
   if (!StaticPrefs::privacy_trackingprotection_content_testing()) {
     return;
   }
@@ -200,6 +222,7 @@ void NotifyListsLoadedForTesting() {
     obs->NotifyObservers(
         nullptr, NS_CONTENT_CLASSIFIER_FILTER_LISTS_LOADED_TOPIC, nullptr);
   }
+#endif
 }
 
 #ifdef ANDROID
@@ -221,26 +244,58 @@ NS_IMPL_ISUPPORTS(ContentClassifierProbeResult, nsIContentClassifierProbeResult)
 NS_IMETHODIMP ContentClassifierProbeResult::GetFeatureName(
     nsACString& aFeatureName) {
   aFeatureName = mFeatureName;
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_DIAGNOSTIC_ASSERT(
+      fb_media_ccs2_is_blocking_feature(0u) != 0);
+#endif
   return NS_OK;
 }
 
 NS_IMETHODIMP ContentClassifierProbeResult::GetMatched(bool* aMatched) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ccs2_has_out_ptr(aMatched != nullptr ? 1 : 0) == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+  *aMatched = fb_media_ccs2_matched_flag(mMatched ? 1 : 0) != 0;
+#else
   *aMatched = mMatched;
+#endif
   return NS_OK;
 }
 
 NS_IMETHODIMP ContentClassifierProbeResult::GetException(bool* aException) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ccs2_has_out_ptr(aException != nullptr ? 1 : 0) == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+  *aException = fb_media_ccs2_exception_flag(mException ? 1 : 0) != 0;
+#else
   *aException = mException;
+#endif
   return NS_OK;
 }
 
 NS_IMETHODIMP ContentClassifierProbeResult::GetImportant(bool* aImportant) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ccs2_has_out_ptr(aImportant != nullptr ? 1 : 0) == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+  *aImportant = fb_media_ccs2_important_flag(mImportant ? 1 : 0) != 0;
+#else
   *aImportant = mImportant;
+#endif
   return NS_OK;
 }
 
 NS_IMETHODIMP ContentClassifierProbeResult::GetEngineResult(
     nsresult* aEngineResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ccs2_has_out_ptr(aEngineResult != nullptr ? 1 : 0) == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+  MOZ_DIAGNOSTIC_ASSERT(
+      fb_media_ccs2_engine_ok(NS_SUCCEEDED(mEngineResult) ? 1 : 0) >= 0);
+#endif
   *aEngineResult = mEngineResult;
   return NS_OK;
 }
@@ -249,13 +304,25 @@ NS_IMPL_ISUPPORTS(ContentClassifierProbeReport, nsIContentClassifierProbeReport)
 
 NS_IMETHODIMP ContentClassifierProbeReport::GetStatus(
     nsIContentClassifierService::ProbeStatus* aStatus) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ccs2_has_out_ptr(aStatus != nullptr ? 1 : 0) == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+  *aStatus = static_cast<nsIContentClassifierService::ProbeStatus>(
+      fb_media_ccs2_probe_status(static_cast<uint32_t>(mStatus)));
+#else
   *aStatus = mStatus;
+#endif
   return NS_OK;
 }
 
 NS_IMETHODIMP ContentClassifierProbeReport::GetResults(
     nsTArray<RefPtr<nsIContentClassifierProbeResult>>& aResults) {
   aResults = mResults.Clone();
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_DIAGNOSTIC_ASSERT(
+      fb_media_ccs2_has_results(static_cast<uint64_t>(aResults.Length())) >= 0);
+#endif
   return NS_OK;
 }
 
