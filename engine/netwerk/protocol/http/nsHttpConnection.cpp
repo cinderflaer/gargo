@@ -42,6 +42,9 @@
 #include "nsThreadUtils.h"
 #include "sslerr.h"
 #include "sslt.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 extern const nsCString& TRRProviderKey();
@@ -1043,6 +1046,13 @@ bool nsHttpConnection::CanReuse() {
 }
 
 bool nsHttpConnection::CanReuseLikely() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t activeUses = mTransaction ? (mTransaction->IsDone() ? 0U : 1U) : 0U;
+  bool canReuse = mSpdySession ? mSpdySession->CanReuse() : IsKeepAlive();
+  return fb_http_conn_can_reuse_likely(
+             mDontReuse ? 1u : 0u, mRemainingConnectionUses, activeUses,
+             canReuse ? 1u : 0u, (IdleTime() < mIdleTimeout) ? 1u : 0u) == 1;
+#else
   if (mDontReuse || !mRemainingConnectionUses) {
     return false;
   }
@@ -1060,6 +1070,7 @@ bool nsHttpConnection::CanReuseLikely() {
   }
 
   return canReuse && (IdleTime() < mIdleTimeout);
+#endif
 }
 
 bool nsHttpConnection::CanDirectlyActivate() {
@@ -1090,11 +1101,15 @@ uint32_t nsHttpConnection::TimeToLive() {
   LOG(("nsHttpConnection::TTL: %p %s idle %d timeout %d\n", this,
        mConnInfo->Origin(), IdleTime(), mIdleTimeout));
 
-  if (IdleTime() >= mIdleTimeout) {
+  uint32_t idle = IdleTime();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_conn_ttl_secs(idle, mIdleTimeout, PR_TicksPerSecond());
+#else
+  if (idle >= mIdleTimeout) {
     return 0;
   }
 
-  uint32_t timeToLive = PR_IntervalToSeconds(mIdleTimeout - IdleTime());
+  uint32_t timeToLive = PR_IntervalToSeconds(mIdleTimeout - idle);
 
   // a positive amount of time can be rounded to 0. Because 0 is used
   // as the expiration signal, round all values from 0 to 1 up to 1.
@@ -1102,6 +1117,7 @@ uint32_t nsHttpConnection::TimeToLive() {
     timeToLive = 1;
   }
   return timeToLive;
+#endif
 }
 
 bool nsHttpConnection::IsAlive() {

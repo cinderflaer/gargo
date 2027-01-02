@@ -43,6 +43,9 @@
 #include "mozilla/net/RequestContextService.h"
 #include "mozilla/net/rust_helper.h"
 #include "nsAsyncRedirectVerifyHelper.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsCOMPtr.h"
 #include "nsCORSListenerProxy.h"
 #include "nsCRT.h"
@@ -1222,6 +1225,9 @@ uint32_t nsHttpHandler::MaxSocketCount() {
   // starve other users.
 
   uint32_t maxCount = nsSocketTransportService::gMaxCount;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_max_socket_count(maxCount);
+#else
   if (maxCount <= 8) {
     maxCount = 1;
   } else {
@@ -1229,6 +1235,7 @@ uint32_t nsHttpHandler::MaxSocketCount() {
   }
 
   return maxCount;
+#endif
 }
 
 // static

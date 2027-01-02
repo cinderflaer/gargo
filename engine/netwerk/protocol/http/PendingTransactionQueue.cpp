@@ -15,6 +15,9 @@
 #include "mozilla/ChaosMode.h"
 #include "mozilla/StaticPrefs_network.h"
 #include "nsHttpHandler.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -34,7 +37,10 @@ static bool TransactionComparator(nsHttpTransaction* t1,
       t1->Caps() & (NS_HTTP_LOAD_AS_BLOCKING | NS_HTTP_LOAD_UNBLOCKED);
   bool t2Blocking =
       t2->Caps() & (NS_HTTP_LOAD_AS_BLOCKING | NS_HTTP_LOAD_UNBLOCKED);
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_tx_comparator(t1Blocking ? 1u : 0u, t2Blocking ? 1u : 0u,
+                               t1->Priority(), t2->Priority()) == 1;
+#else
   if (t1Blocking > t2Blocking) {
     return false;
   }
@@ -44,6 +50,7 @@ static bool TransactionComparator(nsHttpTransaction* t1,
   }
 
   return t1->Priority() >= t2->Priority();
+#endif
 }
 
 void PendingTransactionQueue::InsertTransactionNormal(

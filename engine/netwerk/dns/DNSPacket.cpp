@@ -245,12 +245,20 @@ nsresult DNSPacket::PassQName(unsigned int& index,
 
 // static
 bool DNSPacket::IsSameName(const nsACString& aName, const nsACString& aOther) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_dns_is_same_name(
+             reinterpret_cast<const uint8_t*>(aName.BeginReading()),
+             aName.Length(),
+             reinterpret_cast<const uint8_t*>(aOther.BeginReading()),
+             aOther.Length()) == 1;
+#else
   auto withoutRootDot = [](const nsACString& aStr) {
     return StringEndsWith(aStr, "."_ns) ? Substring(aStr, 0, aStr.Length() - 1)
                                         : Substring(aStr, 0);
   };
   return withoutRootDot(aName).Equals(withoutRootDot(aOther),
                                       nsCaseInsensitiveCStringComparator);
+#endif
 }
 
 // GetQname: retrieves the qname (stores in 'aQname') and stores the index

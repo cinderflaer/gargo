@@ -332,6 +332,7 @@ LOCAL_INCLUDES += [
     "/netwerk/socket",
     "/netwerk/url-classifier",
     "/security/manager/ssl",
+    "/third_party/fireblood_gecko/include",
     "/xpcom/components",
 ]
 

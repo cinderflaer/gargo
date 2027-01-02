@@ -33,6 +33,9 @@
 #include "nsISocketTransport.h"
 #include "nsProxyRelease.h"
 #include "nsSocketTransportService2.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsThreadUtils.h"
 #include "nsURLHelper.h"
 #include "ssl.h"
@@ -1318,6 +1321,11 @@ static nsresult SetCertHashes(JSContext* aCx,
 // QUIC peer IDs come from CommonSocketControl::GetPeerId; only
 // NSSSocketControl::GetPeerId adds "tlsflags0x...:" after its flag prefixes.
 static bool IsQuicPeerId(const nsACString& aPeerId) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_is_quic_peer_id(
+             reinterpret_cast<const uint8_t*>(aPeerId.BeginReading()),
+             aPeerId.Length()) == 1;
+#else
   size_t start = 0;
   for (const auto& prefix : {"anon:"_ns, "private:"_ns, "beConservative:"_ns}) {
     if (StringBeginsWith(Substring(aPeerId, start), prefix)) {
@@ -1325,6 +1333,7 @@ static bool IsQuicPeerId(const nsACString& aPeerId) {
     }
   }
   return !StringBeginsWith(Substring(aPeerId, start), "tlsflags0x"_ns);
+#endif
 }
 
 nsresult Dashboard::GetSSLTokensCache(SSLTokensCacheData* aData) {

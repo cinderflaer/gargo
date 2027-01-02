@@ -19,6 +19,9 @@
 #include "secerr.h"
 #include "ssl.h"
 #include "sslt.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -107,10 +110,17 @@ int32_t CommonSocketControl::GetErrorCode() {
   // code was set or we haven't been canceled but an error code was set.
   MOZ_ASSERT(
       !((mCanceled && mErrorCode == 0) || (!mCanceled && mErrorCode != 0)));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_sock_ctl_check_err_state(mCanceled ? 1u : 0u, mErrorCode) == 1) {
+    mCanceled = true;
+    mErrorCode = SEC_ERROR_LIBRARY_FAILURE;
+  }
+#else
   if ((mCanceled && mErrorCode == 0) || (!mCanceled && mErrorCode != 0)) {
     mCanceled = true;
     mErrorCode = SEC_ERROR_LIBRARY_FAILURE;
   }
+#endif
 
   return mErrorCode;
 }

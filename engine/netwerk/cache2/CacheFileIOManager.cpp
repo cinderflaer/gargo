@@ -24,6 +24,7 @@
 #include "mozilla/StaticPrefs_network.h"
 #ifdef MOZ_FIREBLOOD_GECKO
 #  include "FirebloodSlabStore.h"
+#  include "fireblood_gecko/fireblood_gecko.h"
 #  include "mozilla/StaticPrefs_fireblood.h"
 #  include "mozilla/UniquePtr.h"
 #endif
@@ -265,6 +266,9 @@ void CacheFileHandle::Log() {
 
 uint32_t CacheFileHandle::FileSizeInK() const {
   MOZ_ASSERT(mFileSize != -1);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_cache_file_size_in_k(mFileSize);
+#else
   uint64_t size64 = mFileSize;
 
   size64 += 0x3FF;
@@ -281,6 +285,7 @@ uint32_t CacheFileHandle::FileSizeInK() const {
   }
 
   return size;
+#endif
 }
 
 bool CacheFileHandle::SetPinned(bool aPinned) {

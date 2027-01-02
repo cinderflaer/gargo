@@ -93,12 +93,21 @@ nsresult nsSecurityHeaderParser::Parse() {
 }
 
 bool nsSecurityHeaderParser::Accept(char aChr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_hdr_accept_char(static_cast<uint8_t>(*mCursor),
+                             static_cast<uint8_t>(aChr)) == 1) {
+    Advance();
+    return true;
+  }
+  return false;
+#else
   if (*mCursor == aChr) {
     Advance();
     return true;
   }
 
   return false;
+#endif
 }
 
 bool nsSecurityHeaderParser::Accept(bool (*aClassifier)(signed char)) {

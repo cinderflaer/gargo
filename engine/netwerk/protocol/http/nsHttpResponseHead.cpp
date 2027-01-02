@@ -903,8 +903,17 @@ bool nsHttpResponseHead::ExpiresInPast() {
 }
 
 bool nsHttpResponseHead::ExpiresInPast_locked() const {
-  uint32_t maxAgeVal, expiresVal, dateVal;
-
+  uint32_t maxAgeVal = 0, expiresVal = 0, dateVal = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool hasMaxAge = NS_SUCCEEDED(GetMaxAgeValue_locked(&maxAgeVal));
+  if (hasMaxAge) {
+    return fb_http_expires_in_past(1u, 0u, 0u, 0u, 0u) == 1;
+  }
+  bool hasExpires = NS_SUCCEEDED(GetExpiresValue_locked(&expiresVal));
+  bool hasDate = NS_SUCCEEDED(GetDateValue_locked(&dateVal));
+  return fb_http_expires_in_past(0u, hasExpires ? 1u : 0u, hasDate ? 1u : 0u,
+                                 expiresVal, dateVal) == 1;
+#else
   // Bug #203271. Ensure max-age directive takes precedence over Expires
   if (NS_SUCCEEDED(GetMaxAgeValue_locked(&maxAgeVal))) {
     return false;
@@ -912,6 +921,7 @@ bool nsHttpResponseHead::ExpiresInPast_locked() const {
 
   return NS_SUCCEEDED(GetExpiresValue_locked(&expiresVal)) &&
          NS_SUCCEEDED(GetDateValue_locked(&dateVal)) && expiresVal < dateVal;
+#endif
 }
 
 void nsHttpResponseHead::UpdateHeaders(nsHttpResponseHead* aOther) {

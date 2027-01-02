@@ -22,6 +22,9 @@
 #include "nsXULAppAPI.h"
 #include "secerr.h"
 #include "ssl.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 // nsITransportSecurityInfo should not be created via do_CreateInstance. This
 // stub prevents that.
@@ -1017,7 +1020,28 @@ TransportSecurityInfo::GetUsedPrivateDNS(bool* aUsedPrivateDNS) {
 uint16_t TransportSecurityInfo::ConvertCertificateTransparencyInfoToStatus(
     const mozilla::psm::CertificateTransparencyInfo& info) {
   using mozilla::ct::CTPolicyCompliance;
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t code = 0;
+  if (info.policyCompliance.isSome()) {
+    switch (*info.policyCompliance) {
+      case CTPolicyCompliance::Compliant:
+        code = 0;
+        break;
+      case CTPolicyCompliance::NotEnoughScts:
+        code = 1;
+        break;
+      case CTPolicyCompliance::NotDiverseScts:
+        code = 2;
+        break;
+      default:
+        code = 99;
+        break;
+    }
+  }
+  return fb_sec_ct_info_to_status(info.enabled ? 1u : 0u,
+                                  info.policyCompliance.isSome() ? 1u : 0u,
+                                  code);
+#else
   if (!info.enabled || info.policyCompliance.isNothing()) {
     // CT disabled.
     return nsITransportSecurityInfo::CERTIFICATE_TRANSPARENCY_NOT_APPLICABLE;
@@ -1038,6 +1062,7 @@ uint16_t TransportSecurityInfo::ConvertCertificateTransparencyInfoToStatus(
   }
 
   return nsITransportSecurityInfo::CERTIFICATE_TRANSPARENCY_NOT_APPLICABLE;
+#endif
 }
 
 NS_IMETHODIMP

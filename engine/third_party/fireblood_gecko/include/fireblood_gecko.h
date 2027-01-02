@@ -13304,6 +13304,84 @@ int32_t fb_sec_cert_trust_check_pair(
     uint8_t check_email,
     uint32_t mask);
 
+/* Wave 53: H2/Conn/Queue/ResponseHead, CacheFile, DNS, Dashboard & TLS (Pure Blood) */
+int32_t fb_http_tx_comparator(
+    uint8_t t1_blocking,
+    uint8_t t2_blocking,
+    int32_t t1_prio,
+    int32_t t2_prio);
+
+uint32_t fb_http_h2_room_for_more(
+    uint32_t concurrent,
+    uint32_t max_concurrent);
+
+int32_t fb_http_h2_can_alloc_stream(
+    uint32_t next_stream_id,
+    uint64_t hash_count,
+    uint64_t tunnel_len,
+    uint32_t max_stream_id);
+
+uint32_t fb_http_max_socket_count(
+    uint32_t raw_max);
+
+int32_t fb_http_conn_can_reuse_likely(
+    uint8_t dont_reuse,
+    uint32_t remaining_uses,
+    uint32_t active_uses,
+    uint8_t can_reuse_proto,
+    uint8_t idle_lt_timeout);
+
+uint32_t fb_http_conn_ttl_secs(
+    uint32_t idle_time,
+    uint32_t idle_timeout,
+    uint32_t ticks_per_sec);
+
+int32_t fb_http_expires_in_past(
+    uint8_t has_max_age,
+    uint8_t has_expires,
+    uint8_t has_date,
+    uint32_t expires_val,
+    uint32_t date_val);
+
+uint32_t fb_cache_file_size_in_k(
+    int64_t file_size);
+
+int32_t fb_cache_file_should_preload(
+    uint32_t preload_count,
+    uint64_t inputs_len,
+    uint8_t preload_without_inputs,
+    uint32_t chunk_index);
+
+int64_t fb_cache_file_total_size(
+    int64_t offset,
+    int64_t size,
+    uint8_t is_alt_data,
+    int64_t alt_data_offset,
+    int64_t data_size);
+
+int32_t fb_net_dns_is_same_name(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len);
+
+int32_t fb_net_is_quic_peer_id(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+uint16_t fb_sec_ct_info_to_status(
+    uint8_t enabled,
+    uint8_t has_compliance,
+    uint32_t compliance);
+
+int32_t fb_sec_sock_ctl_check_err_state(
+    uint8_t canceled,
+    int32_t err_code);
+
+int32_t fb_sec_hdr_accept_char(
+    uint8_t cur,
+    uint8_t expected);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

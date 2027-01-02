@@ -43,6 +43,9 @@
 #include "nsSocketTransportService2.h"
 #include "nsStandardURL.h"
 #include "nsURLHelper.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "prnetdb.h"
 #include "sslerr.h"
 #include "sslt.h"
@@ -422,19 +425,32 @@ static_assert(sControlFunctions[Http2Session::FRAME_TYPE_PRIORITY_UPDATE] ==
 
 uint32_t Http2Session::RoomForMoreConcurrent() {
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_h2_room_for_more(mConcurrent, mMaxConcurrent);
+#else
   if (mConcurrent > mMaxConcurrent) {
     return 0;
   }
   return mMaxConcurrent - mConcurrent;
+#endif
 }
 
 bool Http2Session::RoomForMoreStreams() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2_can_alloc_stream(mNextStreamID, mStreamTransactionHash.Count(),
+                                  mTunnelStreams.Length(),
+                                  kMaxStreamID) == 0) {
+    mShouldGoAway = true;
+    return false;
+  }
+#else
   if (mNextStreamID + mStreamTransactionHash.Count() * 2 +
           mTunnelStreams.Length() >
       kMaxStreamID) {
     mShouldGoAway = true;
     return false;
   }
+#endif
 
   return !mShouldGoAway;
 }

@@ -22,6 +22,9 @@
 #include "nsICacheEntry.h"
 #include "nsProxyRelease.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 // When CACHE_CHUNKS is defined we always cache unused chunks in mCacheChunks.
 // When it is not defined, we always release the chunks ASAP, i.e. we cache
@@ -1726,6 +1729,13 @@ bool CacheFile::ShouldCacheChunk(uint32_t aIndex) {
   return true;
 #else
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_cache_file_should_preload(mPreloadChunkCount, mInputs.Length(),
+                                   mPreloadWithoutInputStreams ? 1u : 0u,
+                                   aIndex) == 1) {
+    return true;
+  }
+#else
   if (mPreloadChunkCount != 0 && mInputs.Length() == 0 &&
       mPreloadWithoutInputStreams && aIndex < mPreloadChunkCount) {
     // We don't have any input stream yet, but it is likely that some will be
@@ -1736,6 +1746,7 @@ bool CacheFile::ShouldCacheChunk(uint32_t aIndex) {
     // preloaded chunks for any input stream.
     return true;
   }
+#endif
 
   // Cache only chunks that we really need to keep.
   return MustKeepCachedChunk(aIndex);
@@ -2477,10 +2488,15 @@ bool CacheFile::EntryWouldExceedLimit(int64_t aOffset, int64_t aSize,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int64_t totalSize = fb_cache_file_total_size(
+      aOffset, aSize, aIsAltData ? 1u : 0u, mAltDataOffset, mDataSize);
+#else
   int64_t totalSize = aOffset + aSize;
   if (aIsAltData) {
     totalSize += (mAltDataOffset == -1) ? mDataSize : mAltDataOffset;
   }
+#endif
 
   return CacheObserver::EntryIsTooBig(totalSize, !mMemoryOnly);
 }
