@@ -4775,13 +4775,29 @@ void CacheFileIOManager::HashToStr(const SHA1Sum::Hash* aHash,
 // static
 nsresult CacheFileIOManager::StrToHash(const nsACString& aHash,
                                        SHA1Sum::Hash* _retval) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio7_str_hash_len_ok(
+          static_cast<uint32_t>(aHash.Length()),
+          static_cast<uint32_t>(2 * sizeof(SHA1Sum::Hash))) == 0) {
+#else
   if (aHash.Length() != 2 * sizeof(SHA1Sum::Hash)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
   for (uint32_t i = 0; i < aHash.Length(); i++) {
     uint8_t value;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t nibble = fb_net_cfio7_str_hash_nibble(
+        static_cast<uint32_t>(static_cast<uint8_t>(aHash[i])));
+    if (nibble < 0) {
+      return NS_ERROR_INVALID_ARG;
+    }
+    value = static_cast<uint8_t>(nibble);
+
+    if (fb_net_cfio7_str_hash_is_high(i) != 0) {
+#else
     if (aHash[i] >= '0' && aHash[i] <= '9') {
       value = aHash[i] - '0';
     } else if (aHash[i] >= 'A' && aHash[i] <= 'F') {
@@ -4793,6 +4809,7 @@ nsresult CacheFileIOManager::StrToHash(const nsACString& aHash,
     }
 
     if (i % 2 == 0) {
+#endif
       (reinterpret_cast<uint8_t*>(_retval))[i / 2] = value << 4;
     } else {
       (reinterpret_cast<uint8_t*>(_retval))[i / 2] += value;
@@ -4857,11 +4874,21 @@ nsresult CacheFileIOManager::GetDoomedFile(nsIFile** _retval) {
     NS_ENSURE_SUCCESS(rv, rv);
 
     bool exists;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cfio7_doomed_not_exists(
+            NS_SUCCEEDED(file->Exists(&exists)) ? 1u : 0u,
+            exists ? 1u : 0u) != 0) {
+#else
     if (NS_SUCCEEDED(file->Exists(&exists)) && !exists) {
+#endif
       break;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cfio7_doomed_hit_max(triesCount, kMaxTries) != 0) {
+#else
     if (triesCount == kMaxTries) {
+#endif
       LOG(
           ("CacheFileIOManager::GetDoomedFile() - Could not find unused file "
            "name in %d tries.",
@@ -4910,10 +4937,20 @@ nsresult CacheFileIOManager::CheckAndCreateDir(nsIFile* aFile, const char* aDir,
 
   bool exists = false;
   rv = file->Exists(&exists);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio7_dir_exists_ok(NS_SUCCEEDED(rv) ? 1u : 0u,
+                                 exists ? 1u : 0u) != 0) {
+#else
   if (NS_SUCCEEDED(rv) && exists) {
+#endif
     bool isDirectory = false;
     rv = file->IsDirectory(&isDirectory);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cfio7_dir_not_dir(NS_FAILED(rv) ? 1u : 0u,
+                                 isDirectory ? 1u : 0u) != 0) {
+#else
     if (NS_FAILED(rv) || !isDirectory) {
+#endif
       // Try to remove the file
       rv = file->Remove(false);
       if (NS_SUCCEEDED(rv)) {
@@ -4923,7 +4960,13 @@ nsresult CacheFileIOManager::CheckAndCreateDir(nsIFile* aFile, const char* aDir,
     NS_ENSURE_SUCCESS(rv, rv);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio7_dir_need_empty_check(aEnsureEmptyDir ? 1u : 0u,
+                                        NS_SUCCEEDED(rv) ? 1u : 0u,
+                                        exists ? 1u : 0u) != 0) {
+#else
   if (aEnsureEmptyDir && NS_SUCCEEDED(rv) && exists) {
+#endif
     bool isEmpty;
     rv = IsEmptyDirectory(file, &isEmpty);
     NS_ENSURE_SUCCESS(rv, rv);
@@ -4951,7 +4994,12 @@ nsresult CacheFileIOManager::CreateCacheTree() {
   MOZ_ASSERT(mIOThread->IsCurrentThread());
   MOZ_ASSERT(!mTreeCreated);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio7_tree_invalid(mCacheDirectory ? 1u : 0u,
+                                mTreeCreationFailed ? 1u : 0u) != 0) {
+#else
   if (!mCacheDirectory || mTreeCreationFailed) {
+#endif
     return NS_ERROR_FILE_INVALID_PATH;
   }
 
@@ -5265,7 +5313,11 @@ static uint32_t SmartCacheSize(const int64_t availKB) {
     maxSize = kMaxCacheSizeKB;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio7_smart_over_25gb(availKB) != 0) {
+#else
   if (availKB > 25 * 1024 * 1024) {
+#endif
     return maxSize;  // skip computing if we're over 25 GB
   }
 

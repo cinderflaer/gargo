@@ -770,7 +770,12 @@ NS_IMETHODIMP CacheStorageService::PinningCacheStorage(
   NS_ENSURE_ARG(_retval);
 
   // When disk cache is disabled don't pretend we cache.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_css3_pinning_disabled(CacheObserver::UseDiskCache() ? 1u : 0u) !=
+      0) {
+#else
   if (!CacheObserver::UseDiskCache()) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
@@ -840,7 +845,12 @@ NS_IMETHODIMP CacheStorageService::ClearOriginsByOriginAttributes(
   LOG(("CacheStorageService::ClearOriginsByOriginAttributes %s",
        NS_ConvertUTF16toUTF8(aOriginAttributes).get()));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_net_css3_oa_empty(aOriginAttributes.IsEmpty() ? 1u : 0u) !=
+                 0)) {
+#else
   if (NS_WARN_IF(aOriginAttributes.IsEmpty())) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -864,7 +874,12 @@ static bool RemoveExactEntry(CacheEntryTable* aEntries, nsACString const& aKey,
     return false;  // Already removed...
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_css3_rm_exact_skip(aOverwrite ? 1u : 0u,
+                                existingEntry == aEntry ? 1u : 0u) != 0) {
+#else
   if (!aOverwrite && existingEntry != aEntry) {
+#endif
     LOG(("RemoveExactEntry [entry=%p already replaced]", aEntry));
     return false;  // Already replaced...
   }
@@ -880,7 +895,12 @@ NS_IMETHODIMP CacheStorageService::ClearBaseDomain(
        NS_ConvertUTF16toUTF8(aBaseDomain).get()));
   StaticMutexAutoLock lock(sLock);
   if (sGlobalEntryTables) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_css3_clear_base_shutdown(mShutdown ? 1u : 0u) != 0)
+      return NS_ERROR_NOT_AVAILABLE;
+#else
     if (mShutdown) return NS_ERROR_NOT_AVAILABLE;
+#endif
 
     nsCString cBaseDomain = NS_ConvertUTF16toUTF8(aBaseDomain);
 
@@ -917,7 +937,12 @@ NS_IMETHODIMP CacheStorageService::ClearBaseDomain(
         nsAutoCString host;
         nsresult rv = uri->GetHost(host);
         // Some entries may not have valid hosts. We can skip them.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_css3_host_invalid(NS_FAILED(rv) ? 1u : 0u,
+                                     host.IsEmpty() ? 1u : 0u) != 0) {
+#else
         if (NS_FAILED(rv) || host.IsEmpty()) {
+#endif
           continue;
         }
 
@@ -1038,6 +1063,19 @@ NS_IMETHODIMP CacheStorageService::ClearAllOriginDictionaries() {
 NS_IMETHODIMP CacheStorageService::PurgeFromMemory(uint32_t aWhat) {
   uint32_t what;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t mappedPurge = fb_net_css3_purge_map(
+      aWhat, PURGE_DISK_DATA_ONLY, PURGE_DISK_ALL, PURGE_EVERYTHING);
+  if (mappedPurge == 1) {
+    what = CacheEntry::PURGE_DATA_ONLY_DISK_BACKED;
+  } else if (mappedPurge == 2) {
+    what = CacheEntry::PURGE_WHOLE_ONLY_DISK_BACKED;
+  } else if (mappedPurge == 3) {
+    what = CacheEntry::PURGE_WHOLE;
+  } else {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   switch (aWhat) {
     case PURGE_DISK_DATA_ONLY:
       what = CacheEntry::PURGE_DATA_ONLY_DISK_BACKED;
@@ -1054,6 +1092,7 @@ NS_IMETHODIMP CacheStorageService::PurgeFromMemory(uint32_t aWhat) {
     default:
       return NS_ERROR_INVALID_ARG;
   }
+#endif
 
   nsCOMPtr<nsIRunnable> event = new PurgeFromMemoryRunnable(this, what);
 
@@ -1125,7 +1164,13 @@ NS_IMETHODIMP CacheStorageService::AsyncVisitAllStorages(
 void CacheStorageService::RegisterEntry(CacheEntry* aEntry) {
   MOZ_ASSERT(IsOnManagementThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool canRegister = !mShutdown ? aEntry->CanRegister() : false;
+  if (fb_net_css3_reg_skip(mShutdown ? 1u : 0u, canRegister ? 1u : 0u) != 0)
+    return;
+#else
   if (mShutdown || !aEntry->CanRegister()) return;
+#endif
 
   TelemetryRecordEntryCreation(aEntry);
 
@@ -1140,7 +1185,11 @@ void CacheStorageService::RegisterEntry(CacheEntry* aEntry) {
 void CacheStorageService::UnregisterEntry(CacheEntry* aEntry) {
   MOZ_ASSERT(IsOnManagementThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_css3_unreg_skip(aEntry->IsRegistered() ? 1u : 0u) != 0) return;
+#else
   if (!aEntry->IsRegistered()) return;
+#endif
 
   TelemetryRecordEntryRemoval(aEntry);
 
@@ -1157,7 +1206,12 @@ static bool AddExactEntry(CacheEntryTable* aEntries, nsACString const& aKey,
                           CacheEntry* aEntry, bool aOverwrite) {
   RefPtr<CacheEntry> existingEntry;
   if (!aOverwrite && aEntries->Get(aKey, getter_AddRefs(existingEntry))) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool equals =
+        fb_net_css3_add_exact_equals(existingEntry == aEntry ? 1u : 0u) != 0;
+#else
     bool equals = existingEntry == aEntry;
+#endif
     LOG(("AddExactEntry [entry=%p equals=%d]", aEntry, equals));
     return equals;  // Already there...
   }
@@ -1186,8 +1240,14 @@ bool CacheStorageService::RemoveEntry(CacheEntry* aEntry,
           (aOnlyUnreferenced && aEntry->IsReferenced()) ? 1u : 0u) == 0) {
     return false;
   }
-  if (aOnlyUnreferenced && !aEntry->IsUsingDisk() &&
-      IsForcedValidEntry(aEntry->GetStorageID(), entryKey)) {
+  const bool usingDisk = aOnlyUnreferenced ? aEntry->IsUsingDisk() : true;
+  const bool forcedValid =
+      (aOnlyUnreferenced && !usingDisk)
+          ? IsForcedValidEntry(aEntry->GetStorageID(), entryKey)
+          : false;
+  if (fb_net_css3_rm_entry_forced_valid(aOnlyUnreferenced ? 1u : 0u,
+                                        usingDisk ? 1u : 0u,
+                                        forcedValid ? 1u : 0u) != 0) {
     LOG(("  forced valid, not removing"));
     return false;
   }

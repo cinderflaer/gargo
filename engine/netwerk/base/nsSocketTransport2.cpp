@@ -2474,14 +2474,28 @@ void nsSocketTransport::OnSocketReady(PRFileDesc* fd, int16_t outFlags) {
 
   if (mState == STATE_TRANSFERRING) {
     // if waiting to write and socket is writable or hit an exception.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_st4_poll_write_ready(
+            static_cast<uint32_t>(mPollFlags),
+            static_cast<uint32_t>(static_cast<int32_t>(outFlags)),
+            PR_POLL_WRITE, PR_POLL_READ) != 0) {
+#else
     if ((mPollFlags & PR_POLL_WRITE) && (outFlags & ~PR_POLL_READ)) {
+#endif
       // assume that we won't need to poll any longer (the stream will
       // request that we poll again if it is still pending).
       mPollFlags &= ~PR_POLL_WRITE;
       mOutput->OnSocketReady(NS_OK);
     }
     // if waiting to read and socket is readable or hit an exception.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_st4_poll_read_ready(
+            static_cast<uint32_t>(mPollFlags),
+            static_cast<uint32_t>(static_cast<int32_t>(outFlags)),
+            PR_POLL_READ, PR_POLL_WRITE) != 0) {
+#else
     if ((mPollFlags & PR_POLL_READ) && (outFlags & ~PR_POLL_WRITE)) {
+#endif
       // assume that we won't need to poll any longer (the stream will
       // request that we poll again if it is still pending).
       mPollFlags &= ~PR_POLL_READ;
@@ -2498,7 +2512,15 @@ void nsSocketTransport::OnSocketReady(PRFileDesc* fd, int16_t outFlags) {
 
     PRStatus status = PR_ConnectContinue(fd, outFlags);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool connectSucceeded = (status == PR_SUCCESS);
+    const bool blockedLocalPort =
+        connectSucceeded ? IsConnectedToBlockedLocalPort(fd) : false;
+    if (fb_net_st4_blocked_local_port(connectSucceeded ? 1u : 0u,
+                                      blockedLocalPort ? 1u : 0u) != 0) {
+#else
     if (status == PR_SUCCESS && IsConnectedToBlockedLocalPort(fd)) {
+#endif
       mCondition = NS_ERROR_PORT_ACCESS_NOT_ALLOWED;
     } else if (status == PR_SUCCESS) {
       //
@@ -2525,7 +2547,12 @@ void nsSocketTransport::OnSocketReady(PRFileDesc* fd, int16_t outFlags) {
       //
       // If the connect is still not ready, then continue polling...
       //
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_st4_connect_pending(code, PR_WOULD_BLOCK_ERROR,
+                                     PR_IN_PROGRESS_ERROR) != 0) {
+#else
       if ((PR_WOULD_BLOCK_ERROR == code) || (PR_IN_PROGRESS_ERROR == code)) {
+#endif
         // Set up the select flags for connect...
         mPollFlags = (PR_POLL_EXCEPT | PR_POLL_WRITE);
         // Update poll timeout in case it was changed
@@ -2546,8 +2573,14 @@ void nsSocketTransport::OnSocketReady(PRFileDesc* fd, int16_t outFlags) {
         // else, the connection failed...
         //
         mCondition = ErrorAccordingToNSPR(code);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_st4_proxy_conn_refused(
+                mCondition == NS_ERROR_CONNECTION_REFUSED ? 1u : 0u,
+                mProxyHost.IsEmpty() ? 1u : 0u) != 0) {
+#else
         if ((mCondition == NS_ERROR_CONNECTION_REFUSED) &&
             !mProxyHost.IsEmpty()) {
+#endif
           mCondition = NS_ERROR_PROXY_CONNECTION_REFUSED;
         }
 #if defined(MOZ_WIDGET_ANDROID)
@@ -2575,7 +2608,13 @@ void nsSocketTransport::OnSocketReady(PRFileDesc* fd, int16_t outFlags) {
     mCondition = NS_ERROR_UNEXPECTED;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_st4_poll_only_except(static_cast<uint32_t>(mPollFlags),
+                                  PR_POLL_EXCEPT) != 0)
+    mPollFlags = 0;  // make idle
+#else
   if (mPollFlags == PR_POLL_EXCEPT) mPollFlags = 0;  // make idle
+#endif
 }
 
 // called on the socket thread only
@@ -2599,7 +2638,14 @@ void nsSocketTransport::OnSocketDetached(PRFileDesc* fd) {
   }
 
   // If we are not shutting down try again.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool tearingDown = gIOService->IsNetTearingDown();
+  const bool recovered = !tearingDown ? RecoverFromError() : false;
+  if (fb_net_st4_detach_try_recover(tearingDown ? 1u : 0u,
+                                    recovered ? 1u : 0u) != 0) {
+#else
   if (!gIOService->IsNetTearingDown() && RecoverFromError()) {
+#endif
     mCondition = NS_OK;
   } else {
     mState = STATE_CLOSED;
@@ -2705,7 +2751,11 @@ nsSocketTransport::OpenInputStream(uint32_t flags, uint32_t segsize,
   nsCOMPtr<nsIInputStream> result;
   nsCOMPtr<nsISupports> inputCopyContext;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_st4_open_buffered(flags, OPEN_UNBUFFERED, OPEN_BLOCKING) != 0) {
+#else
   if (!(flags & OPEN_UNBUFFERED) || (flags & OPEN_BLOCKING)) {
+#endif
     // XXX if the caller wants blocking, then the caller also gets buffered!
     // bool openBuffered = !(flags & OPEN_UNBUFFERED);
     bool openBlocking = (flags & OPEN_BLOCKING);
@@ -2757,7 +2807,11 @@ nsSocketTransport::OpenOutputStream(uint32_t flags, uint32_t segsize,
   nsCOMPtr<nsIAsyncOutputStream> pipeOut;
   nsCOMPtr<nsIOutputStream> result;
   nsCOMPtr<nsISupports> outputCopyContext;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_st4_open_buffered(flags, OPEN_UNBUFFERED, OPEN_BLOCKING) != 0) {
+#else
   if (!(flags & OPEN_UNBUFFERED) || (flags & OPEN_BLOCKING)) {
+#endif
     // XXX if the caller wants blocking, then the caller also gets buffered!
     // bool openBuffered = !(flags & OPEN_UNBUFFERED);
     bool openBlocking = (flags & OPEN_BLOCKING);
@@ -2867,7 +2921,13 @@ nsSocketTransport::IsAlive(bool* result) {
   char c;
   int32_t rval = PR_Recv(fd, &c, 1, PR_MSG_PEEK, 0);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool errWouldBlock =
+      (rval < 0) ? (PR_GetError() == PR_WOULD_BLOCK_ERROR) : false;
+  if (fb_net_st4_is_alive(rval, errWouldBlock ? 1u : 0u) != 0) {
+#else
   if ((rval > 0) || (rval < 0 && PR_GetError() == PR_WOULD_BLOCK_ERROR)) {
+#endif
     *result = true;
   }
 
@@ -3023,7 +3083,11 @@ nsSocketTransport::SetTimeout(uint32_t type, uint32_t value) {
   // truncate overly large timeout values.
   {
     MutexAutoLock lock(mLock);
+#ifdef MOZ_FIREBLOOD_GECKO
+    mTimeouts[type] = static_cast<uint16_t>(fb_net_st4_clamp_timeout(value));
+#else
     mTimeouts[type] = (uint16_t)std::min<uint32_t>(value, UINT16_MAX);
+#endif
   }
   PostEvent(MSG_TIMEOUT_CHANGED);
   return NS_OK;

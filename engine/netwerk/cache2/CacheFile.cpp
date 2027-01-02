@@ -1939,7 +1939,12 @@ bool CacheFile::MustKeepCachedChunk(uint32_t aIndex) {
 
   // We must keep the chunk when this is memory only entry or we don't have
   // a handle yet.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cf4_must_keep_basic(mMemoryOnly ? 1u : 0u,
+                                 mOpeningFile ? 1u : 0u) != 0) {
+#else
   if (mMemoryOnly || mOpeningFile) {
+#endif
     return true;
   }
 
@@ -1956,16 +1961,26 @@ bool CacheFile::MustKeepCachedChunk(uint32_t aIndex) {
 
   // minPos is the position of the first byte in a chunk that precedes the given
   // chunk by mPreloadChunkCount chunks
+#ifdef MOZ_FIREBLOOD_GECKO
+  int64_t minPos = fb_net_cf4_min_preload_pos(
+      static_cast<int64_t>(aIndex), static_cast<int64_t>(mPreloadChunkCount),
+      static_cast<int64_t>(kChunkSize));
+#else
   int64_t minPos;
   if (mPreloadChunkCount >= aIndex) {
     minPos = 0;
   } else {
     minPos = static_cast<int64_t>(aIndex - mPreloadChunkCount) * kChunkSize;
   }
+#endif
 
   for (uint32_t i = 0; i < mInputs.Length(); ++i) {
     int64_t inputPos = mInputs[i]->GetPosition();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cf4_pos_in_range(inputPos, minPos, maxPos) != 0) {
+#else
     if (inputPos >= minPos && inputPos <= maxPos) {
+#endif
       return true;
     }
   }
@@ -1990,7 +2005,12 @@ nsresult CacheFile::DeactivateChunk(CacheFileChunk* aChunk) {
                (!mHandle && mMemoryOnly && !mOpeningFile) ||
                (!mHandle && !mMemoryOnly && mOpeningFile));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cf4_deactivate_in_use(
+            static_cast<uint64_t>(aChunk->mRefCnt.get())) != 0) {
+#else
     if (aChunk->mRefCnt != 2) {
+#endif
       LOG(
           ("CacheFile::DeactivateChunk() - Chunk is still used [this=%p, "
            "chunk=%p, refcnt=%" PRIuPTR "]",
@@ -2039,7 +2059,13 @@ nsresult CacheFile::DeactivateChunk(CacheFileChunk* aChunk) {
       return mStatus;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cf4_deactivate_write_dirty(chunk->IsDirty() ? 1u : 0u,
+                                          mMemoryOnly ? 1u : 0u,
+                                          mOpeningFile ? 1u : 0u) != 0) {
+#else
     if (chunk->IsDirty() && !mMemoryOnly && !mOpeningFile) {
+#endif
       LOG(
           ("CacheFile::DeactivateChunk() - Writing dirty chunk to the disk "
            "[this=%p]",
@@ -2104,7 +2130,12 @@ bool CacheFile::OutputStreamExists(bool aAlternativeData) {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_cf4_output_exists(mOutput->IsAlternativeData() ? 1u : 0u,
+                                  aAlternativeData ? 1u : 0u) != 0;
+#else
   return mOutput->IsAlternativeData() == aAlternativeData;
+#endif
 }
 
 int64_t CacheFile::BytesFromChunk(uint32_t aIndex, bool aAlternativeData) {
@@ -2129,7 +2160,11 @@ int64_t CacheFile::BytesFromChunk(uint32_t aIndex, bool aAlternativeData) {
 
   // Index of the last existing chunk.
   uint32_t lastChunk = (dataSize - 1) / kChunkSize;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cf4_bytes_past_eof(aIndex, lastChunk) != 0) {
+#else
   if (aIndex > lastChunk) {
+#endif
     return 0;
   }
 
@@ -2172,7 +2207,11 @@ int64_t CacheFile::BytesFromChunk(uint32_t aIndex, bool aAlternativeData) {
   // real bytes till the end of the file
   int64_t tail = dataSize - (int64_t(aIndex) * kChunkSize);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_cf4_bytes_clamp_min(advance, tail);
+#else
   return std::min(advance, tail);
+#endif
 }
 
 nsresult CacheFile::Truncate(int64_t aOffset) {
@@ -2189,6 +2228,12 @@ nsresult CacheFile::Truncate(int64_t aOffset) {
   MOZ_ASSERT(mReady);
   MOZ_ASSERT(!mOutput);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t lastChunk = static_cast<uint32_t>(
+      fb_net_cf4_truncate_last_chunk(mDataSize, static_cast<int64_t>(kChunkSize)));
+  uint32_t newLastChunk = static_cast<uint32_t>(
+      fb_net_cf4_truncate_last_chunk(aOffset, static_cast<int64_t>(kChunkSize)));
+#else
   uint32_t lastChunk = 0;
   if (mDataSize > 0) {
     lastChunk = (mDataSize - 1) / kChunkSize;
@@ -2198,6 +2243,7 @@ nsresult CacheFile::Truncate(int64_t aOffset) {
   if (aOffset > 0) {
     newLastChunk = (aOffset - 1) / kChunkSize;
   }
+#endif
 
   uint32_t bytesInNewLastChunk = aOffset - newLastChunk * kChunkSize;
 
@@ -2407,7 +2453,14 @@ void CacheFile::RemoveOutput(CacheFileOutputStream* aOutput, nsresult aStatus) {
 
   mOutput = nullptr;  // XXX should this be after NotifyCloseListener?
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool failed =
+      fb_net_cf4_remove_output_failed(
+          NS_FAILED(aStatus) ? 1u : 0u,
+          aStatus == NS_BASE_STREAM_CLOSED ? 1u : 0u) != 0;
+#else
   bool failed = NS_FAILED(aStatus) && aStatus != NS_BASE_STREAM_CLOSED;
+#endif
 
   // Make sure the CacheFile status is set to a failure when the output stream
   // is closed with a fatal error.  This way we propagate correctly and w/o any

@@ -31040,6 +31040,58 @@ int32_t fb_net_css2_drop_pb_is_private(uint32_t has_info, uint32_t is_private);
 int32_t fb_net_css2_mgmt_has_service(uint32_t has_service);
 int32_t fb_net_css2_mgmt_has_target(uint32_t has_target);
 int32_t fb_net_css2_dispatch_has_thread(uint32_t has_thread);
+/* ---------- Wave 117: CacheFileIOManager / HttpBaseChannel / nsSocketTransport2 / CacheFile / CacheStorageService ---------- */
+int32_t fb_net_cfio7_str_hash_len_ok(uint32_t len, uint32_t expected);
+int32_t fb_net_cfio7_str_hash_nibble(uint32_t ch);
+int32_t fb_net_cfio7_str_hash_is_high(uint32_t idx);
+int32_t fb_net_cfio7_doomed_not_exists(uint32_t succeeded, uint32_t exists);
+int32_t fb_net_cfio7_doomed_hit_max(int32_t tries_count, int32_t max_tries);
+int32_t fb_net_cfio7_dir_exists_ok(uint32_t succeeded, uint32_t exists);
+int32_t fb_net_cfio7_dir_not_dir(uint32_t failed, uint32_t is_dir);
+int32_t fb_net_cfio7_dir_need_empty_check(uint32_t ensure_empty, uint32_t succeeded, uint32_t exists);
+int32_t fb_net_cfio7_tree_invalid(uint32_t has_dir, uint32_t creation_failed);
+int32_t fb_net_cfio7_smart_over_25gb(int64_t avail_kb);
+int32_t fb_net_hbc3_req_hdr_invalid(uint32_t valid_token, uint32_t reasonable_val);
+int32_t fb_net_hbc3_resp_hdr_forbidden(uint32_t is_ct, uint32_t is_cl, uint32_t is_ce, uint32_t is_tr, uint32_t is_te);
+uint32_t fb_net_hbc3_clamp_redir_limit(uint32_t value);
+int32_t fb_net_hbc3_req_succeeded(uint32_t status);
+int32_t fb_net_hbc3_proto_try_alpn(uint32_t has_conn_info, uint32_t https_proxy, uint32_t e2e_ssl);
+uint32_t fb_net_hbc3_ver_major(uint32_t version);
+uint32_t fb_net_hbc3_ver_minor(uint32_t version);
+int32_t fb_net_hbc3_bc_discarded_no_lg(uint32_t is_pb, uint32_t pb_active);
+int32_t fb_net_hbc3_coep_skip_type(uint32_t is_doc, uint32_t is_subdoc);
+int32_t fb_net_hbc3_corp_skip_type(uint32_t is_doc, uint32_t is_ws, uint32_t is_saveas);
+int32_t fb_net_st4_poll_write_ready(uint32_t poll_flags, uint32_t out_flags, uint32_t poll_write, uint32_t poll_read);
+int32_t fb_net_st4_poll_read_ready(uint32_t poll_flags, uint32_t out_flags, uint32_t poll_read, uint32_t poll_write);
+int32_t fb_net_st4_blocked_local_port(uint32_t is_success, uint32_t is_blocked);
+int32_t fb_net_st4_connect_pending(int32_t code, int32_t would_block, int32_t in_progress);
+int32_t fb_net_st4_proxy_conn_refused(uint32_t is_conn_refused, uint32_t proxy_empty);
+int32_t fb_net_st4_poll_only_except(uint32_t poll_flags, uint32_t poll_except);
+int32_t fb_net_st4_detach_try_recover(uint32_t is_tearing_down, uint32_t recovered);
+int32_t fb_net_st4_open_buffered(uint32_t flags, uint32_t unbuffered_flag, uint32_t blocking_flag);
+int32_t fb_net_st4_is_alive(int32_t rval, uint32_t err_is_would_block);
+uint32_t fb_net_st4_clamp_timeout(uint32_t value);
+int32_t fb_net_cf4_must_keep_basic(uint32_t mem_only, uint32_t opening);
+int64_t fb_net_cf4_min_preload_pos(int64_t idx, int64_t preload_cnt, int64_t chunk_sz);
+int32_t fb_net_cf4_pos_in_range(int64_t input_pos, int64_t min_pos, int64_t max_pos);
+int32_t fb_net_cf4_deactivate_in_use(uint64_t refcnt);
+int32_t fb_net_cf4_deactivate_write_dirty(uint32_t is_dirty, uint32_t mem_only, uint32_t opening);
+int32_t fb_net_cf4_output_exists(uint32_t is_alt, uint32_t want_alt);
+int32_t fb_net_cf4_bytes_past_eof(uint32_t idx, uint32_t last_chunk);
+int64_t fb_net_cf4_bytes_clamp_min(int64_t advance, int64_t tail);
+int64_t fb_net_cf4_truncate_last_chunk(int64_t data_size, int64_t chunk_sz);
+int32_t fb_net_cf4_remove_output_failed(uint32_t is_failed, uint32_t is_stream_closed);
+int32_t fb_net_css3_rm_exact_skip(uint32_t overwrite, uint32_t same_entry);
+int32_t fb_net_css3_add_exact_equals(uint32_t same_entry);
+int32_t fb_net_css3_clear_base_shutdown(uint32_t shutdown);
+int32_t fb_net_css3_host_invalid(uint32_t failed, uint32_t is_empty);
+int32_t fb_net_css3_purge_map(uint32_t what, uint32_t disk_data_only, uint32_t disk_all, uint32_t everything);
+int32_t fb_net_css3_reg_skip(uint32_t shutdown, uint32_t can_register);
+int32_t fb_net_css3_unreg_skip(uint32_t is_registered);
+int32_t fb_net_css3_oa_empty(uint32_t is_empty);
+int32_t fb_net_css3_pinning_disabled(uint32_t use_disk);
+int32_t fb_net_css3_rm_entry_forced_valid(uint32_t only_unref, uint32_t using_disk, uint32_t forced_valid);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

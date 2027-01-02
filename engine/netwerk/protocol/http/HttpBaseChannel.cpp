@@ -2281,8 +2281,16 @@ nsresult HttpBaseChannel::SetRequestHeaderInternal(
 
   // Verify header names are valid HTTP tokens and header values are reasonably
   // close to whats allowed in RFC 2616.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool validToken = nsHttp::IsValidToken(flatHeader);
+  const bool reasonableVal =
+      validToken ? nsHttp::IsReasonableHeaderValue(flatValue) : false;
+  if (fb_net_hbc3_req_hdr_invalid(validToken ? 1u : 0u,
+                                  reasonableVal ? 1u : 0u) != 0) {
+#else
   if (!nsHttp::IsValidToken(flatHeader) ||
       !nsHttp::IsReasonableHeaderValue(flatValue)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -2372,9 +2380,18 @@ HttpBaseChannel::SetResponseHeader(const nsACString& header,
   if (!atom) return NS_ERROR_NOT_AVAILABLE;
 
   // these response headers must not be changed
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc3_resp_hdr_forbidden(
+          atom == nsHttp::Content_Type ? 1u : 0u,
+          atom == nsHttp::Content_Length ? 1u : 0u,
+          atom == nsHttp::Content_Encoding ? 1u : 0u,
+          atom == nsHttp::Trailer ? 1u : 0u,
+          atom == nsHttp::Transfer_Encoding ? 1u : 0u) != 0) {
+#else
   if (atom == nsHttp::Content_Type || atom == nsHttp::Content_Length ||
       atom == nsHttp::Content_Encoding || atom == nsHttp::Trailer ||
       atom == nsHttp::Transfer_Encoding) {
+#endif
     return NS_ERROR_ILLEGAL_VALUE;
   }
 
@@ -2475,7 +2492,11 @@ NS_IMETHODIMP
 HttpBaseChannel::SetRedirectionLimit(uint32_t value) {
   ENSURE_CALLED_BEFORE_CONNECT();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mRedirectionLimit = fb_net_hbc3_clamp_redir_limit(value);
+#else
   mRedirectionLimit = std::min<uint32_t>(value, 0xff);
+#endif
   return NS_OK;
 }
 
@@ -2551,7 +2572,11 @@ NS_IMETHODIMP
 HttpBaseChannel::GetRequestSucceeded(bool* aValue) {
   if (!mResponseHead) return NS_ERROR_NOT_AVAILABLE;
   uint32_t status = mResponseHead->Status();
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aValue = fb_net_hbc3_req_succeeded(status) != 0;
+#else
   *aValue = (status / 100 == 2);
+#endif
   return NS_OK;
 }
 
@@ -2674,8 +2699,18 @@ HttpBaseChannel::GetProtocolVersion(nsACString& aProtocolVersion) {
   // the origin server is also https. In the case, an https proxy was used and
   // the connection to the origin server was http, mSecurityInfo will be from
   // the proxy.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasConnInfo = mConnectionInfo != nullptr;
+  const bool httpsProxy =
+      hasConnInfo ? mConnectionInfo->UsingHttpsProxy() : false;
+  const bool e2eSsl =
+      (hasConnInfo && httpsProxy) ? mConnectionInfo->EndToEndSSL() : false;
+  if (fb_net_hbc3_proto_try_alpn(hasConnInfo ? 1u : 0u, httpsProxy ? 1u : 0u,
+                                 e2eSsl ? 1u : 0u) != 0) {
+#else
   if (!mConnectionInfo || !mConnectionInfo->UsingHttpsProxy() ||
       mConnectionInfo->EndToEndSSL()) {
+#endif
     nsAutoCString protocol;
     if (mSecurityInfo &&
         NS_SUCCEEDED(mSecurityInfo->GetNegotiatedNPN(protocol)) &&
@@ -2786,10 +2821,18 @@ HttpBaseChannel::GetRequestVersion(uint32_t* major, uint32_t* minor) {
   HttpVersion version = mRequestHead.Version();
 
   if (major) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    *major = fb_net_hbc3_ver_major(static_cast<uint32_t>(version));
+#else
     *major = static_cast<uint32_t>(version) / 10;
+#endif
   }
   if (minor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    *minor = fb_net_hbc3_ver_minor(static_cast<uint32_t>(version));
+#else
     *minor = static_cast<uint32_t>(version) % 10;
+#endif
   }
 
   return NS_OK;
@@ -2805,10 +2848,18 @@ HttpBaseChannel::GetResponseVersion(uint32_t* major, uint32_t* minor) {
   HttpVersion version = mResponseHead->Version();
 
   if (major) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    *major = fb_net_hbc3_ver_major(static_cast<uint32_t>(version));
+#else
     *major = static_cast<uint32_t>(version) / 10;
+#endif
   }
   if (minor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    *minor = fb_net_hbc3_ver_minor(static_cast<uint32_t>(version));
+#else
     *minor = static_cast<uint32_t>(version) % 10;
+#endif
   }
 
   return NS_OK;
@@ -2827,8 +2878,16 @@ bool HttpBaseChannel::IsBrowsingContextDiscarded() const {
       return false;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool isPb = mLoadInfo->GetOriginAttributes().IsPrivateBrowsing();
+    const bool pbActive =
+        isPb ? dom::CanonicalBrowsingContext::IsPrivateBrowsingActive() : false;
+    return fb_net_hbc3_bc_discarded_no_lg(isPb ? 1u : 0u, pbActive ? 1u : 0u) !=
+           0;
+#else
     return mLoadInfo->GetOriginAttributes().IsPrivateBrowsing() &&
            !dom::CanonicalBrowsingContext::IsPrivateBrowsingActive();
+#endif
   }
 
   return mLoadGroup->GetIsBrowsingContextDiscarded();
@@ -2842,10 +2901,18 @@ nsresult HttpBaseChannel::ProcessCrossOriginEmbedderPolicyHeader() {
   }
 
   // Only consider Cross-Origin-Embedder-Policy for document loads.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const auto coepPolicyType = mLoadInfo->GetExternalContentPolicyType();
+  if (fb_net_hbc3_coep_skip_type(
+          coepPolicyType == ExtContentPolicy::TYPE_DOCUMENT ? 1u : 0u,
+          coepPolicyType == ExtContentPolicy::TYPE_SUBDOCUMENT ? 1u : 0u) !=
+      0) {
+#else
   if (mLoadInfo->GetExternalContentPolicyType() !=
           ExtContentPolicy::TYPE_DOCUMENT &&
       mLoadInfo->GetExternalContentPolicyType() !=
           ExtContentPolicy::TYPE_SUBDOCUMENT) {
+#endif
     return NS_OK;
   }
 
@@ -2886,9 +2953,18 @@ nsresult HttpBaseChannel::ProcessCrossOriginResourcePolicyHeader() {
 
   // We only apply this for resources.
   auto extContentPolicyType = mLoadInfo->GetExternalContentPolicyType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc3_corp_skip_type(
+          extContentPolicyType == ExtContentPolicy::TYPE_DOCUMENT ? 1u : 0u,
+          extContentPolicyType == ExtContentPolicy::TYPE_WEBSOCKET ? 1u : 0u,
+          extContentPolicyType == ExtContentPolicy::TYPE_SAVEAS_DOWNLOAD
+              ? 1u
+              : 0u) != 0) {
+#else
   if (extContentPolicyType == ExtContentPolicy::TYPE_DOCUMENT ||
       extContentPolicyType == ExtContentPolicy::TYPE_WEBSOCKET ||
       extContentPolicyType == ExtContentPolicy::TYPE_SAVEAS_DOWNLOAD) {
+#endif
     return NS_OK;
   }
 
