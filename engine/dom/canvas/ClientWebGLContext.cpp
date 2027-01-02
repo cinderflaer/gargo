@@ -4576,7 +4576,13 @@ void webgl::TexUnpackBlobDesc::Shrink(const webgl::PackingInfo& pi) {
         unpack.metrics.totalRows;
     if (bytesUpperBound.isValid()) {
       auto& span = *cpuData;
+#ifdef MOZ_FIREBLOOD_GECKO
+      span = span.subspan(
+          0, fb_dom_min_u64(static_cast<uint64_t>(span.size()),
+                            static_cast<uint64_t>(bytesUpperBound.value())));
+#else
       span = span.subspan(0, std::min(span.size(), bytesUpperBound.value()));
+#endif
     }
   }
 }

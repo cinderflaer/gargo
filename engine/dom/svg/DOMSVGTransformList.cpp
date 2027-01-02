@@ -12,6 +12,9 @@
 #include "mozilla/dom/SVGMatrix.h"
 #include "mozilla/dom/SVGTransformListBinding.h"
 #include "nsError.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 // local helper functions
 namespace {
@@ -222,7 +225,11 @@ already_AddRefed<DOMSVGTransform> DOMSVGTransformList::InsertItemBefore(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  index = fb_dom_svg_list_clamp_idx(index, LengthNoFlush());
+#else
   index = std::min(index, LengthNoFlush());
+#endif
 
   // Keep animVal list in sync as necessary.
   if (!MaybeInsertNullInAnimValListAt(index)) {

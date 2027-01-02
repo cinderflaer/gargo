@@ -14,6 +14,9 @@
 #include "mozilla/dom/SVGPointListBinding.h"
 #include "nsContentUtils.h"
 #include "nsError.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 // See the comment in this file's header.
 
@@ -285,7 +288,11 @@ already_AddRefed<DOMSVGPoint> DOMSVGPointList::InsertItemBefore(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  aIndex = fb_dom_svg_list_clamp_idx(aIndex, LengthNoFlush());
+#else
   aIndex = std::min(aIndex, LengthNoFlush());
+#endif
 
   // Keep animVal list in sync as necessary.
   if (!MaybeInsertNullInAnimValListAt(aIndex)) {

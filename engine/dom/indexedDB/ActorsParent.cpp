@@ -761,7 +761,11 @@ OpenDatabaseAndHandleBusy(mozIStorageService& aStorageService,
       PR_Sleep(PR_MillisecondsToInterval(sleepMs));
 
       // Exponential backoff with cap
+#ifdef MOZ_FIREBLOOD_GECKO
+      sleepMs = fb_dom_idb_backoff_ms(sleepMs, kMaxSleepMs);
+#else
       sleepMs = std::min(sleepMs * 2, kMaxSleepMs);
+#endif
 
       QM_TRY_UNWRAP(connection,
                     QM_OR_ELSE_WARN_IF(
@@ -7366,7 +7370,11 @@ Result<bool, nsresult> DatabaseConnection::ReclaimFreePagesWhileIdle(
       const auto& incrementalVacuumStmt,
       GetCachedStatement(
           "PRAGMA incremental_vacuum("_ns +
+#ifdef MOZ_FIREBLOOD_GECKO
+          IntToCString(fb_dom_idb_freelist_batch(uint64_t(aFreelistCount))) +
+#else
           IntToCString(std::max(uint64_t(1), uint64_t(aFreelistCount / 10))) +
+#endif
           ");"_ns));
 
   QM_TRY_INSPECT(const auto& beginImmediateStmt,
@@ -8365,12 +8373,16 @@ void ConnectionPool::AdjustIdleTimer() {
       (mTargetIdleTime.IsNull() || mTargetIdleTime != newTargetIdleTime)) {
     double delta = (newTargetIdleTime - TimeStamp::NowLoRes()).ToMilliseconds();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t delay = fb_dom_idb_clamp_delay_u32(delta);
+#else
     uint32_t delay;
     if (delta > 0) {
       delay = uint32_t(std::min(delta, double(UINT32_MAX)));
     } else {
       delay = 0;
     }
+#endif
 
     MOZ_ALWAYS_SUCCEEDS(mIdleTimer->InitWithNamedFuncCallback(
         IdleTimerCallback, this, delay, nsITimer::TYPE_ONE_SHOT,
@@ -12683,8 +12695,13 @@ nsThreadPool* QuotaClient::GetOrCreateThreadPool() {
     // PR_GetNumberOfProcessors() can return -1 on error, so make sure we
     // don't set some huge number here. We add 2 in case some threads block on
     // the disk I/O.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t threadCount =
+        fb_dom_idb_worker_threads(int32_t(PR_GetNumberOfProcessors()));
+#else
     const uint32_t threadCount =
         std::max(int32_t(PR_GetNumberOfProcessors()), int32_t(1)) + 2;
+#endif
 
     MOZ_ALWAYS_SUCCEEDS(threadPool->SetThreadLimit(threadCount));
 
@@ -16313,7 +16330,13 @@ nsresult OpenDatabaseOp::LoadDatabaseInformation(
                          fallible)),
                      Err(NS_ERROR_OUT_OF_MEMORY));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+              lastObjectStoreId = fb_dom_max_u64(
+                  static_cast<uint64_t>(lastObjectStoreId),
+                  static_cast<uint64_t>(objectStoreId));
+#else
               lastObjectStoreId = std::max(lastObjectStoreId, objectStoreId);
+#endif
 
               return Ok{};
             }));
@@ -19826,7 +19849,11 @@ nsresult ObjectStoreAddOrPutRequestOp::DoDatabaseWork(
         }
       } else if (key.IsFloat()) {
         double numericKey = key.ToFloat();
+#ifdef MOZ_FIREBLOOD_GECKO
+        numericKey = fb_dom_idb_clamp_safe_num_key(numericKey);
+#else
         numericKey = std::min(numericKey, double(1LL << 53));
+#endif
         numericKey = floor(numericKey);
 
         const auto&& lockedAutoIncrementIds =

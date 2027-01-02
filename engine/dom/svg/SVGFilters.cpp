@@ -30,6 +30,9 @@
 #include "nsGkAtoms.h"
 #include "nsIFrame.h"
 #include "nsLayoutUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #if defined(XP_WIN)
 // Prevent Windows redefining LoadImage
@@ -127,7 +130,12 @@ Size SVGFilterPrimitiveElement::GetKernelUnitLength(
   if (kernelX <= 0.0f) {
     kernelX = aInstance->GetPrimitiveUserSpaceUnitValue(SVGLength::Axis::X);
   } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+    kernelX =
+        fb_dom_svg_filter_clamp_kernel(kernelX, float(kReasonableSurfaceSize));
+#else
     kernelX = std::min(kernelX, float(kReasonableSurfaceSize));
+#endif
   }
   float kernelY =
       aInstance->GetPrimitiveNumber(SVGLength::Axis::Y, aKernelUnitLength,
@@ -135,7 +143,12 @@ Size SVGFilterPrimitiveElement::GetKernelUnitLength(
   if (kernelY <= 0.0f) {
     kernelY = aInstance->GetPrimitiveUserSpaceUnitValue(SVGLength::Axis::Y);
   } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+    kernelY =
+        fb_dom_svg_filter_clamp_kernel(kernelY, float(kReasonableSurfaceSize));
+#else
     kernelY = std::min(kernelY, float(kReasonableSurfaceSize));
+#endif
   }
   return Size(kernelX, kernelY);
 }

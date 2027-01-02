@@ -8,6 +8,9 @@
 #include "mozilla/dom/BindContext.h"
 #include "mozilla/dom/Document.h"
 #include "mozilla/dom/SVGFEGaussianBlurElementBinding.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 NS_IMPL_NS_NEW_SVG_ELEMENT(FEGaussianBlur)
 
@@ -84,7 +87,12 @@ FilterPrimitiveDescription SVGFEGaussianBlurElement::GetPrimitiveDescription(
   SVGEdgeMode edgeMode = SVGEdgeMode(mEnumAttributes[EDGEMODE].GetAnimValue());
 
   GaussianBlurAttributes atts;
+#ifdef MOZ_FIREBLOOD_GECKO
+  atts.mStdDeviation =
+      Size(fb_dom_svg_nonneg_f32(stdX), fb_dom_svg_nonneg_f32(stdY));
+#else
   atts.mStdDeviation = Size(std::max(stdX, 0.f), std::max(stdY, 0.f));
+#endif
   atts.mEdgeMode = edgeMode;
   return FilterPrimitiveDescription(AsVariant(std::move(atts)));
 }

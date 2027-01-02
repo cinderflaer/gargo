@@ -3509,13 +3509,23 @@ void CanvasRenderingContext2D::FillRect(double aX, double aY, double aW,
       // limit the supplied rectangle on each dimension as required.
       if (limitx) {
         double x2 = aX + aW;
+#ifdef MOZ_FIREBLOOD_GECKO
+        aX = fb_dom_canvas_clip_origin(aX, double(patternBounds.x));
+        aW = fb_dom_canvas_clip_span(x2, double(patternBounds.XMost()), aX);
+#else
         aX = std::max(aX, double(patternBounds.x));
         aW = std::max(std::min(x2, double(patternBounds.XMost())) - aX, 0.0);
+#endif
       }
       if (limity) {
         double y2 = aY + aH;
+#ifdef MOZ_FIREBLOOD_GECKO
+        aY = fb_dom_canvas_clip_origin(aY, double(patternBounds.y));
+        aH = fb_dom_canvas_clip_span(y2, double(patternBounds.YMost()), aY);
+#else
         aY = std::max(aY, double(patternBounds.y));
         aH = std::max(std::min(y2, double(patternBounds.YMost())) - aY, 0.0);
+#endif
       }
     }
   }
@@ -4149,7 +4159,11 @@ static void RoundRectImpl(
   Float left = upperLeft.height + lowerLeft.height;
   // Step 11.5. Let scale be the minimum value of the ratios w / top, h / right,
   // w / bottom, h / left.
+#ifdef MOZ_FIREBLOOD_GECKO
+  Float scale = fb_dom_canvas_roundrect_scale(w, h, top, right, bottom, left);
+#else
   Float scale = std::min({w / top, h / right, w / bottom, h / left});
+#endif
   // Step 11.6. If scale is less than 1, then set the x and y members of
   // upperLeft, upperRight, lowerLeft, and lowerRight to their current values
   // multiplied by scale.

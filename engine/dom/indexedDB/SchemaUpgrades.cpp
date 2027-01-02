@@ -58,6 +58,9 @@
 #include "nsISupports.h"
 #include "nsIVariant.h"
 #include "nsLiteralString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "nsString.h"
 #include "nsTArray.h"
 #include "nsTLiteralString.h"
@@ -1525,7 +1528,11 @@ class UpgradeSchemaFrom17_0To18_0Helper::UpgradeKeyFunction final
     MOZ_ASSERT(aSourceEnd);
     MOZ_ASSERT(aSource <= aSourceEnd);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_dom_idb_copy_chunk(aMaxSize, uint32_t(aSourceEnd - aSource));
+#else
     return std::min(aMaxSize, uint32_t(aSourceEnd - aSource));
+#endif
   }
 
   NS_DECL_MOZISTORAGEFUNCTION

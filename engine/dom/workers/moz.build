@@ -83,6 +83,7 @@ LOCAL_INCLUDES += [
     "/dom/workers/remoteworkers",
     "/js/xpconnect/loader",
     "/netwerk/base",
+    "/third_party/fireblood_gecko/include",
     "/xpcom/build",
     "/xpcom/threads",
 ]

@@ -7,6 +7,9 @@
 #include "mozilla/SVGFilterInstance.h"
 #include "mozilla/dom/SVGFEDropShadowElementBinding.h"
 #include "nsIFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 NS_IMPL_NS_NEW_SVG_ELEMENT(FEDropShadow)
 
@@ -81,7 +84,12 @@ FilterPrimitiveDescription SVGFEDropShadowElement::GetPrimitiveDescription(
                                     &mNumberAttributes[DY]));
 
   DropShadowAttributes atts;
+#ifdef MOZ_FIREBLOOD_GECKO
+  atts.mStdDeviation =
+      Size(fb_dom_svg_nonneg_f32(stdX), fb_dom_svg_nonneg_f32(stdY));
+#else
   atts.mStdDeviation = Size(std::max(stdX, 0.f), std::max(stdY, 0.f));
+#endif
   atts.mOffset = offset;
 
   if (const auto* frame = GetPrimaryFrame()) {

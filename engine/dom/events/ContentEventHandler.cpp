@@ -44,6 +44,9 @@
 #include "nsPresContext.h"
 #include "nsQueryObject.h"
 #include "nsTextFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 // Work around conflicting define in rpcndr.h
 #if defined(small)
@@ -910,8 +913,13 @@ void ContentEventHandler::AppendFontRanges(FontRangeArray& aFontRanges,
               frame->PresShell()->GetCumulativeResolution()) *
           nsLayoutUtils::GetTransformToAncestorScaleCrossProcessForFrameMetrics(
               frame);
+#ifdef MOZ_FIREBLOOD_GECKO
+      float scale = fb_dom_ceh_max_scale_f32(cumulativeResolution.xScale,
+                                             cumulativeResolution.yScale);
+#else
       float scale =
           std::max(cumulativeResolution.xScale, cumulativeResolution.yScale);
+#endif
 
       fontRange->mFontSize = font->GetAdjustedSize() * scale;
 
@@ -1394,8 +1402,13 @@ nsresult ContentEventHandler::OnQuerySelectedText(
       selectionStart = mSelection->AnchorOffset();
       selectionEnd = mSelection->FocusOffset();
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t selectionMin = fb_dom_min_u32(selectionStart, selectionEnd);
+    uint32_t selectionMax = fb_dom_max_u32(selectionStart, selectionEnd);
+#else
     uint32_t selectionMin = std::min(selectionStart, selectionEnd);
     uint32_t selectionMax = std::max(selectionStart, selectionEnd);
+#endif
     nsAutoString selectedText;
     editContext->GetTextSubstring(selectionMin, selectionMax, selectedText);
     aEvent->mReply->mOffsetAndData.emplace(selectionMin, selectedText,
@@ -1564,13 +1577,23 @@ nsresult ContentEventHandler::OnQueryTextContent(
 void ContentEventHandler::EnsureNonEmptyRect(nsRect& aRect) const {
   // See the comment in ContentEventHandler.h why this doesn't set them to
   // one device pixel.
+#ifdef MOZ_FIREBLOOD_GECKO
+  aRect.height = fb_dom_ceh_ensure_pos_dim(aRect.height);
+  aRect.width = fb_dom_ceh_ensure_pos_dim(aRect.width);
+#else
   aRect.height = std::max(1, aRect.height);
   aRect.width = std::max(1, aRect.width);
+#endif
 }
 
 void ContentEventHandler::EnsureNonEmptyRect(LayoutDeviceIntRect& aRect) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  aRect.height = fb_dom_ceh_ensure_pos_dim(aRect.height);
+  aRect.width = fb_dom_ceh_ensure_pos_dim(aRect.width);
+#else
   aRect.height = std::max(1, aRect.height);
   aRect.width = std::max(1, aRect.width);
+#endif
 }
 
 template <typename NodeType, typename RangeBoundaryType>

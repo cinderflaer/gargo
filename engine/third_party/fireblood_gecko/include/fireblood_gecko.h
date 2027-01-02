@@ -21259,6 +21259,36 @@ uint32_t fb_dom_dt_webgl_fits_shared_page(int32_t width, int32_t height, int32_t
 int32_t fb_dom_esm_clamp_hotspot(int32_t val, int32_t img_dim);
 double fb_dom_anim_overall_progress(double cur_time, double end_time);
 double fb_dom_meter_clamp_high(double high, double low, double max_v);
+uint32_t fb_dom_min_u32(uint32_t a, uint32_t b);
+uint32_t fb_dom_max_u32(uint32_t a, uint32_t b);
+int32_t fb_dom_min_i32(int32_t a, int32_t b);
+int32_t fb_dom_max_i32(int32_t a, int32_t b);
+uint64_t fb_dom_min_u64(uint64_t a, uint64_t b);
+uint64_t fb_dom_max_u64(uint64_t a, uint64_t b);
+float fb_dom_min_f32(float a, float b);
+float fb_dom_max_f32(float a, float b);
+double fb_dom_canvas_clip_origin(double coord, double bound_min);
+double fb_dom_canvas_clip_span(double end_v, double bound_max, double start);
+float fb_dom_canvas_roundrect_scale(float w, float h, float top, float right, float bottom, float left);
+uint32_t fb_dom_dt_webgl_below_min_dim(int32_t w, int32_t h, int32_t min_dim);
+uint32_t fb_dom_dt_webgl_exceeds_max_dim(int32_t w, int32_t h, int32_t max_dim);
+uint64_t fb_dom_dt_webgl_pbo_evict_target(uint64_t max_mem, uint64_t buf_size);
+int32_t fb_dom_editctx_min_dim(int32_t dim);
+uint32_t fb_dom_editctx_offset_sub_ctx(uint32_t val, uint32_t ctx);
+uint32_t fb_dom_idb_backoff_ms(uint32_t sleep_ms, uint32_t max_sleep_ms);
+uint64_t fb_dom_idb_freelist_batch(uint64_t freelist_count);
+uint32_t fb_dom_idb_clamp_delay_u32(double delta);
+int32_t fb_dom_idb_worker_threads(int32_t num_cpus);
+double fb_dom_idb_clamp_safe_num_key(double key);
+uint32_t fb_dom_idb_copy_chunk(uint32_t max_size, uint32_t avail);
+float fb_dom_svg_nonneg_f32(float v);
+float fb_dom_svg_filter_clamp_kernel(float k, float max_sz);
+uint32_t fb_dom_svg_list_clamp_idx(uint32_t idx, uint32_t len);
+int32_t fb_dom_ceh_ensure_pos_dim(int32_t dim);
+float fb_dom_ceh_max_scale_f32(float x_scale, float y_scale);
+double fb_dom_anim_clamp_iter_progress(double progress);
+int32_t fb_dom_workers_max_per_domain(int32_t val);
+uint32_t fb_dom_workers_hw_concurrency(uint32_t unclamped, uint32_t max_val);
 
 /* GARGO Wave 21 (xpcom/base, xpcom/io, intl/locale): */
 uint8_t fb_xpcom_log_level_byte(int32_t level);

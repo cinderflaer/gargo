@@ -237,8 +237,13 @@ LayoutDeviceIntRect EditContext::ToRootRelativeDeviceRect(
       rect, aPresContext.AppUnitsPerDevPixel());
   // ContentCache, etc. is confused if the rectangles are empty,
   // so ensure that they aren't.
+#ifdef MOZ_FIREBLOOD_GECKO
+  deviceRect.width = fb_dom_editctx_min_dim(deviceRect.width);
+  deviceRect.height = fb_dom_editctx_min_dim(deviceRect.height);
+#else
   deviceRect.width = std::max(1, deviceRect.width);
   deviceRect.height = std::max(1, deviceRect.height);
+#endif
   return deviceRect;
 }
 
@@ -798,7 +803,11 @@ auto EditContext::ExpandRangeToClusterBoundaries(TextRange aRange) const
   uint32_t startExtendedToGraphemeCluster = start;
   {
     nsAutoString startText;
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t startTextOffset = fb_dom_editctx_offset_sub_ctx(start, kContext);
+#else
     uint32_t startTextOffset = std::max(start, kContext) - kContext;
+#endif
     GetTextSubstring(startTextOffset, std::min(start + kContext, TextLength()),
                      startText);
     intl::GraphemeClusterBreakIteratorUtf16 iter(startText);
@@ -813,7 +822,11 @@ auto EditContext::ExpandRangeToClusterBoundaries(TextRange aRange) const
   uint32_t endExtendedToGraphemeCluster = end;
   {
     nsAutoString endText;
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t endTextOffset = fb_dom_editctx_offset_sub_ctx(end, kContext);
+#else
     uint32_t endTextOffset = std::max(end, kContext) - kContext;
+#endif
     GetTextSubstring(endTextOffset, std::min(end + kContext, TextLength()),
                      endText);
     // find first grapheme cluster break after or equal to aEnd

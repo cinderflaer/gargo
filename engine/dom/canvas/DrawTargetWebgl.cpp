@@ -1085,7 +1085,12 @@ bool DrawTargetWebgl::CanCreate(const IntSize& aSize, SurfaceFormat aFormat,
     // SkiaGL prefs. First just ensure that the context is not unreasonably
     // small.
     static const int32_t kMinDimension = 16;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_dt_webgl_below_min_dim(aSize.width, aSize.height,
+                                      kMinDimension) != 0) {
+#else
     if (std::min(aSize.width, aSize.height) < kMinDimension) {
+#endif
       return false;
     }
 
@@ -1099,7 +1104,12 @@ bool DrawTargetWebgl::CanCreate(const IntSize& aSize, SurfaceFormat aFormat,
   //  <= 0 means unlimited size,
   //  > 0 means use value as an absolute threshold,
   int32_t maxSize = StaticPrefs::gfx_canvas_accelerated_max_size();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dt_webgl_exceeds_max_dim(aSize.width, aSize.height, maxSize) !=
+      0) {
+#else
   if (maxSize > 0 && std::max(aSize.width, aSize.height) > maxSize) {
+#endif
     return false;
   }
 
@@ -1444,7 +1454,11 @@ already_AddRefed<WebGLBuffer> SharedContextWebgl::ReadSnapshotIntoPBO(
   // the memory limit for snapshot PBOs. This happens after the new PBO was set
   // up and the readback initiated, in case purging an old PBO causes a stall
   // which can be used to cover the latency of the readback for the new PBO.
+#ifdef MOZ_FIREBLOOD_GECKO
+  ClearSnapshotPBOs(fb_dom_dt_webgl_pbo_evict_target(maxPBOMemory, bufSize));
+#else
   ClearSnapshotPBOs(maxPBOMemory - std::min(bufSize, maxPBOMemory));
+#endif
 
   mUsedSnapshotPBOMemory += bufSize;
   mSnapshotPBOs.emplace_back(aOwner);

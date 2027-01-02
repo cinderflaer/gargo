@@ -12,6 +12,9 @@
 #include "mozilla/RefPtr.h"
 #include "mozilla/dom/SVGNumberListBinding.h"
 #include "nsError.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 // See the comment in this file's header.
 
@@ -215,7 +218,11 @@ already_AddRefed<DOMSVGNumber> DOMSVGNumberList::InsertItemBefore(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  index = fb_dom_svg_list_clamp_idx(index, LengthNoFlush());
+#else
   index = std::min(index, LengthNoFlush());
+#endif
 
   // Keep animVal list in sync as necessary.
   if (!MaybeInsertNullInAnimValListAt(index)) {

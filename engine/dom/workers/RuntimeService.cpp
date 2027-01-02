@@ -1629,7 +1629,11 @@ nsresult RuntimeService::Init() {
 
   int32_t maxPerDomain =
       Preferences::GetInt(PREF_WORKERS_MAX_PER_DOMAIN, MAX_WORKERS_PER_DOMAIN);
+#ifdef MOZ_FIREBLOOD_GECKO
+  gMaxWorkersPerDomain = fb_dom_workers_max_per_domain(maxPerDomain);
+#else
   gMaxWorkersPerDomain = std::max(0, maxPerDomain);
+#endif
 
   IndexedDatabaseManager* idm = IndexedDatabaseManager::GetOrCreate();
   if (NS_WARN_IF(!idm)) {
@@ -2158,8 +2162,14 @@ uint32_t RuntimeService::ClampedHardwareConcurrency(bool aRFPHardcoded,
     return 4;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_workers_hw_concurrency(
+      unclampedHardwareConcurrency.load(),
+      StaticPrefs::dom_maxHardwareConcurrency());
+#else
   return std::min(unclampedHardwareConcurrency.load(),
                   StaticPrefs::dom_maxHardwareConcurrency());
+#endif
 }
 
 // nsISupports
