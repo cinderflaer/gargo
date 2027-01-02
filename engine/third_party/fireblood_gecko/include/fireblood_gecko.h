@@ -13161,6 +13161,75 @@ int32_t fb_gfx_border_maybe_move_midpoint(
 int32_t fb_gfx_avif_dims_valid(
     uint32_t width,
     uint32_t height);
+
+/* Wave 9 gfx/image/layout zero-alloc Pure-Blood replacements */
+int32_t fb_gfx_css_spaced_repeat_size(
+    int32_t img_dim,
+    int32_t avail,
+    int32_t *out_repeat);
+
+int32_t fb_gfx_css_border_spaced_repeat_size(
+    int32_t img_dim,
+    int32_t avail,
+    int32_t *out_space);
+
+int32_t fb_gfx_css_round_int_to_pixel(
+    int32_t val,
+    int32_t one_dev_px,
+    int32_t round_down);
+
+int32_t fb_gfx_css_round_float_to_pixel(
+    float val,
+    int32_t one_dev_px,
+    int32_t round_down);
+
+int32_t fb_gfx_css_get_dash_info(
+    int32_t border_len,
+    int32_t dash_len,
+    int32_t one_dev_px,
+    int32_t *out_num_spaces,
+    int32_t *start_dash,
+    int32_t *end_dash);
+
+int32_t fb_gfx_css_compute_blur_stddev(
+    int32_t blur_radius,
+    int32_t app_units_per_px,
+    double scale_x,
+    double scale_y,
+    double max_blur,
+    double *out_x,
+    double *out_y);
+
+int32_t fb_gfx_css_bevel_color_idx(
+    uint8_t side,
+    int32_t flip);
+
+uint16_t fb_gfx_dl_table_per_frame_key(
+    uint16_t index,
+    uint8_t table_type,
+    uint8_t shift_bits);
+
+int32_t fb_gfx_font_union_range(
+    double x,
+    double *dest_min,
+    double *dest_max);
+
+uint8_t fb_gfx_font_is_boundary_space_u8(
+    uint8_t ch);
+
+int32_t fb_gfx_font_is_invalid_ctrl_char(
+    uint32_t ch);
+
+double fb_gfx_font_round_to_multiple(
+    double val,
+    double fraction);
+
+double fb_gfx_font_synth_vert_metric(
+    double h_max_descent,
+    double h_max_height,
+    double v_max_descent,
+    double v_max_height,
+    double h_value);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

@@ -33,6 +33,9 @@
 #include "mozilla/SVGContextPaint.h"
 #include "mozilla/ScopeExit.h"
 #include "mozilla/Services.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/StaticPrefs_gfx.h"
 #include "mozilla/Utf16.h"
 #include "mozilla/gfx/2D.h"
@@ -3141,6 +3144,11 @@ bool gfxFont::HasColorGlyphFor(uint32_t aCh, uint32_t aNextCh) {
 }
 
 static void UnionRange(gfxFloat aX, gfxFloat* aDestMin, gfxFloat* aDestMax) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_font_union_range(aX, aDestMin, aDestMax) == 0) {
+    return;
+  }
+#endif
   *aDestMin = std::min(*aDestMin, aX);
   *aDestMax = std::max(*aDestMax, aX);
 }
@@ -3544,6 +3552,9 @@ static char16_t IsBoundarySpace(char16_t aChar, char16_t aNextChar) {
 
 // In 8-bit text, there cannot be any cluster-extenders.
 static uint8_t IsBoundarySpace(uint8_t aChar, uint8_t aNextChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_font_is_boundary_space_u8(aChar);
+#endif
   if (aChar == ' ' || aChar == 0x00A0) {
     return aChar;
   }
@@ -3835,6 +3846,9 @@ bool gfxFont::ShapeFragmentWithoutWordCache(const T* aText, uint32_t aOffset,
 // Note that \n and \t don't come through here, as they have specific
 // meanings that have already been handled.
 static bool IsInvalidControlChar(uint32_t aCh) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_font_is_invalid_ctrl_char(aCh) != 0;
+#endif
   return aCh != '\r' && ((aCh & 0x7f) < 0x20 || aCh == 0x7f);
 }
 
@@ -4651,6 +4665,9 @@ bool gfxFont::InitMetricsFromSkrifa() {
 #endif
 
 static double RoundToNearestMultiple(double aValue, double aFraction) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_font_round_to_multiple(aValue, aFraction);
+#endif
   return floor(aValue / aFraction + 0.5) * aFraction;
 }
 
@@ -4799,6 +4816,11 @@ void gfxFont::SanitizeMetrics(bool aIsBadUnderlineFont) {
 static gfxFloat SynthesizeVerticalMetricFromHorizontalMetric(
     const gfxFont::Metrics& aHMetrics, const gfxFont::Metrics& aVMetrics,
     gfxFloat aHValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_font_synth_vert_metric(
+      aHMetrics.maxDescent, aHMetrics.maxHeight, aVMetrics.maxDescent,
+      aVMetrics.maxHeight, aHValue);
+#endif
   gfxFloat hAbsolute = aHValue + aHMetrics.maxDescent;
   gfxFloat vAbsolute = hAbsolute / aHMetrics.maxHeight * aVMetrics.maxHeight;
   return vAbsolute - aVMetrics.maxDescent;

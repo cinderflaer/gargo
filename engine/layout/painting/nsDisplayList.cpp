@@ -43,6 +43,9 @@
 #include "mozilla/Preferences.h"
 #include "mozilla/PresShell.h"
 #include "mozilla/ProfilerLabels.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/ProfilerMarkers.h"
 #include "mozilla/SVGClipPathFrame.h"
 #include "mozilla/SVGIntegrationUtils.h"
@@ -3151,6 +3154,11 @@ TableType GetTableTypeFromFrame(nsIFrame* aFrame);
 
 static uint16_t CalculateTablePerFrameKey(const uint16_t aIndex,
                                           const TableType aType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dl_table_per_frame_key(
+      aIndex, static_cast<uint8_t>(aType),
+      static_cast<uint8_t>(TableTypeBits::Count));
+#endif
   const uint32_t key = (aIndex << static_cast<uint8_t>(TableTypeBits::Count)) |
                        static_cast<uint8_t>(aType);
 

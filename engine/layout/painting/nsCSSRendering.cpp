@@ -43,6 +43,9 @@
 #include "nsCSSRenderingBorders.h"
 #include "nsCanvasFrame.h"
 #include "nsContentUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsFrameManager.h"
 #include "nsGkAtoms.h"
 #include "nsIContent.h"
@@ -441,6 +444,16 @@ static nscolor MakeBevelColor(mozilla::Side whichSide, StyleBorderStyle style,
   // calculate the color used for the shading
   NS_GetSpecial3DColors(colors, aBorderColor);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  static_assert(eSideTop == 0 && eSideRight == 1 && eSideBottom == 2 &&
+                eSideLeft == 3);
+  int32_t flip = (style == StyleBorderStyle::Outset ||
+                  style == StyleBorderStyle::Ridge)
+                     ? 1
+                     : 0;
+  return colors[fb_gfx_css_bevel_color_idx(static_cast<uint8_t>(whichSide),
+                                           flip)];
+#endif
   if ((style == StyleBorderStyle::Outset) ||
       (style == StyleBorderStyle::Ridge)) {
     // Flip colors for these two border styles
@@ -3080,6 +3093,13 @@ auto nsCSSRendering::ComputeBackgroundImageInfo(
  */
 static nscoord ComputeSpacedRepeatSize(nscoord aImageDimension,
                                        nscoord aAvailableSpace, bool& aRepeat) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fbRepeat = 0;
+  nscoord res = fb_gfx_css_spaced_repeat_size(aImageDimension, aAvailableSpace,
+                                              &fbRepeat);
+  aRepeat = fbRepeat != 0;
+  return res;
+#endif
   float ratio = static_cast<float>(aAvailableSpace) / aImageDimension;
 
   if (ratio < 2.0f) {  // If you can't repeat at least twice, then don't repeat.
@@ -3095,6 +3115,10 @@ static nscoord ComputeSpacedRepeatSize(nscoord aImageDimension,
 nscoord nsCSSRendering::ComputeBorderSpacedRepeatSize(nscoord aImageDimension,
                                                       nscoord aAvailableSpace,
                                                       nscoord& aSpace) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_css_border_spaced_repeat_size(aImageDimension, aAvailableSpace,
+                                              &aSpace);
+#endif
   int32_t count = aImageDimension ? (aAvailableSpace / aImageDimension) : 0;
   aSpace = (aAvailableSpace - aImageDimension * count) / (count + 1);
   return aSpace + aImageDimension;
@@ -3330,6 +3354,10 @@ nsRect nsCSSRendering::GetBackgroundLayerRect(
 
 static nscoord RoundIntToPixel(nscoord aValue, nscoord aOneDevPixel,
                                bool aRoundDown = false) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_css_round_int_to_pixel(aValue, aOneDevPixel,
+                                       aRoundDown ? 1 : 0);
+#endif
   if (aOneDevPixel <= 0) {
     // We must be rendering to a device that has a resolution greater than
     // one device pixel!
@@ -3347,6 +3375,10 @@ static nscoord RoundIntToPixel(nscoord aValue, nscoord aOneDevPixel,
 
 static nscoord RoundFloatToPixel(float aValue, nscoord aOneDevPixel,
                                  bool aRoundDown = false) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_css_round_float_to_pixel(aValue, aOneDevPixel,
+                                         aRoundDown ? 1 : 0);
+#endif
   return RoundIntToPixel(NSToCoordRound(aValue), aOneDevPixel, aRoundDown);
 }
 
@@ -3460,6 +3492,13 @@ static void DrawSolidBorderSegment(
 static void GetDashInfo(nscoord aBorderLength, nscoord aDashLength,
                         nscoord aOneDevPixel, int32_t& aNumDashSpaces,
                         nscoord& aStartDashLength, nscoord& aEndDashLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_css_get_dash_info(aBorderLength, aDashLength, aOneDevPixel,
+                               &aNumDashSpaces, &aStartDashLength,
+                               &aEndDashLength) == 0) {
+    return;
+  }
+#endif
   aNumDashSpaces = 0;
   if (aStartDashLength + aDashLength + aEndDashLength >= aBorderLength) {
     aStartDashLength = aBorderLength;
@@ -4851,6 +4890,15 @@ gfxRect nsCSSRendering::GetTextDecorationRectInternal(
 static inline gfxPoint ComputeBlurStdDev(nscoord aBlurRadius,
                                          int32_t aAppUnitsPerDevPixel,
                                          gfxFloat aScaleX, gfxFloat aScaleY) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  double ox = 0.0;
+  double oy = 0.0;
+  if (fb_gfx_css_compute_blur_stddev(aBlurRadius, aAppUnitsPerDevPixel, aScaleX,
+                                     aScaleY, gfxFloat(MAX_BLUR_RADIUS), &ox,
+                                     &oy) == 0) {
+    return gfxPoint(ox, oy);
+  }
+#endif
   // http://dev.w3.org/csswg/css3-background/#box-shadow says that the
   // standard deviation of the blur should be half the given blur value.
   gfxFloat blurStdDev = gfxFloat(aBlurRadius) / gfxFloat(aAppUnitsPerDevPixel);
