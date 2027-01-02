@@ -87,6 +87,10 @@
 #include "nsURILoader.h"
 #include "nsWebNavigationInfo.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #ifdef ANDROID
 #  include "mozilla/widget/nsWindow.h"
 #endif /* ANDROID */
@@ -131,9 +135,15 @@ nsSecurityFlags DocumentLoadListener::SecurityFlagsForLoadInfo(
   nsSecurityFlags securityFlags =
       nsILoadInfo::SEC_ALLOW_CROSS_ORIGIN_SEC_CONTEXT_IS_NULL;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  securityFlags = fb_net_dll_sec_flags_err(
+      aLoadState->LoadType() == LOAD_ERROR_PAGE ? 1u : 0u, securityFlags,
+      nsILoadInfo::SEC_LOAD_ERROR_PAGE);
+#else
   if (aLoadState->LoadType() == LOAD_ERROR_PAGE) {
     securityFlags |= nsILoadInfo::SEC_LOAD_ERROR_PAGE;
   }
+#endif
   // We want to inherit aLoadState->PrincipalToInherit() when:
   // 1. ChannelShouldInheritPrincipal returns true.
   // 2. aLoadState->URI() is not data: URI, or data: URI is not
@@ -147,7 +157,12 @@ nsSecurityFlags DocumentLoadListener::SecurityFlagsForLoadInfo(
         true,  // aInheritForAboutBlank
         isSrcdoc);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_dll_should_force_inherit(inheritAttrs ? 1u : 0u,
+                                        uri->SchemeIs("data") ? 1u : 0u)) {
+#else
     if (inheritAttrs && !uri->SchemeIs("data")) {
+#endif
       securityFlags |= nsILoadInfo::SEC_FORCE_INHERIT_PRINCIPAL;
     }
   }
@@ -157,12 +172,17 @@ nsSecurityFlags DocumentLoadListener::SecurityFlagsForLoadInfo(
 
 uint32_t DocumentLoadListener::EffectiveSandboxFlags(
     uint32_t aBaseSandboxFlags, nsSecurityFlags aSecurityFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_dll_effective_sandbox(aBaseSandboxFlags, aSecurityFlags,
+                                      nsILoadInfo::SEC_LOAD_ERROR_PAGE);
+#else
   if (aSecurityFlags & nsILoadInfo::SEC_LOAD_ERROR_PAGE) {
     // We don't inherit sandbox flags inside error pages. They are our trusted
     // documents, and thus get a different principal anyway.
     return 0;
   }
   return aBaseSandboxFlags;
+#endif
 }
 
 // Construct a LoadInfo object to use when creating the internal channel for a
@@ -303,7 +323,13 @@ class ParentProcessDocumentOpenInfo final : public nsDocumentOpenInfo,
   bool TryDefaultContentListener(nsIChannel* aChannel,
                                  const nsCString& aContentType) {
     uint32_t canHandle = nsWebNavigationInfo::IsTypeSupported(aContentType);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_dll_can_handle_ct(
+            canHandle,
+            static_cast<uint32_t>(nsIWebNavigationInfo::UNSUPPORTED))) {
+#else
     if (canHandle != nsIWebNavigationInfo::UNSUPPORTED) {
+#endif
       m_targetStreamListener = mListener;
       nsLoadFlags loadFlags = 0;
       aChannel->GetLoadFlags(&loadFlags);
@@ -326,8 +352,14 @@ class ParentProcessDocumentOpenInfo final : public nsDocumentOpenInfo,
     // The one exception is nsUnknownDecoder, which works in the parent
     // (and we need to know what the content type is before we can
     // decide if it will be handled in the parent), so we run that here.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_dll_is_unknown_ct(
+            mContentType.LowerCaseEqualsASCII(UNKNOWN_CONTENT_TYPE) ? 1u : 0u,
+            mContentType.IsEmpty() ? 1u : 0u)) {
+#else
     if (mContentType.LowerCaseEqualsASCII(UNKNOWN_CONTENT_TYPE) ||
         mContentType.IsEmpty()) {
+#endif
       return nsDocumentOpenInfo::TryStreamConversion(aChannel);
     }
 
@@ -382,11 +414,23 @@ class ParentProcessDocumentOpenInfo final : public nsDocumentOpenInfo,
     if (nsCOMPtr<nsIChannel> channel = do_QueryInterface(request)) {
       nsAutoCString channelType;
       channel->GetContentType(channelType);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_dll_is_binary_ct(
+              mTypeHint.IsEmpty() ? 0u : 1u,
+              (!mTypeHint.IsEmpty() &&
+               imgLoader::SupportImageWithMimeType(mTypeHint))
+                  ? 1u
+                  : 0u,
+              channelType.EqualsASCII(APPLICATION_GUESS_FROM_EXT) ? 1u : 0u,
+              channelType.EqualsASCII(APPLICATION_OCTET_STREAM) ? 1u : 0u,
+              channelType.EqualsASCII(BINARY_OCTET_STREAM) ? 1u : 0u)) {
+#else
       if (!mTypeHint.IsEmpty() &&
           imgLoader::SupportImageWithMimeType(mTypeHint) &&
           (channelType.EqualsASCII(APPLICATION_GUESS_FROM_EXT) ||
            channelType.EqualsASCII(APPLICATION_OCTET_STREAM) ||
            channelType.EqualsASCII(BINARY_OCTET_STREAM))) {
+#endif
         channel->SetContentType(mTypeHint);
       }
     }

@@ -34,6 +34,10 @@
 #include "DataChannelLog.h"
 #include "DataChannelProtocol.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 
 LazyLogModule gDataChannelLog("DataChannel");
@@ -43,10 +47,17 @@ OutgoingMsg::OutgoingMsg(nsACString&& aData,
     : mData(std::move(aData)), mMetadata(aMetadata) {}
 
 void OutgoingMsg::Advance(size_t offset) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  mPos = static_cast<size_t>(
+      fb_net_dc_clamp_advance(static_cast<uint64_t>(mPos),
+                              static_cast<uint64_t>(offset),
+                              static_cast<uint64_t>(mData.Length())));
+#else
   mPos += offset;
   if (mPos > mData.Length()) {
     mPos = mData.Length();
   }
+#endif
 }
 
 DataChannelConnection::~DataChannelConnection() {
@@ -147,9 +158,15 @@ void DataChannelConnection::SetMaxMessageSize(uint64_t aMaxMessageSize) {
       int32_t temp;
       if (!NS_FAILED(branch->GetIntPref(
               "media.peerconnection.sctp.force_maximum_message_size", &temp))) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_dc_should_override_mms(temp, mMaxMessageSize)) {
+          mMaxMessageSize = static_cast<uint64_t>(temp);
+        }
+#else
         if (temp > 0 && (uint64_t)temp < mMaxMessageSize) {
           mMaxMessageSize = (uint64_t)temp;
         }
+#endif
       }
     }
   }
@@ -163,10 +180,16 @@ void DataChannelConnection::SetMaxMessageSize(uint64_t aMaxMessageSize) {
   // TODO: Bug 1381146, once resolved, can be increased to whatever we support
   // then (hopefully
   //       SIZE_MAX)
+#ifdef MOZ_FIREBLOOD_GECKO
+  mMaxMessageSize = fb_net_dc_clamp_mms(
+      mMaxMessageSize,
+      static_cast<uint64_t>(WEBRTC_DATACHANNEL_MAX_MESSAGE_SIZE_REMOTE));
+#else
   if (mMaxMessageSize == 0 ||
       mMaxMessageSize > WEBRTC_DATACHANNEL_MAX_MESSAGE_SIZE_REMOTE) {
     mMaxMessageSize = WEBRTC_DATACHANNEL_MAX_MESSAGE_SIZE_REMOTE;
   }
+#endif
 
   DC_DEBUG(("%p: Maximum message size (outgoing data): %" PRIu64
             " (enforced=%s)",
@@ -336,9 +359,17 @@ void DataChannelConnection::TransportStateChange(
     if (aState == TransportLayer::TS_OPEN) {
       DC_DEBUG(("%p: Transport is open!", this));
       OnTransportReady();
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_net_dc_is_ts_close_state(
+                   static_cast<uint32_t>(aState),
+                   static_cast<uint32_t>(TransportLayer::TS_CLOSED),
+                   static_cast<uint32_t>(TransportLayer::TS_NONE),
+                   static_cast<uint32_t>(TransportLayer::TS_ERROR))) {
+#else
     } else if (aState == TransportLayer::TS_CLOSED ||
                aState == TransportLayer::TS_NONE ||
                aState == TransportLayer::TS_ERROR) {
+#endif
       DC_DEBUG(("%p: Transport is closed!", this));
       // CloseAssociation relies on network, no point in calling it
       CloseChannels_s();
@@ -363,14 +394,25 @@ void DataChannelConnection::ProcessQueuedOpens() {
 void DataChannelConnection::OnPacketReceived(const std::string& aTransportId,
                                              const MediaPacket& packet) {
   MOZ_ASSERT(mSTS->IsOnCurrentThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dc_is_sctp_match(
+          packet.type() == MediaPacket::SCTP ? 1u : 0u,
+          mTransportId == aTransportId ? 1u : 0u)) {
+#else
   if (packet.type() == MediaPacket::SCTP && mTransportId == aTransportId) {
+#endif
     OnSctpPacketReceived(packet);
   }
 }
 
 void DataChannelConnection::SendPacket(std::unique_ptr<MediaPacket>&& packet) {
   MOZ_ASSERT(mSTS->IsOnCurrentThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dc_can_send_pkt(mTransportId.empty() ? 1u : 0u,
+                             mTransportHandler ? 1u : 0u)) {
+#else
   if (!mTransportId.empty() && mTransportHandler) {
+#endif
     mTransportHandler->SendPacket(mTransportId, std::move(*packet));
   }
 }
@@ -392,6 +434,17 @@ uint16_t DataChannelConnection::FindFreeStream() const {
 
   // Find the lowest odd/even id that is not present in mStreamIds
   for (auto id : mStreamIds) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t act = fb_net_dc_stream_step_action(i, GetStreamIdCeiling(), id);
+    if (act == 1u) {
+      return INVALID_STREAM;
+    }
+    if (act == 2u) {
+      i += 2;
+    } else if (act == 3u) {
+      break;
+    }
+#else
     if (i >= GetStreamIdCeiling()) {
       return INVALID_STREAM;
     }
@@ -403,6 +456,7 @@ uint16_t DataChannelConnection::FindFreeStream() const {
       // i is definitely not in use
       break;
     }
+#endif
   }
 
   return i;

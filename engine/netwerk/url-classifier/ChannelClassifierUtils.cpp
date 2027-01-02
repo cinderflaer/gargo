@@ -28,6 +28,10 @@
 #include "nsPIDOMWindowInlines.h"
 #include "nsQueryObject.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace net {
 
@@ -65,7 +69,12 @@ bool ChannelClassifierUtils::IsClassifierBlockingErrorCode(nsresult aError) {
   // In theory we can iterate through the features, but at the moment, we can
   // just have a simple check here.
   for (const auto& blockingErrorCode : sBlockingErrorCodes) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_ccu_is_match(static_cast<uint32_t>(aError),
+                            static_cast<uint32_t>(blockingErrorCode.mErrorCode))) {
+#else
     if (aError == blockingErrorCode.mErrorCode) {
+#endif
       return true;
     }
   }
@@ -77,7 +86,11 @@ bool ChannelClassifierUtils::IsClassifierBlockingErrorCode(nsresult aError) {
 bool ChannelClassifierUtils::IsClassifierBlockingEventCode(
     uint32_t aEventCode) {
   for (const auto& blockingErrorCode : sBlockingErrorCodes) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_ccu_is_match(aEventCode, blockingErrorCode.mBlockingEventCode)) {
+#else
     if (aEventCode == blockingErrorCode.mBlockingEventCode) {
+#endif
       return true;
     }
   }
@@ -88,7 +101,12 @@ bool ChannelClassifierUtils::IsClassifierBlockingEventCode(
 uint32_t ChannelClassifierUtils::GetClassifierBlockingEventCode(
     nsresult aErrorCode) {
   for (const auto& blockingErrorCode : sBlockingErrorCodes) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_ccu_is_match(static_cast<uint32_t>(aErrorCode),
+                            static_cast<uint32_t>(blockingErrorCode.mErrorCode))) {
+#else
     if (aErrorCode == blockingErrorCode.mErrorCode) {
+#endif
       return blockingErrorCode.mBlockingEventCode;
     }
   }
@@ -99,7 +117,12 @@ uint32_t ChannelClassifierUtils::GetClassifierBlockingEventCode(
 ChannelClassifierUtils::ClassifierBlockingErrorCodeToConsoleMessage(
     nsresult aError, nsACString& aCategory) {
   for (const auto& blockingErrorCode : sBlockingErrorCodes) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_ccu_is_match(static_cast<uint32_t>(aError),
+                            static_cast<uint32_t>(blockingErrorCode.mErrorCode))) {
+#else
     if (aError == blockingErrorCode.mErrorCode) {
+#endif
       aCategory = blockingErrorCode.mConsoleCategory;
       return blockingErrorCode.mConsoleMessage;
     }
@@ -188,9 +211,16 @@ nsresult ChannelClassifierUtils::SetBlockedContent(
     }
 
     unsigned state = GetClassifierBlockingEventCode(aErrorCode);
+#ifdef MOZ_FIREBLOOD_GECKO
+    state = fb_net_ccu_fallback_state(
+        state,
+        static_cast<uint32_t>(
+            nsIWebProgressListener::STATE_BLOCKED_UNSAFE_CONTENT));
+#else
     if (!state) {
       state = nsIWebProgressListener::STATE_BLOCKED_UNSAFE_CONTENT;
     }
+#endif
     ContentBlockingNotifier::OnEvent(aChannel, state);
 
     return NS_OK;
@@ -291,7 +321,12 @@ void ChannelClassifierUtils::AnnotateChannel(nsIChannel* aChannel,
       IsCryptominingClassificationFlag(aClassificationFlags,
                                        NS_UsePrivateBrowsing(aChannel));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ccu_should_notify_ann(validClassificationFlags ? 1u : 0u,
+                                   isThirdPartyWithTopLevelWinURI ? 1u : 0u)) {
+#else
   if (validClassificationFlags && isThirdPartyWithTopLevelWinURI) {
+#endif
     ContentBlockingNotifier::OnEvent(aChannel, aLoadingState);
   }
 }
@@ -331,12 +366,24 @@ nsresult ChannelClassifierUtils::MaybeBlockChannel(
   *aOutDecision = decision;
 
   if (decision != ChannelBlockDecision::Blocked) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t event = fb_net_ccu_decision_event(
+        static_cast<uint32_t>(decision),
+        static_cast<uint32_t>(ChannelBlockDecision::Replaced), aReplacedEvent,
+        aAllowedEvent);
+
+    bool blocked = fb_net_ccu_is_replaced(
+                       static_cast<uint32_t>(decision),
+                       static_cast<uint32_t>(ChannelBlockDecision::Replaced)) !=
+                   0;
+#else
     uint32_t event = decision == ChannelBlockDecision::Replaced ? aReplacedEvent
                                                                 : aAllowedEvent;
 
     // Treat a Replaced decision (resource swapped for a shim) as a blocked
     // event so consumers see it as a block.
     bool blocked = decision == ChannelBlockDecision::Replaced;
+#endif
     ContentBlockingNotifier::OnEvent(aChannel, event, blocked);
 
     return NS_OK;
@@ -354,7 +401,13 @@ nsresult ChannelClassifierUtils::MaybeBlockChannel(
   }
 
   nsCOMPtr<nsIHttpChannelInternal> httpChannel = do_QueryInterface(aChannel);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ccu_use_cancel_by_uc(
+          httpChannel ? 1u : 0u,
+          IsClassifierBlockingErrorCode(aErrorCode) ? 1u : 0u)) {
+#else
   if (httpChannel && IsClassifierBlockingErrorCode(aErrorCode)) {
+#endif
     (void)httpChannel->CancelByURLClassifier(aErrorCode);
   } else {
     (void)aChannel->Cancel(aErrorCode);

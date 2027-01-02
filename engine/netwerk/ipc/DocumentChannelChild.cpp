@@ -24,6 +24,10 @@
 #include "nsIXULRuntime.h"
 #include "nsQueryObject.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using namespace mozilla::dom;
 using namespace mozilla::ipc;
 
@@ -78,9 +82,19 @@ DocumentChannelChild::AsyncOpen(nsIStreamListener* aListener) {
   // Also checked when deserializing in the parent, which treats it as fatal.
   const RemoteType& effectiveRemoteType =
       mLoadState->GetEffectiveTriggeringRemoteType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dcc_remote_uri_blocked(
+          effectiveRemoteType.IsNotRemote() ? 1u : 0u,
+          (!effectiveRemoteType.IsNotRemote() &&
+           ContentTriggeredURILoadIsAllowed(mLoadState->URI(),
+                                            effectiveRemoteType))
+              ? 1u
+              : 0u)) {
+#else
   if (!effectiveRemoteType.IsNotRemote() &&
       !ContentTriggeredURILoadIsAllowed(mLoadState->URI(),
                                         effectiveRemoteType)) {
+#endif
     MOZ_ASSERT_UNREACHABLE("Process is not allowed to load this URI");
     return NS_ERROR_DOM_BAD_URI;
   }
@@ -88,7 +102,11 @@ DocumentChannelChild::AsyncOpen(nsIStreamListener* aListener) {
   bool isNotDownload = mLoadState->FileName().IsVoid();
 
   // If not a download, add ourselves to the load group
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dcc_should_add_lg(isNotDownload ? 1u : 0u, mLoadGroup ? 1u : 0u)) {
+#else
   if (isNotDownload && mLoadGroup) {
+#endif
     // During this call, we can re-enter back into the DocumentChannelChild to
     // call SetNavigationTiming.
     mLoadGroup->AddRequest(this, nullptr);
@@ -112,7 +130,13 @@ DocumentChannelChild::AsyncOpen(nsIStreamListener* aListener) {
   // For normal subdocument loads, the BC is the one that the subdoc will load
   // into. For <object>/<embed> it's the embedder doc's BC.
   RefPtr<BrowsingContext> loadingContext = docShell->GetBrowsingContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dcc_bc_invalid(
+          loadingContext ? 1u : 0u,
+          (loadingContext && loadingContext->IsDiscarded()) ? 1u : 0u)) {
+#else
   if (!loadingContext || loadingContext->IsDiscarded()) {
+#endif
     return NS_ERROR_FAILURE;
   }
   mLoadingContext = loadingContext;
@@ -179,7 +203,13 @@ DocumentChannelChild::AsyncOpen(nsIStreamListener* aListener) {
 
 IPCResult DocumentChannelChild::RecvFailedAsyncOpen(
     const nsresult& aStatusCode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dcc_is_recursive_err(
+          static_cast<uint32_t>(aStatusCode),
+          static_cast<uint32_t>(NS_ERROR_RECURSIVE_DOCUMENT_LOAD))) {
+#else
   if (aStatusCode == NS_ERROR_RECURSIVE_DOCUMENT_LOAD) {
+#endif
     // This exists so that we are able to fire an error event
     // for when there are too many recursive iframe or object loads.
     // This is an incomplete solution, because right now we don't have a unified
@@ -201,6 +231,32 @@ IPCResult DocumentChannelChild::RecvFailedAsyncOpen(
 IPCResult DocumentChannelChild::RecvDisconnectChildListeners(
     const nsresult& aStatus, const nsresult& aLoadGroupStatus,
     bool aContinueNavigating) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsDocShell* shell = aContinueNavigating ? GetDocShell() : nullptr;
+  const bool isDoc = mLoadInfo->GetExternalContentPolicyType() ==
+                     ExtContentPolicy::TYPE_DOCUMENT;
+  const bool inBFCache =
+      (aContinueNavigating && isDoc && shell)
+          ? shell->GetBrowsingContext()->IsInBFCache()
+          : false;
+  switch (fb_net_dcc_disconnect_mode(aContinueNavigating ? 1u : 0u,
+                                     isDoc ? 1u : 0u, shell ? 1u : 0u,
+                                     inBFCache ? 1u : 0u)) {
+    case 0u:
+      DisconnectChildListeners(aStatus, aLoadGroupStatus);
+      return IPC_OK();
+    case 1u:
+      MOZ_ASSERT(shell->GetBrowsingContext()->IsTop());
+      DisconnectChildListeners(aStatus, aLoadGroupStatus);
+      return IPC_OK();
+    case 2u:
+      MOZ_ASSERT(shell->GetBrowsingContext()->IsTop());
+      shell->SetChannelToDisconnectOnPageHide(mChannelId);
+      return IPC_OK();
+    default:
+      return IPC_OK();
+  }
+#else
   // If this disconnect is not due to a process switch, perform the disconnect
   // immediately.
   if (!aContinueNavigating) {
@@ -229,6 +285,7 @@ IPCResult DocumentChannelChild::RecvDisconnectChildListeners(
   }
 
   return IPC_OK();
+#endif
 }
 
 IPCResult DocumentChannelChild::RecvRedirectToRealChannel(

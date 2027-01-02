@@ -24,6 +24,10 @@
 #include "nsQueryObject.h"
 #include "nsXULAppAPI.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace net {
 
@@ -184,7 +188,14 @@ nsresult nsChannelClassifier::StartInternal() {
 
   nsCOMPtr<nsIURIClassifier> uriClassifier =
       mozilla::components::UrlClassifierDB::Service(&rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nccl_no_classifier_svc(
+          static_cast<uint32_t>(rv),
+          static_cast<uint32_t>(NS_ERROR_FACTORY_NOT_REGISTERED),
+          static_cast<uint32_t>(NS_ERROR_NOT_AVAILABLE))) {
+#else
   if (rv == NS_ERROR_FACTORY_NOT_REGISTERED || rv == NS_ERROR_NOT_AVAILABLE) {
+#endif
     // no URI classifier, ignore this failure.
     return NS_ERROR_NOT_AVAILABLE;
   }
@@ -204,7 +215,13 @@ nsresult nsChannelClassifier::StartInternal() {
     nsCOMPtr<nsIURI> principalURI;
     nsCString spec;
     principal->GetAsciiSpec(spec);
+#ifdef MOZ_FIREBLOOD_GECKO
+    spec.Truncate(static_cast<uint32_t>(fb_net_nccl_trunc_spec(
+        static_cast<uint64_t>(spec.Length()),
+        static_cast<uint64_t>(UrlClassifierCommon::sMaxSpecLength))));
+#else
     spec.Truncate(std::min(spec.Length(), UrlClassifierCommon::sMaxSpecLength));
+#endif
     UC_LOG(
         ("nsChannelClassifier::StartInternal - classifying principal %s on "
          "channel %p [this=%p]",
@@ -252,7 +269,12 @@ bool nsChannelClassifier::IsHostnameEntitylisted(
     nsIURI* aUri, const nsACString& aEntitylisted) {
   nsAutoCString host;
   nsresult rv = aUri->GetHost(host);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nccl_host_empty(NS_FAILED(rv) ? 1u : 0u,
+                             host.IsEmpty() ? 1u : 0u)) {
+#else
   if (NS_FAILED(rv) || host.IsEmpty()) {
+#endif
     return false;
   }
   ToLowerCase(host);
@@ -278,8 +300,15 @@ void nsChannelClassifier::MarkEntryClassified(nsresult status) {
   MOZ_ASSERT(XRE_IsParentProcess());
 
   // Don't cache tracking classifications because we support allowlisting.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nccl_skip_mark_entry(
+          ChannelClassifierUtils::IsClassifierBlockingErrorCode(status) ? 1u
+                                                                        : 0u,
+          mIsAllowListed ? 1u : 0u)) {
+#else
   if (ChannelClassifierUtils::IsClassifierBlockingErrorCode(status) ||
       mIsAllowListed) {
+#endif
     return;
   }
 
@@ -290,7 +319,13 @@ void nsChannelClassifier::MarkEntryClassified(nsresult status) {
     mChannel->GetURI(getter_AddRefs(uri));
     nsAutoCString spec;
     uri->GetAsciiSpec(spec);
+#ifdef MOZ_FIREBLOOD_GECKO
+    spec.Truncate(static_cast<uint32_t>(fb_net_nccl_trunc_spec(
+        static_cast<uint64_t>(spec.Length()),
+        static_cast<uint64_t>(UrlClassifierCommon::sMaxSpecLength))));
+#else
     spec.Truncate(std::min(spec.Length(), UrlClassifierCommon::sMaxSpecLength));
+#endif
     UC_LOG(
         ("nsChannelClassifier::MarkEntryClassified - result is %s "
          "for uri %s [this=%p, channel=%p]",
@@ -313,8 +348,15 @@ void nsChannelClassifier::MarkEntryClassified(nsresult status) {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  cacheEntry->SetMetaDataElement(
+      "necko:classified",
+      fb_net_nccl_should_cache_ok(NS_SUCCEEDED(status) ? 1u : 0u) ? "1"
+                                                                  : nullptr);
+#else
   cacheEntry->SetMetaDataElement("necko:classified",
                                  NS_SUCCEEDED(status) ? "1" : nullptr);
+#endif
 }
 
 bool nsChannelClassifier::HasBeenClassified(nsIChannel* aChannel) {
@@ -328,8 +370,13 @@ bool nsChannelClassifier::HasBeenClassified(nsIChannel* aChannel) {
 
   // Only check the tag if we are loading from the cache without
   // validation.
-  bool fromCache;
+  bool fromCache = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool fcFailed = NS_FAILED(cachingChannel->IsFromCache(&fromCache));
+  if (fb_net_nccl_skip_not_cache(fcFailed ? 1u : 0u, fromCache ? 1u : 0u)) {
+#else
   if (NS_FAILED(cachingChannel->IsFromCache(&fromCache)) || !fromCache) {
+#endif
     return false;
   }
 

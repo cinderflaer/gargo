@@ -21,6 +21,10 @@
 #include "nsTArray.h"
 #include "nsXPCOM.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 ///////////////////////////////////////////////////////////////////
 // Breadth-First-Search (BFS) algorithm state classes and types.
 
@@ -145,14 +149,22 @@ nsresult nsStreamConverterService::ParseFromTo(const char* aContractID,
 
   int32_t fromLoc = ContractIDStr.Find("from=");
   int32_t toLoc = ContractIDStr.Find("to=");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_scs_parse_locs_ok(fromLoc, toLoc)) return NS_ERROR_FAILURE;
+#else
   if (-1 == fromLoc || -1 == toLoc) return NS_ERROR_FAILURE;
+#endif
 
   fromLoc = fromLoc + 5;
   toLoc = toLoc + 3;
 
   nsAutoCString fromStr, toStr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  ContractIDStr.Mid(fromStr, fromLoc, fb_net_scs_from_len(fromLoc, toLoc));
+#else
   ContractIDStr.Mid(fromStr, fromLoc, toLoc - 4 - fromLoc);
+#endif
   ContractIDStr.Mid(toStr, toLoc, ContractIDStr.Length() - toLoc);
 
   aFromRes.Assign(fromStr);
@@ -185,7 +197,11 @@ nsresult nsStreamConverterService::FindConverter(
   // walk the graph in search of the appropriate converter.
 
   uint32_t vertexCount = mAdjacencyList.Count();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_scs_empty_graph(vertexCount)) return NS_ERROR_FAILURE;
+#else
   if (0 >= vertexCount) return NS_ERROR_FAILURE;
+#endif
 
   // Create a corresponding color table for each vertex in the graph.
   BFSHashTable lBFSTable;
@@ -239,7 +255,12 @@ nsresult nsStreamConverterService::FindConverter(
         return NS_ERROR_FAILURE;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_scs_is_white(static_cast<uint32_t>(curVertexState->color),
+                              static_cast<uint32_t>(white))) {
+#else
       if (white == curVertexState->color) {
+#endif
         curVertexState->color = gray;
         curVertexState->distance = headVertexState->distance + 1;
         curVertexState->predecessor = std::make_unique<nsCString>(*currentHead);
@@ -369,7 +390,12 @@ nsStreamConverterService::Convert(nsIInputStream* aFromStream,
                                   const char* aFromType, const char* aToType,
                                   nsISupports* aContext,
                                   nsIInputStream** _retval) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_scs_convert_null_arg(aFromStream ? 1u : 0u, aFromType ? 1u : 0u,
+                                  aToType ? 1u : 0u, _retval ? 1u : 0u)) {
+#else
   if (!aFromStream || !aFromType || !aToType || !_retval) {
+#endif
     return NS_ERROR_NULL_POINTER;
   }
   nsresult rv;

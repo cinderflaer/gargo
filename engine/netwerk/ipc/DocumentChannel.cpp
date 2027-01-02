@@ -39,6 +39,10 @@
 #include "nsXULAppAPI.h"
 #include "nscore.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using namespace mozilla::dom;
 using namespace mozilla::ipc;
 
@@ -136,7 +140,12 @@ void DocumentChannel::DisconnectChildListeners(
   // We cannot unconditionally remove the channel from the load group here, as
   // that may unblock load events too early if new navigations will be started
   // by channel listeners. See bug 1961008.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dch_should_remove_lg(static_cast<uint32_t>(aStatus),
+                                  static_cast<uint32_t>(aLoadGroupStatus))) {
+#else
   if (aStatus != aLoadGroupStatus) {
+#endif
     MOZ_ASSERT(aStatus == NS_BINDING_RETARGETED);
     MOZ_ASSERT(NS_SUCCEEDED(aLoadGroupStatus));
 
@@ -167,16 +176,26 @@ nsDocShell* DocumentChannel::GetDocShell() {
 }
 
 static bool URIUsesDocChannel(nsIURI* aURI) {
+  nsCString spec = aURI->GetSpecOrDefault();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isCrash =
+#  ifdef MOZ_WIDGET_ANDROID
+      spec.EqualsLiteral("about:crashcontentjava") ||
+#  endif
+      spec.EqualsLiteral("about:crashcontent");
+  return fb_net_dch_is_doc_scheme_ok(aURI->SchemeIs("javascript") ? 1u : 0u,
+                                     isCrash ? 1u : 0u) != 0;
+#else
   if (aURI->SchemeIs("javascript")) {
     return false;
   }
 
-  nsCString spec = aURI->GetSpecOrDefault();
   return
 #ifdef MOZ_WIDGET_ANDROID
       !spec.EqualsLiteral("about:crashcontentjava") &&
 #endif
       !spec.EqualsLiteral("about:crashcontent");
+#endif
 }
 
 bool DocumentChannel::CanUseDocumentChannel(nsIURI* aURI) {
@@ -308,6 +327,19 @@ DocumentChannel::SetTRRMode(nsIRequest::TRRMode aTRRMode) {
 }
 
 NS_IMETHODIMP DocumentChannel::SetLoadFlags(nsLoadFlags aLoadFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const nsLoadFlags mayChange = fb_net_dch_may_change_flags(
+      mLoadInfo->GetExternalContentPolicyType() == ExtContentPolicy::TYPE_OBJECT
+          ? 1u
+          : 0u,
+      mWasOpened ? 1u : 0u, LOAD_DOCUMENT_URI, nsLoadGroup::kInheritedLoadFlags);
+
+  // Check if we're allowed to adjust these flags.
+  if (fb_net_dch_flags_match(mLoadFlags, aLoadFlags, mayChange)) {
+    mLoadFlags = aLoadFlags;
+    return NS_OK;
+  }
+#else
   nsLoadFlags mayChange = 0;
   if (mLoadInfo->GetExternalContentPolicyType() ==
       ExtContentPolicy::TYPE_OBJECT) {
@@ -326,6 +358,7 @@ NS_IMETHODIMP DocumentChannel::SetLoadFlags(nsLoadFlags aLoadFlags) {
     mLoadFlags = aLoadFlags;
     return NS_OK;
   }
+#endif
   MOZ_CRASH_UNSAFE_PRINTF(
       "DocumentChannel::SetLoadFlags: Don't set flags after creation "
       "(differing flags %x != %x)",
@@ -373,8 +406,13 @@ NS_IMETHODIMP DocumentChannel::GetContentType(nsACString& aContentType) {
   // We may be trying to load HTML object data, and have determined that we're
   // going to be performing a document load. In that case, fake the "text/html"
   // content type for nsObjectLoadingContent.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dch_is_fake_html_obj(mLoadFlags, nsIRequest::LOAD_HTML_OBJECT_DATA,
+                                  nsIChannel::LOAD_DOCUMENT_URI)) {
+#else
   if ((mLoadFlags & nsIRequest::LOAD_HTML_OBJECT_DATA) &&
       (mLoadFlags & nsIChannel::LOAD_DOCUMENT_URI)) {
+#endif
     aContentType = TEXT_HTML;
     return NS_OK;
   }

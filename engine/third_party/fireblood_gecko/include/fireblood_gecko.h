@@ -22470,6 +22470,186 @@ int32_t fb_net_fch_mime_missing(
     uint32_t failed,
     uint32_t is_empty);
 
+/* ---------- GARGO Wave 81: DocumentLoadListener, DataChannel, StreamConverterService, DocumentChannel*, ChannelClassifier* ---------- */
+
+uint32_t fb_net_dll_effective_sandbox(
+    uint32_t base_flags,
+    uint32_t sec_flags,
+    uint32_t err_page_flag);
+
+uint32_t fb_net_dll_sec_flags_err(
+    uint32_t is_err_page,
+    uint32_t sec_flags,
+    uint32_t err_flag);
+
+int32_t fb_net_dll_should_force_inherit(
+    uint32_t inherit_attrs,
+    uint32_t is_data);
+
+int32_t fb_net_dll_is_unknown_ct(
+    uint32_t is_unk,
+    uint32_t is_empty);
+
+int32_t fb_net_dll_is_binary_ct(
+    uint32_t has_hint,
+    uint32_t img_ok,
+    uint32_t is_guess,
+    uint32_t is_octet,
+    uint32_t is_bin_oct);
+
+int32_t fb_net_dll_can_handle_ct(
+    uint32_t can_handle,
+    uint32_t unsupported);
+
+uint64_t fb_net_dc_clamp_advance(
+    uint64_t pos,
+    uint64_t offset,
+    uint64_t len);
+
+uint64_t fb_net_dc_clamp_mms(
+    uint64_t mms,
+    uint64_t max_remote);
+
+int32_t fb_net_dc_should_override_mms(
+    int32_t pref_val,
+    uint64_t cur_mms);
+
+int32_t fb_net_dc_is_ts_close_state(
+    uint32_t state,
+    uint32_t closed,
+    uint32_t none,
+    uint32_t err);
+
+uint32_t fb_net_dc_stream_step_action(
+    uint16_t i,
+    uint16_t ceiling,
+    uint16_t id);
+
+int32_t fb_net_dc_is_sctp_match(
+    uint32_t is_sctp,
+    uint32_t same_id);
+
+int32_t fb_net_dc_can_send_pkt(
+    uint32_t id_empty,
+    uint32_t has_handler);
+
+int32_t fb_net_scs_parse_locs_ok(
+    int32_t from_loc,
+    int32_t to_loc);
+
+int32_t fb_net_scs_from_len(
+    int32_t from_loc,
+    int32_t to_loc);
+
+int32_t fb_net_scs_is_white(
+    uint32_t color,
+    uint32_t white);
+
+int32_t fb_net_scs_convert_null_arg(
+    uint32_t has_from,
+    uint32_t has_ft,
+    uint32_t has_tt,
+    uint32_t has_rv);
+
+int32_t fb_net_scs_empty_graph(
+    uint32_t vertex_count);
+
+int32_t fb_net_dch_flags_match(
+    uint32_t cur_flags,
+    uint32_t new_flags,
+    uint32_t may_change);
+
+uint32_t fb_net_dch_may_change_flags(
+    uint32_t is_obj,
+    uint32_t was_opened,
+    uint32_t doc_uri,
+    uint32_t inherited);
+
+int32_t fb_net_dch_is_fake_html_obj(
+    uint32_t load_flags,
+    uint32_t html_obj_flag,
+    uint32_t doc_uri_flag);
+
+int32_t fb_net_dch_should_remove_lg(
+    uint32_t status,
+    uint32_t lg_status);
+
+int32_t fb_net_dch_is_doc_scheme_ok(
+    uint32_t is_js,
+    uint32_t is_crash);
+
+int32_t fb_net_dcc_remote_uri_blocked(
+    uint32_t is_not_remote,
+    uint32_t allowed);
+
+int32_t fb_net_dcc_should_add_lg(
+    uint32_t is_not_dl,
+    uint32_t has_lg);
+
+int32_t fb_net_dcc_bc_invalid(
+    uint32_t has_bc,
+    uint32_t is_discarded);
+
+int32_t fb_net_dcc_is_recursive_err(
+    uint32_t status,
+    uint32_t rec_err);
+
+uint32_t fb_net_dcc_disconnect_mode(
+    uint32_t cont_nav,
+    uint32_t is_doc,
+    uint32_t has_shell,
+    uint32_t in_bfcache);
+
+int32_t fb_net_ccu_is_match(
+    uint32_t a,
+    uint32_t b);
+
+uint32_t fb_net_ccu_decision_event(
+    uint32_t decision,
+    uint32_t replaced,
+    uint32_t rep_evt,
+    uint32_t allow_evt);
+
+int32_t fb_net_ccu_is_replaced(
+    uint32_t decision,
+    uint32_t replaced);
+
+int32_t fb_net_ccu_should_notify_ann(
+    uint32_t valid_flags,
+    uint32_t third_party);
+
+int32_t fb_net_ccu_use_cancel_by_uc(
+    uint32_t has_http,
+    uint32_t is_blocking_err);
+
+uint32_t fb_net_ccu_fallback_state(
+    uint32_t state,
+    uint32_t unsafe_state);
+
+int32_t fb_net_nccl_no_classifier_svc(
+    uint32_t rv,
+    uint32_t not_reg,
+    uint32_t not_avail);
+
+int32_t fb_net_nccl_skip_mark_entry(
+    uint32_t is_blocking,
+    uint32_t is_allowlisted);
+
+int32_t fb_net_nccl_should_cache_ok(
+    uint32_t succeeded);
+
+int32_t fb_net_nccl_skip_not_cache(
+    uint32_t failed,
+    uint32_t from_cache);
+
+int32_t fb_net_nccl_host_empty(
+    uint32_t failed,
+    uint32_t empty);
+
+uint64_t fb_net_nccl_trunc_spec(
+    uint64_t len,
+    uint64_t max_len);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 
