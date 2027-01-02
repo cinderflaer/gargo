@@ -564,7 +564,11 @@ Document* XMLHttpRequestMainThread::GetResponseXML(ErrorResult& aRv) {
     mWarnAboutSyncHtml = false;
     LogMessage("HTMLSyncXHRWarning", GetOwnerWindow());
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr2_not_done_1(static_cast<uint32_t>(mState), static_cast<uint32_t>(XMLHttpRequest_Binding::DONE)) != 0u) {
+#else
   if (mState != XMLHttpRequest_Binding::DONE) {
+#endif
     return nullptr;
   }
   return mResponseXML;
@@ -601,7 +605,11 @@ nsresult XMLHttpRequestMainThread::DetectCharset() {
   }
 
   // Only sniff the BOM for non-JSON responseTypes
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr2_is_rt_json(static_cast<uint32_t>(mResponseType), static_cast<uint32_t>(XMLHttpRequestResponseType::Json)) != 0u) {
+#else
   if (mResponseType == XMLHttpRequestResponseType::Json) {
+#endif
     mDecoder = encoding->NewDecoderWithBOMRemoval();
   } else {
     mDecoder = encoding->NewDecoder();
@@ -801,7 +809,11 @@ void XMLHttpRequestMainThread::GetResponse(
     }
 
     case XMLHttpRequestResponseType::Arraybuffer: {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_xhr2_not_done_2(static_cast<uint32_t>(mState), static_cast<uint32_t>(XMLHttpRequest_Binding::DONE)) != 0u) {
+#else
       if (mState != XMLHttpRequest_Binding::DONE) {
+#endif
         aResponse.setNull();
         return;
       }
@@ -817,7 +829,11 @@ void XMLHttpRequestMainThread::GetResponse(
       return;
     }
     case XMLHttpRequestResponseType::Blob: {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_xhr2_not_done_3(static_cast<uint32_t>(mState), static_cast<uint32_t>(XMLHttpRequest_Binding::DONE)) != 0u) {
+#else
       if (mState != XMLHttpRequest_Binding::DONE) {
+#endif
         aResponse.setNull();
         return;
       }
@@ -848,7 +864,11 @@ void XMLHttpRequestMainThread::GetResponse(
       return;
     }
     case XMLHttpRequestResponseType::Json: {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_xhr2_not_done_4(static_cast<uint32_t>(mState), static_cast<uint32_t>(XMLHttpRequest_Binding::DONE)) != 0u) {
+#else
       if (mState != XMLHttpRequest_Binding::DONE) {
+#endif
         aResponse.setNull();
         return;
       }
@@ -879,7 +899,11 @@ already_AddRefed<BlobImpl> XMLHttpRequestMainThread::GetResponseBlobImpl() {
   MOZ_DIAGNOSTIC_ASSERT(mForWorker);
   MOZ_DIAGNOSTIC_ASSERT(mResponseType == XMLHttpRequestResponseType::Blob);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr2_not_done_5(static_cast<uint32_t>(mState), static_cast<uint32_t>(XMLHttpRequest_Binding::DONE)) != 0u) {
+#else
   if (mState != XMLHttpRequest_Binding::DONE) {
+#endif
     return nullptr;
   }
 
@@ -893,7 +917,11 @@ XMLHttpRequestMainThread::GetResponseArrayBufferBuilder() {
   MOZ_DIAGNOSTIC_ASSERT(mResponseType ==
                         XMLHttpRequestResponseType::Arraybuffer);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr2_not_done_6(static_cast<uint32_t>(mState), static_cast<uint32_t>(XMLHttpRequest_Binding::DONE)) != 0u) {
+#else
   if (mState != XMLHttpRequest_Binding::DONE) {
+#endif
     return nullptr;
   }
 
@@ -902,7 +930,11 @@ XMLHttpRequestMainThread::GetResponseArrayBufferBuilder() {
 }
 
 nsresult XMLHttpRequestMainThread::GetResponseTextForJSON(nsAString& aString) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr2_not_done_7(static_cast<uint32_t>(mState), static_cast<uint32_t>(XMLHttpRequest_Binding::DONE)) != 0u) {
+#else
   if (mState != XMLHttpRequest_Binding::DONE) {
+#endif
     aString.SetIsVoid(true);
     return NS_OK;
   }
@@ -1007,7 +1039,11 @@ uint32_t XMLHttpRequestMainThread::GetStatus(ErrorResult& aRv) {
     return 0;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr2_not_err_ok_1(static_cast<uint32_t>(mErrorLoad), static_cast<uint32_t>(ErrorType::eOK)) != 0u) {
+#else
   if (mErrorLoad != ErrorType::eOK) {
+#endif
     // Let's simulate the http protocol for jar/app requests:
     nsCOMPtr<nsIJARChannel> jarChannel = GetCurrentJARChannel();
     if (jarChannel) {
@@ -1059,7 +1095,11 @@ void XMLHttpRequestMainThread::GetStatusText(nsACString& aStatusText,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr2_not_err_ok_2(static_cast<uint32_t>(mErrorLoad), static_cast<uint32_t>(ErrorType::eOK)) != 0u) {
+#else
   if (mErrorLoad != ErrorType::eOK) {
+#endif
     return;
   }
 
@@ -1213,7 +1253,11 @@ void XMLHttpRequestMainThread::AbortInternal(ErrorResult& aRv) {
   }
 
   // Step 3
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr2_is_done_1(static_cast<uint32_t>(mState), static_cast<uint32_t>(XMLHttpRequest_Binding::DONE)) != 0u) {
+#else
   if (mState == XMLHttpRequest_Binding::DONE) {
+#endif
     ChangeState(XMLHttpRequest_Binding::UNSENT,
                 false);  // no ReadystateChange event
   }
@@ -1340,7 +1384,11 @@ void XMLHttpRequestMainThread::GetAllResponseHeaders(
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr2_not_err_ok_3(static_cast<uint32_t>(mErrorLoad), static_cast<uint32_t>(ErrorType::eOK)) != 0u) {
+#else
   if (mErrorLoad != ErrorType::eOK) {
+#endif
     return;
   }
 
@@ -1736,7 +1784,11 @@ void XMLHttpRequestMainThread::Open(const nsACString& aMethod,
     if (mTimeoutMilliseconds) {
       LogMessage("TimeoutSyncXHRWarning", GetOwnerWindow());
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_xhr2_not_rt_empty(static_cast<uint32_t>(mResponseType), static_cast<uint32_t>(XMLHttpRequestResponseType::_empty)) != 0u) {
+#else
     if (mResponseType != XMLHttpRequestResponseType::_empty) {
+#endif
       LogMessage("ResponseTypeSyncXHRWarning", GetOwnerWindow());
     }
     aRv.ThrowInvalidAccessError(
@@ -1770,7 +1822,11 @@ void XMLHttpRequestMainThread::Open(const nsACString& aMethod,
   CreateChannel();
 
   // Step 12
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr2_not_opened(static_cast<uint32_t>(mState), static_cast<uint32_t>(XMLHttpRequest_Binding::OPENED)) != 0u) {
+#else
   if (mState != XMLHttpRequest_Binding::OPENED) {
+#endif
     mState = XMLHttpRequest_Binding::OPENED;
     FireReadystatechangeEvent();
   }
@@ -1802,7 +1858,11 @@ nsresult XMLHttpRequestMainThread::StreamReaderFunc(
 
   nsresult rv = NS_OK;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr2_is_rt_blob_1(static_cast<uint32_t>(xmlHttpRequest->mResponseType), static_cast<uint32_t>(XMLHttpRequestResponseType::Blob)) != 0u) {
+#else
   if (xmlHttpRequest->mResponseType == XMLHttpRequestResponseType::Blob) {
+#endif
     xmlHttpRequest->MaybeCreateBlobStorage();
     rv = xmlHttpRequest->mBlobStorage->Append(fromRawSegment, count);
   } else if (xmlHttpRequest->mResponseType ==
@@ -1987,7 +2047,11 @@ XMLHttpRequestMainThread::OnDataAvailable(nsIRequest* request,
 
   nsresult rv;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr2_is_rt_blob_2(static_cast<uint32_t>(mResponseType), static_cast<uint32_t>(XMLHttpRequestResponseType::Blob)) != 0u) {
+#else
   if (mResponseType == XMLHttpRequestResponseType::Blob) {
+#endif
     nsCOMPtr<nsIFile> localFile;
     if (RefPtr<BlobURLChannel> blobChan = do_QueryObject(request)) {
       RefPtr<BlobImpl> blobImpl;
@@ -2028,7 +2092,11 @@ XMLHttpRequestMainThread::OnDataAvailable(nsIRequest* request,
   NS_ENSURE_SUCCESS(rv, rv);
 
   // Fire the first progress event/loading state change
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr2_is_headers_recv(static_cast<uint32_t>(mState), static_cast<uint32_t>(XMLHttpRequest_Binding::HEADERS_RECEIVED)) != 0u) {
+#else
   if (mState == XMLHttpRequest_Binding::HEADERS_RECEIVED) {
+#endif
     ChangeState(XMLHttpRequest_Binding::LOADING);
     if (!mFlagSynchronous) {
       DispatchProgressEvent(this, Events::progress, mLoadTransferred,
@@ -2057,7 +2125,11 @@ XMLHttpRequestMainThread::OnStartRequest(nsIRequest* request) {
   }
 
   // Don't do anything if we have been aborted
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr2_is_unsent_1(static_cast<uint32_t>(mState), static_cast<uint32_t>(XMLHttpRequest_Binding::UNSENT)) != 0u) {
+#else
   if (mState == XMLHttpRequest_Binding::UNSENT) {
+#endif
     return NS_OK;
   }
 
@@ -2108,7 +2180,11 @@ XMLHttpRequestMainThread::OnStartRequest(nsIRequest* request) {
   }
 
   mFlagParseBody = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr2_is_err_ok(static_cast<uint32_t>(mErrorLoad), static_cast<uint32_t>(ErrorType::eOK)) != 0u) {
+#else
   if (mErrorLoad == ErrorType::eOK) {
+#endif
     ChangeState(XMLHttpRequest_Binding::HEADERS_RECEIVED);
   }
 
@@ -2120,7 +2196,11 @@ XMLHttpRequestMainThread::OnStartRequest(nsIRequest* request) {
   }
 
   // Don't do anything if we have been aborted
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xhr2_is_unsent_2(static_cast<uint32_t>(mState), static_cast<uint32_t>(XMLHttpRequest_Binding::UNSENT)) != 0u) {
+#else
   if (mState == XMLHttpRequest_Binding::UNSENT) {
+#endif
     return NS_OK;
   }
 

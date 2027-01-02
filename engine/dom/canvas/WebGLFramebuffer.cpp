@@ -74,7 +74,11 @@ const webgl::ImageInfo* WebGLFBAttachPoint::GetImageInfo() const {
   if (mTexturePtr) {
     const auto target = Texture()->Target();
     uint8_t face = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wglf2_is_cubemap(static_cast<uint32_t>(target), static_cast<uint32_t>(LOCAL_GL_TEXTURE_CUBE_MAP)) != 0u) {
+#else
     if (target == LOCAL_GL_TEXTURE_CUBE_MAP) {
+#endif
       face = Layer() % 6;
     }
     return &mTexturePtr->ImageInfoAtFace(face, mTexImageLevel);
@@ -243,7 +247,11 @@ void WebGLFBAttachPoint::DoAttachment(gl::GLContext* const gl,
         imageTarget = LOCAL_GL_TEXTURE_CUBE_MAP_POSITIVE_X + Layer();
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_wglf2_is_ds_att_1(static_cast<uint32_t>(attachmentPoint), static_cast<uint32_t>(LOCAL_GL_DEPTH_STENCIL_ATTACHMENT)) != 0u) {
+#else
       if (attachmentPoint == LOCAL_GL_DEPTH_STENCIL_ATTACHMENT) {
+#endif
         gl->fFramebufferTexture2D(LOCAL_GL_FRAMEBUFFER,
                                   LOCAL_GL_DEPTH_ATTACHMENT, imageTarget.get(),
                                   texName, MipLevel());
@@ -417,7 +425,11 @@ Maybe<double> WebGLFBAttachPoint::GetParameter(WebGLContext* webgl,
       break;
 
     case LOCAL_GL_FRAMEBUFFER_ATTACHMENT_COMPONENT_TYPE:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_wglf2_is_ds_att_2(static_cast<uint32_t>(attachment), static_cast<uint32_t>(LOCAL_GL_DEPTH_STENCIL_ATTACHMENT)) != 0u) {
+#else
       if (attachment == LOCAL_GL_DEPTH_STENCIL_ATTACHMENT) {
+#endif
         webgl->ErrorInvalidOperation(
             "Querying"
             " FRAMEBUFFER_ATTACHMENT_COMPONENT_TYPE"
@@ -426,11 +438,19 @@ Maybe<double> WebGLFBAttachPoint::GetParameter(WebGLContext* webgl,
         return Nothing();
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_wglf2_is_ds_fmt(static_cast<uint32_t>(format->unsizedFormat), static_cast<uint32_t>(webgl::UnsizedFormat::DEPTH_STENCIL)) != 0u) {
+#else
       if (format->unsizedFormat == webgl::UnsizedFormat::DEPTH_STENCIL) {
+#endif
         MOZ_ASSERT(attachment == LOCAL_GL_DEPTH_ATTACHMENT ||
                    attachment == LOCAL_GL_STENCIL_ATTACHMENT);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_wglf2_is_depth_att(static_cast<uint32_t>(attachment), static_cast<uint32_t>(LOCAL_GL_DEPTH_ATTACHMENT)) != 0u) {
+#else
         if (attachment == LOCAL_GL_DEPTH_ATTACHMENT) {
+#endif
           switch (format->effectiveFormat) {
             case webgl::EffectiveFormat::DEPTH24_STENCIL8:
               format =
@@ -1053,7 +1073,11 @@ FBStatus WebGLFramebuffer::CheckFramebufferStatus() const {
 
     ////
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wglf2_not_fb_complete(static_cast<uint32_t>(ret), static_cast<uint32_t>(LOCAL_GL_FRAMEBUFFER_COMPLETE)) != 0u) {
+#else
     if (ret != LOCAL_GL_FRAMEBUFFER_COMPLETE) {
+#endif
       const nsPrintfCString text("Bad status according to the driver: 0x%04x",
                                  ret.get());
       statusInfo = text;
@@ -1210,7 +1234,11 @@ void WebGLFramebuffer::ReadBuffer(GLenum attachPoint) {
     const char text[] =
         "`mode` must be a COLOR_ATTACHMENTi, for 0 <= i <"
         " MAX_DRAW_BUFFERS.";
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wglf2_is_back_att(static_cast<uint32_t>(attachPoint), static_cast<uint32_t>(LOCAL_GL_BACK)) != 0u) {
+#else
     if (attachPoint == LOCAL_GL_BACK) {
+#endif
       mContext->ErrorInvalidOperation(text);
     } else {
       mContext->ErrorInvalidEnum(text);

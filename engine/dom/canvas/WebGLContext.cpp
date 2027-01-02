@@ -333,7 +333,11 @@ bool WebGLContext::CreateAndInitGL(
       powerPref = dom::WebGLPowerPreference::Low_power;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wglc2_power_high_perf(static_cast<uint32_t>(powerPref), static_cast<uint32_t>(dom::WebGLPowerPreference::High_performance)) != 0u) {
+#else
     if (powerPref == dom::WebGLPowerPreference::High_performance) {
+#endif
       flags |= gl::CreateContextFlags::HIGH_POWER;
     }
   }
@@ -1845,7 +1849,11 @@ void WebGLContext::DummyReadFramebufferOperation() {
   if (!mBoundReadFramebuffer) return;  // Infallible.
 
   const auto status = mBoundReadFramebuffer->CheckFramebufferStatus();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wglc2_not_fb_complete(static_cast<uint32_t>(status), static_cast<uint32_t>(LOCAL_GL_FRAMEBUFFER_COMPLETE)) != 0u) {
+#else
   if (status != LOCAL_GL_FRAMEBUFFER_COMPLETE) {
+#endif
     ErrorInvalidFramebufferOperation("Framebuffer must be complete.");
   }
 }
@@ -1876,7 +1884,11 @@ static bool CheckContextLost(gl::GLContext* gl, bool* const out_isGuilty) {
   MOZ_ASSERT(gl);
 
   const auto resetStatus = gl->fGetGraphicsResetStatus();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wglc2_is_reset_no_err(static_cast<uint32_t>(resetStatus), static_cast<uint32_t>(LOCAL_GL_NO_ERROR)) != 0u) {
+#else
   if (resetStatus == LOCAL_GL_NO_ERROR) {
+#endif
     *out_isGuilty = false;
     return false;
   }
@@ -2043,7 +2055,11 @@ bool WebGLContext::BindCurFBForColorRead(
 
   if (!BindDefaultFBForRead()) return false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wglc2_def_read_none(static_cast<uint32_t>(mDefaultFB_ReadBuffer), static_cast<uint32_t>(LOCAL_GL_NONE)) != 0u) {
+#else
   if (mDefaultFB_ReadBuffer == LOCAL_GL_NONE) {
+#endif
     ErrorInvalidOperation(
         "Can't read from backbuffer when readBuffer mode is NONE.");
     return false;
@@ -2118,7 +2134,11 @@ ScopedDrawCallWrapper::ScopedDrawCallWrapper(WebGLContext& webgl)
   bool driverStencilTest = mWebGL.mStencilTestEnabled;
   const auto& fb = mWebGL.mBoundDrawFramebuffer;
   if (!fb) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wglc2_def_draw0_none(static_cast<uint32_t>(mWebGL.mDefaultFB_DrawBuffer0), static_cast<uint32_t>(LOCAL_GL_NONE)) != 0u) {
+#else
     if (mWebGL.mDefaultFB_DrawBuffer0 == LOCAL_GL_NONE) {
+#endif
       driverColorMask0 = 0;  // Is this well-optimized enough for depth-first
                              // rendering?
     } else {
@@ -2389,7 +2409,11 @@ void WebGLContext::GenerateErrorImpl(const GLenum errOrWarning,
                                      const std::string& text) const {
   auto err = errOrWarning;
   bool isPerfWarning = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wglc2_is_perf_warn(static_cast<uint32_t>(err), static_cast<uint32_t>(webgl::kErrorPerfWarning)) != 0u) {
+#else
   if (err == webgl::kErrorPerfWarning) {
+#endif
     err = 0;
     isPerfWarning = true;
   }
@@ -2637,7 +2661,11 @@ webgl::LinkActiveInfo GetLinkActiveInfo(
                             &elemCount, &elemType, stringBuffer.data());
         if (!elemType) {
           const auto error = gl.fGetError();
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_wglc2_not_ctx_lost_1(static_cast<uint32_t>(error), static_cast<uint32_t>(LOCAL_GL_CONTEXT_LOST)) != 0u) {
+#else
           if (error != LOCAL_GL_CONTEXT_LOST) {
+#endif
             gfxCriticalError() << "Failed to do glGetActiveAttrib: " << error;
           }
           return;
@@ -2746,7 +2774,11 @@ webgl::LinkActiveInfo GetLinkActiveInfo(
                              &elemCount, &elemType, stringBuffer.data());
         if (!elemType) {
           const auto error = gl.fGetError();
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_wglc2_not_ctx_lost_2(static_cast<uint32_t>(error), static_cast<uint32_t>(LOCAL_GL_CONTEXT_LOST)) != 0u) {
+#else
           if (error != LOCAL_GL_CONTEXT_LOST) {
+#endif
             gfxCriticalError() << "Failed to do glGetActiveUniform: " << error;
           }
           return;

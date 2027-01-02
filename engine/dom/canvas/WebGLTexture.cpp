@@ -46,7 +46,11 @@ Maybe<ImageInfo> ImageInfo::NextMip(const GLenum target) const {
 
   auto next = *this;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wglt2_is_tex_3d_1(static_cast<uint32_t>(target), static_cast<uint32_t>(LOCAL_GL_TEXTURE_3D)) != 0u) {
+#else
   if (target == LOCAL_GL_TEXTURE_3D) {
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
     if (fb_dom_webgl_mip_is_base_3d(mWidth, mHeight, mDepth) != 0) {
       return {};
@@ -179,7 +183,11 @@ bool WebGLTexture::IsMipAndCubeComplete(const uint32_t maxLevel,
 
       if (ensureInit && cur.mUninitializedSlices) [[unlikely]] {
         auto imageTarget = mTarget.get();
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_wglt2_is_cubemap(static_cast<uint32_t>(imageTarget), static_cast<uint32_t>(LOCAL_GL_TEXTURE_CUBE_MAP)) != 0u) {
+#else
         if (imageTarget == LOCAL_GL_TEXTURE_CUBE_MAP) {
+#endif
           imageTarget = LOCAL_GL_TEXTURE_CUBE_MAP_POSITIVE_X + face;
         }
         if (!ZeroTextureData(mContext, mGLName, imageTarget, level, cur)) {
@@ -246,7 +254,11 @@ Maybe<const WebGLTexture::CompletenessInfo> WebGLTexture::CalcCompletenessInfo(
 
   ret->powerOfTwo = std::has_single_bit(baseImageInfo.mWidth) &&
                     std::has_single_bit(baseImageInfo.mHeight);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wglt2_is_tex_3d_2(static_cast<uint32_t>(mTarget), static_cast<uint32_t>(LOCAL_GL_TEXTURE_3D)) != 0u) {
+#else
   if (mTarget == LOCAL_GL_TEXTURE_3D) {
+#endif
     ret->powerOfTwo &= std::has_single_bit(baseImageInfo.mDepth);
   }
 
@@ -441,7 +453,7 @@ uint32_t WebGLTexture::Es3_q() const {
 #ifdef MOZ_FIREBLOOD_GECKO
   uint32_t largestDim = fb_dom_webgl_mip_largest_dim(
       imageInfo.mWidth, imageInfo.mHeight, imageInfo.mDepth,
-      mTarget == LOCAL_GL_TEXTURE_3D ? 1u : 0u);
+      fb_dom_wglt2_is_tex_3d_3(static_cast<uint32_t>(mTarget), static_cast<uint32_t>(LOCAL_GL_TEXTURE_3D)));
   if (fb_dom_webgl_mip_is_dim_defined(largestDim, 1u) == 0)
     return mBaseMipmapLevel;
 
@@ -541,7 +553,11 @@ static bool ClearDepthTexture(const WebGLContext& webgl, const GLuint tex,
                                      level, z);
         break;
       default:
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_wglt2_is_ds_att(static_cast<uint32_t>(attachPoint), static_cast<uint32_t>(LOCAL_GL_DEPTH_STENCIL_ATTACHMENT)) != 0u) {
+#else
         if (attachPoint == LOCAL_GL_DEPTH_STENCIL_ATTACHMENT) {
+#endif
           gl->fFramebufferTexture2D(LOCAL_GL_FRAMEBUFFER,
                                     LOCAL_GL_DEPTH_ATTACHMENT,
                                     imageTarget.get(), tex, level);
@@ -856,12 +872,20 @@ void WebGLTexture::GenerateMipmap() {
     // MGL_TEXTURE_MAX_LEVEL to a smaller number like 8, our copy of the
     // base level will be lowered, but we havn't yet updated the driver, we
     // should do so now, before calling glGenerateMipmap().
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wglt2_base_mip_dirty(static_cast<uint32_t>(mBaseMipmapLevelState), static_cast<uint32_t>(MIPMAP_LEVEL_DIRTY)) != 0u) {
+#else
     if (mBaseMipmapLevelState == MIPMAP_LEVEL_DIRTY) {
+#endif
       gl->fTexParameteri(mTarget.get(), LOCAL_GL_TEXTURE_BASE_LEVEL,
                          ClampMipmapLevelForDriver(mBaseMipmapLevel));
       mBaseMipmapLevelState = MIPMAP_LEVEL_CLEAN;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wglt2_max_mip_dirty(static_cast<uint32_t>(mMaxMipmapLevelState), static_cast<uint32_t>(MIPMAP_LEVEL_DIRTY)) != 0u) {
+#else
     if (mMaxMipmapLevelState == MIPMAP_LEVEL_DIRTY) {
+#endif
       gl->fTexParameteri(mTarget.get(), LOCAL_GL_TEXTURE_MAX_LEVEL,
                          ClampMipmapLevelForDriver(mMaxMipmapLevel));
       mMaxMipmapLevelState = MIPMAP_LEVEL_CLEAN;

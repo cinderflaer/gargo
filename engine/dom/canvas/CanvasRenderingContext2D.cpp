@@ -2339,7 +2339,11 @@ UniquePtr<uint8_t[]> CanvasRenderingContext2D::GetImageBuffer(
         PrincipalOrNull(), ret.get(), out_imageSize->width,
         out_imageSize->height,
         out_imageSize->width * out_imageSize->height * 4);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_c2d2_ext_randomize_1(static_cast<uint32_t>(aExtractionBehavior), static_cast<uint32_t>(CanvasUtils::ImageExtraction::Randomize)) != 0u) {
+#else
     if (aExtractionBehavior == CanvasUtils::ImageExtraction::Randomize) {
+#endif
       nsRFPService::RandomizePixels(
           GetCookieJarSettings(), ret.get(), out_imageSize->width,
           out_imageSize->height,
@@ -4310,7 +4314,11 @@ bool CanvasRenderingContext2D::EnsureBufferProvider() {
 void CanvasRenderingContext2D::EnsureUserSpacePath(
     const CanvasWindingRule& aWinding) {
   FillRule fillRule = CurrentState().fillRule;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_c2d2_is_evenodd_1(static_cast<uint32_t>(aWinding), static_cast<uint32_t>(CanvasWindingRule::Evenodd)) != 0u) {
+#else
   if (aWinding == CanvasWindingRule::Evenodd) {
+#endif
     fillRule = FillRule::FILL_EVEN_ODD;
   }
 
@@ -4578,7 +4586,11 @@ static void SerializeFontForCanvas(const StyleFontFamilyList& aList,
     aUsedFont.Append(" ");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_c2d2_is_small_caps(static_cast<uint32_t>(aStyle.variantCaps), static_cast<uint32_t>(StyleFontVariantCaps::SmallCaps)) != 0u) {
+#else
   if (aStyle.variantCaps == StyleFontVariantCaps::SmallCaps) {
+#endif
     aUsedFont.Append("small-caps ");
   }
 
@@ -5033,7 +5045,11 @@ struct MOZ_STACK_CLASS CanvasBidiProcessor final
     mFontgrp->UpdateUserFonts();  // ensure user font generation is current
     // adjust flags for current direction run
     gfx::ShapedTextFlags flags = mTextRunFlags;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_c2d2_is_bidi_rtl(static_cast<uint32_t>(aDirection), static_cast<uint32_t>(intl::BidiDirection::RTL)) != 0u) {
+#else
     if (aDirection == intl::BidiDirection::RTL) {
+#endif
       flags |= gfx::ShapedTextFlags::TEXT_IS_RTL;
     } else {
       flags &= ~gfx::ShapedTextFlags::TEXT_IS_RTL;
@@ -5170,7 +5186,11 @@ struct MOZ_STACK_CLASS CanvasBidiProcessor final
     if (needBounds) {
       bounds = ToRect(mBoundingBox);
       bounds.MoveBy(mPt / mAppUnitsPerDevPixel);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_c2d2_is_stroke_1(static_cast<uint32_t>(style), static_cast<uint32_t>(Style::STROKE)) != 0u) {
+#else
       if (style == Style::STROKE) {
+#endif
         bounds.Inflate(state.lineWidth / 2.0);
       }
       bounds = mDrawTarget->GetTransform().TransformBounds(bounds);
@@ -5188,7 +5208,11 @@ struct MOZ_STACK_CLASS CanvasBidiProcessor final
 
     if (state.StyleIsColor(style)) {  // Color
       nscolor fontColor = state.colorStyles[style];
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_c2d2_is_fill_1(static_cast<uint32_t>(style), static_cast<uint32_t>(Style::FILL)) != 0u) {
+#else
       if (style == Style::FILL) {
+#endif
         params.context->SetColor(sRGBColor::FromABGR(fontColor));
       } else {
         params.textStrokeColor = fontColor;
@@ -5204,7 +5228,11 @@ struct MOZ_STACK_CLASS CanvasBidiProcessor final
       }
       MOZ_ASSERT(pattern, "No valid pattern.");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_c2d2_is_fill_2(static_cast<uint32_t>(style), static_cast<uint32_t>(Style::FILL)) != 0u) {
+#else
       if (style == Style::FILL) {
+#endif
         params.context->SetPattern(pattern);
       } else {
         params.textStrokePattern = pattern;
@@ -5220,7 +5248,11 @@ struct MOZ_STACK_CLASS CanvasBidiProcessor final
     params.drawOpts = &drawOpts;
     params.provider = &provider;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_c2d2_is_stroke_2(static_cast<uint32_t>(style), static_cast<uint32_t>(Style::STROKE)) != 0u) {
+#else
     if (style == Style::STROKE) {
+#endif
       strokeOpts.mLineWidth = state.lineWidth;
       strokeOpts.mLineJoin = CanvasToGfx(state.lineJoin);
       strokeOpts.mLineCap = CanvasToGfx(state.lineCap);
@@ -5364,7 +5396,11 @@ UniquePtr<TextMetrics> CanvasRenderingContext2D::DrawOrMeasureText(
 
   if (currentFontStyle->GetStyle()->size == 0.0F) {
     aError = NS_OK;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_c2d2_is_measure_1(static_cast<uint32_t>(aOp), static_cast<uint32_t>(TextDrawOperation::MEASURE)) != 0u) {
+#else
     if (aOp == TextDrawOperation::MEASURE) {
+#endif
       return std::make_unique<TextMetrics>(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
                                            0.0, 0.0, 0.0, 0.0, 0.0);
     }
@@ -5379,7 +5415,11 @@ UniquePtr<TextMetrics> CanvasRenderingContext2D::DrawOrMeasureText(
     aError = NS_OK;
     // This may not be correct - what should TextMetrics contain in the case of
     // infinite width or height?
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_c2d2_is_measure_2(static_cast<uint32_t>(aOp), static_cast<uint32_t>(TextDrawOperation::MEASURE)) != 0u) {
+#else
     if (aOp == TextDrawOperation::MEASURE) {
+#endif
       return std::make_unique<TextMetrics>(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
                                            0.0, 0.0, 0.0, 0.0, 0.0);
     }
@@ -5483,7 +5523,11 @@ UniquePtr<TextMetrics> CanvasRenderingContext2D::DrawOrMeasureText(
   // offset pt.x based on text align
   gfxFloat anchorX;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_c2d2_is_align_center(static_cast<uint32_t>(state.textAlign), static_cast<uint32_t>(CanvasTextAlign::Center)) != 0u) {
+#else
   if (state.textAlign == CanvasTextAlign::Center) {
+#endif
     anchorX = .5;
   } else if (state.textAlign == CanvasTextAlign::Left ||
              (!isRTL && state.textAlign == CanvasTextAlign::Start) ||
@@ -5525,14 +5569,22 @@ UniquePtr<TextMetrics> CanvasRenderingContext2D::DrawOrMeasureText(
 
   // We can't query the textRun directly, as it may not have been created yet;
   // so instead we check the flags that will be used to initialize it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_c2d2_not_orient_horiz(static_cast<uint32_t>(runOrientation), static_cast<uint32_t>(gfx::ShapedTextFlags::TEXT_ORIENT_HORIZONTAL)) != 0u) {
+#else
   if (runOrientation != gfx::ShapedTextFlags::TEXT_ORIENT_HORIZONTAL) {
+#endif
     processor.mPt.x -= baselineAnchor;
   } else {
     processor.mPt.y += baselineAnchor;
   }
 
   // if only measuring, don't need to do any more work
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_c2d2_is_measure_3(static_cast<uint32_t>(aOp), static_cast<uint32_t>(TextDrawOperation::MEASURE)) != 0u) {
+#else
   if (aOp == TextDrawOperation::MEASURE) {
+#endif
     aError = NS_OK;
     // Note that actualBoundingBoxLeft measures the distance in the leftward
     // direction, so its sign is reversed from our usual physical coordinates.
@@ -6598,7 +6650,11 @@ void CanvasRenderingContext2D::DrawImage(const CanvasImageSource& aImage,
     gfx::Rect destRect(aDx, aDy, aDw, aDh);
 
     Matrix currentTransform = tempTarget->GetTransform();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_c2d2_not_rot_zero_1(static_cast<uint32_t>(rotationDeg), static_cast<uint32_t>(VideoRotation::kDegree_0)) != 0u) {
+#else
     if (rotationDeg != VideoRotation::kDegree_0) {
+#endif
       tempTarget->ConcatTransform(
           ComputeRotationMatrix(aDw, aDh, rotationDeg).PostTranslate(aDx, aDy));
 
@@ -6628,7 +6684,11 @@ void CanvasRenderingContext2D::DrawImage(const CanvasImageSource& aImage,
       MOZ_ASSERT_UNREACHABLE("unexpected to be called");
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_c2d2_not_rot_zero_2(static_cast<uint32_t>(rotationDeg), static_cast<uint32_t>(VideoRotation::kDegree_0)) != 0u) {
+#else
     if (rotationDeg != VideoRotation::kDegree_0) {
+#endif
       tempTarget->SetTransform(currentTransform);
     }
 
@@ -6711,7 +6771,11 @@ void CanvasRenderingContext2D::DrawDirectlyToCanvas(
       aImage.mWhichFrame, SamplingFilter::GOOD, svgContext, modifiedFlags,
       CurrentState().globalAlpha);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_c2d2_not_img_success(static_cast<uint32_t>(result), static_cast<uint32_t>(ImgDrawResult::SUCCESS)) != 0u) {
+#else
   if (result != ImgDrawResult::SUCCESS) {
+#endif
     NS_WARNING("imgIContainer::Draw failed");
   }
 }
@@ -7111,7 +7175,11 @@ nsresult CanvasRenderingContext2D::GetImageDataArray(
   //
   // Note that we don't need to clone if we will use the place holder because
   // the place holder doesn't use actual image data.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_c2d2_ext_randomize_2(static_cast<uint32_t>(extractionBehavior), static_cast<uint32_t>(CanvasUtils::ImageExtraction::Randomize)) != 0u) {
+#else
   if (extractionBehavior == CanvasUtils::ImageExtraction::Randomize) {
+#endif
     if (readback) {
       readback = CreateDataSourceSurfaceByCloning(readback);
     }
@@ -7131,7 +7199,11 @@ nsresult CanvasRenderingContext2D::GetImageDataArray(
     nsRFPService::PotentiallyDumpImage(PrincipalOrNull(), rawData.mData,
                                        size.width, size.height,
                                        size.height * size.width * 4);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_c2d2_ext_placeholder_1(static_cast<uint32_t>(extractionBehavior), static_cast<uint32_t>(CanvasUtils::ImageExtraction::Placeholder)) != 0u) {
+#else
     if (extractionBehavior == CanvasUtils::ImageExtraction::Placeholder) {
+#endif
       // Since we cannot call any GC-able functions (like requesting the RNG
       // service) after we call JS_GetUint8ClampedArrayData, we will
       // pre-generate the randomness required for GeneratePlaceholderCanvasData.
@@ -7151,7 +7223,11 @@ nsresult CanvasRenderingContext2D::GetImageDataArray(
     uint8_t* data = JS_GetUint8ClampedArrayData(darray, &isShared, nogc);
     MOZ_ASSERT(!isShared);  // Should not happen, data was created above
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_c2d2_ext_placeholder_2(static_cast<uint32_t>(extractionBehavior), static_cast<uint32_t>(CanvasUtils::ImageExtraction::Placeholder)) != 0u) {
+#else
     if (extractionBehavior == CanvasUtils::ImageExtraction::Placeholder) {
+#endif
       FillPlaceholderCanvas(randomData, len.value(), data);
       break;
     }
@@ -7249,7 +7325,11 @@ void CanvasRenderingContext2D::PutImageData_explicit(
   if (aHasDirtyRect) {
     // fix up negative dimensions
     if (aDirtyWidth < 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_c2d2_is_dirty_w_min(static_cast<int32_t>(aDirtyWidth), static_cast<int32_t>(INT_MIN)) != 0u) {
+#else
       if (aDirtyWidth == INT_MIN) {
+#endif
         return aRv.ThrowInvalidStateError("Dirty width is invalid");
       }
 
@@ -7264,7 +7344,11 @@ void CanvasRenderingContext2D::PutImageData_explicit(
     }
 
     if (aDirtyHeight < 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_c2d2_is_dirty_h_min(static_cast<int32_t>(aDirtyHeight), static_cast<int32_t>(INT_MIN)) != 0u) {
+#else
       if (aDirtyHeight == INT_MIN) {
+#endif
         return aRv.ThrowInvalidStateError("Dirty height is invalid");
       }
 
@@ -7903,7 +7987,11 @@ void CanvasPath::AddPath(CanvasPath& aCanvasPath, const DOMMatrix2DInit& aInit,
 already_AddRefed<gfx::Path> CanvasPath::GetPath(
     const CanvasWindingRule& aWinding, BackendType aBackendType) const {
   FillRule fillRule = FillRule::FILL_WINDING;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_c2d2_is_evenodd_2(static_cast<uint32_t>(aWinding), static_cast<uint32_t>(CanvasWindingRule::Evenodd)) != 0u) {
+#else
   if (aWinding == CanvasWindingRule::Evenodd) {
+#endif
     fillRule = FillRule::FILL_EVEN_ODD;
   }
 
