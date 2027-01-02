@@ -421,7 +421,12 @@ void SecMap::PrepareRuleSets() {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_lulm_is_empty_map(static_cast<uint64_t>(mMapMinAVMA),
+                                 static_cast<uint64_t>(mMapMaxAVMA)) != 0) {
+#else
   if (mMapMinAVMA == 1 && mMapMaxAVMA == 0) {
+#endif
     // The map is empty.  This should never happen.
     mExtents.clear();
     mUniqifier->clear();
@@ -453,7 +458,12 @@ void SecMap::PrepareRuleSets() {
   // Sort by start addresses.
   std::sort(mExtents.begin(), mExtents.end(),
             [](const Extent& ext1, const Extent& ext2) {
+#ifdef MOZ_FIREBLOOD_GECKO
+              return fb_mod_lulm_offset_lt(static_cast<uint64_t>(ext1.offset()),
+                                           static_cast<uint64_t>(ext2.offset())) != 0;
+#else
               return ext1.offset() < ext2.offset();
+#endif
             });
 
   // Iteratively truncate any overlaps and remove any zero length
@@ -465,6 +475,44 @@ void SecMap::PrepareRuleSets() {
     size_t n = mExtents.size();
     size_t nZeroLen = 0;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_lulm_is_zero_sz(static_cast<uint64_t>(n)) != 0) {
+      break;
+    }
+
+    for (i = 1; i < n; ++i) {
+      Extent* prev = &mExtents[i - 1];
+      Extent* here = &mExtents[i];
+      MOZ_ASSERT(prev->offset() <= here->offset());
+      if (fb_mod_lulm_overlap(static_cast<uint64_t>(prev->offset()),
+                              static_cast<uint64_t>(prev->len()),
+                              static_cast<uint64_t>(here->offset())) != 0) {
+        prev->setLen(static_cast<size_t>(fb_mod_lulm_trunc_len(
+            static_cast<uint64_t>(here->offset()),
+            static_cast<uint64_t>(prev->offset()))));
+      }
+      if (fb_mod_lulm_len_zero(static_cast<uint64_t>(prev->len())) != 0) {
+        nZeroLen = static_cast<size_t>(
+            fb_mod_lulm_inc_idx(static_cast<uint64_t>(nZeroLen)));
+      }
+    }
+
+    if (fb_mod_lulm_len_zero(static_cast<uint64_t>(mExtents[n - 1].len())) != 0) {
+      nZeroLen = static_cast<size_t>(
+          fb_mod_lulm_inc_idx(static_cast<uint64_t>(nZeroLen)));
+    }
+
+    if (fb_mod_lulm_is_zero_sz(static_cast<uint64_t>(nZeroLen)) != 0) {
+      break;
+    }
+
+    size_t j = 0;  // The write-point.
+    for (i = 0; i < n; ++i) {
+      if (fb_mod_lulm_len_zero(static_cast<uint64_t>(mExtents[i].len())) != 0) {
+        continue;
+      }
+      if (fb_mod_lulm_idx_ne(static_cast<uint64_t>(j), static_cast<uint64_t>(i)) != 0) {
+#else
     if (n == 0) {
       break;
     }
@@ -498,6 +546,7 @@ void SecMap::PrepareRuleSets() {
         continue;
       }
       if (j != i) {
+#endif
         mExtents[j] = mExtents[i];
       }
       ++j;
@@ -607,11 +656,21 @@ size_t SecMap::SizeOfIncludingThis(MallocSizeOf aMallocSizeOf) const {
 class SegArray {
  public:
   void add(uintptr_t lo, uintptr_t hi, bool val) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_lulm_lo_gt_hi(static_cast<uint64_t>(lo),
+                              static_cast<uint64_t>(hi)) != 0) {
+      return;
+    }
+    split_at(lo);
+    if (fb_mod_lulm_can_split_after(static_cast<uint64_t>(hi),
+                                    static_cast<uint64_t>(UINTPTR_MAX)) != 0) {
+#else
     if (lo > hi) {
       return;
     }
     split_at(lo);
     if (hi < UINTPTR_MAX) {
+#endif
       split_at(hi + 1);
     }
     std::vector<Seg>::size_type iLo, iHi, i;

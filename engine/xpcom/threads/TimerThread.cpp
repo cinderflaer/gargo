@@ -601,7 +601,11 @@ struct MicrosecondsToInterval {
 
 struct IntervalComparator {
   int operator()(PRIntervalTime aInterval) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_mod_tt2_interval_cmp(static_cast<uint32_t>(aInterval));
+#else
     return (0 < aInterval) ? -1 : 1;
+#endif
   }
 };
 
@@ -641,7 +645,11 @@ TimerThread::WakeupTime TimerThread::ComputeWakeupTimeFromTimers() const {
     }
 
     const TimeStamp curTimerDue = curEntry.mTimeout;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_tt2_past_cutoff((curTimerDue > cutoffTime) ? 1 : 0) != 0) {
+#else
     if (curTimerDue > cutoffTime) {
+#endif
       // Can't include this timer in the bundle - it fires too late.
       break;
     }
@@ -901,11 +909,19 @@ nsresult TimerThread::AddTimer(nsTimerImpl* aTimer,
   TimerThreadMonitorAutoLock lock(mMonitor);
   AUTO_TIMERS_STATS(TimerThread_AddTimer);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tt2_is_shutdown(mShutdown ? 1 : 0) != 0) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+
+  if (fb_mod_tt2_no_target(aTimer->mEventTarget ? 1 : 0) != 0) {
+#else
   if (mShutdown) {
     return NS_ERROR_NOT_AVAILABLE;
   }
 
   if (!aTimer->mEventTarget) {
+#endif
     return NS_ERROR_NOT_INITIALIZED;
   }
 
@@ -928,8 +944,15 @@ nsresult TimerThread::AddTimer(nsTimerImpl* aTimer,
   const bool firingBeforeNextWakeup =
       mLatestIntendedWakeupTime.IsNull() ||
       (aTimer->mTimeout + firingDelay < mLatestIntendedWakeupTime);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool wakeUpTimerThread =
+      fb_mod_tt2_should_wake(mWaiting ? 1 : 0,
+                             firingBeforeNextWakeup ? 1 : 0,
+                             aTimer->mDelay.IsZero() ? 1 : 0) != 0;
+#else
   const bool wakeUpTimerThread =
       mWaiting && (firingBeforeNextWakeup || aTimer->mDelay.IsZero());
+#endif
 
 #if TIMER_THREAD_STATISTICS
   if (mTotalTimersAdded == 0) {
@@ -1057,11 +1080,20 @@ TimeStamp TimerThread::FindNextFireTimeForCurrentThread(TimeStamp aDefault,
       }
 
       // Don't yield to timers created with the *_LOW_PRIORITY type.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_tt2_is_not_low_prio(timer->IsLowPriority() ? 1 : 0) != 0) {
+        bool isOnCurrentThread = false;
+        nsresult rv =
+            timer->mEventTarget->IsOnCurrentThread(&isOnCurrentThread);
+        if (fb_mod_tt2_on_cur_thread(NS_SUCCEEDED(rv) ? 1 : 0,
+                                     isOnCurrentThread ? 1 : 0) != 0) {
+#else
       if (!timer->IsLowPriority()) {
         bool isOnCurrentThread = false;
         nsresult rv =
             timer->mEventTarget->IsOnCurrentThread(&isOnCurrentThread);
         if (NS_SUCCEEDED(rv) && isOnCurrentThread) {
+#endif
           return entry.mTimeout;
         }
       }
@@ -1075,7 +1107,14 @@ TimeStamp TimerThread::FindNextFireTimeForCurrentThread(TimeStamp aDefault,
         // Return a compromise between a very short and a long idle time.
         TimeStamp fallbackDeadline =
             TimeStamp::Now() + TimeDuration::FromMilliseconds(16);
+#ifdef MOZ_FIREBLOOD_GECKO
+        return fb_mod_tt2_pick_fallback(
+                   (fallbackDeadline < aDefault) ? 1 : 0) != 0
+                   ? fallbackDeadline
+                   : aDefault;
+#else
         return fallbackDeadline < aDefault ? fallbackDeadline : aDefault;
+#endif
       }
 
       --aSearchBound;

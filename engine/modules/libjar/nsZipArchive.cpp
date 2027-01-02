@@ -469,9 +469,17 @@ nsresult nsZipArchive::Test(const nsACString& aEntryName) {
   for (auto* item : mFiles) {
     for (currItem = item; currItem; currItem = currItem->next) {
       //-- don't test (synthetic) directory items
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_za2_is_dir(currItem->IsDirectory() ? 1 : 0) != 0) continue;
+      nsresult rv = ExtractFile(currItem, nullptr, nullptr);
+      if (fb_mod_za2_rv_not_ok(static_cast<uint32_t>(rv),
+                               static_cast<uint32_t>(NS_OK)) != 0)
+        return rv;
+#else
       if (currItem->IsDirectory()) continue;
       nsresult rv = ExtractFile(currItem, nullptr, nullptr);
       if (rv != NS_OK) return rv;
+#endif
     }
   }
 
@@ -558,20 +566,36 @@ nsresult nsZipArchive::ExtractFile(nsZipItem* item, nsIFile* outFile,
       rv = NS_ERROR_FILE_CORRUPTED;
       break;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_za2_count_zero(static_cast<uint32_t>(count)) != 0) {
+      break;
+    }
+
+    if (aFd && fb_mod_za2_short_write(
+                   static_cast<int32_t>(PR_Write(aFd, buf, count)),
+                   static_cast<int32_t>(count)) != 0) {
+#else
     if (count == 0) {
       break;
     }
 
     if (aFd && PR_Write(aFd, buf, count) < (READTYPE)count) {
+#endif
       rv = NS_ERROR_FILE_NO_DEVICE_SPACE;
       break;
     }
   }
 
   //-- delete the file on errors
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_za2_has_fd(aFd ? 1 : 0) != 0) {
+    PR_Close(aFd);
+    if (fb_mod_za2_should_remove(NS_FAILED(rv) ? 1 : 0, outFile ? 1 : 0) != 0) {
+#else
   if (aFd) {
     PR_Close(aFd);
     if (NS_FAILED(rv) && outFile) {
+#endif
       outFile->Remove(false);
     }
   }
@@ -635,7 +659,12 @@ nsresult nsZipArchive::FindInit(const char* aPattern, nsZipFind** aFind) {
 // nsZipFind::FindNext
 //---------------------------------------------
 nsresult nsZipFind::FindNext(const char** aResult, uint16_t* aNameLen) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_za2_bad_out_ptrs(aResult ? 1 : 0, aNameLen ? 1 : 0) != 0)
+    return NS_ERROR_ILLEGAL_VALUE;
+#else
   if (!aResult || !aNameLen) return NS_ERROR_ILLEGAL_VALUE;
+#endif
   NS_ENSURE_TRUE(mArchive, NS_ERROR_FILE_NOT_FOUND);
 
   MutexAutoLock lock(mArchive->mLock);
@@ -766,7 +795,13 @@ nsresult nsZipArchive::BuildFileList(
   buf = startp + centralOffset;
 
   // avoid overflow of startp + centralOffset.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_za2_ptr_overflow(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(buf)),
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(startp))) != 0) {
+#else
   if (buf < startp) {
+#endif
     return NS_ERROR_FILE_CORRUPTED;
   }
 

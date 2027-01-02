@@ -473,17 +473,35 @@ BasePrincipal::EqualsForPermission(nsIPrincipal* aOther, bool aExactHost,
   NS_ENSURE_ARG_POINTER(aResult);
 
   auto* other = Cast(aOther);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bp2_kind_mismatch(static_cast<int32_t>(Kind()),
+                               static_cast<int32_t>(other->Kind())) != 0) {
+#else
   if (Kind() != other->Kind()) {
+#endif
     // Principals of different kinds can't be equal.
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bp2_is_system(static_cast<int32_t>(Kind()),
+                           static_cast<int32_t>(eSystemPrincipal)) != 0) {
+    *aResult = fb_mod_bp2_same_ptr(
+                   static_cast<uint64_t>(reinterpret_cast<uintptr_t>(this)),
+                   static_cast<uint64_t>(reinterpret_cast<uintptr_t>(other))) != 0;
+    return NS_OK;
+  }
+
+  if (fb_mod_bp2_is_null_kind(static_cast<int32_t>(Kind()),
+                              static_cast<int32_t>(eNullPrincipal)) != 0) {
+#else
   if (Kind() == eSystemPrincipal) {
     *aResult = this == other;
     return NS_OK;
   }
 
   if (Kind() == eNullPrincipal) {
+#endif
     // We don't store permissions for NullPrincipals.
     return NS_OK;
   }
@@ -563,7 +581,12 @@ BasePrincipal::EqualsForPermission(nsIPrincipal* aOther, bool aExactHost,
 
   nsAutoCString ourHost;
   rv = ourURI->GetHost(ourHost);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bp2_failed_or_empty(NS_FAILED(rv) ? 1 : 0,
+                                 ourHost.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || ourHost.IsEmpty()) {
+#endif
     return NS_OK;
   }
 

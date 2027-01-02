@@ -201,7 +201,11 @@ mozIStorageBindingParams* Statement::getParams() {
   }
 
   // If there isn't already any rows added, we'll have to add one to use.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stmt2_params_empty(static_cast<uint64_t>(mParamsArray->length())) != 0) {
+#else
   if (mParamsArray->length() == 0) {
+#endif
     RefPtr<BindingParams> params(new BindingParams(mParamsArray, this));
     NS_ENSURE_TRUE(params, nullptr);
 
@@ -229,18 +233,32 @@ void Statement::MaybeRecordQueryStatus(int srv, bool isResetting) {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stmt2_skip_record(isResetting ? 1 : 0, isErrorCode(srv) ? 1 : 0) != 0) {
+#else
   if (!isResetting && !isErrorCode(srv)) {
+#endif
     // Non-errors will be recorded when finalizing.
     return;
   }
 
   // We only record a status if no status has been recorded previously.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stmt2_should_record(mQueryStatusRecorded ? 1 : 0,
+                                 mDBConnection ? 1 : 0) != 0) {
+    mDBConnection->RecordQueryStatus(srv);
+  }
+
+  // Allow another status to be recorded if we are resetting this statement.
+  mQueryStatusRecorded = fb_mod_stmt2_next_recorded(isResetting ? 1 : 0) != 0;
+#else
   if (!mQueryStatusRecorded && mDBConnection) {
     mDBConnection->RecordQueryStatus(srv);
   }
 
   // Allow another status to be recorded if we are resetting this statement.
   mQueryStatusRecorded = !isResetting;
+#endif
 }
 
 Statement::~Statement() {
@@ -449,9 +467,16 @@ Statement::GetParameterName(uint32_t aParamIndex, nsACString& _name) {
   if (!mDBStatement) return NS_ERROR_NOT_INITIALIZED;
   ENSURE_INDEX_VALUE(aParamIndex, mParamCount);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const char* name = ::sqlite3_bind_parameter_name(
+      mDBStatement, fb_mod_stmt2_param_idx_plus1(aParamIndex));
+  if (fb_mod_stmt2_no_name(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(name))) != 0) {
+#else
   const char* name =
       ::sqlite3_bind_parameter_name(mDBStatement, aParamIndex + 1);
   if (name == nullptr) {
+#endif
     // this thing had no name, so fake one
     nsAutoCString fakeName(":");
     fakeName.AppendInt(aParamIndex);
@@ -465,17 +490,28 @@ Statement::GetParameterName(uint32_t aParamIndex, nsACString& _name) {
 
 NS_IMETHODIMP
 Statement::GetParameterIndex(const nsACString& aName, uint32_t* _index) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stmt2_no_stmt(mDBStatement ? 1 : 0) != 0) return NS_ERROR_NOT_INITIALIZED;
+#else
   if (!mDBStatement) return NS_ERROR_NOT_INITIALIZED;
+#endif
 
   // We do not accept any forms of names other than ":name", but we need to add
   // the colon for SQLite.
   nsAutoCString name(":");
   name.Append(aName);
   int ind = ::sqlite3_bind_parameter_index(mDBStatement, name.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stmt2_not_found(ind) != 0)  // Named parameter not found.
+    return NS_ERROR_INVALID_ARG;
+
+  *_index = fb_mod_stmt2_zero_based(ind);  // SQLite indexes are 1-based, we are 0-based.
+#else
   if (ind == 0)  // Named parameter not found.
     return NS_ERROR_INVALID_ARG;
 
   *_index = ind - 1;  // SQLite indexes are 1-based, we are 0-based.
+#endif
 
   return NS_OK;
 }
@@ -548,9 +584,19 @@ Statement::BindParameters(mozIStorageBindingParamsArray* aParameters) {
   if (!mDBStatement) return NS_ERROR_NOT_INITIALIZED;
 
   BindingParamsArray* array = static_cast<BindingParamsArray*>(aParameters);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stmt2_owner_mismatch(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(array->getOwner())),
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(this))) != 0)
+    return NS_ERROR_UNEXPECTED;
+
+  if (fb_mod_stmt2_arr_empty(static_cast<uint64_t>(array->length())) != 0)
+    return NS_ERROR_UNEXPECTED;
+#else
   if (array->getOwner() != this) return NS_ERROR_UNEXPECTED;
 
   if (array->length() == 0) return NS_ERROR_UNEXPECTED;
+#endif
 
   mParamsArray = array;
   mParamsArray->lock();

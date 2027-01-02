@@ -408,9 +408,15 @@ nsresult XPCWrappedNative::GetNewOrUsed(JSContext* cx, xpcObjectHelper& helper,
   // Note that the security check happens inside FindTearOff - after the
   // wrapper is actually created, but before JS code can see it.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcwn3_use_proto(info ? 1 : 0, isClassInfoSingleton ? 1 : 0) != 0) {
+    proto = XPCWrappedNativeProto::GetNewOrUsed(cx, Scope, info, scrProto);
+    if (fb_mod_xpcwn3_no_proto(proto ? 1 : 0) != 0) {
+#else
   if (info && !isClassInfoSingleton) {
     proto = XPCWrappedNativeProto::GetNewOrUsed(cx, Scope, info, scrProto);
     if (!proto) {
+#endif
       return NS_ERROR_FAILURE;
     }
 
@@ -466,11 +472,21 @@ static nsresult FinishCreate(JSContext* cx, XPCWrappedNativeScope* Scope,
   // pre-existing) wrapper that ultimately ends up in the map, which is
   // what we want.
   wrapper = map->Add(inWrapper);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcwn3_no_wrapper(wrapper ? 1 : 0) != 0) {
+    return NS_ERROR_FAILURE;
+  }
+
+  if (fb_mod_xpcwn3_same_wrapper(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(wrapper)),
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(inWrapper))) != 0) {
+#else
   if (!wrapper) {
     return NS_ERROR_FAILURE;
   }
 
   if (wrapper == inWrapper) {
+#endif
     JSObject* flat = wrapper->GetFlatJSObject();
     MOZ_ASSERT(!cache || !cache->GetWrapperPreserveColor() ||
                    flat == cache->GetWrapperPreserveColor(),
@@ -574,7 +590,12 @@ nsIXPCScriptable* XPCWrappedNative::GatherProtoScriptable(
 
   nsCOMPtr<nsIXPCScriptable> helper;
   nsresult rv = classInfo->GetScriptableHelper(getter_AddRefs(helper));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcwn3_ok_and_helper(NS_SUCCEEDED(rv) ? 1 : 0,
+                                  helper ? 1 : 0) != 0) {
+#else
   if (NS_SUCCEEDED(rv) && helper) {
+#endif
     return helper;
   }
 
@@ -758,7 +779,11 @@ void XPCWrappedNative::FlatJSObjectFinalized() {
 
     // We also need to release any native pointers held...
     RefPtr<nsISupports> native = to->TakeNative();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcwn3_can_defer_fin(native ? 1 : 0, GetRuntime() ? 1 : 0) != 0) {
+#else
     if (native && GetRuntime()) {
+#endif
       DeferredFinalize(native.forget().take());
     }
 
@@ -944,7 +969,13 @@ nsresult XPCWrappedNative::InitTearOff(JSContext* cx,
   // Guard against trying to build a tearoff for a shared nsIClassInfo.
   if (iid->Equals(NS_GET_IID(nsIClassInfo))) {
     nsCOMPtr<nsISupports> alternate_identity(do_QueryInterface(qiResult));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcwn3_alt_ne_id(
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(alternate_identity.get())),
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(identity))) != 0) {
+#else
     if (alternate_identity.get() != identity) {
+#endif
       aTearOff->SetInterface(nullptr);
       return NS_ERROR_NO_INTERFACE;
     }
@@ -966,7 +997,13 @@ nsresult XPCWrappedNative::InitTearOff(JSContext* cx,
   nsCOMPtr<nsIXPConnectWrappedJS> wrappedJS(do_QueryInterface(qiResult));
   if (wrappedJS) {
     RootedObject jso(cx, wrappedJS->GetJSObject());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcwn3_same_jso(
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(jso.get())),
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mFlatJSObject.get()))) != 0) {
+#else
     if (jso == mFlatJSObject) {
+#endif
       // The implementing JSObject is the same as ours! Just say OK
       // without actually extending the set.
       //
