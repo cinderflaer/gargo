@@ -925,15 +925,8 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::DeleteLineBreakWithTransaction(
             (nextSibling && nextSibling->GetParentNode() == parentNode) ? 1 : 0,
             parentNode->IsInComposedDoc() ? 1 : 0))) {
 #else
-#ifdef MOZ_FIREBLOOD_GECKO
-    if (NS_WARN_IF(fb_widget_hedh3_del_txt_after_invalid(
-            nextSibling ? 1 : 0,
-            (nextSibling && nextSibling->GetParentNode() == parentNode) ? 1 : 0,
-            parentNode->IsInComposedDoc() ? 1 : 0))) {
-#else
     if (NS_WARN_IF(nextSibling && nextSibling->GetParentNode() != parentNode) ||
         NS_WARN_IF(!parentNode->IsInComposedDoc())) {
-#endif
 #endif
       return Err(NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE);
     }
