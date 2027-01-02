@@ -14,6 +14,10 @@
 #include "nsISupportsUtils.h"  // for NS_ADDREF
 #include "nsString.h"          // for nsAutoString
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 
 NS_IMPL_CYCLE_COLLECTION_INHERITED(EditAggregateTransaction,
@@ -102,10 +106,17 @@ NS_IMETHODIMP EditAggregateTransaction::RedoTransaction() {
 
 NS_IMETHODIMP EditAggregateTransaction::Merge(nsITransaction* aOtherTransaction,
                                               bool* aDidMerge) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_editor_agg_has_did_merge(aDidMerge ? 1u : 0u)) {
+    *aDidMerge = false;
+  }
+  if (fb_widget_editor_agg_empty(mChildren.IsEmpty() ? 1u : 0u)) {
+#else
   if (aDidMerge) {
     *aDidMerge = false;
   }
   if (mChildren.IsEmpty()) {
+#endif
     MOZ_LOG(GetLogModule(), LogLevel::Debug,
             ("%p EditAggregateTransaction::%s this={ mName=%s } returned false "
              "due to no children",

@@ -13,6 +13,10 @@
 #include "nsTArray.h"
 #include "nsXULAppAPI.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 namespace mozilla::widget::GSettings {
 
 static bool SchemaExists(const nsCString& aSchema) {
@@ -45,9 +49,15 @@ Collection::~Collection() {
 }
 
 bool Collection::HasKey(const nsCString& aKey) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_gsettings_has_keys(mKeys ? 1u : 0u)) {
+    return false;
+  }
+#else
   if (!mKeys) {
     return false;
   }
+#endif
   char** it = mKeys;
   while (const char* cur = *it++) {
     if (aKey.Equals(cur)) {
@@ -73,6 +83,23 @@ bool Collection::SetString(const nsCString& aKey, const nsCString& aValue) {
 
 bool Collection::GetString(const nsCString& aKey, nsACString& aResult) const {
   auto value = GetValue(aKey);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_gsettings_val_ok(
+          value ? 1u : 0u,
+          (value && fb_widget_gsettings_str_type_ok(
+                        g_variant_is_of_type(value, G_VARIANT_TYPE_STRING) ? 1u
+                                                                           : 0u,
+                        g_variant_is_of_type(value, G_VARIANT_TYPE_OBJECT_PATH)
+                            ? 1u
+                            : 0u,
+                        g_variant_is_of_type(value, G_VARIANT_TYPE_SIGNATURE)
+                            ? 1u
+                            : 0u))
+              ? 1u
+              : 0u)) {
+    return false;
+  }
+#else
   if (!value) {
     return false;
   }
@@ -81,6 +108,7 @@ bool Collection::GetString(const nsCString& aKey, nsACString& aResult) const {
       !g_variant_is_of_type(value, G_VARIANT_TYPE_SIGNATURE)) {
     return false;
   }
+#endif
   aResult.Assign(g_variant_get_string(value, nullptr));
   return true;
 }

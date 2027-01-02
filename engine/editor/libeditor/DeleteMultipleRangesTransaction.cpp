@@ -12,6 +12,10 @@
 
 #include "nsDebug.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 
 NS_IMPL_CYCLE_COLLECTION_INHERITED(DeleteMultipleRangesTransaction,
@@ -93,8 +97,20 @@ void DeleteMultipleRangesTransaction::AppendChild(
 EditorDOMPoint DeleteMultipleRangesTransaction::SuggestPointToPutCaret() const {
   for (const OwningNonNull<EditTransactionBase>& transaction :
        Reversed(mChildren)) {
-    if (const DeleteContentTransactionBase* deleteContentTransaction =
-            transaction->GetAsDeleteContentTransactionBase()) {
+    const DeleteContentTransactionBase* deleteContentTransaction =
+        transaction->GetAsDeleteContentTransactionBase();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_editor_delmr_is_del_content(deleteContentTransaction ? 1u
+                                                                       : 0u)) {
+      EditorDOMPoint pointToPutCaret =
+          deleteContentTransaction->SuggestPointToPutCaret();
+      if (fb_widget_editor_delmr_has_caret(pointToPutCaret.IsSet() ? 1u : 0u)) {
+        return pointToPutCaret;
+      }
+      continue;
+    }
+#else
+    if (deleteContentTransaction) {
       EditorDOMPoint pointToPutCaret =
           deleteContentTransaction->SuggestPointToPutCaret();
       if (pointToPutCaret.IsSet()) {
@@ -102,6 +118,7 @@ EditorDOMPoint DeleteMultipleRangesTransaction::SuggestPointToPutCaret() const {
       }
       continue;
     }
+#endif
     if (const DeleteRangeTransaction* deleteRangeTransaction =
             transaction->GetAsDeleteRangeTransaction()) {
       EditorDOMPoint pointToPutCaret =

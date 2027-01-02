@@ -17380,6 +17380,82 @@ uint8_t fb_widget_editor_range_is_inert_anchor(
     uint8_t has_anchor,
     uint8_t is_inert);
 
+/* Wave 31: ClipboardWriteRequestParent, ClipboardContentAnalysisChild,
+ * nsPrinterListBase, nsDragServiceProxy, InProcessGtkCompositorWidget,
+ * nsDeviceContextSpecProxy, GSettings, AsyncClipboardRequest,
+ * EditAggregateTransaction & DeleteMultipleRangesTransaction. */
+uint8_t fb_widget_clipwrp_init_has_clip(
+    uint8_t has_clip);
+uint8_t fb_widget_clipwrp_has_async_data(
+    uint8_t has_data);
+uint8_t fb_widget_clipwrp_is_reentrant(
+    uint8_t is_in_progress);
+uint8_t fb_widget_clipwrp_should_abort(
+    uint8_t has_data);
+uint8_t fb_widget_clipca_need_create(
+    uint8_t has_singleton);
+uint8_t fb_widget_printlist_has_info(
+    uint8_t has_info);
+uint8_t fb_widget_printlist_use_fallback(
+    uint8_t rv_failed,
+    uint8_t name_empty);
+uint8_t fb_widget_printlist_has_common(
+    uint8_t has_common);
+uint8_t fb_widget_dragproxy_has_source_doc(
+    uint8_t has_doc);
+uint8_t fb_widget_dragproxy_should_draw(
+    uint8_t has_img,
+    uint8_t has_sel);
+uint8_t fb_widget_dragproxy_can_return_session(
+    uint32_t suppress_level,
+    uint8_t has_session);
+uint8_t fb_widget_dragproxy_has_target(
+    uint8_t has_target);
+uint8_t fb_widget_dragproxy_has_source_browser(
+    uint8_t has_src);
+uint8_t fb_widget_inprocgtk_is_headless(
+    uint8_t is_headless);
+uint8_t fb_widget_inprocgtk_has_cvd(
+    uint8_t has_cvd);
+uint8_t fb_widget_dcsp_init_ok(
+    uint8_t is_preview,
+    uint8_t has_job);
+uint8_t fb_widget_dcsp_job_alive(
+    uint8_t has_job,
+    uint8_t is_destroyed);
+uint8_t fb_widget_dcsp_has_recorder(
+    uint8_t has_rec);
+uint8_t fb_widget_dcsp_begin_doc_failed(
+    uint8_t rv_failed);
+uint8_t fb_widget_gsettings_has_keys(
+    uint8_t has_keys);
+uint8_t fb_widget_gsettings_str_type_ok(
+    uint8_t is_str,
+    uint8_t is_obj,
+    uint8_t is_sig);
+uint8_t fb_widget_gsettings_val_ok(
+    uint8_t has_val,
+    uint8_t type_ok);
+uint8_t fb_widget_asyncclip_can_take(
+    uint8_t completed,
+    uint8_t failed);
+uint8_t fb_widget_asyncclip_dtor_leak(
+    uint8_t has_req,
+    uint8_t is_nothing);
+uint8_t fb_widget_asyncclip_len_valid(
+    int32_t data_len);
+uint8_t fb_widget_asyncclip_targets_ok(
+    uint8_t ok,
+    int32_t n_targets);
+uint8_t fb_widget_editor_agg_empty(
+    uint8_t is_empty);
+uint8_t fb_widget_editor_agg_has_did_merge(
+    uint8_t has_out);
+uint8_t fb_widget_editor_delmr_has_caret(
+    uint8_t is_set);
+uint8_t fb_widget_editor_delmr_is_del_content(
+    uint8_t is_content);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,

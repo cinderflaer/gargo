@@ -7,6 +7,10 @@
 #include "MainThreadUtils.h"
 #include "mozilla/dom/ContentChild.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 
 StaticRefPtr<ClipboardContentAnalysisChild>
@@ -17,7 +21,11 @@ ClipboardContentAnalysisChild::GetOrCreate() {
   AssertIsOnMainThread();
   MOZ_ASSERT(XRE_IsContentProcess());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_clipca_need_create(sSingleton ? 1u : 0u)) {
+#else
   if (!sSingleton) {
+#endif
     Endpoint<PClipboardContentAnalysisParent> parentEndpoint;
     Endpoint<PClipboardContentAnalysisChild> childEndpoint;
     MOZ_ALWAYS_SUCCEEDS(PClipboardContentAnalysis::CreateEndpoints(

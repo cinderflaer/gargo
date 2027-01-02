@@ -12,6 +12,10 @@
 #include "mozilla/widget/WidgetLogging.h"
 #include "nsContentUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using mozilla::CSSIntRegion;
 using mozilla::LayoutDeviceIntRect;
 using mozilla::Maybe;
@@ -89,7 +93,11 @@ nsresult nsDragSessionProxy::InvokeDragSessionImpl(
   }
 
   nsCOMPtr<nsIPolicyContainer> policyContainer;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dragproxy_has_source_doc(mSourceDocument ? 1u : 0u)) {
+#else
   if (mSourceDocument) {
+#endif
     policyContainer = mSourceDocument->GetPolicyContainer();
     // XXX why do we need this here? Shouldn't they be set properly in
     // nsBaseDragService already?
@@ -105,7 +113,12 @@ nsresult nsDragSessionProxy::InvokeDragSessionImpl(
   mozilla::net::CookieJarSettings::Cast(cookieJarSettings)->Serialize(csArgs);
 
   LayoutDeviceIntRect dragRect;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dragproxy_should_draw(mHasImage ? 1u : 0u,
+                                      mSelection ? 1u : 0u)) {
+#else
   if (mHasImage || mSelection) {
+#endif
     nsPresContext* pc;
     RefPtr<SourceSurface> surface;
     DrawDrag(mSourceNode, aRegion, mScreenPosition, &dragRect, &surface, &pc);
@@ -178,15 +191,26 @@ nsDragServiceProxy::GetCurrentSession(nsISupports* aWidgetProvider,
   NS_ENSURE_TRUE(browser, NS_ERROR_INVALID_ARG);
   RefPtr<nsIDragSession> session = browser->GetDragSession();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dragproxy_can_return_session(mSuppressLevel,
+                                             session ? 1u : 0u)) {
+    session.forget(aSession);
+  }
+#else
   if (!mSuppressLevel && session) {
     session.forget(aSession);
   }
+#endif
 
   return NS_OK;
 }
 
 void nsDragSessionProxy::SetDragTarget(BrowserChild* aTarget) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_dragproxy_has_target(aTarget ? 1u : 0u)) {
+#else
   if (!aTarget) {
+#endif
     if (mTargetBrowser) {
       nsCOMPtr<BrowserChild> targetBC = do_QueryReferent(mTargetBrowser);
       MOZ_ASSERT(targetBC);
@@ -209,7 +233,11 @@ nsresult nsDragSessionProxy::EndDragSessionImpl(bool aDoneDrag,
   // leaves the drag session in place while EndDragSessionImpl sends dragend.
   nsresult rv = nsBaseDragSession::EndDragSessionImpl(aDoneDrag, aKeyModifiers);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dragproxy_has_source_browser(mSourceBrowser ? 1u : 0u)) {
+#else
   if (mSourceBrowser) {
+#endif
     nsCOMPtr<BrowserChild> sourceBC = do_QueryReferent(mSourceBrowser);
     MOZ_ASSERT(sourceBC);
     [[maybe_unused]] RefPtr<nsIDragSession> session =

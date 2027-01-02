@@ -4,6 +4,10 @@
 
 #include "AsyncClipboardRequest.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #ifdef MOZ_WAYLAND
 #  include <fcntl.h>
 #  include <gio/gunixinputstream.h>
@@ -17,7 +21,12 @@
 namespace mozilla::widget {
 
 ClipboardData AsyncClipboardRequest::TakeResult() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_asyncclip_can_take(HasCompleted() ? 1u : 0u,
+                                    HasFailed() ? 1u : 0u)) {
+#else
   if (!HasCompleted() || HasFailed()) {
+#endif
     MOZ_CLIPBOARD_LOG(
         "AsyncClipboardRequest::TakeResult() [%p] failed HasCompleted [%d] "
         "HasFailed [%d]",
@@ -34,7 +43,13 @@ AsyncClipboardRequest::~AsyncClipboardRequest() {
       this, mDataRequest.get());
   // X11 leaves mDataRequest live and gets the data from gtk callback.
   // Wayland calls TakeResult() which clears mDataRequest.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_asyncclip_dtor_leak(
+          mDataRequest ? 1u : 0u,
+          (mDataRequest && mDataRequest->mData.isNothing()) ? 1u : 0u)) {
+#else
   if (mDataRequest && mDataRequest->mData.isNothing()) {
+#endif
     mDataRequest->mFailed = true;
     (void)mDataRequest.release();
   }
@@ -124,7 +139,11 @@ void DataRequestGtk::Complete(const void* aData) {
   }
 
   // Negative size means no data or data error.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_asyncclip_len_valid(dataLength)) {
+#else
   if (dataLength <= 0) {
+#endif
     MOZ_CLIPBOARD_LOG("    zero dataLength, quit.\n");
     return;
   }
@@ -135,9 +154,18 @@ void DataRequestGtk::Complete(const void* aData) {
                         dataLength);
       gint n_targets = 0;
       GdkAtom* targets = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (!fb_widget_asyncclip_targets_ok(
+              gtk_selection_data_get_targets((GtkSelectionData*)aData, &targets,
+                                             &n_targets)
+                  ? 1u
+                  : 0u,
+              n_targets)) {
+#else
       if (!gtk_selection_data_get_targets((GtkSelectionData*)aData, &targets,
                                           &n_targets) ||
           !n_targets) {
+#endif
         // We failed to get targets
         return;
       }

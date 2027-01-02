@@ -11,6 +11,10 @@
 #include "nsITransferable.h"
 #include "nsWidgetsCID.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 static NS_DEFINE_CID(kCClipboardCID, NS_CLIPBOARD_CID);
 
 using mozilla::dom::ContentParent;
@@ -30,10 +34,17 @@ nsresult ClipboardWriteRequestParent::Init(
     const nsIClipboard::ClipboardType aClipboardType,
     mozilla::dom::WindowContext* aSettingWindowContext) {
   nsCOMPtr<nsIClipboard> clipboard(do_GetService(kCClipboardCID));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_clipwrp_init_has_clip(clipboard ? 1u : 0u)) {
+    (void)PClipboardWriteRequestParent::Send__delete__(this, NS_ERROR_FAILURE);
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (!clipboard) {
     (void)PClipboardWriteRequestParent::Send__delete__(this, NS_ERROR_FAILURE);
     return NS_ERROR_FAILURE;
   }
+#endif
 
   nsresult rv =
       clipboard->AsyncSetData(aClipboardType, aSettingWindowContext, this,
@@ -64,9 +75,15 @@ IPCResult ClipboardWriteRequestParent::RecvSetData(
         aTransferable.dataPrincipal(), this, __func__);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_clipwrp_has_async_data(mAsyncSetClipboardData ? 1u : 0u)) {
+    return IPC_OK();
+  }
+#else
   if (!mAsyncSetClipboardData) {
     return IPC_OK();
   }
+#endif
 
   nsresult rv = NS_ERROR_FAILURE;
   nsCOMPtr<nsITransferable> trans =
@@ -86,9 +103,15 @@ IPCResult ClipboardWriteRequestParent::RecvSetData(
   }
 
   rv = mAsyncSetClipboardData->SetData(trans, nullptr);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_clipwrp_is_reentrant(rv == NS_ERROR_IN_PROGRESS ? 1u : 0u)) {
+    return IPC_FAIL(this, "reentrant SetData");
+  }
+#else
   if (rv == NS_ERROR_IN_PROGRESS) {
     return IPC_FAIL(this, "reentrant SetData");
   }
+#endif
   // Non-fatal errors are notified via the callback inside SetData.
   return IPC_OK();
 }
@@ -99,9 +122,15 @@ IPCResult ClipboardWriteRequestParent::Recv__delete__(nsresult aReason) {
 #endif
   nsCOMPtr<nsIAsyncSetClipboardData> clipboardData =
       std::move(mAsyncSetClipboardData);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_clipwrp_should_abort(clipboardData ? 1u : 0u)) {
+    clipboardData->Abort(aReason);
+  }
+#else
   if (clipboardData) {
     clipboardData->Abort(aReason);
   }
+#endif
   return IPC_OK();
 }
 

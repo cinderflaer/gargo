@@ -13,6 +13,10 @@
 #include "mozilla/intl/Localization.h"
 #include "xpcpublic.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 
 using mozilla::ErrorResult;
@@ -49,11 +53,19 @@ void ResolveOrReject(dom::Promise& aPromise, nsPrinterListBase& aList,
 template <>
 void ResolveOrReject(dom::Promise& aPromise, nsPrinterListBase& aList,
                      const Maybe<PrinterInfo>& aInfo) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_printlist_has_info(aInfo ? 1u : 0u)) {
+    aPromise.MaybeResolve(aList.CreatePrinter(aInfo.value()));
+  } else {
+    aPromise.MaybeRejectWithNotFoundError("Printer not found");
+  }
+#else
   if (aInfo) {
     aPromise.MaybeResolve(aList.CreatePrinter(aInfo.value()));
   } else {
     aPromise.MaybeRejectWithNotFoundError("Printer not found");
   }
+#endif
 }
 
 }  // namespace mozilla
@@ -129,9 +141,15 @@ NS_IMETHODIMP nsPrinterListBase::GetFallbackPaperList(JSContext* aCx,
 
 void nsPrinterListBase::EnsureCommonPaperInfo(JSContext* aCx) {
   MOZ_DIAGNOSTIC_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_printlist_has_common(mCommonPaperInfo ? 1u : 0u)) {
+    return;
+  }
+#else
   if (mCommonPaperInfo) {
     return;
   }
+#endif
   RefPtr<CommonPaperInfoArray> localizedPaperInfo =
       MakeRefPtr<CommonPaperInfoArray>();
   CommonPaperInfoArray& paperArray = *localizedPaperInfo;
@@ -153,10 +171,16 @@ void nsPrinterListBase::EnsureCommonPaperInfo(JSContext* aCx) {
 
     // Fill out the info with our PWG size and the localized name.
     info.mId = size.mPWGName;
-    CopyUTF8toUTF16((rv.Failed() || name.IsEmpty())
-                        ? static_cast<const nsCString&>(size.mFallbackName)
-                        : name,
-                    info.mName);
+    CopyUTF8toUTF16(
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_widget_printlist_use_fallback(rv.Failed() ? 1u : 0u,
+                                         name.IsEmpty() ? 1u : 0u)
+#else
+        (rv.Failed() || name.IsEmpty())
+#endif
+            ? static_cast<const nsCString&>(size.mFallbackName)
+            : name,
+        info.mName);
     info.mSize = size.mSize;
     info.mUnwriteableMargin = Some(MarginDouble{});
   }

@@ -10,14 +10,26 @@
 #include "mozilla/widget/PlatformWidgetTypes.h"
 #include "nsWindow.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 namespace mozilla::widget {
 
 /* static */
 RefPtr<CompositorWidget> CompositorWidget::CreateLocal(
     const CompositorWidgetInitData& aInitData,
     const layers::CompositorOptions& aOptions, nsIWidget* aWidget) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_inprocgtk_is_headless(
+          aInitData.type() ==
+                  CompositorWidgetInitData::THeadlessCompositorWidgetInitData
+              ? 1u
+              : 0u)) {
+#else
   if (aInitData.type() ==
       CompositorWidgetInitData::THeadlessCompositorWidgetInitData) {
+#endif
     return new HeadlessCompositorWidget(
         aInitData.get_HeadlessCompositorWidgetInitData(), aOptions,
         static_cast<HeadlessWidget*>(aWidget));
@@ -34,10 +46,18 @@ InProcessGtkCompositorWidget::InProcessGtkCompositorWidget(
     : GtkCompositorWidget(aInitData, aOptions, aWindow) {}
 
 void InProcessGtkCompositorWidget::ObserveVsync(VsyncObserver* aObserver) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  RefPtr<CompositorVsyncDispatcher> cvd =
+      mWidget->GetCompositorVsyncDispatcher();
+  if (fb_widget_inprocgtk_has_cvd(cvd ? 1u : 0u)) {
+    cvd->SetCompositorVsyncObserver(aObserver);
+  }
+#else
   if (RefPtr<CompositorVsyncDispatcher> cvd =
           mWidget->GetCompositorVsyncDispatcher()) {
     cvd->SetCompositorVsyncObserver(aObserver);
   }
+#endif
 }
 
 }  // namespace mozilla::widget

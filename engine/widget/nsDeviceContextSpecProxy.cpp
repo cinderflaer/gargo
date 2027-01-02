@@ -9,6 +9,10 @@
 #include "mozilla/layout/RemotePrintJobChild.h"
 #include "nsIPrintSettings.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::gfx;
 
@@ -24,6 +28,13 @@ nsDeviceContextSpecProxy::Init(nsIPrintSettings* aPrintSettings,
                                bool aIsPrintPreview) {
   mPrintSettings = aPrintSettings;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_dcsp_init_ok(aIsPrintPreview ? 1u : 0u,
+                              mRemotePrintJob ? 1u : 0u)) {
+    NS_WARNING("We can't print via the parent without a RemotePrintJobChild.");
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (aIsPrintPreview) {
     return NS_OK;
   }
@@ -32,6 +43,7 @@ nsDeviceContextSpecProxy::Init(nsIPrintSettings* aPrintSettings,
     NS_WARNING("We can't print via the parent without a RemotePrintJobChild.");
     return NS_ERROR_FAILURE;
   }
+#endif
 
   return NS_OK;
 }
@@ -54,7 +66,13 @@ nsDeviceContextSpecProxy::BeginDocument(const nsAString& aTitle,
                                         const nsAString& aPrintToFileName,
                                         dom::WindowContext* aWindowContext,
                                         int32_t aStartPage, int32_t aEndPage) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_dcsp_job_alive(
+          mRemotePrintJob ? 1u : 0u,
+          (mRemotePrintJob && mRemotePrintJob->IsDestroyed()) ? 1u : 0u)) {
+#else
   if (!mRemotePrintJob || mRemotePrintJob->IsDestroyed()) {
+#endif
     mRemotePrintJob = nullptr;
     return NS_ERROR_NOT_AVAILABLE;
   }
@@ -63,7 +81,11 @@ nsDeviceContextSpecProxy::BeginDocument(const nsAString& aTitle,
   mRecorder->SetSupportsGlyphSourceText(true);
   nsresult rv = mRemotePrintJob->InitializePrint(
       nsString(aTitle), aWindowContext, aStartPage, aEndPage);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dcsp_begin_doc_failed(NS_FAILED(rv) ? 1u : 0u)) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     // The parent process will send a 'delete' message to tell this process to
     // delete our RemotePrintJobChild.  As soon as we return to the event loop
     // and evaluate that message we will crash if we try to access
@@ -75,7 +97,13 @@ nsDeviceContextSpecProxy::BeginDocument(const nsAString& aTitle,
 
 RefPtr<mozilla::gfx::PrintEndDocumentPromise>
 nsDeviceContextSpecProxy::EndDocument() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_dcsp_job_alive(
+          mRemotePrintJob ? 1u : 0u,
+          (mRemotePrintJob && mRemotePrintJob->IsDestroyed()) ? 1u : 0u)) {
+#else
   if (!mRemotePrintJob || mRemotePrintJob->IsDestroyed()) {
+#endif
     mRemotePrintJob = nullptr;
     return mozilla::gfx::PrintEndDocumentPromise::CreateAndReject(
         NS_ERROR_NOT_AVAILABLE, __func__);
@@ -83,7 +111,11 @@ nsDeviceContextSpecProxy::EndDocument() {
 
   (void)mRemotePrintJob->SendFinalizePrint();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dcsp_has_recorder(mRecorder ? 1u : 0u)) {
+#else
   if (mRecorder) {
+#endif
     MOZ_ASSERT(!mRecorder->IsOpen());
     mRecorder->DetachResources();
     mRecorder = nullptr;
@@ -94,7 +126,13 @@ nsDeviceContextSpecProxy::EndDocument() {
 }
 
 nsresult nsDeviceContextSpecProxy::BeginPage(const IntSize& aSizeInPoints) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_dcsp_job_alive(
+          mRemotePrintJob ? 1u : 0u,
+          (mRemotePrintJob && mRemotePrintJob->IsDestroyed()) ? 1u : 0u)) {
+#else
   if (!mRemotePrintJob || mRemotePrintJob->IsDestroyed()) {
+#endif
     mRemotePrintJob = nullptr;
     return NS_ERROR_NOT_AVAILABLE;
   }
@@ -106,7 +144,13 @@ nsresult nsDeviceContextSpecProxy::BeginPage(const IntSize& aSizeInPoints) {
 }
 
 nsresult nsDeviceContextSpecProxy::EndPage() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_dcsp_job_alive(
+          mRemotePrintJob ? 1u : 0u,
+          (mRemotePrintJob && mRemotePrintJob->IsDestroyed()) ? 1u : 0u)) {
+#else
   if (!mRemotePrintJob || mRemotePrintJob->IsDestroyed()) {
+#endif
     mRemotePrintJob = nullptr;
     return NS_ERROR_NOT_AVAILABLE;
   }
