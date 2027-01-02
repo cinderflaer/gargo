@@ -23870,6 +23870,57 @@ uint8_t fb_widget_hesa_del_norm_pad_br_needed(int32_t top_sub_action, int32_t de
 uint8_t fb_widget_hesa_join_txt_replace_right_ws(uint8_t sec_ok, uint8_t sec_ws, uint8_t last_ok, uint8_t last_ws);
 uint8_t fb_widget_hesa_pad_br_empty_line_skip(uint8_t reached_block, uint8_t reached_inline_host);
 uint8_t fb_widget_hesa_list_is_def_item(uint8_t eq_dd, uint8_t eq_dt);
+/* Wave 68: HTMLEditSubActionHandler part 2 (50 exports — 1,952 fb_widget_*) */
+uint8_t fb_widget_hesa2_li_same_has_cur(uint8_t has_cur);
+uint8_t fb_widget_hesa2_li_same_need_move(uint8_t cur_eq_parent);
+uint8_t fb_widget_hesa2_li_same_proper_type(uint8_t is_target_li);
+uint8_t fb_widget_hesa2_div_p_empty_need_new_list(uint8_t has_cur_list);
+uint8_t fb_widget_hesa2_div_p_set_dir_attr(uint8_t has_dir_val, uint8_t is_empty);
+uint8_t fb_widget_hesa2_div_p_create_empty_li(int32_t empty_li_mode, int32_t create_val);
+uint8_t fb_widget_hesa2_div_p_pick_caret_li(uint8_t has_new_li);
+uint8_t fb_widget_hesa2_clone_attr_skip(uint8_t has_replacing);
+int32_t fb_widget_hesa2_clone_attr_mode(uint8_t copied_id, int32_t mode_except_id_dir, int32_t mode_except_dir);
+uint8_t fb_widget_hesa2_clone_attr_destroyed(uint8_t is_destroyed);
+uint8_t fb_widget_hesa2_append_li_with_tx(uint8_t in_composed_doc);
+uint8_t fb_widget_hesa2_inline_need_wrap(uint8_t has_prev_li);
+uint8_t fb_widget_hesa2_wrap_li_track_prev(uint8_t is_inline);
+uint8_t fb_widget_hesa2_ensure_li_skip_caret(uint8_t is_collapsed, uint8_t is_empty);
+uint8_t fb_widget_hesa2_ensure_li_pt_invalid(uint8_t is_set);
+uint8_t fb_widget_hesa2_ensure_li_should_collapse(uint8_t is_set);
+uint8_t fb_widget_hesa2_rm_list_extend_range(uint8_t is_collapsed, uint32_t range_count);
+uint8_t fb_widget_hesa2_rm_list_is_destroyed(uint8_t is_destroyed);
+uint8_t fb_widget_hesa2_rm_list_remove_non_ed(uint8_t is_editable);
+uint8_t fb_widget_hesa2_rm_list_is_item(uint8_t is_li);
+uint8_t fb_widget_hesa2_rm_list_is_container(uint8_t is_list);
+uint8_t fb_widget_hesa2_fmt_blk_extend_range(uint8_t is_collapsed, uint32_t range_count);
+int32_t fb_widget_hesa2_fmt_blk_subaction(int32_t mode, int32_t html_mode, int32_t html_act, int32_t xul_act);
+uint8_t fb_widget_hesa2_fmt_blk_ranges_empty(uint8_t is_empty);
+uint8_t fb_widget_hesa2_fmt_blk_is_remove_mode(int32_t mode, int32_t xul_mode, uint8_t eq_normal, uint8_t eq_empty);
+uint8_t fb_widget_hesa2_fmt_blk_skip_remove(uint8_t is_dl_dd_dt, uint8_t is_fmt_elem);
+uint8_t fb_widget_hesa2_fmt_blk_has_br_to_del(uint8_t has_br, uint8_t is_br);
+uint8_t fb_widget_hesa2_fmt_blk_is_blockquote(uint8_t eq_bq);
+uint8_t fb_widget_hesa2_fmt_blk_is_normal_or_empty(uint8_t eq_normal, uint8_t eq_empty);
+uint8_t fb_widget_hesa2_indent_skip_after_ranges(uint8_t is_collapsed);
+uint8_t fb_widget_hesa2_indent_is_not_content(uint8_t is_not_content);
+uint8_t fb_widget_hesa2_indent_li_same_list_next(uint8_t is_list, uint8_t same_name, uint8_t same_ns);
+uint8_t fb_widget_hesa2_indent_li_same_list_prev(uint8_t is_list, uint8_t same_name, uint8_t same_ns);
+uint8_t fb_widget_hesa2_indent_li_need_new_sublist(uint8_t has_sublist, uint8_t has_prev, uint8_t prev_eq_sub);
+uint8_t fb_widget_hesa2_indent_li_take_caret(uint8_t has_suggestion);
+uint8_t fb_widget_hesa2_indent_sel_is_css(uint8_t css_enabled);
+uint8_t fb_widget_hesa2_css_indent_ranges_empty(uint8_t is_empty);
+uint8_t fb_widget_hesa2_css_indent_extend_range(uint8_t is_collapsed, uint32_t range_count);
+uint8_t fb_widget_hesa2_css_indent_is_collapsed(uint8_t is_collapsed);
+uint8_t fb_widget_hesa2_css_indent_need_collect(uint8_t is_empty);
+uint8_t fb_widget_hesa2_css_indent_is_margin_destroyed(int32_t err, int32_t err_destroyed);
+uint8_t fb_widget_hesa2_css_indent_skip_restore(uint8_t has_latest, uint8_t is_collapsed, uint8_t is_empty);
+uint8_t fb_widget_hesa2_css_indent_sublist_changed(uint8_t new_eq_old);
+uint8_t fb_widget_hesa2_css_indent_update_caret(uint8_t has_caret);
+uint8_t fb_widget_hesa2_css_indent_is_block_elem(uint8_t is_block);
+uint8_t fb_widget_hesa2_css_indent_need_new_div(uint8_t has_div);
+uint8_t fb_widget_hesa2_css_indent_can_contain_div(uint8_t can_contain);
+uint8_t fb_widget_hesa2_css_indent_movable_sib(uint8_t is_editable, uint8_t is_block);
+uint8_t fb_widget_hesa2_css_indent_break_sib_loop(uint8_t next_eq_sib, uint8_t is_movable);
+uint8_t fb_widget_hesa2_html_indent_need_new_bq(uint8_t has_caret_pt);
 
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
