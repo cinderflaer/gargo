@@ -12,6 +12,9 @@
 #include "mozilla/dom/Selection.h"
 #include "nsGkAtoms.h"
 #include "nsQueryObject.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -208,9 +211,16 @@ NS_IMETHODIMP PlaceholderTransaction::Merge(nsITransaction* aOtherTransaction,
   }
 
   // merge typing or IME or deletion transactions if the selection matches
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_editor_placeholder_merge_ok(
+          mCommitted ? 1 : 0, mName == nsGkAtoms::TypingTxnName ? 1 : 0,
+          mName == nsGkAtoms::IMETxnName ? 1 : 0,
+          mName == nsGkAtoms::DeleteTxnName ? 1 : 0)) {
+#else
   if (mCommitted ||
       (mName != nsGkAtoms::TypingTxnName && mName != nsGkAtoms::IMETxnName &&
        mName != nsGkAtoms::DeleteTxnName)) {
+#endif
     MOZ_LOG(GetLogModule(), LogLevel::Debug,
             ("%p PlaceholderTransaction::%s(aOtherTransaction=%p) this={ "
              "mName=%s } returned false due to non mergable transaction",

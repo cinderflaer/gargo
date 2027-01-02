@@ -12,6 +12,9 @@
 #include "mozilla/AutoRestore.h"
 #include "nsWindow.h"
 #include "prenv.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::widget {
 
@@ -245,9 +248,16 @@ void GtkIMContextProxy::SetSurrounding(const nsACString& aText,
                "aCursorIndex is larger than G_MAXINT, the cursor index is set "
                "to G_MAXINT instead");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t lengthInBytes = fb_widget_gtk_im_clamp_gint(
+      static_cast<uint64_t>(aText.Length()), G_MAXINT);
+  const int32_t cursorIndex =
+      fb_widget_gtk_im_clamp_gint(static_cast<uint64_t>(aCursorIndex), G_MAXINT);
+#else
   const int32_t lengthInBytes =
       std::min<nsACString::size_type>(aText.Length(), G_MAXINT);
   const int32_t cursorIndex = std::min<uint32_t>(aCursorIndex, G_MAXINT);
+#endif
   if (mEmulator) [[unlikely]] {
     mEmulator->OnSetSurrounding(aText, cursorIndex);
     return;

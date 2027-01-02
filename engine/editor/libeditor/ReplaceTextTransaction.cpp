@@ -10,6 +10,9 @@
 #include "mozilla/OwningNonNull.h"
 #include "mozilla/TextEditor.h"
 #include "mozilla/ToString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -77,11 +80,21 @@ NS_IMETHODIMP ReplaceTextTransaction::DoTransaction() {
     return NS_ERROR_NOT_AVAILABLE;
   }
   const RefPtr<Text> textNode = GetTextNode();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isHTML = mEditorBase->IsHTMLEditor();
+  const bool isEditable =
+      textNode && isHTML && HTMLEditUtils::IsSimplyEditableNode(*textNode);
+  if (!fb_widget_editor_repltext_can_run(1, textNode ? 1 : 0, isHTML ? 1 : 0,
+                                         isEditable ? 1 : 0)) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+#else
   if (NS_WARN_IF(!textNode) ||
       (mEditorBase->IsHTMLEditor() &&
        NS_WARN_IF(!HTMLEditUtils::IsSimplyEditableNode(*textNode)))) {
     return NS_ERROR_NOT_AVAILABLE;
   }
+#endif
 
   const OwningNonNull<EditorBase> editorBase = *mEditorBase;
 
@@ -107,11 +120,21 @@ NS_IMETHODIMP ReplaceTextTransaction::UndoTransaction() {
     return NS_ERROR_NOT_AVAILABLE;
   }
   const RefPtr<Text> textNode = GetTextNode();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isHTML = mEditorBase->IsHTMLEditor();
+  const bool isEditable =
+      textNode && isHTML && HTMLEditUtils::IsSimplyEditableNode(*textNode);
+  if (!fb_widget_editor_repltext_can_run(1, textNode ? 1 : 0, isHTML ? 1 : 0,
+                                         isEditable ? 1 : 0)) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+#else
   if (NS_WARN_IF(!textNode) ||
       (mEditorBase->IsHTMLEditor() &&
        NS_WARN_IF(!HTMLEditUtils::IsSimplyEditableNode(*textNode)))) {
     return NS_ERROR_NOT_AVAILABLE;
   }
+#endif
 
   IgnoredErrorResult error;
   nsAutoString insertedString;
@@ -169,11 +192,21 @@ NS_IMETHODIMP ReplaceTextTransaction::RedoTransaction() {
     return NS_ERROR_NOT_AVAILABLE;
   }
   const RefPtr<Text> textNode = GetTextNode();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isHTML = mEditorBase->IsHTMLEditor();
+  const bool isEditable =
+      textNode && isHTML && HTMLEditUtils::IsSimplyEditableNode(*textNode);
+  if (!fb_widget_editor_repltext_can_run(1, textNode ? 1 : 0, isHTML ? 1 : 0,
+                                         isEditable ? 1 : 0)) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+#else
   if (NS_WARN_IF(!textNode) ||
       (mEditorBase->IsHTMLEditor() &&
        NS_WARN_IF(!HTMLEditUtils::IsSimplyEditableNode(*textNode)))) {
     return NS_ERROR_NOT_AVAILABLE;
   }
+#endif
 
   IgnoredErrorResult error;
   nsAutoString undoneString;

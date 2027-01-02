@@ -58,6 +58,9 @@
 #include "nsWaylandDisplay.h"
 #include "nsWindow.h"
 #include "nsWindowWayland.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #undef LOGWAYLAND
 #undef LOGCONTAINER
@@ -157,11 +160,20 @@ void moz_container_wayland_size_allocate(GtkWidget* widget,
 
   /* short circuit if you can */
   gtk_widget_get_allocation(widget, &tmp_allocation);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wayland_alloc_unchanged(
+          tmp_allocation.x, tmp_allocation.y, tmp_allocation.width,
+          tmp_allocation.height, allocation->x, allocation->y,
+          allocation->width, allocation->height)) {
+    return;
+  }
+#else
   if (tmp_allocation.x == allocation->x && tmp_allocation.y == allocation->y &&
       tmp_allocation.width == allocation->width &&
       tmp_allocation.height == allocation->height) {
     return;
   }
+#endif
   gtk_widget_set_allocation(widget, allocation);
 
   if (gtk_widget_get_has_window(widget) && gtk_widget_get_realized(widget)) {

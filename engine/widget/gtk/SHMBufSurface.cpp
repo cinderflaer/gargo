@@ -19,6 +19,9 @@
 #include "mozilla/widget/BufferSurface.h"
 #include "mozilla/widget/DMABufSurface.h"
 #include "nsRegion.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #ifdef MOZ_WAYLAND
 #  include "nsWaylandDisplay.h"
 #endif
@@ -210,6 +213,16 @@ bool SHMBufSurfaceRGBA::CreateImpl(const IntSize& aSize,
   mWidth[0] = aSize.width;
   mHeight[0] = aSize.height;
   mFOURCCFormat = aFOURCCFormat;
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t strideVal = 0;
+  int32_t sizeVal = 0;
+  if (!fb_widget_shm_rgba_checked_size(GetWidth(), GetHeight(), GetFormatBPP(),
+                                       &strideVal, &sizeVal)) {
+    return false;
+  }
+  mStrides[0] = strideVal;
+  mShmHandle = ipc::shared_memory::Create(sizeVal);
+#else
   CheckedInt<int> stride = GetWidth() * GetFormatBPP();
   if (!stride.isValid()) {
     return false;
@@ -222,6 +235,7 @@ bool SHMBufSurfaceRGBA::CreateImpl(const IntSize& aSize,
   }
 
   mShmHandle = ipc::shared_memory::Create(size.value());
+#endif
   if (!mShmHandle) {
     NS_WARNING("SHMBufSurfaceRGBA: Unable to allocate shared memory!");
     return false;
@@ -245,11 +259,20 @@ bool SHMBufSurfaceRGBA::CreateImpl(
   mStrides[0] = 0;
   mOffsets[0] = 0;
   SetFormat(rgb.format());
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t strideVal = 0;
+  if (!fb_widget_shm_rgba_checked_size(GetWidth(), 1, GetFormatBPP(),
+                                       &strideVal, nullptr)) {
+    return false;
+  }
+  mStrides[0] = strideVal;
+#else
   CheckedInt<int> stride = GetWidth() * GetFormatBPP();
   if (!stride.isValid()) {
     return false;
   }
   mStrides[0] = stride.value();
+#endif
 
   return true;
 }
@@ -272,9 +295,15 @@ bool SHMBufSurfaceRGBA::CreateImpl(ipc::MutableSharedMemoryHandle&& aHandle,
 uint8_t* SHMBufSurfaceRGBA::MapPlane(uint8_t aPlane, int32_t& aStride,
                                      gfx::IntSize& aSize) {
   // We expect SW decoded RGBA plane
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_shm_plane_valid(GetTextureCount(), 1, aPlane)) {
+    return nullptr;
+  }
+#else
   if (GetTextureCount() != 1 || aPlane != 0) {
     return nullptr;
   }
+#endif
   aStride = mStrides[0];
   aSize = GetSize();
   return mBuffer;
@@ -474,9 +503,15 @@ bool SHMBufSurfaceYUV::CreateImpl(uint8_t* aBuffer,
 uint8_t* SHMBufSurfaceYUV::MapPlane(uint8_t aPlane, int32_t& aStride,
                                     gfx::IntSize& aSize) {
   // We expect 3 SW decoded YUV planes
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_shm_plane_valid(GetTextureCount(), 3, aPlane)) {
+    return nullptr;
+  }
+#else
   if (GetTextureCount() != 3 || aPlane > 2) {
     return nullptr;
   }
+#endif
   aStride = mStrides[aPlane];
   aSize = GetSize(aPlane);
   uint8_t* buffer = static_cast<uint8_t*>(GetImageData());

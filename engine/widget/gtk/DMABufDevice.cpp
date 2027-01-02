@@ -28,6 +28,9 @@
 #include "mozilla/gfx/Logging.h"  // for gfxCriticalNote
 #include "mozilla/gfx/gfxVars.h"
 #include "nsIGfxInfo.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -296,8 +299,14 @@ bool DMABufDevice::IsDMABufWebGLEnabled() {
        "UseDMABufWebGL %d\n",
        gfx::gfxVars::UseDMABuf(), sUseWebGLDmabufBackend,
        gfx::gfxVars::UseDMABufWebGL()));
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_dmabuf_webgl_enabled(
+             gfx::gfxVars::UseDMABuf() ? 1 : 0, sUseWebGLDmabufBackend ? 1 : 0,
+             gfx::gfxVars::UseDMABufWebGL() ? 1 : 0) != 0;
+#else
   return gfx::gfxVars::UseDMABuf() && sUseWebGLDmabufBackend &&
          gfx::gfxVars::UseDMABufWebGL();
+#endif
 }
 
 void DMABufDevice::DisableDMABufWebGL() { sUseWebGLDmabufBackend = false; }

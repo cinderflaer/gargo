@@ -18,6 +18,9 @@
 #include "nsError.h"     // for NS_ERROR_NULL_POINTER, etc.
 #include "nsIContent.h"  // for nsIContent
 #include "nsString.h"    // for nsString
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -40,6 +43,23 @@ already_AddRefed<MoveSiblingsTransaction> MoveSiblingsTransaction::MaybeCreate(
     HTMLEditor& aHTMLEditor, nsIContent& aFirstContentToMove,
     nsIContent& aLastContentToMove,
     const EditorDOMPointBase<PT, CT>& aPointToInsert) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool inComposed = aPointToInsert.IsInComposedDoc();
+  const bool containerEditable =
+      inComposed &&
+      HTMLEditUtils::IsSimplyEditableNode(*aPointToInsert.GetContainer());
+  if (!fb_widget_editor_movesib_can_create(
+          aFirstContentToMove.GetParentNode() ? 1 : 0,
+          &aFirstContentToMove == &aLastContentToMove ? 1 : 0,
+          aFirstContentToMove.GetParentNode() ==
+                  aLastContentToMove.GetParentNode()
+              ? 1
+              : 0,
+          aPointToInsert.IsSet() ? 1 : 0, inComposed ? 1 : 0,
+          containerEditable ? 1 : 0)) {
+    return nullptr;
+  }
+#else
   if (NS_WARN_IF(!aFirstContentToMove.GetParentNode()) ||
       NS_WARN_IF(&aFirstContentToMove == &aLastContentToMove) ||
       NS_WARN_IF(aFirstContentToMove.GetParentNode() !=
@@ -57,6 +77,7 @@ already_AddRefed<MoveSiblingsTransaction> MoveSiblingsTransaction::MaybeCreate(
                      *aPointToInsert.GetContainer()))) {
     return nullptr;
   }
+#endif
   const uint32_t numberOfSiblings = [&]() -> uint32_t {
     uint32_t num = 1;
     for (nsIContent* content = aFirstContentToMove.GetNextSibling(); content;

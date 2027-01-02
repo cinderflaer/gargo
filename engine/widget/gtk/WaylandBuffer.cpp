@@ -21,6 +21,9 @@
 #include "nsGtkUtils.h"
 #include "nsPrintfCString.h"
 #include "prenv.h"  // For PR_GetEnv
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_LOGGING
 #  include "Units.h"
@@ -232,8 +235,14 @@ bool WaylandBufferHolder::CheckForRecycle(
 
 bool WaylandBufferHolder::CanRecycle(const WaylandSurfaceLock& aSurfaceLock,
                                      BufferSurface* aSurface) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_wayland_holder_can_recycle(
+             CheckForRecycle(aSurfaceLock) ? 1 : 0, mUID, aSurface->GetUID(),
+             mPID, aSurface->GetPID()) != 0;
+#else
   return CheckForRecycle(aSurfaceLock) && mUID == aSurface->GetUID() &&
          mPID == aSurface->GetPID();
+#endif
 }
 
 void WaylandBufferHolder::Recycle(const WaylandSurfaceLock& aSurfaceLock,

@@ -18,6 +18,9 @@
 #include "nsGtkKeyUtils.h"
 #include "nsString.h"
 #include "nsWindow.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace widget {
@@ -99,6 +102,32 @@ static void delete_from_cursor_cb(GtkWidget* w, GtkDeleteType del_type,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_widget_gtk_delete_pre_cmd(
+      del_type == GTK_DELETE_WORDS ? 1 : 0,
+      (del_type == GTK_DELETE_DISPLAY_LINES ||
+       del_type == GTK_DELETE_PARAGRAPHS)
+          ? 1
+          : 0,
+      forward ? 1 : 0)) {
+    case 1:
+      AddCommand(Command::WordNext);
+      AddCommand(Command::WordPrevious);
+      break;
+    case 2:
+      AddCommand(Command::WordPrevious);
+      AddCommand(Command::WordNext);
+      break;
+    case 3:
+      AddCommand(Command::BeginLine);
+      break;
+    case 4:
+      AddCommand(Command::EndLine);
+      break;
+    default:
+      break;
+  }
+#else
   if (del_type == GTK_DELETE_WORDS) {
     // This works like word_ends, except we first move the caret to the
     // beginning/end of the current word.
@@ -119,6 +148,7 @@ static void delete_from_cursor_cb(GtkWidget* w, GtkDeleteType del_type,
       AddCommand(Command::EndLine);
     }
   }
+#endif
 
   Command command = sDeleteCommands[del_type][forward];
   if (command == Command::DoNothing) {

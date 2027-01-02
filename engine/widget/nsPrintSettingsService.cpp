@@ -20,6 +20,9 @@
 #include "nsXPCOM.h"
 #include "nsXULAppAPI.h"
 #include "stdlib.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::embedding;
@@ -313,8 +316,13 @@ nsresult nsPrintSettingsService::ReadPrefs(nsIPrintSettings* aPS,
     paperSizeUnit = (int16_t)iVal;
 
     if (gotPaperSizeFromPrefs &&
+#ifdef MOZ_FIREBLOOD_GECKO
+        !fb_widget_print_paper_unit_valid(paperSizeUnit)
+#else
         paperSizeUnit != nsIPrintSettings::kPaperSizeInches &&
-        paperSizeUnit != nsIPrintSettings::kPaperSizeMillimeters) {
+        paperSizeUnit != nsIPrintSettings::kPaperSizeMillimeters
+#endif
+    ) {
       gotPaperSizeFromPrefs = false;
     }
 
@@ -322,9 +330,19 @@ nsresult nsPrintSettingsService::ReadPrefs(nsIPrintSettings* aPS,
       // Bug 315687: Sanity check paper size to avoid paper size values in
       // mm when the size unit flag is inches. The value 100 is arbitrary
       // and can be changed.
+#ifdef MOZ_FIREBLOOD_GECKO
+      static_assert(nsIPrintSettings::kPaperSizeInches == 0,
+                    "kPaperSizeInches must match Blood export");
+      static_assert(nsIPrintSettings::kPaperSizeMillimeters == 1,
+                    "kPaperSizeMillimeters must match Blood export");
+      gotPaperSizeFromPrefs =
+          fb_widget_print_paper_inches_sane(paperSizeUnit, paperWidth,
+                                            paperHeight) != 0;
+#else
       gotPaperSizeFromPrefs =
           (paperSizeUnit != nsIPrintSettings::kPaperSizeInches) ||
           (paperWidth < 100.0) || (paperHeight < 100.0);
+#endif
     }
 
     if (gotPaperSizeFromPrefs) {
@@ -351,9 +369,16 @@ nsresult nsPrintSettingsService::ReadPrefs(nsIPrintSettings* aPS,
   }
 
   auto MarginIsOK = [&pageSizeInTwips](const nsIntMargin& aMargin) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_print_margin_ok(aMargin.top.value, aMargin.right.value,
+                                     aMargin.bottom.value, aMargin.left.value,
+                                     pageSizeInTwips.width,
+                                     pageSizeInTwips.height) != 0;
+#else
     return aMargin.top >= 0 && aMargin.right >= 0 && aMargin.bottom >= 0 &&
            aMargin.left >= 0 && aMargin.LeftRight() < pageSizeInTwips.width &&
            aMargin.TopBottom() < pageSizeInTwips.height;
+#endif
   };
 
   if (aFlags & nsIPrintSettings::kInitSaveUnwriteableMargins) {
@@ -379,8 +404,17 @@ nsresult nsPrintSettingsService::ReadPrefs(nsIPrintSettings* aPS,
     // SetUnwriteableMarginInTwips does its own validation and drops negative
     // values individually.  We still want to block overly large values though,
     // so we do that part of MarginIsOK manually.
-    if (allPrefsRead && margin.LeftRight() < pageSizeInTwips.width &&
-        margin.TopBottom() < pageSizeInTwips.height) {
+    if (allPrefsRead &&
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_widget_print_margin_fits_page(
+            margin.left.value, margin.right.value, margin.top.value,
+            margin.bottom.value, pageSizeInTwips.width,
+            pageSizeInTwips.height) != 0
+#else
+        margin.LeftRight() < pageSizeInTwips.width &&
+        margin.TopBottom() < pageSizeInTwips.height
+#endif
+    ) {
       aPS->SetUnwriteableMarginInTwips(margin);
       noValidPrefsFound = false;
     }

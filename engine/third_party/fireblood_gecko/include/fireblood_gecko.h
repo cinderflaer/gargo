@@ -15736,6 +15736,99 @@ uint8_t fb_widget_print_margin_non_neg(
 uint8_t fb_widget_print_printer_name_changed(
     uint8_t names_equal);
 
+/* Wave 25: PrintSettingsService, GTK/Wayland/SHM/DMABuf, Editor & TreeWalker */
+uint8_t fb_widget_print_paper_unit_valid(
+    int16_t unit);
+
+uint8_t fb_widget_print_paper_inches_sane(
+    int16_t unit,
+    double width,
+    double height);
+
+uint8_t fb_widget_print_margin_fits_page(
+    int32_t left,
+    int32_t right,
+    int32_t top,
+    int32_t bottom,
+    int32_t page_w,
+    int32_t page_h);
+
+uint8_t fb_widget_print_margin_ok(
+    int32_t top,
+    int32_t right,
+    int32_t bottom,
+    int32_t left,
+    int32_t page_w,
+    int32_t page_h);
+
+uint8_t fb_widget_gtk_delete_pre_cmd(
+    uint8_t is_words,
+    uint8_t is_line_or_para,
+    uint8_t forward);
+
+int32_t fb_widget_gtk_im_clamp_gint(
+    uint64_t val,
+    int32_t max_gint);
+
+uint8_t fb_widget_shm_rgba_checked_size(
+    int32_t width,
+    int32_t height,
+    int32_t bpp,
+    int32_t *out_stride,
+    int32_t *out_size);
+
+uint8_t fb_widget_shm_plane_valid(
+    int32_t tex_count,
+    int32_t expected_count,
+    uint8_t plane);
+
+uint8_t fb_widget_wayland_alloc_unchanged(
+    int32_t ox,
+    int32_t oy,
+    int32_t ow,
+    int32_t oh,
+    int32_t nx,
+    int32_t ny,
+    int32_t nw,
+    int32_t nh);
+
+uint8_t fb_widget_wayland_holder_can_recycle(
+    uint8_t can_recycle,
+    uint32_t uid_a,
+    uint32_t uid_b,
+    uint32_t pid_a,
+    uint32_t pid_b);
+
+uint8_t fb_widget_dmabuf_webgl_enabled(
+    uint8_t use_dmabuf,
+    uint8_t use_webgl_backend,
+    uint8_t use_dmabuf_webgl);
+
+uint8_t fb_widget_editor_movesib_can_create(
+    uint8_t has_parent,
+    uint8_t same_node,
+    uint8_t same_parent,
+    uint8_t point_set,
+    uint8_t in_composed,
+    uint8_t container_editable);
+
+uint8_t fb_widget_editor_placeholder_merge_ok(
+    uint8_t is_committed,
+    uint8_t is_typing,
+    uint8_t is_ime,
+    uint8_t is_delete);
+
+uint8_t fb_widget_editor_repltext_can_run(
+    uint8_t has_editor,
+    uint8_t has_text,
+    uint8_t is_html,
+    uint8_t is_editable);
+
+uint8_t fb_widget_a11y_walker_next_action(
+    uint8_t phase,
+    uint8_t scoped,
+    uint8_t has_anchor);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,

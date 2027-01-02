@@ -10,6 +10,9 @@
 #include "mozilla/dom/Element.h"
 #include "nsAccessibilityService.h"
 #include "nsIContentInlines.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::a11y {
 
@@ -150,6 +153,32 @@ bool TreeWalker::Seek(nsIContent* aChildNode) {
 
 LocalAccessible* TreeWalker::Next() {
   if (mStateStack.IsEmpty()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    static_assert(eAtStart == 0 && eAtDOM == 1 && eAtARIAOwns == 2 &&
+                      eAtEnd == 3,
+                  "TreeWalker::Phase enum must match Blood export");
+    const uint8_t action = fb_widget_a11y_walker_next_action(
+        static_cast<uint8_t>(mPhase), (mFlags & eScoped) ? 1 : 0,
+        mAnchorNode ? 1 : 0);
+    if (action == 0) {
+      mPhase = eAtEnd;
+      return nullptr;
+    }
+    if (action == 1) {
+      mPhase = eAtARIAOwns;
+      LocalAccessible* child = mDoc->ARIAOwnedAt(mContext, mARIAOwnsIdx);
+      if (child) {
+        mARIAOwnsIdx++;
+        return child;
+      }
+      MOZ_ASSERT(!(mFlags & eScoped) || mPhase != eAtARIAOwns,
+                 "Don't walk relocated children in scoped mode");
+      mPhase = eAtEnd;
+      return nullptr;
+    }
+    mPhase = eAtDOM;
+    PushState(mAnchorNode, true);
+#else
     if (mPhase == eAtEnd) {
       return nullptr;
     }
@@ -176,6 +205,7 @@ LocalAccessible* TreeWalker::Next() {
 
     mPhase = eAtDOM;
     PushState(mAnchorNode, true);
+#endif
   }
 
   dom::AllChildrenIterator* top = &mStateStack[mStateStack.Length() - 1];
