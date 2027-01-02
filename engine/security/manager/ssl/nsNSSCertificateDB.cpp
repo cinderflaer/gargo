@@ -370,6 +370,18 @@ nsresult nsNSSCertificateDB::handleCACertDownload(NotNull<nsIArray*> x509Certs,
     certn_2->GetIssuerName(certn_2IssuerName);
     certn_1->GetSubjectName(certn_1SubjectName);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t caSel = fb_sec_ndb_ca_list_action(
+        numCerts, cert1IssuerName.Equals(cert0SubjectName) ? 1u : 0u,
+        certn_2IssuerName.Equals(certn_1SubjectName) ? 1u : 0u);
+    if (caSel == 2u) {
+      selCertIndex = numCerts - 1;
+      certToShow = certn_1;
+    } else {
+      selCertIndex = 0;
+      certToShow = cert0;
+    }
+#else
     if (cert1IssuerName.Equals(cert0SubjectName)) {
       // In this case, the first cert in the list signed the second,
       // so the first cert is the root.  Let's display it.
@@ -386,6 +398,7 @@ nsresult nsNSSCertificateDB::handleCACertDownload(NotNull<nsIArray*> x509Certs,
       selCertIndex = 0;
       certToShow = cert0;
     }
+#endif
   }
 
   if (!certToShow) return NS_ERROR_FAILURE;
@@ -506,7 +519,11 @@ nsNSSCertificateDB::ImportCertificates(uint8_t* data, uint32_t length,
                                        uint32_t type,
                                        nsIInterfaceRequestor* ctx) {
   // We currently only handle CA certificates.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ndb_import_type_supported(type, nsIX509Cert::CA_CERT) == 0) {
+#else
   if (type != nsIX509Cert::CA_CERT) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -666,7 +683,11 @@ nsNSSCertificateDB::ImportUserCertificate(uint8_t* data, uint32_t length,
   }
 
   UniquePK11SlotInfo slot(PK11_KeyForCertExists(cert.get(), nullptr, ctx));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ndb_import_user_has_slot(slot ? 1u : 0u) == 0) {
+#else
   if (!slot) {
+#endif
     RefPtr certToShow = MakeRefPtr<nsNSSCertificate>(cert.get());
     DisplayCertificateAlert(ctx, "pipnss-user-cert-ignored-no-private-key"_ns,
                             certToShow);
@@ -726,7 +747,13 @@ nsNSSCertificateDB::DeleteCertificate(nsIX509Cert* aCert) {
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t delAct = fb_sec_ndb_delete_cert_action(
+        1u, certType, nsIX509Cert::USER_CERT);
+    if (delAct == 1u) {
+#else
     if (certType == nsIX509Cert::USER_CERT) {
+#endif
       SECStatus srv = PK11_Authenticate(cert->slot, true, nullptr);
       if (srv != SECSuccess) {
         return NS_ERROR_FAILURE;
@@ -744,7 +771,12 @@ nsNSSCertificateDB::DeleteCertificate(nsIX509Cert* aCert) {
       if (NS_FAILED(rv)) {
         return rv;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_sec_ndb_delete_perm_allowed(
+              PK11_IsReadOnly(cert->slot) ? 1u : 0u) != 0) {
+#else
       if (!PK11_IsReadOnly(cert->slot)) {
+#endif
         SECStatus srv = SEC_DeletePermCertificate(cert.get());
         if (srv != SECSuccess) {
           return NS_ERROR_FAILURE;
@@ -768,6 +800,29 @@ nsNSSCertificateDB::SetCertTrust(nsIX509Cert* cert, uint32_t type,
                                  uint32_t trusted) {
   NS_ENSURE_ARG_POINTER(cert);
   nsNSSCertTrust trust;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t trustKind = fb_sec_ndb_set_trust_kind(
+      type, nsIX509Cert::CA_CERT, nsIX509Cert::SERVER_CERT,
+      nsIX509Cert::EMAIL_CERT);
+  if (trustKind == 1u) {
+    trust.SetValidCA();
+    trust.AddCATrust(
+        fb_sec_ndb_set_trust_bit(trusted, nsIX509CertDB::TRUSTED_SSL) != 0,
+        fb_sec_ndb_set_trust_bit(trusted, nsIX509CertDB::TRUSTED_EMAIL) != 0);
+  } else if (trustKind == 2u) {
+    trust.SetValidPeer();
+    trust.AddPeerTrust(
+        fb_sec_ndb_set_trust_bit(trusted, nsIX509CertDB::TRUSTED_SSL) != 0,
+        false);
+  } else if (trustKind == 3u) {
+    trust.SetValidPeer();
+    trust.AddPeerTrust(
+        false,
+        fb_sec_ndb_set_trust_bit(trusted, nsIX509CertDB::TRUSTED_EMAIL) != 0);
+  } else {
+    return NS_OK;
+  }
+#else
   switch (type) {
     case nsIX509Cert::CA_CERT:
       trust.SetValidCA();
@@ -786,6 +841,7 @@ nsNSSCertificateDB::SetCertTrust(nsIX509Cert* cert, uint32_t type,
       // Ignore any other type of certificate (including invalid types).
       return NS_OK;
   }
+#endif
 
   UniqueCERTCertificate nsscert(cert->GetCert());
   return ChangeCertTrustWithPossibleAuthentication(nsscert, trust.GetTrust(),
@@ -820,6 +876,17 @@ nsNSSCertificateDB::IsCertTrusted(nsIX509Cert* cert, uint32_t certType,
 
   nsNSSCertTrust trust(&nsstrust);
   if (certType == nsIX509Cert::CA_CERT) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t caMatch = fb_sec_ndb_is_trusted_flag_match(
+        trustType, nsIX509CertDB::TRUSTED_SSL, nsIX509CertDB::TRUSTED_EMAIL);
+    if (caMatch == 1u) {
+      *_isTrusted = trust.HasTrustedCA(true, false);
+    } else if (caMatch == 2u) {
+      *_isTrusted = trust.HasTrustedCA(false, true);
+    } else {
+      return NS_ERROR_FAILURE;
+    }
+#else
     if (trustType & nsIX509CertDB::TRUSTED_SSL) {
       *_isTrusted = trust.HasTrustedCA(true, false);
     } else if (trustType & nsIX509CertDB::TRUSTED_EMAIL) {
@@ -827,6 +894,7 @@ nsNSSCertificateDB::IsCertTrusted(nsIX509Cert* cert, uint32_t certType,
     } else {
       return NS_ERROR_FAILURE;
     }
+#endif
   } else if (certType == nsIX509Cert::SERVER_CERT) {
     if (trustType & nsIX509CertDB::TRUSTED_SSL) {
       *_isTrusted = trust.HasTrustedPeer(true, false);
@@ -850,6 +918,12 @@ nsNSSCertificateDB::IsCertTrusted(nsIX509Cert* cert, uint32_t certType,
 NS_IMETHODIMP
 nsNSSCertificateDB::ImportCertsFromFile(nsIFile* aFile, uint32_t aType) {
   NS_ENSURE_ARG(aFile);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ndb_import_file_type_ok(aType, nsIX509Cert::CA_CERT,
+                                     nsIX509Cert::EMAIL_CERT) == 0) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   switch (aType) {
     case nsIX509Cert::CA_CERT:
     case nsIX509Cert::EMAIL_CERT:
@@ -860,6 +934,7 @@ nsNSSCertificateDB::ImportCertsFromFile(nsIFile* aFile, uint32_t aType) {
       // not supported (yet)
       return NS_ERROR_FAILURE;
   }
+#endif
 
   PRFileDesc* fd = nullptr;
   nsresult rv = aFile->OpenNSPRFileDesc(PR_RDONLY, 0, &fd);
@@ -879,7 +954,11 @@ nsNSSCertificateDB::ImportCertsFromFile(nsIFile* aFile, uint32_t aType) {
   int32_t bytesObtained = PR_Read(fd, buf.get(), fileInfo.size);
   PR_Close(fd);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ndb_import_file_read_ok(bytesObtained, fileInfo.size) == 0) {
+#else
   if (bytesObtained != fileInfo.size) {
+#endif
     return NS_ERROR_FAILURE;
   }
 

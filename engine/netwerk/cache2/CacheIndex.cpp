@@ -2925,16 +2925,28 @@ nsresult CacheIndex::InitEntryFromDiskData(CacheIndexEntry* aEntry,
   uint8_t contentType = nsICacheEntry::CONTENT_TYPE_UNKNOWN;
   if (contentTypeStr) {
     int64_t n64 = nsDependentCString(contentTypeStr).ToInteger64(&rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+    contentType = static_cast<uint8_t>(fb_net_cidx3_ctid_clamp(
+        NS_FAILED(rv) ? 1u : 0u, n64,
+        static_cast<int64_t>(nsICacheEntry::CONTENT_TYPE_UNKNOWN),
+        static_cast<int64_t>(nsICacheEntry::CONTENT_TYPE_LAST)));
+#else
     if (NS_FAILED(rv) || n64 < nsICacheEntry::CONTENT_TYPE_UNKNOWN ||
         n64 >= nsICacheEntry::CONTENT_TYPE_LAST) {
       n64 = nsICacheEntry::CONTENT_TYPE_UNKNOWN;
     }
     contentType = n64;
+#endif
   }
   aEntry->SetContentType(contentType);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  aEntry->SetFileSize(static_cast<uint32_t>(
+      fb_net_cidx3_file_size_k(aFileSize, static_cast<int64_t>(PR_UINT32_MAX))));
+#else
   aEntry->SetFileSize(static_cast<uint32_t>(std::min(
       static_cast<int64_t>(PR_UINT32_MAX), (aFileSize + 0x3FF) >> 10)));
+#endif
   return NS_OK;
 }
 
@@ -3116,8 +3128,15 @@ bool CacheIndex::StartUpdatingIndexIfNeeded(
   // Start updating process when we are in or we are switching to READY state
   // and index needs update, but not during shutdown or when removing all
   // entries.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cidx3_start_update_needed(
+          mState == READY ? 1u : 0u, aSwitchingToReadyState ? 1u : 0u,
+          mIndexNeedsUpdate ? 1u : 0u, mShuttingDown ? 1u : 0u,
+          mRemovingAll ? 1u : 0u) != 0) {
+#else
   if ((mState == READY || aSwitchingToReadyState) && mIndexNeedsUpdate &&
       !mShuttingDown && !mRemovingAll) {
+#endif
     LOG(("CacheIndex::StartUpdatingIndexIfNeeded() - starting update process"));
     mIndexNeedsUpdate = false;
     StartUpdatingIndex(false, aProofOfLock);
@@ -3136,10 +3155,21 @@ void CacheIndex::StartUpdatingIndex(bool aRebuild,
 
   mIndexStats.Log();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  ChangeState(static_cast<EState>(fb_net_cidx3_start_update_state_val(
+                  aRebuild ? 1u : 0u, static_cast<uint32_t>(BUILDING),
+                  static_cast<uint32_t>(UPDATING))),
+              aProofOfLock);
+  mDontMarkIndexClean = false;
+
+  if (fb_net_cidx3_start_update_abort(mShuttingDown ? 1u : 0u,
+                                      mRemovingAll ? 1u : 0u) != 0) {
+#else
   ChangeState(aRebuild ? BUILDING : UPDATING, aProofOfLock);
   mDontMarkIndexClean = false;
 
   if (mShuttingDown || mRemovingAll) {
+#endif
     FinishUpdate(false, aProofOfLock);
     return;
   }
@@ -3152,7 +3182,11 @@ void CacheIndex::StartUpdatingIndex(bool aRebuild,
   uint32_t elapsed = (TimeStamp::NowLoRes() - mStartTime).ToMilliseconds();
   uint32_t startDelay =
       StaticPrefs::browser_cache_disk_index_update_start_delay_ms();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cidx3_start_update_should_delay(elapsed, startDelay) != 0) {
+#else
   if (elapsed < startDelay) {
+#endif
     LOG(
         ("CacheIndex::StartUpdatingIndex() - %u ms elapsed since startup, "
          "scheduling timer to fire in %u ms.",
@@ -3269,6 +3303,21 @@ void CacheIndex::UpdateIndex(const StaticMutexAutoLock& aProofOfLock) {
     }
 
     CacheIndexEntry* entry = mIndex.GetEntry(hash);
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t remReset = fb_net_cidx3_update_entry_removed_reset(
+        entry ? 1u : 0u, (entry && entry->IsRemoved()) ? 1u : 0u,
+        (entry && entry->IsFresh()) ? 1u : 0u);
+    if (remReset != 0u) {
+      if (remReset == 2u) {
+        LOG(
+            ("CacheIndex::UpdateIndex() - Found file that should not exist. "
+             "[name=%s]",
+             leaf.get()));
+        entry->Log();
+      }
+      entry = nullptr;
+    }
+#else
     if (entry && entry->IsRemoved()) {
       if (entry->IsFresh()) {
         LOG(
@@ -3279,6 +3328,7 @@ void CacheIndex::UpdateIndex(const StaticMutexAutoLock& aProofOfLock) {
       }
       entry = nullptr;
     }
+#endif
 
 #ifdef DEBUG
     RefPtr<CacheFileHandle> handle;
@@ -3286,7 +3336,12 @@ void CacheIndex::UpdateIndex(const StaticMutexAutoLock& aProofOfLock) {
                                                       getter_AddRefs(handle));
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cidx3_update_skip_fresh_entry(
+            entry ? 1u : 0u, (entry && entry->IsFresh()) ? 1u : 0u) != 0) {
+#else
     if (entry && entry->IsFresh()) {
+#endif
       // the entry is up to date
       LOG(
           ("CacheIndex::UpdateIndex() - Skipping file because the entry is up "
@@ -3317,7 +3372,13 @@ void CacheIndex::UpdateIndex(const StaticMutexAutoLock& aProofOfLock) {
              leaf.get()));
         // Assume the file is newer than index
       } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_cidx3_update_skip_mtime(
+                static_cast<int64_t>(mIndexTimeStamp),
+                lastModifiedTime / PR_MSEC_PER_SEC) != 0) {
+#else
         if (mIndexTimeStamp > (lastModifiedTime / PR_MSEC_PER_SEC)) {
+#endif
           LOG(
               ("CacheIndex::UpdateIndex() - Skipping file because of last "
                "modified time. [name=%s, indexTimeStamp=%" PRIu32 ", "
@@ -3427,7 +3488,12 @@ void CacheIndex::FinishUpdate(bool aSucceeded,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cidx3_finish_update_remove_nonfresh(mState == UPDATING ? 1u : 0u,
+                                                 aSucceeded ? 1u : 0u) != 0) {
+#else
   if (mState == UPDATING && aSucceeded) {
+#endif
     // If we've iterated over all entries successfully then all entries that
     // really exist on the disk are now marked as fresh. All non-fresh entries
     // don't exist anymore and must be removed from the index.

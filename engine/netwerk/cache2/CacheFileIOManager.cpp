@@ -2342,12 +2342,12 @@ nsresult CacheFileIOManager::ReadInternal(CacheFileHandle* aHandle,
   }
 
 #ifdef MOZ_FIREBLOOD_GECKO
-  if (!aHandle->IsSpecialFile() && !aHandle->mInvalid &&
-      !aHandle->IsDoomed() && aOffset >= 0 && aCount > 0 &&
-      static_cast<uint64_t>(aOffset) + static_cast<uint64_t>(aCount) <=
-          kFbSlabMaxEntryBytes &&
-      StaticPrefs::fireblood_cache_slab_enabled() &&
-      !CacheObserver::ClearCacheOnShutdown()) {
+  if (fb_net_cfio3_read_slab_eligible(
+          aHandle->IsSpecialFile() ? 1u : 0u, aHandle->mInvalid ? 1u : 0u,
+          aHandle->IsDoomed() ? 1u : 0u, aOffset, static_cast<int64_t>(aCount),
+          static_cast<int64_t>(kFbSlabMaxEntryBytes),
+          StaticPrefs::fireblood_cache_slab_enabled() ? 1u : 0u,
+          CacheObserver::ClearCacheOnShutdown() ? 1u : 0u) != 0) {
     bool slabHit = false;
     {
       StaticMutexAutoLock slabLock(sFbSlabMutex);
@@ -2413,7 +2413,12 @@ nsresult CacheFileIOManager::ReadInternal(CacheFileHandle* aHandle,
   PRFileDesc* fd;
   AutoFDClose autoFd;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio3_read_async_reuse_fd(
+          aHandle->IsAsyncOperationRunning() ? 1u : 0u) != 0) {
+#else
   if (!aHandle->IsAsyncOperationRunning()) {
+#endif
     // If the handle is not running an async operation, we can use the
     // file descriptor directly without extra file open operation.
     fd = aHandle->mFD;
@@ -2491,7 +2496,12 @@ nsresult CacheFileIOManager::Write(CacheFileHandle* aHandle, int64_t aOffset,
 
   MOZ_ASSERT(aCallback);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio3_write_closed_or_killed(
+          aHandle->IsClosed() ? 1u : 0u, aCallback->IsKilled() ? 1u : 0u) != 0) {
+#else
   if (aHandle->IsClosed() || aCallback->IsKilled()) {
+#endif
     return NS_ERROR_NOT_INITIALIZED;
   }
 
@@ -2591,7 +2601,13 @@ nsresult CacheFileIOManager::WriteInternal(CacheFileHandle* aHandle,
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio3_write_skip_shutdown(CacheObserver::ShuttingDown() ? 1u : 0u,
+                                       aValidate ? 1u : 0u,
+                                       aHandle->mFD ? 1u : 0u) != 0) {
+#else
   if (CacheObserver::ShuttingDown() && (!aValidate || !aHandle->mFD)) {
+#endif
     aHandle->mKilled = true;
     LOG(("  killing the handle, nothing written"));
     return NS_OK;
@@ -2645,7 +2661,13 @@ nsresult CacheFileIOManager::WriteInternal(CacheFileHandle* aHandle,
       freeSpace >>= 10;  // bytes to kilobytes
       uint32_t limit = CacheObserver::DiskFreeSpaceHardLimit();
       // Convert to KiB for comparison
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_cfio3_write_free_space_low(
+              freeSpace, aOffset + aCount - aHandle->mFileSize,
+              static_cast<int64_t>(limit)) != 0) {
+#else
       if (freeSpace - ((aOffset + aCount - aHandle->mFileSize) >> 10) < limit) {
+#endif
         LOG(
             ("CacheFileIOManager::WriteInternal() - Low free space, refusing "
              "to write! [freeSpace=%" PRId64 "kB, limit=%ukB]",
@@ -2666,6 +2688,30 @@ nsresult CacheFileIOManager::WriteInternal(CacheFileHandle* aHandle,
   int32_t count = aCount;
   UniquePtr<char[]> bufWithTrailer;
   int64_t dataEnd = aOffset + aCount;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio3_write_needs_trailer(aValidate ? 1u : 0u,
+                                       aHandle->IsSpecialFile() ? 1u : 0u) !=
+      0) {
+    MOZ_ASSERT(!aTruncate);
+    const uint32_t trailerMode = fb_net_cfio3_write_trailer_mode(
+        dataEnd, aHandle->mFileSize, aHandle->mInvalidTrailerOffset);
+    if (trailerMode == 1u) {
+      rv = WriteInvalidTrailer(aHandle->mFD, aHandle->mFileSize);
+      NS_ENSURE_SUCCESS(rv, rv);
+      aHandle->mInvalidTrailerOffset = aHandle->mFileSize;
+    } else if (trailerMode == 2u) {
+      count += sizeof(kInvalidTrailer);
+      bufWithTrailer = MakeUniqueForOverwriteFallible<char[]>(count);
+      if (!bufWithTrailer) {
+        return NS_ERROR_OUT_OF_MEMORY;
+      }
+      memcpy(bufWithTrailer.get(), aBuf, aCount);
+      memcpy(bufWithTrailer.get() + aCount, kInvalidTrailer,
+             sizeof(kInvalidTrailer));
+      buf = bufWithTrailer.get();
+    }
+  }
+#else
   if (!aValidate && !aHandle->IsSpecialFile()) {
     MOZ_ASSERT(!aTruncate);
     if (dataEnd < aHandle->mFileSize) {
@@ -2686,6 +2732,7 @@ nsresult CacheFileIOManager::WriteInternal(CacheFileHandle* aHandle,
       buf = bufWithTrailer.get();
     }
   }
+#endif
 
   int64_t offset = PR_Seek64(aHandle->mFD, aOffset, PR_SEEK_SET);
   if (offset == -1) {
@@ -2711,7 +2758,11 @@ nsresult CacheFileIOManager::WriteInternal(CacheFileHandle* aHandle,
     }
     aHandle->mInvalidTrailerOffset = dataEnd;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t bytesWritten = fb_net_cfio3_bytes_written_clamp(written, aCount);
+#else
   int32_t bytesWritten = written == -1 ? -1 : std::min(written, aCount);
+#endif
 
   if (bytesWritten != -1) {
     uint32_t oldSizeInK = aHandle->FileSizeInK();
@@ -2731,6 +2782,18 @@ nsresult CacheFileIOManager::WriteInternal(CacheFileHandle* aHandle,
 
     uint32_t newSizeInK = aHandle->FileSizeInK();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t sizeAction = fb_net_cfio3_write_size_changed_action(
+        oldSizeInK, newSizeInK, aHandle->IsDoomed() ? 1u : 0u,
+        aHandle->IsSpecialFile() ? 1u : 0u);
+    if (sizeAction != 0u) {
+      CacheIndex::UpdateEntry(aHandle->Hash(), nullptr, nullptr, nullptr,
+                              nullptr, nullptr, &newSizeInK);
+      if (sizeAction == 2u) {
+        EvictIfOverLimitInternal();
+      }
+    }
+#else
     if (oldSizeInK != newSizeInK && !aHandle->IsDoomed() &&
         !aHandle->IsSpecialFile()) {
       CacheIndex::UpdateEntry(aHandle->Hash(), nullptr, nullptr, nullptr,
@@ -2740,6 +2803,7 @@ nsresult CacheFileIOManager::WriteInternal(CacheFileHandle* aHandle,
         EvictIfOverLimitInternal();
       }
     }
+#endif
 
     CacheIndex::UpdateTotalBytesWritten(bytesWritten);
   }
@@ -2761,11 +2825,13 @@ nsresult CacheFileIOManager::WriteInternal(CacheFileHandle* aHandle,
   if (aValidate) {
     aHandle->mInvalid = false;
 #ifdef MOZ_FIREBLOOD_GECKO
-    if (!aHandle->IsSpecialFile() && !aHandle->IsDoomed() && aHandle->mFD &&
-        !aHandle->IsAsyncOperationRunning() && aHandle->mFileSize > 0 &&
-        static_cast<uint64_t>(aHandle->mFileSize) <= kFbSlabMaxEntryBytes &&
-        StaticPrefs::fireblood_cache_slab_enabled() &&
-        !CacheObserver::ClearCacheOnShutdown()) {
+    if (fb_net_cfio3_write_validate_slab_ok(
+            aHandle->IsSpecialFile() ? 1u : 0u, aHandle->IsDoomed() ? 1u : 0u,
+            aHandle->mFD ? 1u : 0u,
+            aHandle->IsAsyncOperationRunning() ? 1u : 0u, aHandle->mFileSize,
+            static_cast<int64_t>(kFbSlabMaxEntryBytes),
+            StaticPrefs::fireblood_cache_slab_enabled() ? 1u : 0u,
+            CacheObserver::ClearCacheOnShutdown() ? 1u : 0u) != 0) {
       const int32_t fullLen = static_cast<int32_t>(aHandle->mFileSize);
       std::unique_ptr<uint8_t[]> fullBuf(
           new (std::nothrow) uint8_t[fullLen]);

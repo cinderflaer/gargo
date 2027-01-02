@@ -1633,6 +1633,25 @@ static nsresult nsSSLIOLayerSetOptions(PRFileDesc* fd, bool forSTARTTLS,
     MOZ_LOG(
         gPIPNSSLog, LogLevel::Debug,
         ("[%p] nsSSLIOLayerSetOptions: version flags %d\n", fd, versionFlags));
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t mappedMax = fb_sec_ssl4_ver_flag_to_tls(
+        versionFlags, kTLSProviderFlagMaxVersion10, kTLSProviderFlagMaxVersion11,
+        kTLSProviderFlagMaxVersion12, kTLSProviderFlagMaxVersion13,
+        SSL_LIBRARY_VERSION_TLS_1_0, SSL_LIBRARY_VERSION_TLS_1_1,
+        SSL_LIBRARY_VERSION_TLS_1_2, SSL_LIBRARY_VERSION_TLS_1_3,
+        static_cast<uint32_t>(range.max));
+    if (mappedMax != static_cast<uint32_t>(range.max) ||
+        versionFlags == kTLSProviderFlagMaxVersion10 ||
+        versionFlags == kTLSProviderFlagMaxVersion11 ||
+        versionFlags == kTLSProviderFlagMaxVersion12 ||
+        versionFlags == kTLSProviderFlagMaxVersion13) {
+      range.max = static_cast<uint16_t>(mappedMax);
+    } else {
+      MOZ_LOG(gPIPNSSLog, LogLevel::Error,
+              ("[%p] nsSSLIOLayerSetOptions: unknown version flags %d\n", fd,
+               versionFlags));
+    }
+#else
     if (versionFlags == kTLSProviderFlagMaxVersion10) {
       range.max = SSL_LIBRARY_VERSION_TLS_1_0;
     } else if (versionFlags == kTLSProviderFlagMaxVersion11) {
@@ -1646,8 +1665,21 @@ static nsresult nsSSLIOLayerSetOptions(PRFileDesc* fd, bool forSTARTTLS,
               ("[%p] nsSSLIOLayerSetOptions: unknown version flags %d\n", fd,
                versionFlags));
     }
+#endif
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t consMax = fb_sec_ssl4_conservative_clamp_max(
+      infoObject->GetProviderFlags(), nsISocketProvider::BE_CONSERVATIVE,
+      static_cast<uint32_t>(range.max), SSL_LIBRARY_VERSION_TLS_1_2);
+  if (consMax != static_cast<uint32_t>(range.max)) {
+    MOZ_LOG(gPIPNSSLog, LogLevel::Debug,
+            ("[%p] nsSSLIOLayerSetOptions: range.max limited to 1.2 due to "
+             "BE_CONSERVATIVE flag\n",
+             fd));
+    range.max = static_cast<uint16_t>(consMax);
+  }
+#else
   if ((infoObject->GetProviderFlags() & nsISocketProvider::BE_CONSERVATIVE) &&
       (range.max > SSL_LIBRARY_VERSION_TLS_1_2)) {
     MOZ_LOG(gPIPNSSLog, LogLevel::Debug,
@@ -1656,6 +1688,7 @@ static nsresult nsSSLIOLayerSetOptions(PRFileDesc* fd, bool forSTARTTLS,
              fd));
     range.max = SSL_LIBRARY_VERSION_TLS_1_2;
   }
+#endif
 
   uint16_t maxEnabledVersion = range.max;
   infoObject->AdjustForTLSIntolerance(range);
@@ -1670,9 +1703,14 @@ static nsresult nsSSLIOLayerSetOptions(PRFileDesc* fd, bool forSTARTTLS,
   // range unless we fix it up. This will override their preference, but we only
   // do this for sites critical to the operation of the browser (e.g. update
   // servers) and telemetry experiments.
+#ifdef MOZ_FIREBLOOD_GECKO
+  range.min = static_cast<uint16_t>(
+      fb_sec_ssl4_clamp_min_to_max(range.min, range.max));
+#else
   if (range.min > range.max) {
     range.min = range.max;
   }
+#endif
 
   if (SSL_VersionRangeSet(fd, &range) != SECSuccess) {
     return NS_ERROR_FAILURE;
@@ -1681,6 +1719,22 @@ static nsresult nsSSLIOLayerSetOptions(PRFileDesc* fd, bool forSTARTTLS,
 
   // when adjustForTLSIntolerance tweaks the maximum version downward,
   // we tell the server using this SCSV so they can detect a downgrade attack
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t scsvMode = fb_sec_ssl4_needs_fallback_scsv(
+      range.max, maxEnabledVersion, SSL_LIBRARY_VERSION_TLS_1_2);
+  if (scsvMode != 0u) {
+    MOZ_LOG(gPIPNSSLog, LogLevel::Debug,
+            ("[%p] nsSSLIOLayerSetOptions: enabling TLS_FALLBACK_SCSV\n", fd));
+    if (scsvMode == 2u) {
+      if (SECSuccess != SSL_OptionSet(fd, SSL_ENABLE_FALLBACK_SCSV, true)) {
+        return NS_ERROR_FAILURE;
+      }
+    }
+    if (SECSuccess != SSL_SetDowngradeCheckVersion(fd, maxEnabledVersion)) {
+      return NS_ERROR_FAILURE;
+    }
+  }
+#else
   if (range.max < maxEnabledVersion) {
     MOZ_LOG(gPIPNSSLog, LogLevel::Debug,
             ("[%p] nsSSLIOLayerSetOptions: enabling TLS_FALLBACK_SCSV\n", fd));
@@ -1695,12 +1749,21 @@ static nsresult nsSSLIOLayerSetOptions(PRFileDesc* fd, bool forSTARTTLS,
       return NS_ERROR_FAILURE;
     }
   }
+#endif
 
   // Enable ECH GREASE if suitable. Has no impact if 'real' ECH is being used.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ssl4_ech_grease_eligible(
+          range.max, SSL_LIBRARY_VERSION_TLS_1_3,
+          infoObject->GetProviderFlags(),
+          nsISocketProvider::BE_CONSERVATIVE | nsISocketProvider::DONT_TRY_ECH,
+          StaticPrefs::security_tls_ech_grease_probability()) != 0) {
+#else
   if (range.max >= SSL_LIBRARY_VERSION_TLS_1_3 &&
       !(infoObject->GetProviderFlags() & (nsISocketProvider::BE_CONSERVATIVE |
                                           nsISocketProvider::DONT_TRY_ECH)) &&
       StaticPrefs::security_tls_ech_grease_probability()) {
+#endif
     if ((RandomUint64().valueOr(0) % 100) >=
         100 - StaticPrefs::security_tls_ech_grease_probability()) {
       MOZ_LOG(gPIPNSSLog, LogLevel::Debug,
@@ -1765,9 +1828,17 @@ static nsresult nsSSLIOLayerSetOptions(PRFileDesc* fd, bool forSTARTTLS,
   }
 
   // Enabling Certificate Compression Decoding mechanisms.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ssl4_cert_comp_eligible(
+          range.max, SSL_LIBRARY_VERSION_TLS_1_3,
+          infoObject->GetProviderFlags(),
+          nsISocketProvider::BE_CONSERVATIVE | nsISocketProvider::IS_RETRY) !=
+      0) {
+#else
   if (tls13 &&
       !(infoObject->GetProviderFlags() &
         (nsISocketProvider::BE_CONSERVATIVE | nsISocketProvider::IS_RETRY))) {
+#endif
     SSLCertificateCompressionAlgorithm zlibAlg = {1, "zlib", nullptr,
                                                   zlibCertificateDecode};
 
@@ -1877,16 +1948,20 @@ static nsresult nsSSLIOLayerSetOptions(PRFileDesc* fd, bool forSTARTTLS,
 
 SECStatus StoreResumptionToken(PRFileDesc* fd, const PRUint8* resumptionToken,
                                unsigned int len, void* ctx) {
-  PRIntn val;
-  if (SSL_OptionGet(fd, SSL_ENABLE_SESSION_TICKETS, &val) != SECSuccess ||
-      val == 0) {
-    return SECFailure;
-  }
-
+  PRIntn val = 0;
+  SECStatus optSrv = SSL_OptionGet(fd, SSL_ENABLE_SESSION_TICKETS, &val);
   NSSSocketControl* infoObject = (NSSSocketControl*)ctx;
-  if (!infoObject) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ssl4_store_token_allowed(optSrv == SECSuccess ? 1u : 0u,
+                                      static_cast<int32_t>(val),
+                                      infoObject ? 1u : 0u) == 0) {
     return SECFailure;
   }
+#else
+  if (optSrv != SECSuccess || val == 0 || !infoObject) {
+    return SECFailure;
+  }
+#endif
 
   nsAutoCString peerId;
   infoObject->GetPeerId(peerId);
@@ -1911,8 +1986,14 @@ nsresult nsSSLIOLayerAddToSocket(int32_t family, const char* host, int32_t port,
         new nsSSLIOLayerHelpers(PublicOrPrivate::Public, providerTlsFlags);
     sslIOLayerHelpers->Init();
   } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool isPrivate = fb_sec_ssl4_layer_is_private(
+                         providerFlags, nsISocketProvider::NO_PERMANENT_STORAGE,
+                         originAttributes.IsPrivateBrowsing() ? 1u : 0u) != 0;
+#else
     bool isPrivate = providerFlags & nsISocketProvider::NO_PERMANENT_STORAGE ||
                      originAttributes.IsPrivateBrowsing();
+#endif
     sslIOLayerHelpers =
         isPrivate ? PrivateSSLIOLayerHelpers() : PublicSSLIOLayerHelpers();
     if (!sslIOLayerHelpers) {
@@ -2011,7 +2092,12 @@ nsresult nsSSLIOLayerAddToSocket(int32_t family, const char* host, int32_t port,
   });
 
   // We are going use a clear connection first //
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ssl4_layer_start_clear(forSTARTTLS ? 1u : 0u,
+                                    haveProxy ? 1u : 0u) != 0) {
+#else
   if (forSTARTTLS || haveProxy) {
+#endif
     infoObject->SetHandshakeNotPending();
   } else {
     // ActivateSSL looks up the token for a connection that starts in the clear.
@@ -2025,8 +2111,14 @@ nsresult nsSSLIOLayerAddToSocket(int32_t family, const char* host, int32_t port,
     return NS_ERROR_FAILURE;
   }
   // Only plaintext tokens resume after a restart.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ssl4_plaintext_export_allowed(
+          StaticPrefs::network_ssl_tokens_cache_persistence() ? 1u : 0u) != 0 &&
+      SSL_EnablePlaintextResumptionExport(sslSock, PR_TRUE) != SECSuccess) {
+#else
   if (StaticPrefs::network_ssl_tokens_cache_persistence() &&
       SSL_EnablePlaintextResumptionExport(sslSock, PR_TRUE) != SECSuccess) {
+#endif
     MOZ_LOG(gPIPNSSLog, LogLevel::Debug,
             ("[%p] Plaintext resumption export unavailable", (void*)sslSock));
   }

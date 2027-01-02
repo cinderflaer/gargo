@@ -3391,8 +3391,14 @@ WebSocketChannel::AsyncOnChannelRedirect(
 
   // allow insecure->secure redirects for HTTP Strict Transport Security (from
   // ws://FOO to https://FOO (mapped to wss://FOO)
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wsc4_redirect_flags_allowed(
+          flags, nsIChannelEventSink::REDIRECT_INTERNAL,
+          nsIChannelEventSink::REDIRECT_STS_UPGRADE) == 0) {
+#else
   if (!(flags & (nsIChannelEventSink::REDIRECT_INTERNAL |
                  nsIChannelEventSink::REDIRECT_STS_UPGRADE))) {
+#endif
     nsAutoCString newSpec;
     rv = newuri->GetSpec(newSpec);
     NS_ENSURE_SUCCESS(rv, rv);
@@ -3402,7 +3408,12 @@ WebSocketChannel::AsyncOnChannelRedirect(
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wsc4_redirect_breaks_encryption(
+          mEncrypted ? 1u : 0u, newuriIsHttps ? 1u : 0u) != 0) {
+#else
   if (mEncrypted && !newuriIsHttps) {
+#endif
     nsAutoCString spec;
     if (NS_SUCCEEDED(newuri->GetSpec(spec))) {
       LOG(("WebSocketChannel: Redirect to %s violates encryption rule\n",
@@ -3515,6 +3526,28 @@ WebSocketChannel::Notify(nsITimer* timer) {
   } else if (timer == mPingTimer) {
     MOZ_ASSERT(mIOThread->IsOnCurrentThread(), "not on right thread");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t pingAct = fb_net_wsc4_notify_ping_action(
+        mClientClosed ? 1u : 0u, mServerClosed ? 1u : 0u,
+        mRequestedClose ? 1u : 0u, mPingOutstanding ? 1u : 0u);
+    if (pingAct == 0u) {
+      mPingTimer = nullptr;
+      return NS_OK;
+    }
+    if (pingAct == 1u) {
+      MOZ_ASSERT(mPingInterval || mPingForced);
+      LOG(("nsWebSocketChannel:: Generating Ping\n"));
+      mPingOutstanding = 1;
+      mPingForced = false;
+      mPingTimer->InitWithCallback(this, mPingResponseTimeout,
+                                   nsITimer::TYPE_ONE_SHOT);
+      GeneratePing();
+    } else {
+      LOG(("nsWebSocketChannel:: Timed out Ping\n"));
+      mPingTimer = nullptr;
+      AbortSession(NS_ERROR_NET_TIMEOUT_EXTERNAL);
+    }
+#else
     if (mClientClosed || mServerClosed || mRequestedClose) {
       // no point in worrying about ping now
       mPingTimer = nullptr;
@@ -3535,6 +3568,7 @@ WebSocketChannel::Notify(nsITimer* timer) {
       mPingTimer = nullptr;
       AbortSession(NS_ERROR_NET_TIMEOUT_EXTERNAL);
     }
+#endif
   } else if (timer == mLingeringCloseTimer) {
     LOG(("WebSocketChannel:: Lingering Close Timer"));
     CleanupConnection();
@@ -3608,7 +3642,13 @@ WebSocketChannel::AsyncOpenNative(nsIURI* aURI, const nsACString& aOrigin,
     return NS_ERROR_UNEXPECTED;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wsc4_async_open_args_valid(aURI ? 1u : 0u,
+                                        mIsServerSide ? 1u : 0u,
+                                        aListener ? 1u : 0u) == 0) {
+#else
   if ((!aURI && !mIsServerSide) || !aListener) {
+#endif
     LOG(("WebSocketChannel::AsyncOpen() Uri or Listener null"));
     return NS_ERROR_UNEXPECTED;
   }
@@ -3642,7 +3682,11 @@ WebSocketChannel::AsyncOpenNative(nsIURI* aURI, const nsACString& aOrigin,
     rv =
         prefService->GetIntPref("network.websocket.max-message-size", &intpref);
     if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      mMaxMessageSize = fb_net_wsc4_max_msg_size_clamp(intpref, 1024, INT32_MAX);
+#else
       mMaxMessageSize = std::clamp(intpref, 1024, INT32_MAX);
+#endif
     }
     rv = prefService->GetIntPref("network.websocket.timeout.close", &intpref);
     if (NS_SUCCEEDED(rv)) {
@@ -3675,7 +3719,13 @@ WebSocketChannel::AsyncOpenNative(nsIURI* aURI, const nsACString& aOrigin,
          sessionCount, mMaxConcurrentConnections));
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wsc4_async_open_max_conns_exceeded(sessionCount,
+                                                mMaxConcurrentConnections) !=
+      0) {
+#else
   if (sessionCount >= mMaxConcurrentConnections) {
+#endif
     LOG(("WebSocketChannel: max concurrency %d exceeded (%d)",
          mMaxConcurrentConnections, sessionCount));
 
@@ -3769,7 +3819,12 @@ WebSocketChannel::AsyncOpenNative(nsIURI* aURI, const nsACString& aOrigin,
 
   mPrivateBrowsing = NS_UsePrivateBrowsing(localChannel);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wsc4_async_open_log_host(mConnectionLogService ? 1u : 0u,
+                                      mPrivateBrowsing ? 1u : 0u) != 0) {
+#else
   if (mConnectionLogService && !mPrivateBrowsing) {
+#endif
     mConnectionLogService->AddHost(mHost, mSerial,
                                    BaseWebSocketChannel::mEncrypted);
   }
@@ -3819,7 +3874,14 @@ WebSocketChannel::Close(uint16_t code, const nsACString& reason) {
     }
 
     // The API requires the UTF-8 string to be 123 or less bytes
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_wsc4_close_reason_too_long(
+            static_cast<uint64_t>(reason.Length())) != 0) {
+      return NS_ERROR_ILLEGAL_VALUE;
+    }
+#else
     if (reason.Length() > 123) return NS_ERROR_ILLEGAL_VALUE;
+#endif
 
     mRequestedClose = true;
     mScriptCloseReason = reason;
@@ -3836,7 +3898,11 @@ WebSocketChannel::Close(uint16_t code, const nsACString& reason) {
   }
 
   nsresult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wsc4_close_no_transport_ok(code, CLOSE_GOING_AWAY) != 0) {
+#else
   if (code == CLOSE_GOING_AWAY) {
+#endif
     // Not an error: for example, tab has closed or navigated away
     LOG(("WebSocketChannel::Close() GOING_AWAY without transport."));
     rv = NS_OK;
@@ -3874,6 +3940,28 @@ nsresult WebSocketChannel::SendMsgCommon(const nsACString& aMsg, bool aIsBinary,
                                          nsIInputStream* aStream) {
   MOZ_ASSERT(IsOnTargetThread(), "not target thread");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t sendState = fb_net_wsc4_send_msg_state_check(
+      mDataStarted ? 1u : 0u, mRequestedClose ? 1u : 0u, mStopped ? 1u : 0u,
+      static_cast<int64_t>(aLength), static_cast<int64_t>(mMaxMessageSize));
+  if (sendState == 1u) {
+    LOG(("WebSocketChannel:: Error: data not started yet\n"));
+    return NS_ERROR_UNEXPECTED;
+  }
+  if (sendState == 2u) {
+    LOG(("WebSocketChannel:: Error: send when closed\n"));
+    return NS_ERROR_UNEXPECTED;
+  }
+  if (sendState == 3u) {
+    LOG(("WebSocketChannel:: Error: send when stopped\n"));
+    return NS_ERROR_NOT_CONNECTED;
+  }
+  MOZ_ASSERT(mMaxMessageSize >= 0, "max message size negative");
+  if (sendState == 4u) {
+    LOG(("WebSocketChannel:: Error: message too big\n"));
+    return NS_ERROR_FILE_TOO_BIG;
+  }
+#else
   if (!mDataStarted) {
     LOG(("WebSocketChannel:: Error: data not started yet\n"));
     return NS_ERROR_UNEXPECTED;
@@ -3894,6 +3982,7 @@ nsresult WebSocketChannel::SendMsgCommon(const nsACString& aMsg, bool aIsBinary,
     LOG(("WebSocketChannel:: Error: message too big\n"));
     return NS_ERROR_FILE_TOO_BIG;
   }
+#endif
 
   if (mConnectionLogService && !mPrivateBrowsing) {
     mConnectionLogService->NewMsgSent(mHost, mSerial, aLength);
