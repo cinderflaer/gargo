@@ -1880,24 +1880,44 @@ static void ReportClassStats(const ClassInfo& classInfo, const nsACString& path,
                  "JS array buffer elements allocated in the malloc heap.");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt5_has_global_data(
+          static_cast<uint64_t>(classInfo.objectsMallocHeapGlobalData)) != 0) {
+#else
   if (classInfo.objectsMallocHeapGlobalData > 0) {
+#endif
     REPORT_BYTES(path + "objects/malloc-heap/global-data"_ns, KIND_HEAP,
                  classInfo.objectsMallocHeapGlobalData,
                  "Data for global objects.");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt5_has_obj_misc(
+          static_cast<uint64_t>(classInfo.objectsMallocHeapMisc)) != 0) {
+#else
   if (classInfo.objectsMallocHeapMisc > 0) {
+#endif
     REPORT_BYTES(path + "objects/malloc-heap/misc"_ns, KIND_HEAP,
                  classInfo.objectsMallocHeapMisc, "Miscellaneous object data.");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt5_has_nonheap_norm(
+          static_cast<uint64_t>(classInfo.objectsNonHeapElementsNormal)) != 0) {
+#else
   if (classInfo.objectsNonHeapElementsNormal > 0) {
+#endif
     REPORT_BYTES(path + "objects/non-heap/elements/normal"_ns, KIND_NONHEAP,
                  classInfo.objectsNonHeapElementsNormal,
                  "Memory-mapped non-shared array buffer elements.");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt5_has_nonheap_shared(
+          static_cast<uint64_t>(classInfo.objectsNonHeapElementsShared)) != 0) {
+#else
   if (classInfo.objectsNonHeapElementsShared > 0) {
+#endif
     REPORT_BYTES(
         path + "objects/non-heap/elements/shared"_ns, KIND_NONHEAP,
         classInfo.objectsNonHeapElementsShared,
@@ -1910,7 +1930,12 @@ static void ReportClassStats(const ClassInfo& classInfo, const nsACString& path,
   // these under sundries, because (a) in practice they're almost always
   // larger than the sundries threshold, and (b) we'd need a third category of
   // sundries ("non-heap"), which would be a pain.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt5_has_nonheap_wasm(
+          static_cast<uint64_t>(classInfo.objectsNonHeapElementsWasm)) != 0) {
+#else
   if (classInfo.objectsNonHeapElementsWasm > 0) {
+#endif
     REPORT_BYTES(path + "objects/non-heap/elements/wasm"_ns, KIND_NONHEAP,
                  classInfo.objectsNonHeapElementsWasm,
                  "wasm array buffer elements allocated outside both the "
@@ -1926,12 +1951,22 @@ static void ReportClassStats(const ClassInfo& classInfo, const nsACString& path,
         "buffer's refcount.");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt5_has_wasm_code(
+          static_cast<uint64_t>(classInfo.objectsNonHeapCodeWasm)) != 0) {
+#else
   if (classInfo.objectsNonHeapCodeWasm > 0) {
+#endif
     REPORT_BYTES(path + "objects/non-heap/code/wasm"_ns, KIND_NONHEAP,
                  classInfo.objectsNonHeapCodeWasm, "AOT-compiled wasm code.");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt5_has_gcbuf_misc(
+          static_cast<uint64_t>(classInfo.objectsGCBufferMisc)) != 0) {
+#else
   if (classInfo.objectsGCBufferMisc > 0) {
+#endif
     REPORT_BYTES(path + "objects/non-heap/misc"_ns, KIND_NONHEAP,
                  classInfo.objectsGCBufferMisc, "Miscellaneous object data.");
   }
@@ -2026,7 +2061,12 @@ static void ReportRealmStats(const JS::RealmStats& realmStats,
                  realmStats.nonSyntacticLexicalScopesTable,
                  "The non-syntactic lexical scopes table.");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt5_has_sundries_gc(static_cast<uint64_t>(sundriesGCHeap)) !=
+      0) {
+#else
   if (sundriesGCHeap > 0) {
+#endif
     // We deliberately don't use ZRREPORT_GC_BYTES here.
     REPORT_GC_BYTES(
         realmJSPathPrefix + "sundries/gc-heap"_ns, sundriesGCHeap,
@@ -2061,7 +2101,12 @@ static void ReportScriptSourceStats(const ScriptSourceInfo& scriptSourceInfo,
                                     const nsACString& path,
                                     nsIHandleReportCallback* handleReport,
                                     nsISupports* data, size_t& rtTotal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt5_has_src_misc(static_cast<uint64_t>(scriptSourceInfo.misc)) !=
+      0) {
+#else
   if (scriptSourceInfo.misc > 0) {
+#endif
     RREPORT_BYTES(path + "misc"_ns, KIND_HEAP, scriptSourceInfo.misc,
                   "Miscellaneous data relating to JavaScript source code.");
   }
@@ -3286,7 +3331,11 @@ static nsresult ReadSourceFromFilename(JSContext* cx, const char* filename,
   // Technically, this should be SIZE_MAX, but we don't run on machines
   // where that would be less than UINT32_MAX, and the latter is already
   // well beyond a reasonable limit.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt5_raw_len_too_big(static_cast<uint64_t>(rawLen)) != 0) {
+#else
   if (rawLen > UINT32_MAX) {
+#endif
     return NS_ERROR_FILE_TOO_BIG;
   }
 

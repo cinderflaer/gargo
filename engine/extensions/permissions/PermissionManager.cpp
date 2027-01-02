@@ -3124,7 +3124,13 @@ nsresult PermissionManager::GetPermissionEntries(
       // Given how "default" permissions work and the possibility of them being
       // overridden with UNKNOWN_ACTION, we might see this value here - but we
       // do *not* want to return them via the enumerator.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_perm6_enum_unknown(
+              permEntry.mPermission, nsIPermissionManager::UNKNOWN_ACTION) !=
+          0) {
+#else
       if (permEntry.mPermission == nsIPermissionManager::UNKNOWN_ACTION) {
+#endif
         continue;
       }
 
@@ -3313,7 +3319,13 @@ nsresult PermissionManager::GetAllForPrincipalHelper(
   if (entry) {
     for (const auto& permEntry : entry->GetPermissions()) {
       // Only return custom permissions
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_perm6_custom_unknown(
+              permEntry.mPermission, nsIPermissionManager::UNKNOWN_ACTION) !=
+          0) {
+#else
       if (permEntry.mPermission == nsIPermissionManager::UNKNOWN_ACTION) {
+#endif
         continue;
       }
 
@@ -3690,7 +3702,11 @@ nsresult PermissionManager::GetStripPermsForPrincipal(
       continue;
     }
     int32_t index = GetTypeIndex(permType, false);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_perm6_type_idx_missing(index) != 0) {
+#else
     if (index == -1) {
+#endif
       continue;
     }
     PermissionEntry perm = hashKey->GetPermission(index);
@@ -4200,7 +4216,13 @@ bool PermissionManager::GetPermissionsFromOriginOrKey(
       // Given how "default" permissions work and the possibility of them
       // being overridden with UNKNOWN_ACTION, we might see this value here -
       // but we do not want to send it to the content process.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_perm6_ipc_unknown(
+              permEntry.mPermission, nsIPermissionManager::UNKNOWN_ACTION) !=
+          0) {
+#else
       if (permEntry.mPermission == nsIPermissionManager::UNKNOWN_ACTION) {
+#endif
         continue;
       }
 
@@ -4669,7 +4691,13 @@ nsresult PermissionManager::ImportDefaultEntryForUserContexts(
 
   for (const uint32_t userContextId : aUserContextIds) {
     // The default user context is already handled by ImportDefaultEntry
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_perm6_is_def_ctx(
+            userContextId,
+            nsScriptSecurityManager::DEFAULT_USER_CONTEXT_ID) != 0) {
+#else
     if (userContextId == nsScriptSecurityManager::DEFAULT_USER_CONTEXT_ID) {
+#endif
       continue;
     }
 
@@ -4767,7 +4795,12 @@ nsresult PermissionManager::ImportDefaultsForUserContexts(
     const nsTArray<uint32_t>& aUserContextIds) {
   // If the default permissions haven't been imported yet, ImportLatestDefaults
   // will look the containers up itself, so there is nothing to do here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm6_not_ready(static_cast<int32_t>(mState),
+                             static_cast<int32_t>(eReady)) != 0) {
+#else
   if (mState != eReady) {
+#endif
     return NS_OK;
   }
 
@@ -4936,11 +4969,21 @@ PermissionManager::CommonPrepareToTestPermission(
         return AsVariant(rv);
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_perm6_is_allow_action(
+              perm, nsIPermissionManager::ALLOW_ACTION) != 0) {
+#else
       if (perm == nsIPermissionManager::ALLOW_ACTION) {
+#endif
         *aPermission = perm;
         return AsVariant(NS_OK);
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_perm6_is_prompt_action(
+              perm, nsIPermissionManager::PROMPT_ACTION) != 0) {
+#else
       if (perm == nsIPermissionManager::PROMPT_ACTION) {
+#endif
         // Store it, but keep going to see if we can do better.
         *aPermission = perm;
       }
@@ -5097,7 +5140,11 @@ nsCOMPtr<nsIAsyncShutdownClient> PermissionManager::GetAsyncShutdownBarrier()
 void PermissionManager::MaybeStripOriginAttributes(
     bool aForceStrip, OriginAttributes& aOriginAttributes) {
   uint32_t flags = GetOriginAttributesStripFlags(aForceStrip);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm6_has_strip_flags(flags) != 0) {
+#else
   if (flags != 0) {
+#endif
     aOriginAttributes.StripAttributes(flags);
   }
 }
@@ -5334,7 +5381,11 @@ nsresult PermissionManager::AddBrowserPermissionInternal(
   // the parent process; the child receives removal via IPC when they fire.
   int64_t expireTime = 0;
   nsCOMPtr<nsITimer> timer;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm6_has_expire_ms(aExpireTimeMS) != 0) {
+#else
   if (aExpireTimeMS > 0) {
+#endif
     MOZ_ASSERT(XRE_IsParentProcess());
     NS_ENSURE_TRUE(XRE_IsParentProcess(), NS_ERROR_UNEXPECTED);
     expireTime = PR_Now() / PR_USEC_PER_MSEC + aExpireTimeMS;

@@ -14422,6 +14422,58 @@ int32_t fb_mod_xpcrt4_has_malloc_twobyte(uint64_t bytes);
 int32_t fb_mod_xpcrt4_has_notable_gc(uint64_t bytes);
 int32_t fb_mod_xpcrt4_has_notable_malloc(uint64_t bytes);
 
+/* Milestone Wave 90: +50 O(1) helpers across 5 mega core xul files (1201 fb_mod_*) */
+int32_t fb_mod_stor5_reg_fn_err(int32_t srv, int32_t ok_val);
+int32_t fb_mod_stor5_coll_err(int32_t srv, int32_t ok_val);
+int32_t fb_mod_stor5_dot_missing(int32_t ind, int32_t not_found);
+int32_t fb_mod_stor5_prep_err(int32_t srv, int32_t ok_val);
+int32_t fb_mod_stor5_is_row(int32_t srv, int32_t row_val);
+int32_t fb_mod_stor5_is_done(int32_t srv, int32_t done_val);
+int32_t fb_mod_stor5_same_fn(int32_t eq);
+int32_t fb_mod_stor5_wait_unlock_err(int32_t srv, int32_t ok_val);
+int32_t fb_mod_stor5_compile_err(int32_t srv, int32_t ok_val);
+int32_t fb_mod_stor5_ext_cfg_err(int32_t srv, int32_t ok_val);
+int32_t fb_mod_iou3_blocker_not_init(int32_t status, int32_t init_status);
+int32_t fb_mod_iou3_empty_decomp(uint32_t sz);
+int32_t fb_mod_iou3_queue_shutdown(int32_t status, int32_t shutdown_val);
+int32_t fb_mod_iou3_phase_past_last(int32_t phase, int32_t last_phase);
+int32_t fb_mod_iou3_done_past_last(int32_t phase, int32_t last_phase);
+int32_t fb_mod_iou3_alloc_failed(uint64_t cap, int32_t has_buf);
+int32_t fb_mod_iou3_is_str_kind(int32_t kind, int32_t str_kind);
+int32_t fb_mod_iou3_tojs_str_kind(int32_t kind, int32_t str_kind);
+int32_t fb_mod_iou3_zero_read_len(uint64_t len);
+int32_t fb_mod_iou3_short_eof(uint64_t bytes_read);
+int32_t fb_mod_pref5_both_null_str(int32_t has_a, int32_t has_b);
+int32_t fb_mod_pref5_is_str_type_init(int32_t t, int32_t str_t);
+int32_t fb_mod_pref5_is_str_type_clear(int32_t t, int32_t str_t);
+int32_t fb_mod_pref5_escape_null(int32_t has_ptr);
+int32_t fb_mod_pref5_is_default_kind(int32_t kind, int32_t def_kind);
+int32_t fb_mod_pref5_not_colon(int32_t ch);
+int32_t fb_mod_pref5_not_newline(int32_t ch);
+int32_t fb_mod_pref5_is_user_dirty(int32_t kind, int32_t user_kind);
+int32_t fb_mod_pref5_file_not_found(uint32_t rv, uint32_t fnf_err);
+int32_t fb_mod_pref5_unreg_skip(int32_t is_shutdown, int32_t has_prefs);
+int32_t fb_mod_perm6_enum_unknown(uint32_t perm, uint32_t unk);
+int32_t fb_mod_perm6_custom_unknown(uint32_t perm, uint32_t unk);
+int32_t fb_mod_perm6_type_idx_missing(int32_t idx);
+int32_t fb_mod_perm6_ipc_unknown(uint32_t perm, uint32_t unk);
+int32_t fb_mod_perm6_is_def_ctx(uint32_t ctx_id, uint32_t def_ctx);
+int32_t fb_mod_perm6_not_ready(int32_t state, int32_t ready_state);
+int32_t fb_mod_perm6_is_allow_action(uint32_t perm, uint32_t allow);
+int32_t fb_mod_perm6_is_prompt_action(uint32_t perm, uint32_t prompt);
+int32_t fb_mod_perm6_has_strip_flags(uint32_t flags);
+int32_t fb_mod_perm6_has_expire_ms(int64_t expire_ms);
+int32_t fb_mod_xpcrt5_has_global_data(uint64_t bytes);
+int32_t fb_mod_xpcrt5_has_obj_misc(uint64_t bytes);
+int32_t fb_mod_xpcrt5_has_nonheap_norm(uint64_t bytes);
+int32_t fb_mod_xpcrt5_has_nonheap_shared(uint64_t bytes);
+int32_t fb_mod_xpcrt5_has_nonheap_wasm(uint64_t bytes);
+int32_t fb_mod_xpcrt5_has_wasm_code(uint64_t bytes);
+int32_t fb_mod_xpcrt5_has_gcbuf_misc(uint64_t bytes);
+int32_t fb_mod_xpcrt5_has_sundries_gc(uint64_t bytes);
+int32_t fb_mod_xpcrt5_has_src_misc(uint64_t bytes);
+int32_t fb_mod_xpcrt5_raw_len_too_big(uint64_t raw_len);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

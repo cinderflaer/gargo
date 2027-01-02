@@ -258,7 +258,12 @@ union PrefValue {
           return strcmp(mStringVal, aValue.mStringVal) == 0;
 #endif
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_pref5_both_null_str(mStringVal ? 1 : 0,
+                                       aValue.mStringVal ? 1 : 0) != 0) {
+#else
         if (!mStringVal && !aValue.mStringVal) {
+#endif
           return true;
         }
         return false;
@@ -279,7 +284,13 @@ union PrefValue {
   T Get() const;
 
   void Init(PrefType aNewType, PrefValue aNewValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref5_is_str_type_init(static_cast<int32_t>(aNewType),
+                                      static_cast<int32_t>(PrefType::String)) !=
+        0) {
+#else
     if (aNewType == PrefType::String) {
+#endif
       MOZ_ASSERT(aNewValue.mStringVal);
       aNewValue.mStringVal = moz_xstrdup(aNewValue.mStringVal);
     }
@@ -287,7 +298,13 @@ union PrefValue {
   }
 
   void Clear(PrefType aType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref5_is_str_type_clear(
+            static_cast<int32_t>(aType),
+            static_cast<int32_t>(PrefType::String)) != 0) {
+#else
     if (aType == PrefType::String) {
+#endif
       free(const_cast<char*>(mStringVal));
     }
 
@@ -505,7 +522,11 @@ const char* PrefTypeToString(PrefType aType) {
 
 // Assign to aResult a quoted, escaped copy of aOriginal.
 static void StrEscape(const char* aOriginal, nsCString& aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref5_escape_null(aOriginal != nullptr ? 1 : 0) != 0) {
+#else
   if (aOriginal == nullptr) {
+#endif
     aResult.AssignLiteral("\"\"");
     return;
   }
@@ -652,7 +673,13 @@ struct PreferenceMarker : public BaseMarkerType<PreferenceMarker> {
   static ProfilerString8View PrefValueKindToString(
       const Maybe<PrefValueKind>& aKind) {
     if (aKind) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_pref5_is_default_kind(
+              static_cast<int32_t>(*aKind),
+              static_cast<int32_t>(PrefValueKind::Default)) != 0) {
+#else
       if (*aKind == PrefValueKind::Default) {
+#endif
         return "Default";
       }
       return "User";
@@ -1226,7 +1253,12 @@ class Pref {
     p++;  // move past the ':' preceding the default value
 
     Maybe<dom::PrefValue> maybeDefaultValue;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref5_not_colon(
+            static_cast<int32_t>(static_cast<unsigned char>(*p))) != 0) {
+#else
     if (*p != ':') {
+#endif
       dom::PrefValue defaultValue;
       p = PrefValue::Deserialize(type, p, &maybeDefaultValue);
     }
@@ -1235,7 +1267,12 @@ class Pref {
     p++;  // move past the ':' between the default and user values
 
     Maybe<dom::PrefValue> maybeUserValue;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref5_not_newline(
+            static_cast<int32_t>(static_cast<unsigned char>(*p))) != 0) {
+#else
     if (*p != '\n') {
+#endif
       dom::PrefValue userValue;
       p = PrefValue::Deserialize(type, p, &maybeUserValue);
     }
@@ -2840,7 +2877,13 @@ static nsresult pref_SetPref(const nsCString& aPrefName, PrefType aType,
           PreferenceMarker{}, aPrefName, Some(aKind), aType, value);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pref5_is_user_dirty(
+            static_cast<int32_t>(aKind),
+            static_cast<int32_t>(PrefValueKind::User)) != 0) {
+#else
     if (aKind == PrefValueKind::User) {
+#endif
       Preferences::HandleDirty();
     }
     sPImpl->NotifyCallbacks(aPrefName, PrefWrapper(pref));
@@ -6014,7 +6057,13 @@ already_AddRefed<nsIFile> PreferencesImpl::ReadSavedPrefs() {
   }
 
   rv = openPrefFile(file, PrefValueKind::User);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref5_file_not_found(
+          static_cast<uint32_t>(rv),
+          static_cast<uint32_t>(NS_ERROR_FILE_NOT_FOUND)) != 0) {
+#else
   if (rv == NS_ERROR_FILE_NOT_FOUND) {
+#endif
     // This is a normal case for new users.
     rv = NS_OK;
   } else {
@@ -7285,7 +7334,11 @@ nsresult Preferences::UnregisterCallbacks(PrefChangedFunc aCallback,
 /* static */
 uint32_t Preferences::UnregisterCallbacksForBranch(nsPrefBranch* aBranch) {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pref5_unreg_skip(sShutdown ? 1 : 0, sPreferences ? 1 : 0) != 0) {
+#else
   if (sShutdown || !sPreferences) {
+#endif
     return 0;
   }
 

@@ -2655,7 +2655,13 @@ void IOUtils::State::SetShutdownHooks() {
     mBlockerStatus = ShutdownBlockerStatus::Initialized;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou3_blocker_not_init(
+          static_cast<int32_t>(mBlockerStatus),
+          static_cast<int32_t>(ShutdownBlockerStatus::Initialized)) != 0) {
+#else
   if (mBlockerStatus != ShutdownBlockerStatus::Initialized) {
+#endif
     NS_WARNING("IOUtils: could not register shutdown blockers.");
   }
 }
@@ -2885,7 +2891,11 @@ Result<IOUtils::JsBuffer, IOUtils::IOError> IOUtils::MozLZ4::Decompress(
   Span<const uint8_t> sizeBytes = header.Last(numBytes);
   uint32_t expectedDecompressedSize =
       LittleEndian::readUint32(sizeBytes.data());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou3_empty_decomp(expectedDecompressedSize) != 0) {
+#else
   if (expectedDecompressedSize == 0) {
+#endif
     return JsBuffer::CreateEmpty(aBufferKind);
   }
   auto contents = aFileContents.From(HEADER_SIZE);
@@ -3114,7 +3124,13 @@ NS_IMETHODIMP IOUtilsShutdownBlocker::BlockShutdown(
 
   {
     auto state = IOUtils::sState.Lock();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_iou3_queue_shutdown(
+            static_cast<int32_t>(state->mQueueStatus),
+            static_cast<int32_t>(EventQueueStatus::Shutdown)) != 0) {
+#else
     if (state->mQueueStatus == EventQueueStatus::Shutdown) {
+#endif
       // If the previous blockers have already run, then the event queue is
       // already torn down and we have nothing to do.
 
@@ -3172,7 +3188,13 @@ NS_IMETHODIMP IOUtilsShutdownBlocker::Done() {
 
       // And if we're the last shutdown phase to allow IO, disable the event
       // queue to disallow further IO requests.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_iou3_phase_past_last(static_cast<int32_t>(mPhase),
+                                      static_cast<int32_t>(LAST_IO_PHASE)) !=
+          0) {
+#else
       if (mPhase >= LAST_IO_PHASE) {
+#endif
         state->mQueueStatus = EventQueueStatus::Shutdown;
       }
 
@@ -3198,7 +3220,12 @@ void IOUtilsShutdownBlocker::OnFlush() {
     // If we are past the last shutdown phase that allows IO,
     // we can shutdown the event queue here because no additional IO requests
     // will be allowed (see |Done()|).
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_iou3_done_past_last(static_cast<int32_t>(mPhase),
+                                   static_cast<int32_t>(LAST_IO_PHASE)) != 0) {
+#else
     if (mPhase >= LAST_IO_PHASE) {
+#endif
       auto state = IOUtils::sState.Lock();
       if (state->mEventQueue) {
         state->mEventQueue = nullptr;
@@ -3267,7 +3294,12 @@ IOUtils::InternalWriteOpts::FromBinding(const WriteJSONOptions& aOptions) {
 Result<IOUtils::JsBuffer, IOUtils::IOError> IOUtils::JsBuffer::Create(
     IOUtils::BufferKind aBufferKind, size_t aCapacity) {
   JsBuffer buffer(aBufferKind, aCapacity);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou3_alloc_failed(static_cast<uint64_t>(aCapacity),
+                               buffer.mBuffer ? 1 : 0) != 0) {
+#else
   if (aCapacity != 0 && !buffer.mBuffer) {
+#endif
     return Err(IOError(NS_ERROR_OUT_OF_MEMORY, "Could not allocate buffer"_ns));
   }
   return buffer;
@@ -3284,7 +3316,13 @@ IOUtils::JsBuffer IOUtils::JsBuffer::CreateEmpty(
 IOUtils::JsBuffer::JsBuffer(IOUtils::BufferKind aBufferKind, size_t aCapacity)
     : mBufferKind(aBufferKind), mCapacity(aCapacity), mLength(0) {
   if (mCapacity) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_iou3_is_str_kind(static_cast<int32_t>(aBufferKind),
+                                static_cast<int32_t>(BufferKind::String)) !=
+        0) {
+#else
     if (aBufferKind == BufferKind::String) {
+#endif
       mBuffer = JS::UniqueChars(
           js_pod_arena_malloc<char>(js::StringBufferArena, mCapacity));
     } else {
@@ -3377,7 +3415,13 @@ JSObject* IOUtils::JsBuffer::IntoUint8Array(JSContext* aCx, JsBuffer aBuffer) {
 
 [[nodiscard]] bool ToJSValue(JSContext* aCx, IOUtils::JsBuffer&& aBuffer,
                              JS::MutableHandle<JS::Value> aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou3_tojs_str_kind(
+          static_cast<int32_t>(aBuffer.mBufferKind),
+          static_cast<int32_t>(IOUtils::BufferKind::String)) != 0) {
+#else
   if (aBuffer.mBufferKind == IOUtils::BufferKind::String) {
+#endif
     JSString* str = IOUtils::JsBuffer::IntoString(aCx, std::move(aBuffer));
     if (!str) {
       return false;
@@ -3440,7 +3484,11 @@ void SyncReadFile::ReadBytesInto(const Uint8Array& aDestArray,
     }
 
     size_t readLen{aData.Length()};
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_iou3_zero_read_len(static_cast<uint64_t>(readLen)) != 0) {
+#else
     if (readLen == 0) {
+#endif
       return;
     }
 
@@ -3471,7 +3519,11 @@ void SyncReadFile::ReadBytesInto(const Uint8Array& aDestArray,
             rv,
             "Encountered an unexpected error while reading file stream"_ns));
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_iou3_short_eof(static_cast<uint64_t>(bytesRead)) != 0) {
+#else
       if (bytesRead == 0) {
+#endif
         return aRv.ThrowOperationError(
             "Reading stopped before the entire array was filled");
       }

@@ -1651,13 +1651,21 @@ nsresult Connection::initializeInternal() {
 
   // Register our built-in SQL functions.
   srv = registerFunctions(mDBConn);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stor5_reg_fn_err(srv, SQLITE_OK) != 0) {
+#else
   if (srv != SQLITE_OK) {
+#endif
     return convertResultCode(srv);
   }
 
   // Register our built-in SQL collating sequences.
   srv = mozilla::intl::AppCollator::InstallCallbacks(mDBConn);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stor5_coll_err(srv, SQLITE_OK) != 0) {
+#else
   if (srv != SQLITE_OK) {
+#endif
     return convertResultCode(srv);
   }
 
@@ -1730,7 +1738,11 @@ nsresult Connection::databaseElementExists(
 #else
   int32_t ind = aElementName.FindChar('.');
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stor5_dot_missing(ind, kNotFound) != 0) {
+#else
   if (ind == kNotFound) {
+#endif
     element.Assign(aElementName);
   } else {
     nsDependentCSubstring db(Substring(aElementName, 0, ind + 1));
@@ -1755,7 +1767,11 @@ nsresult Connection::databaseElementExists(
 
   sqlite3_stmt* stmt;
   int srv = prepareStatement(mDBConn, query, &stmt);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stor5_prep_err(srv, SQLITE_OK) != 0) {
+#else
   if (srv != SQLITE_OK) {
+#endif
     RecordQueryStatus(srv);
     return convertResultCode(srv);
   }
@@ -1766,11 +1782,19 @@ nsresult Connection::databaseElementExists(
 
   RecordQueryStatus(srv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stor5_is_row(srv, SQLITE_ROW) != 0) {
+#else
   if (srv == SQLITE_ROW) {
+#endif
     *_exists = true;
     return NS_OK;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stor5_is_done(srv, SQLITE_DONE) != 0) {
+#else
   if (srv == SQLITE_DONE) {
+#endif
     *_exists = false;
     return NS_OK;
   }
@@ -1782,7 +1806,11 @@ bool Connection::findFunctionByInstance(mozIStorageFunction* aInstance) {
   sharedDBMutex.assertCurrentThreadOwns();
 
   for (const auto& data : mFunctions.Values()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_stor5_same_fn(data.function == aInstance ? 1 : 0) != 0) {
+#else
     if (data.function == aInstance) {
+#endif
       return true;
     }
   }
@@ -2056,7 +2084,11 @@ int Connection::stepStatement(sqlite3* aNativeConnection,
     }
 
     srv = WaitForUnlockNotify(aNativeConnection);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_stor5_wait_unlock_err(srv, SQLITE_OK) != 0) {
+#else
     if (srv != SQLITE_OK) {
+#endif
       break;
     }
 
@@ -2111,7 +2143,11 @@ int Connection::prepareStatement(sqlite3* aNativeConnection,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stor5_compile_err(srv, SQLITE_OK) != 0) {
+#else
   if (srv != SQLITE_OK) {
+#endif
     nsCString warnMsg;
     warnMsg.AppendLiteral("The SQL statement '");
     warnMsg.Append(aSQL);
@@ -3449,7 +3485,11 @@ Connection::LoadExtension(const nsACString& aExtensionName,
 
   int srv = ::sqlite3_db_config(mDBConn, SQLITE_DBCONFIG_ENABLE_LOAD_EXTENSION,
                                 1, nullptr);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stor5_ext_cfg_err(srv, SQLITE_OK) != 0) {
+#else
   if (srv != SQLITE_OK) {
+#endif
     return NS_ERROR_UNEXPECTED;
   }
 
