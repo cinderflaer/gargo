@@ -6,6 +6,9 @@
 
 #include "mozilla/ClearOnShutdown.h"
 #include "prthread.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::gfx {
 
@@ -101,7 +104,12 @@ bool VRPuppetCommandBuffer::RunCommand(uint64_t aCommand, double aDeltaTime) {
       break;
     case VRPuppet_Command::VRPuppet_ClearController: {
       uint8_t controllerIdx = aCommand & 0x00000000000000ff;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_vpc_ctrl_valid(static_cast<uint32_t>(controllerIdx),
+                                static_cast<uint32_t>(kVRControllerMaxCount))) {
+#else
       if (controllerIdx < kVRControllerMaxCount) {
+#endif
         mPendingState.controllerState[controllerIdx].Clear();
       }
     } break;
@@ -115,7 +123,11 @@ bool VRPuppetCommandBuffer::RunCommand(uint64_t aCommand, double aDeltaTime) {
         return false;
       }
       mWaitRemaining -= aDeltaTime;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (!fb_gfx_vpc_wait_elapsed(mWaitRemaining)) {
+#else
       if (mWaitRemaining > 0.0f) {
+#endif
         // Wait timer still running, block
         return false;
       }
@@ -164,12 +176,18 @@ bool VRPuppetCommandBuffer::RunCommand(uint64_t aCommand, double aDeltaTime) {
           aCommand & 0x00000000ffffffff;  // interpreted as 16.16 fixed point
 
       SimulateHaptics(aDeltaTime);
+#ifdef MOZ_FIREBLOOD_GECKO
+      uint64_t iCurrentIntensity = static_cast<uint64_t>(
+          fb_gfx_vpc_clamp_haptic_16_16(
+              static_cast<double>(mHapticPulseIntensity[iControllerIdx][iHapticIdx])));
+#else
       uint64_t iCurrentIntensity =
           round(mHapticPulseIntensity[iControllerIdx][iHapticIdx] *
                 (1 << 16));  // convert to 16.16 fixed point
       if (iCurrentIntensity > 0xffffffff) {
         iCurrentIntensity = 0xffffffff;
       }
+#endif
       if (iCurrentIntensity != iHapticIntensity) {
         return false;
       }
@@ -232,7 +250,12 @@ bool VRPuppetCommandBuffer::RunCommand(uint64_t aCommand, double aDeltaTime) {
 }
 
 void VRPuppetCommandBuffer::WriteData(uint8_t aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vpc_data_offset_ok(static_cast<uint64_t>(mDataOffset),
+                                static_cast<uint64_t>(sizeof(VRSystemState)))) {
+#else
   if (mDataOffset && mDataOffset < sizeof(VRSystemState)) {
+#endif
     ((uint8_t*)&mPendingState)[mDataOffset++] = aData;
   }
 }
@@ -309,8 +332,15 @@ bool VRPuppetCommandBuffer::SubmitFrame() {
 void VRPuppetCommandBuffer::VibrateHaptic(uint32_t aControllerIdx,
                                           uint32_t aHapticIndex,
                                           float aIntensity, float aDuration) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_vpc_haptic_valid(aControllerIdx,
+                               static_cast<uint32_t>(kVRControllerMaxCount),
+                               aHapticIndex,
+                               static_cast<uint32_t>(kNumPuppetHaptics))) {
+#else
   if (aHapticIndex >= kNumPuppetHaptics ||
       aControllerIdx >= kVRControllerMaxCount) {
+#endif
     return;
   }
 
@@ -329,7 +359,12 @@ void VRPuppetCommandBuffer::VibrateHaptic(uint32_t aControllerIdx,
 }
 
 void VRPuppetCommandBuffer::StopVibrateHaptic(uint32_t aControllerIdx) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_vpc_ctrl_valid(aControllerIdx,
+                             static_cast<uint32_t>(kVRControllerMaxCount))) {
+#else
   if (aControllerIdx >= kVRControllerMaxCount) {
+#endif
     return;
   }
   // We must Run() before and after updating haptic state to avoid script

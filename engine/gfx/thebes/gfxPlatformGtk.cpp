@@ -41,6 +41,9 @@
 #include "nsUnicharUtils.h"
 #include "nsUnicodeProperties.h"
 #include "prenv.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_X11
 #  include <X11/extensions/Xrandr.h>
@@ -163,11 +166,22 @@ void gfxPlatformGtk::InitDmabufConfig() {
     gfxVars::SetUseDMABuf(true);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool useDmabuf = gfxVars::UseDMABuf();
+  const bool yuvStatusOk =
+      useDmabuf &&
+      NS_SUCCEEDED(gfxInfo->GetFeatureStatus(
+          nsIGfxInfo::FEATURE_DMABUF_YUV_DIRECT_COMPOSITION, failureId,
+          &status)) &&
+      status == nsIGfxInfo::FEATURE_STATUS_OK;
+  if (fb_gfx_pgk_use_yuv_direct(useDmabuf ? 1 : 0, yuvStatusOk ? 1 : 0)) {
+#else
   if (gfxVars::UseDMABuf() &&
       NS_SUCCEEDED(gfxInfo->GetFeatureStatus(
           nsIGfxInfo::FEATURE_DMABUF_YUV_DIRECT_COMPOSITION, failureId,
           &status)) &&
       status == nsIGfxInfo::FEATURE_STATUS_OK) {
+#endif
     gfxVars::SetUseDMABufYUVDirectComposition(true);
   }
 
@@ -224,7 +238,11 @@ void gfxPlatformGtk::MaybeDisableDmabufFeaturesAndVars() {
 }
 
 bool gfxPlatformGtk::CheckDmabuf(FeatureState& aFeature) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_pgk_dmabuf_ready(gfxVars::UseDMABuf() ? 1 : 0)) {
+#else
   if (!gfxVars::UseDMABuf()) {
+#endif
     aFeature.ForceDisable(FeatureStatus::Unavailable, "Requires Dmabuf",
                           "FEATURE_FAILURE_REQUIRES_DMABUF"_ns);
     return false;
@@ -246,8 +264,15 @@ void gfxPlatformGtk::InitHDRConfig() {
 
     FeatureState& featureCompositor =
         gfxConfig::GetFeature(Feature::WEBRENDER_COMPOSITOR);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_pgk_disable_wr_comp(
+            featureCompositor.IsEnabled() ? 1 : 0,
+            featureHDR.IsEnabled() ? 1 : 0,
+            gfxConfig::IsEnabled(Feature::GPU_PROCESS) ? 1 : 0)) {
+#else
     if (featureCompositor.IsEnabled() && !featureHDR.IsEnabled() &&
         !gfxConfig::IsEnabled(Feature::GPU_PROCESS)) {
+#endif
       featureCompositor.Disable(FeatureStatus::Blocked,
                                 "Not used, HDR and GPU process are disabled",
                                 "FEATURE_FAILURE_NOT_USED"_ns);
@@ -270,8 +295,15 @@ void gfxPlatformGtk::InitHDRConfig() {
       return;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool displaySupport =
+        fb_gfx_pgk_hdr_display_ok(
+            WaylandDisplayGet()->IsHDREnabled() ? 1 : 0,
+            WaylandDisplayGet()->GetFractionalScaleManager() ? 1 : 0) != 0;
+#else
     bool displaySupport = WaylandDisplayGet()->IsHDREnabled() &&
                           WaylandDisplayGet()->GetFractionalScaleManager();
+#endif
     if (!displaySupport) {
       featureHDR.Disable(FeatureStatus::Blocklisted,
                          "Missing Wayland display HDR protocol support",
@@ -332,10 +364,19 @@ void gfxPlatformGtk::InitPlatformHardwareVideoConfig() {
   featureZeroCopy.EnableByDefault();
   uint32_t state =
       StaticPrefs::media_ffmpeg_vaapi_force_surface_zero_copy_AtStartup();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t zeroCopyMode = fb_gfx_pgk_force_zero_copy(state);
+  if (zeroCopyMode == 0) {
+#else
   if (state == 0) {
+#endif
     featureZeroCopy.UserDisable("Force disable by pref",
                                 "FEATURE_FAILURE_USER_FORCE_DISABLED"_ns);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (zeroCopyMode == 1) {
+#else
   } else if (state == 1) {
+#endif
     featureZeroCopy.UserEnable("Force enabled by pref");
   } else {
     nsCString failureId;

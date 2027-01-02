@@ -36,6 +36,9 @@
 #include "nsDebug.h"
 #include "nsIWidget.h"
 #include "prenv.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WIDGET_GTK
 #  include "gfxPlatformGtk.h"
@@ -55,6 +58,16 @@ static inline bool HasExtension(const char* aExtensions,
 }
 
 bool GLXLibrary::EnsureInitialized(Display* aDisplay) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t skipAction = fb_gfx_glx_skip_ensure_init(
+      mInitialized ? 1 : 0, mTriedInitializing ? 1 : 0);
+  if (skipAction == 1) {
+    return true;
+  }
+  if (skipAction == 2) {
+    return false;
+  }
+#else
   if (mInitialized) {
     return true;
   }
@@ -63,6 +76,7 @@ bool GLXLibrary::EnsureInitialized(Display* aDisplay) {
   if (mTriedInitializing) {
     return false;
   }
+#endif
   mTriedInitializing = true;
 
   MOZ_ASSERT(aDisplay);
@@ -153,8 +167,14 @@ bool GLXLibrary::EnsureInitialized(Display* aDisplay) {
   int screen = DefaultScreen(aDisplay);
 
   {
-    int major, minor;
+    int major = 0, minor = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool queryOk = fQueryVersion(aDisplay, &major, &minor);
+    if (!fb_gfx_glx_version_ok(queryOk ? 1 : 0, static_cast<int32_t>(major),
+                               static_cast<int32_t>(minor))) {
+#else
     if (!fQueryVersion(aDisplay, &major, &minor) || major != 1 || minor < 3) {
+#endif
       NS_ERROR("GLX version older than 1.3. (released in 1998)");
       return false;
     }
@@ -184,9 +204,19 @@ bool GLXLibrary::EnsureInitialized(Display* aDisplay) {
       fQueryServerString(aDisplay, screen, LOCAL_GLX_VENDOR);
   const char* extensionsStr = fQueryExtensionsString(aDisplay, screen);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasCreateCtx = HasExtension(extensionsStr, "GLX_ARB_create_context");
+  const bool hasCreateProf =
+      hasCreateCtx && HasExtension(extensionsStr, "GLX_ARB_create_context_profile");
+  const bool loadedCreateCtx = hasCreateProf && fnLoadSymbols(symbols_createcontext);
+  if (fb_gfx_glx_has_create_attribs(hasCreateCtx ? 1 : 0,
+                                    hasCreateProf ? 1 : 0,
+                                    loadedCreateCtx ? 1 : 0)) {
+#else
   if (HasExtension(extensionsStr, "GLX_ARB_create_context") &&
       HasExtension(extensionsStr, "GLX_ARB_create_context_profile") &&
       fnLoadSymbols(symbols_createcontext)) {
+#endif
     mHasCreateContextAttribs = true;
   }
 
@@ -198,8 +228,16 @@ bool GLXLibrary::EnsureInitialized(Display* aDisplay) {
     mHasVideoMemoryPurge = true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasVideoSyncExt = HasExtension(extensionsStr, "GLX_SGI_video_sync");
+  const bool loadedVideoSync =
+      hasVideoSyncExt && fnLoadSymbols(symbols_videosync);
+  if (fb_gfx_glx_has_video_sync_ext(hasVideoSyncExt ? 1 : 0,
+                                    loadedVideoSync ? 1 : 0)) {
+#else
   if (HasExtension(extensionsStr, "GLX_SGI_video_sync") &&
       fnLoadSymbols(symbols_videosync)) {
+#endif
     mHasVideoSync = true;
   }
 
@@ -366,8 +404,15 @@ already_AddRefed<GLContextGLX> GLContextGLX::CreateGLContext(
                        LOCAL_GL_TRUE,
                    });
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool useCore =
+      fb_gfx_glx_use_core_profile(
+          static_cast<uint32_t>(desc.flags),
+          static_cast<uint32_t>(CreateContextFlags::REQUIRE_COMPAT_PROFILE)) != 0;
+#else
   const bool useCore =
       !(desc.flags & CreateContextFlags::REQUIRE_COMPAT_PROFILE);
+#endif
   if (useCore) {
     attribs.insert(attribs.end(), {
                                       LOCAL_GLX_CONTEXT_MAJOR_VERSION_ARB,

@@ -63,6 +63,9 @@
 #include "mozilla/StaticPrefs_gl.h"
 #include "mozilla/gfx/BuildConstants.h"
 #include "mozilla/gfx/Logging.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/gfx/gfxVars.h"
 #include "mozilla/layers/CompositorOptions.h"
 #include "mozilla/widget/CompositorWidget.h"
@@ -128,6 +131,9 @@ static EGLint kTerminationAttribs[] = {
     EGL_ATTRIBS_LIST_SAFE_TERMINATION_WORKING_AROUND_BUGS};
 
 static int next_power_of_two(int v) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<int>(fb_gfx_cpe_next_pow2(static_cast<int32_t>(v)));
+#else
   v--;
   v |= v >> 1;
   v |= v >> 2;
@@ -137,19 +143,29 @@ static int next_power_of_two(int v) {
   v++;
 
   return v;
+#endif
 }
 
 static bool is_power_of_two(int v) {
   NS_ASSERTION(v >= 0, "bad value");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cpe_is_pow2(static_cast<int32_t>(v)) != 0;
+#else
   if (v == 0) return true;
 
   return (v & (v - 1)) == 0;
+#endif
 }
 
 static EGLSurface CreateFallbackSurface(EglDisplay& egl,
                                         const EGLConfig& config) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_cpe_needs_fallback_pbuf(
+          egl.IsExtensionSupported(EGLExtension::KHR_surfaceless_context) ? 1 : 0)) {
+#else
   if (egl.IsExtensionSupported(EGLExtension::KHR_surfaceless_context)) {
+#endif
     // We don't need a PBuffer surface in this case
     return EGL_NO_SURFACE;
   }
@@ -297,13 +313,23 @@ already_AddRefed<GLContext> GLContextEGLFactory::CreateImpl(
 
 #ifdef MOZ_WIDGET_GTK
   if (surface) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int interval = static_cast<int>(
+        fb_gfx_cpe_swap_interval(gfxVars::SwapIntervalEGL() ? 1 : 0));
+#else
     const int interval = gfxVars::SwapIntervalEGL() ? 1 : 0;
+#endif
     egl->fSwapInterval(interval);
   }
 #endif
   if (aHardwareWebRender && egl->mLib->IsANGLE()) {
     MOZ_ASSERT(doubleBuffered);
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int interval = static_cast<int>(
+        fb_gfx_cpe_swap_interval(gfxVars::SwapIntervalEGL() ? 1 : 0));
+#else
     const int interval = gfxVars::SwapIntervalEGL() ? 1 : 0;
+#endif
     egl->fSwapInterval(interval);
   }
   return gl.forget();
@@ -390,10 +416,18 @@ bool GLContextEGL::Init() {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mShareWithEGLImage =
+      fb_gfx_cpe_share_with_egl_image(
+          mEgl->HasKHRImageBase() ? 1 : 0,
+          mEgl->IsExtensionSupported(EGLExtension::KHR_gl_texture_2D_image) ? 1 : 0,
+          IsExtensionSupported(OES_EGL_image) ? 1 : 0) != 0;
+#else
   mShareWithEGLImage =
       mEgl->HasKHRImageBase() &&
       mEgl->IsExtensionSupported(EGLExtension::KHR_gl_texture_2D_image) &&
       IsExtensionSupported(OES_EGL_image);
+#endif
 
 #if MOZ_WIDGET_ANDROID
   // We see crashes in eglTerminate on devices with Xclipse GPUs running
@@ -490,7 +524,12 @@ bool GLContextEGL::RenewSurface(CompositorWidget* aWidget) {
   MOZ_ASSERT(ok);
 #ifdef MOZ_WIDGET_GTK
   if (mSurface) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int interval = static_cast<int>(
+        fb_gfx_cpe_swap_interval(gfxVars::SwapIntervalEGL() ? 1 : 0));
+#else
     const int interval = gfxVars::SwapIntervalEGL() ? 1 : 0;
+#endif
     mEgl->fSwapInterval(interval);
   }
 #endif

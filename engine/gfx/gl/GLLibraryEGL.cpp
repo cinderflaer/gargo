@@ -35,6 +35,9 @@
 #include "ScopedGLHelpers.h"
 #include "prenv.h"
 #include "prsystem.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #ifdef MOZ_WIDGET_GTK
 #  include "mozilla/WidgetUtilsGtk.h"
 #  include "mozilla/widget/DMABufDevice.h"
@@ -197,9 +200,16 @@ static std::shared_ptr<EglDisplay> GetAndInitDisplay(
 static std::shared_ptr<EglDisplay> GetAndInitDeviceDisplay(
     GLLibraryEGL& egl, const StaticMutexAutoLock& aProofOfLock) {
   nsAutoCString drmRenderDevice(gfx::gfxVars::DrmRenderDevice());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_egl_can_query_device_display(
+          !drmRenderDevice.IsEmpty() ? 1 : 0,
+          egl.IsExtensionSupported(EGLLibExtension::EXT_platform_device) ? 1 : 0,
+          egl.IsExtensionSupported(EGLLibExtension::EXT_device_enumeration) ? 1 : 0)) {
+#else
   if (drmRenderDevice.IsEmpty() ||
       !egl.IsExtensionSupported(EGLLibExtension::EXT_platform_device) ||
       !egl.IsExtensionSupported(EGLLibExtension::EXT_device_enumeration)) {
+#endif
     return nullptr;
   }
 
@@ -236,8 +246,14 @@ static std::shared_ptr<EglDisplay> GetAndInitDeviceDisplay(
 
 static std::shared_ptr<EglDisplay> GetAndInitSoftwareDisplay(
     GLLibraryEGL& egl, const StaticMutexAutoLock& aProofOfLock) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_egl_can_query_sw_display(
+          egl.IsExtensionSupported(EGLLibExtension::EXT_platform_device) ? 1 : 0,
+          egl.IsExtensionSupported(EGLLibExtension::EXT_device_enumeration) ? 1 : 0)) {
+#else
   if (!egl.IsExtensionSupported(EGLLibExtension::EXT_platform_device) ||
       !egl.IsExtensionSupported(EGLLibExtension::EXT_device_enumeration)) {
+#endif
     return nullptr;
   }
 
@@ -314,7 +330,12 @@ static std::shared_ptr<EglDisplay> GetAndInitWARPDisplay(
 
   if (display == EGL_NO_DISPLAY) {
     const EGLint err = egl.fGetError();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_gfx_egl_is_no_error(static_cast<int32_t>(err),
+                                static_cast<int32_t>(LOCAL_EGL_SUCCESS))) {
+#else
     if (err != LOCAL_EGL_SUCCESS) {
+#endif
       gfxCriticalError() << "Unexpected GL error: " << gfx::hexa(err);
       MOZ_CRASH("GFX: Unexpected GL error.");
     }
@@ -347,7 +368,12 @@ std::shared_ptr<EglDisplay> GLLibraryEGL::CreateDisplay(
 
   if (!display) {
     const EGLint err = fGetError();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_gfx_egl_is_no_error(static_cast<int32_t>(err),
+                                static_cast<int32_t>(LOCAL_EGL_SUCCESS))) {
+#else
     if (err != LOCAL_EGL_SUCCESS) {
+#endif
       gfxCriticalError() << "Unexpected GL error: " << gfx::hexa(err);
       MOZ_CRASH("GFX: Unexpected GL error.");
     }
@@ -358,7 +384,12 @@ std::shared_ptr<EglDisplay> GLLibraryEGL::CreateDisplay(
 
   if (!ret) {
     const EGLint err = fGetError();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_gfx_egl_is_no_error(static_cast<int32_t>(err),
+                                static_cast<int32_t>(LOCAL_EGL_SUCCESS))) {
+#else
     if (err != LOCAL_EGL_SUCCESS) {
+#endif
       gfxCriticalError()
           << "Failed to initialize EGLDisplay for WebRender error: "
           << gfx::hexa(err);
@@ -379,9 +410,17 @@ std::shared_ptr<EglDisplay> GLLibraryEGL::CreateDisplayForMetalDevice(
       LOCAL_EGL_PLATFORM_ANGLE_TYPE_ANGLE,
       LOCAL_EGL_PLATFORM_ANGLE_TYPE_METAL_ANGLE,
       LOCAL_EGL_PLATFORM_ANGLE_DEVICE_ID_HIGH_ANGLE,
+#ifdef MOZ_FIREBLOOD_GECKO
+      static_cast<EGLAttrib>(fb_gfx_egl_metal_id_hi(aMetalDeviceRegistryID)),
+#else
       static_cast<EGLAttrib>(aMetalDeviceRegistryID >> 32),
+#endif
       LOCAL_EGL_PLATFORM_ANGLE_DEVICE_ID_LOW_ANGLE,
+#ifdef MOZ_FIREBLOOD_GECKO
+      static_cast<EGLAttrib>(fb_gfx_egl_metal_id_lo(aMetalDeviceRegistryID)),
+#else
       static_cast<EGLAttrib>(aMetalDeviceRegistryID & 0xFFFFFFFF),
+#endif
       LOCAL_EGL_NONE,
   };
   const EGLDisplay display = fGetPlatformDisplay(

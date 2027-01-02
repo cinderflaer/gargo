@@ -10,6 +10,9 @@
 #endif
 
 #include "gfxVRMutex.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #if defined(XP_MACOSX)
 #  include <fcntl.h> /* For O_* constants */
@@ -82,8 +85,17 @@ volatile VRExternalShmem* VRShMem::GetExternalShmem() const {
 bool VRShMem::IsDisplayStateShutdown() const {
   // adapted from VRService::Refresh
   // Does this need the mutex for getting .shutdown?
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_vrs_display_shutdown(
+             mExternalShmem != nullptr ? 1 : 0,
+             (mExternalShmem != nullptr &&
+              mExternalShmem->state.displayState.shutdown)
+                 ? 1
+                 : 0) != 0;
+#else
   return mExternalShmem != nullptr &&
          mExternalShmem->state.displayState.shutdown;
+#endif
 }
 
 // This method returns true when there is a Shmem struct allocated and
@@ -92,9 +104,19 @@ bool VRShMem::IsDisplayStateShutdown() const {
 // this process.
 bool VRShMem::IsCreatedOnSharedMemory() const {
 #if defined(XP_MACOSX)
+#  ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_vrs_is_shared_created(HasExternalShmem() ? 1 : 0,
+                                      mShmemFD != 0 ? 1 : 0) != 0;
+#  else
   return HasExternalShmem() && (mShmemFD != 0);
+#  endif
 #elif defined(XP_WIN)
+#  ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_vrs_is_shared_created(HasExternalShmem() ? 1 : 0,
+                                      mShmemFile != nullptr ? 1 : 0) != 0;
+#  else
   return HasExternalShmem() && (mShmemFile != nullptr);
+#  endif
 #else
   // VRShMem does not support system shared memory on remaining platformss
   return false;
@@ -136,7 +158,11 @@ void VRShMem::CreateShMem(bool aCreateOnSharedMemory) {
   // The VR Service accesses all hardware from a separate process
   // and replaces the other VRManager when enabled.
   // If the VR process is not enabled, create an in-process VRService.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vrs_should_heap_alloc(aCreateOnSharedMemory ? 1 : 0)) {
+#else
   if (!aCreateOnSharedMemory) {
+#endif
     MOZ_RELEASE_ASSERT(mExternalShmem == nullptr);
     // If the VR process is disabled, attempt to create a
     // VR service within the current process on the heap
@@ -244,7 +270,11 @@ void VRShMem::CreateShMemForAndroid() {
 }
 
 void VRShMem::ClearShMem() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vrs_has_external(mExternalShmem != nullptr ? 1 : 0)) {
+#else
   if (mExternalShmem != nullptr) {
+#endif
 #ifdef MOZILLA_INTERNAL_API
     // VRExternalShmem is asserted to be POD
     mExternalShmem->Clear();
@@ -257,7 +287,11 @@ void VRShMem::ClearShMem() {
 // The cleanup corresponding to CreateShMem
 void VRShMem::CloseShMem() {
 #if !defined(MOZ_WIDGET_ANDROID)
+#  ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vrs_close_non_shared(IsCreatedOnSharedMemory() ? 1 : 0)) {
+#  else
   if (!IsCreatedOnSharedMemory()) {
+#  endif
     MOZ_RELEASE_ASSERT(!mIsSharedExternalShmem);
     if (mExternalShmem) {
       delete mExternalShmem;

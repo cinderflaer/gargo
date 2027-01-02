@@ -14,6 +14,9 @@
 #include "mozilla/layers/BuildConstants.h"
 #include "mozilla/webrender/RenderThread.h"
 #include "mozilla/widget/CompositorWidget.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WIDGET_GTK
 #  include "mozilla/WidgetUtilsGtk.h"
@@ -100,7 +103,12 @@ RenderCompositorEGL::~RenderCompositorEGL() {
 
 bool RenderCompositorEGL::BeginFrame() {
   LOG("RenderCompositorEGL::BeginFrame()");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rce_begin_skip(kIsLinux ? 1 : 0,
+                            mEGLSurface == EGL_NO_SURFACE ? 1 : 0)) {
+#else
   if (kIsLinux && mEGLSurface == EGL_NO_SURFACE) {
+#endif
     gfxCriticalNote
         << "We don't have EGLSurface to draw into. Called too early?";
     return false;
@@ -153,10 +161,29 @@ RenderedFrameId RenderCompositorEGL::EndFrame(
     return frameId;
   }
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rce_has_dirty_rects(
+          mEGLSurface != EGL_NO_SURFACE ? 1 : 0,
+          static_cast<uint64_t>(aDirtyRects.Length()))) {
+#else
   if (mEGLSurface != EGL_NO_SURFACE && aDirtyRects.Length() > 0) {
+#endif
     gfx::IntRegion bufferInvalid;
     const auto bufferSize = GetBufferSize();
     for (const DeviceIntRect& rect : aDirtyRects) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      const auto left = fb_gfx_rce_clamp_dim(rect.min.x, bufferSize.width);
+      const auto top = fb_gfx_rce_clamp_dim(rect.min.y, bufferSize.height);
+
+      const auto right = fb_gfx_rce_clamp_dim(rect.max.x, bufferSize.width);
+      const auto bottom = fb_gfx_rce_clamp_dim(rect.max.y, bufferSize.height);
+
+      const auto width = right - left;
+      const auto height = bottom - top;
+
+      bufferInvalid.OrWith(gfx::IntRect(
+          left, fb_gfx_rce_flip_y(bufferSize.height, bottom), width, height));
+#else
       const auto left = std::clamp(rect.min.x, 0, bufferSize.width);
       const auto top = std::clamp(rect.min.y, 0, bufferSize.height);
 
@@ -168,6 +195,7 @@ RenderedFrameId RenderCompositorEGL::EndFrame(
 
       bufferInvalid.OrWith(
           gfx::IntRect(left, (GetBufferSize().height - bottom), width, height));
+#endif
     }
     gl()->SetDamage(bufferInvalid);
   }
@@ -316,7 +344,12 @@ LayoutDeviceIntSize RenderCompositorEGL::GetBufferSize() {
 }
 
 bool RenderCompositorEGL::UseWindowPartialPresent() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_rce_partial_present_enabled(
+             gfx::gfxVars::WebRenderMaxPartialPresentRects()) != 0;
+#else
   return gfx::gfxVars::WebRenderMaxPartialPresentRects() > 0;
+#endif
 }
 
 bool RenderCompositorEGL::RequestFullRender() { return false; }
@@ -343,6 +376,19 @@ void RenderCompositorEGL::SetBufferDamageRegion(const wr::DeviceIntRect* aRects,
     rects.reserve(4 * aNumRects);
     const auto bufferSize = GetBufferSize();
     for (size_t i = 0; i < aNumRects; i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      const auto left = fb_gfx_rce_clamp_dim(aRects[i].min.x, bufferSize.width);
+      const auto top = fb_gfx_rce_clamp_dim(aRects[i].min.y, bufferSize.height);
+
+      const auto right = fb_gfx_rce_clamp_dim(aRects[i].max.x, bufferSize.width);
+      const auto bottom = fb_gfx_rce_clamp_dim(aRects[i].max.y, bufferSize.height);
+
+      const auto width = right - left;
+      const auto height = bottom - top;
+
+      rects.push_back(left);
+      rects.push_back(fb_gfx_rce_flip_y(bufferSize.height, bottom));
+#else
       const auto left = std::clamp(aRects[i].min.x, 0, bufferSize.width);
       const auto top = std::clamp(aRects[i].min.y, 0, bufferSize.height);
 
@@ -354,6 +400,7 @@ void RenderCompositorEGL::SetBufferDamageRegion(const wr::DeviceIntRect* aRects,
 
       rects.push_back(left);
       rects.push_back(bufferSize.height - bottom);
+#endif
       rects.push_back(width);
       rects.push_back(height);
     }

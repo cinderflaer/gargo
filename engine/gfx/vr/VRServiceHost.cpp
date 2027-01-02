@@ -10,6 +10,9 @@
 #include "mozilla/ClearOnShutdown.h"
 #include "mozilla/gfx/GPUParent.h"
 #include "service/VRService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gfx {
@@ -90,14 +93,28 @@ void VRServiceHost::CreateService(volatile VRExternalShmem* aShmem) {
 }
 
 bool VRServiceHost::NeedVRProcess() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_vsh_need_vr_process(mVRProcessEnabled ? 1 : 0,
+                                    mVRServiceRequested ? 1 : 0) != 0;
+#else
   if (!mVRProcessEnabled) {
     return false;
   }
   return mVRServiceRequested;
+#endif
 }
 
 void VRServiceHost::RefreshVRProcess() {
   // Start or stop the VR process if needed
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t action = fb_gfx_vsh_should_create_proc(
+      NeedVRProcess() ? 1 : 0, mVRProcessStarted ? 1 : 0);
+  if (action == 1) {
+    CreateVRProcess();
+  } else if (action == -1) {
+    ShutdownVRProcess();
+  }
+#else
   if (NeedVRProcess()) {
     if (!mVRProcessStarted) {
       CreateVRProcess();
@@ -107,10 +124,26 @@ void VRServiceHost::RefreshVRProcess() {
       ShutdownVRProcess();
     }
   }
+#endif
 }
 
 void VRServiceHost::CreateVRProcess() {
   // This is only allowed to run in the main thread of the GPU process
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t mode = fb_gfx_vsh_is_gpu_main_ok(XRE_IsGPUProcess() ? 1 : 0,
+                                                 NS_IsMainThread() ? 1 : 0);
+  if (mode == 0) {
+    return;
+  }
+  // Forward this to the main thread if not already there
+  if (mode == 2) {
+    RefPtr<Runnable> task = NS_NewRunnableFunction(
+        "VRServiceHost::CreateVRProcess",
+        []() -> void { VRServiceHost::Get()->CreateVRProcess(); });
+    NS_DispatchToMainThread(task.forget());
+    return;
+  }
+#else
   if (!XRE_IsGPUProcess()) {
     return;
   }
@@ -122,6 +155,7 @@ void VRServiceHost::CreateVRProcess() {
     NS_DispatchToMainThread(task.forget());
     return;
   }
+#endif
   if (mVRProcessStarted) {
     return;
   }
@@ -137,6 +171,13 @@ void VRServiceHost::CreateVRProcess() {
 void VRServiceHost::NotifyVRProcessStarted() {
   MOZ_RELEASE_ASSERT(NS_IsMainThread());
   MOZ_RELEASE_ASSERT(mVRProcessEnabled);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vsh_skip_notify_started(
+          mVRProcessStarted ? 1 : 0,
+          (mVRProcessStarted && VRGPUChild::IsCreated()) ? 1 : 0)) {
+    return;
+  }
+#else
   if (!mVRProcessStarted) {
     // We have received this after the VR process
     // has been stopped; the VR service is no
@@ -147,6 +188,7 @@ void VRServiceHost::NotifyVRProcessStarted() {
   if (!VRGPUChild::IsCreated()) {
     return;
   }
+#endif
   VRGPUChild* vrGPUChild = VRGPUChild::Get();
 
   // The VR service has started in the VR process
@@ -238,9 +280,15 @@ void VRServiceHost::SendPuppetSubmitToVRProcess(
 void VRServiceHost::PuppetReset() {
   // If we're already into ShutdownFinal, the VRPuppetCommandBuffer instance
   // will have been cleared, so don't try to access it after that point.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vsh_can_direct_reset(
+          mVRProcessEnabled ? 1 : 0, NS_IsMainThread() ? 1 : 0,
+          PastShutdownPhase(ShutdownPhase::XPCOMShutdownFinal) ? 1 : 0)) {
+#else
   if (!mVRProcessEnabled &&
       !(NS_IsMainThread() &&
         PastShutdownPhase(ShutdownPhase::XPCOMShutdownFinal))) {
+#endif
     // Puppet is running in this process, tell it to reset directly.
     VRPuppetCommandBuffer::Get().Reset();
   }

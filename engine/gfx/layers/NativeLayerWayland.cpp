@@ -43,6 +43,9 @@
 #include "mozilla/widget/WaylandSurface.h"
 #include "mozilla/widget/nsWaylandDisplay.h"
 #include "nsGtkUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_LOGGING
 #  undef LOG
@@ -116,7 +119,12 @@ void NativeLayerRootWayland::SetDRMFormat(DRMFormat* aFormat) {
   if (aFormat) {
     aFormat->AddRef();
   }
-  if (DRMFormat* oldFormat = mDRMFormat.exchange(aFormat)) {
+  DRMFormat* oldFormat = mDRMFormat.exchange(aFormat);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_nlw_has_old_format(oldFormat != nullptr ? 1 : 0)) {
+#else
+  if (oldFormat) {
+#endif
     oldFormat->Release();
   }
 }
@@ -126,9 +134,16 @@ void NativeLayerRootWayland::ConfigureScaleLocked(
   LOGVERBOSE("NativeLayerRootWayland::ConfigureScaleLocked()");
 
   // coordinates scale setup is not changing
+#ifdef MOZ_FIREBLOOD_GECKO
+  static bool coordinatesScale =
+      fb_gfx_nlw_use_coords_scale(
+          StaticPrefs::widget_wayland_coordinates_scale_enabled() ? 1 : 0,
+          WaylandDisplayGet()->GetFractionalScaleManagerV2() ? 1 : 0) != 0;
+#else
   static bool coordinatesScale =
       StaticPrefs::widget_wayland_coordinates_scale_enabled() &&
       WaylandDisplayGet()->GetFractionalScaleManagerV2();
+#endif
 
   if (coordinatesScale) {
     mRootSurface->SetScaleCallbackLocked(
@@ -158,7 +173,11 @@ void NativeLayerRootWayland::Init() {
   mTmpBuffer = widget::WaylandBuffer::CreateSHM(LayoutDeviceIntSize(1, 1));
 
   // Get DRM format for surfaces created by GBM.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_nlw_should_lookup_drm(gfx::gfxVars::UseDMABufSurfaceExport() ? 1 : 0)) {
+#else
   if (!gfx::gfxVars::UseDMABufSurfaceExport()) {
+#endif
     RefPtr<DMABufFormats> formats = WaylandDisplayGet()->GetDMABufFormats();
     DRMFormat* format = nullptr;
     if (formats) {
@@ -370,6 +389,13 @@ NativeLayerRootWayland::CreateLayerForSurfacePresentation(
 
 UniquePtr<NativeLayerRootSnapshotter>
 NativeLayerRootWayland::CreateSnapshotter() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_nlw_can_snapshot(mGL != nullptr ? 1 : 0,
+                               mSublayers.IsEmpty() ? 1 : 0)) {
+    MOZ_ASSERT(mGL, "Unexpected to be called!");
+    return nullptr;
+  }
+#else
   if (!mGL) {
     MOZ_ASSERT_UNREACHABLE("Unexpected to be called!");
     return nullptr;
@@ -378,6 +404,7 @@ NativeLayerRootWayland::CreateSnapshotter() {
   if (mSublayers.IsEmpty()) {
     return nullptr;
   }
+#endif
 
   auto snapshotter = NativeLayerRootSnapshotterWayland::Create(this, mGL);
   if (!snapshotter) {
@@ -403,7 +430,11 @@ NativeLayerWaylandRender* NativeLayerRootWayland::GetLayerForSnapshot() {
   }
 
   auto* gl = layerRender->gl();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_nlw_gl_matches(gl != nullptr ? 1 : 0, gl == mGL ? 1 : 0)) {
+#else
   if (!gl || gl != mGL) {
+#endif
     MOZ_ASSERT_UNREACHABLE("Unexpected to be called!");
     return nullptr;
   }

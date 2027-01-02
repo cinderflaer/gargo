@@ -13,6 +13,9 @@
 #include "mozilla/StaticPrefs_dom.h"
 #include "nsThread.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #if defined(XP_WIN)
 #  include "OculusSession.h"
@@ -33,7 +36,13 @@ namespace {
 
 int64_t FrameIDFromBrowserState(const mozilla::gfx::VRBrowserState& aState) {
   for (const auto& layer : aState.layerState) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_vsv_is_immersive_layer(
+            static_cast<uint32_t>(layer.type),
+            static_cast<uint32_t>(VRLayerType::LayerType_Stereo_Immersive))) {
+#else
     if (layer.type == VRLayerType::LayerType_Stereo_Immersive) {
+#endif
       return layer.layer_stereo_immersive.frameId;
     }
   }
@@ -42,7 +51,13 @@ int64_t FrameIDFromBrowserState(const mozilla::gfx::VRBrowserState& aState) {
 
 bool IsImmersiveContentActive(const mozilla::gfx::VRBrowserState& aState) {
   for (const auto& layer : aState.layerState) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_vsv_is_immersive_layer(
+            static_cast<uint32_t>(layer.type),
+            static_cast<uint32_t>(VRLayerType::LayerType_Stereo_Immersive))) {
+#else
     if (layer.type == VRLayerType::LayerType_Stereo_Immersive) {
+#endif
       return true;
     }
   }
@@ -78,7 +93,13 @@ VRService::~VRService() {
 }
 
 void VRService::Refresh() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vsv_should_stop_refresh(
+          mShmem != nullptr ? 1 : 0,
+          (mShmem != nullptr && mShmem->IsDisplayStateShutdown()) ? 1 : 0)) {
+#else
   if (mShmem != nullptr && mShmem->IsDisplayStateShutdown()) {
+#endif
     Stop();
   }
 }
@@ -146,7 +167,13 @@ void VRService::StopInternal(bool aFromDtor) {
     mServiceThread = nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vsv_should_leave_shmem(
+          mShmem != nullptr ? 1 : 0, aFromDtor ? 1 : 0,
+          (mShmem != nullptr && mShmem->IsSharedExternalShmem()) ? 1 : 0)) {
+#else
   if (mShmem != nullptr && (aFromDtor || !mShmem->IsSharedExternalShmem())) {
+#endif
     // Only leave the VRShMem and clean up the pointer when the struct
     // was not passed in. Otherwise, VRService will no longer have a
     // way to access that struct if VRService starts again.
@@ -282,7 +309,12 @@ void VRService::ServiceWaitForImmersive() {
   PushState(mSystemState);
   PullState(mBrowserState);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vsv_should_shutdown_loop(mSession->ShouldQuit() ? 1 : 0,
+                                      mShutdownRequested ? 1 : 0)) {
+#else
   if (mSession->ShouldQuit() || mShutdownRequested) {
+#endif
     // Shut down
     mServiceThread->Dispatch(NewRunnableMethod(
         "gfx::VRService::ServiceShutdown", this, &VRService::ServiceShutdown));
@@ -312,7 +344,12 @@ void VRService::ServiceImmersiveMode() {
   PushState(mSystemState);
   PullState(mBrowserState);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vsv_should_shutdown_loop(mSession->ShouldQuit() ? 1 : 0,
+                                      mShutdownRequested ? 1 : 0)) {
+#else
   if (mSession->ShouldQuit() || mShutdownRequested) {
+#endif
     // Shut down
     mServiceThread->Dispatch(NewRunnableMethod(
         "gfx::VRService::ServiceShutdown", this, &VRService::ServiceShutdown));
@@ -330,12 +367,23 @@ void VRService::ServiceImmersiveMode() {
   }
 
   uint64_t newFrameId = FrameIDFromBrowserState(mBrowserState);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vsv_has_new_frame(newFrameId,
+                               mSystemState.displayState.lastSubmittedFrameId)) {
+#else
   if (newFrameId != mSystemState.displayState.lastSubmittedFrameId) {
+#endif
     // A new immersive frame has been received.
     // Submit the textures to the VR system compositor.
     bool success = false;
     for (const auto& layer : mBrowserState.layerState) {
-      if (layer.type == VRLayerType::LayerType_Stereo_Immersive) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_vsv_is_immersive_layer(
+            static_cast<uint32_t>(layer.type),
+            static_cast<uint32_t>(VRLayerType::LayerType_Stereo_Immersive))) {
+#else
+    if (layer.type == VRLayerType::LayerType_Stereo_Immersive) {
+#endif
         // SubmitFrame may block in order to control the timing for
         // the next frame start
         success = mSession->SubmitFrame(layer.layer_stereo_immersive);
