@@ -12,6 +12,10 @@
 #include "nsIURIMutator.h"
 #include "nsURLHelper.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace {
 static const char* kPrefName =
     "privacy.restrict3rdpartystorage.url_decorations";
@@ -32,7 +36,11 @@ nsresult URLDecorationStripper::StripTrackingIdentifiers(nsIURI* aURI,
 
   int32_t queryBegins = path.FindChar('?');
   // Only positive values are valid since the path must begin with a '/'.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_urldec_has_query(queryBegins) != 0) {
+#else
   if (queryBegins > 0) {
+#endif
     for (const nsACString& token : tokenList.Split(' ')) {
       if (token.IsEmpty()) {
         continue;
@@ -64,10 +72,19 @@ nsresult URLDecorationStripper::StripToRegistrableDomain(nsIURI* aURI,
     mutator.SetHost(baseDomain);
   } else {
     // If this is an IP address or something like "localhost", ignore the error.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_urldec_fatal_err(
+            static_cast<uint32_t>(rv),
+            static_cast<uint32_t>(NS_ERROR_HOST_IS_IP_ADDRESS),
+            static_cast<uint32_t>(NS_ERROR_INSUFFICIENT_DOMAIN_LEVELS)) != 0) {
+      return rv;
+    }
+#else
     if (rv != NS_ERROR_HOST_IS_IP_ADDRESS &&
         rv != NS_ERROR_INSUFFICIENT_DOMAIN_LEVELS) {
       return rv;
     }
+#endif
   }
 
   nsCOMPtr<nsIURI> uri;

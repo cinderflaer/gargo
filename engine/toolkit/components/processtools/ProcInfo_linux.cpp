@@ -16,6 +16,10 @@
 #include <unistd.h>
 #include <dirent.h>
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #define NANOPERSEC 1000000000.
 
 namespace mozilla {
@@ -263,9 +267,17 @@ ProcInfoPromise::ResolveOrRejectValue GetProcInfoSync(
     if (f) {
       int nread = fscanf(f, "%zu %zu %zu", &VmSize, &resident, &shared);
       fclose(f);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_proc_has_fields(nread, MAX_FIELD) != 0) {
+        info.memory = fb_media_proc_rss_bytes(
+            static_cast<uint64_t>(resident), static_cast<uint64_t>(shared),
+            static_cast<uint64_t>(getpagesize()));
+      }
+#else
       if (nread == MAX_FIELD) {
         info.memory = (resident - shared) * getpagesize();
       }
+#endif
     }
 
     // Extra info

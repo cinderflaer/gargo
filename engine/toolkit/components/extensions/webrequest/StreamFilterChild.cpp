@@ -8,6 +8,10 @@
 #include "mozilla/Assertions.h"
 #include "mozilla/UniquePtr.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace extensions {
 
@@ -39,6 +43,25 @@ void StreamFilterChild::Cleanup() {
  *****************************************************************************/
 
 void StreamFilterChild::Suspend(ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t action = fb_media_sfc_suspend_action(
+      static_cast<uint32_t>(mState), static_cast<uint32_t>(mNextState),
+      static_cast<uint32_t>(State::TransferringData),
+      static_cast<uint32_t>(State::Suspending),
+      static_cast<uint32_t>(State::Resuming),
+      static_cast<uint32_t>(State::Suspended));
+  if (action == 1) {
+    mState = State::Suspending;
+    mNextState = State::Suspended;
+    SendSuspend();
+  } else if (action == 2) {
+    mNextState = State::Suspended;
+  } else if (action == 3) {
+    mNextState = State::Suspending;
+  } else if (action != 0) {
+    aRv.Throw(NS_ERROR_FAILURE);
+  }
+#else
   switch (mState) {
     case State::TransferringData:
       mState = State::Suspending;
@@ -80,9 +103,28 @@ void StreamFilterChild::Suspend(ErrorResult& aRv) {
       aRv.Throw(NS_ERROR_FAILURE);
       break;
   }
+#endif
 }
 
 void StreamFilterChild::Resume(ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t action = fb_media_sfc_resume_action(
+      static_cast<uint32_t>(mState), static_cast<uint32_t>(mNextState),
+      static_cast<uint32_t>(State::Suspended),
+      static_cast<uint32_t>(State::Suspending),
+      static_cast<uint32_t>(State::Resuming),
+      static_cast<uint32_t>(State::TransferringData));
+  if (action == 1) {
+    mState = State::Resuming;
+    mNextState = State::TransferringData;
+    SendResume();
+  } else if (action == 2) {
+    mNextState = State::Resuming;
+  } else if (action != 0) {
+    aRv.Throw(NS_ERROR_FAILURE);
+    return;
+  }
+#else
   switch (mState) {
     case State::Suspended:
       mState = State::Resuming;
@@ -112,11 +154,34 @@ void StreamFilterChild::Resume(ErrorResult& aRv) {
       aRv.Throw(NS_ERROR_FAILURE);
       return;
   }
+#endif
 
   FlushBufferedData();
 }
 
 void StreamFilterChild::Disconnect(ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t action = fb_media_sfc_disc_action(
+      static_cast<uint32_t>(mState), static_cast<uint32_t>(mNextState),
+      static_cast<uint32_t>(State::Suspended),
+      static_cast<uint32_t>(State::TransferringData),
+      static_cast<uint32_t>(State::FinishedTransferringData),
+      static_cast<uint32_t>(State::Suspending),
+      static_cast<uint32_t>(State::Resuming),
+      static_cast<uint32_t>(State::Disconnecting),
+      static_cast<uint32_t>(State::Disconnected));
+  if (action == 1) {
+    mState = State::Disconnecting;
+    mNextState = State::Disconnected;
+    WriteBufferedData();
+    SendDisconnect();
+  } else if (action == 2) {
+    mNextState = State::Disconnecting;
+  } else if (action != 0) {
+    aRv.Throw(NS_ERROR_FAILURE);
+    return;
+  }
+#else
   switch (mState) {
     case State::Suspended:
     case State::TransferringData:
@@ -151,9 +216,30 @@ void StreamFilterChild::Disconnect(ErrorResult& aRv) {
       aRv.Throw(NS_ERROR_FAILURE);
       return;
   }
+#endif
 }
 
 void StreamFilterChild::Close(ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t action = fb_media_sfc_close_action(
+      static_cast<uint32_t>(mState), static_cast<uint32_t>(State::Suspended),
+      static_cast<uint32_t>(State::TransferringData),
+      static_cast<uint32_t>(State::FinishedTransferringData),
+      static_cast<uint32_t>(State::Suspending),
+      static_cast<uint32_t>(State::Resuming),
+      static_cast<uint32_t>(State::Closing),
+      static_cast<uint32_t>(State::Closed));
+  if (action == 1) {
+    mState = State::Closing;
+    mNextState = State::Closed;
+    SendClose();
+  } else if (action == 2) {
+    mNextState = State::Closing;
+  } else if (action != 0) {
+    aRv.Throw(NS_ERROR_FAILURE);
+    return;
+  }
+#else
   switch (mState) {
     case State::Suspended:
     case State::TransferringData:
@@ -180,6 +266,7 @@ void StreamFilterChild::Close(ErrorResult& aRv) {
       aRv.Throw(NS_ERROR_FAILURE);
       return;
   }
+#endif
 
   mBufferedData.clear();
 }
@@ -238,9 +325,16 @@ void StreamFilterChild::SetNextState() {
 }
 
 void StreamFilterChild::MaybeStopRequest() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sfc_should_stop(mReceivedOnStop ? 1 : 0,
+                               mBufferedData.isEmpty() ? 1 : 0) == 0) {
+    return;
+  }
+#else
   if (!mReceivedOnStop || !mBufferedData.isEmpty()) {
     return;
   }
+#endif
 
   if (mStreamFilter) {
     (void)mStreamFilter->CheckAlive();

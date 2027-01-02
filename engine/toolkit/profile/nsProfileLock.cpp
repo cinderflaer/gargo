@@ -9,6 +9,10 @@
 #include "nsPrintfCString.h"
 #include "nsDebug.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #if defined(XP_WIN)
 #  include "ProfileUnlockerWin.h"
 #endif
@@ -174,8 +178,15 @@ void nsProfileLock::FatalSignalHandler(int signo
       raise(signo);
     }
 #  ifdef SA_SIGINFO
+#ifdef MOZ_FIREBLOOD_GECKO
+    else if (oldact->sa_sigaction &&
+             fb_media_proflock_has_siginfo(
+                 static_cast<uint32_t>(oldact->sa_flags),
+                 static_cast<uint32_t>(SA_SIGINFO)) != 0) {
+#else
     else if (oldact->sa_sigaction &&
              (oldact->sa_flags & SA_SIGINFO) == SA_SIGINFO) {
+#endif
       oldact->sa_sigaction(signo, info, context);
     }
 #  endif

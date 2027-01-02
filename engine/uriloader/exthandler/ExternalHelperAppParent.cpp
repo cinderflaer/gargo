@@ -20,6 +20,10 @@
 #include "mozilla/dom/WindowGlobalParent.h"
 #include "nsQueryObject.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using namespace mozilla::ipc;
 
 namespace mozilla {
@@ -381,8 +385,14 @@ NS_IMETHODIMP
 ExternalHelperAppParent::GetContentDisposition(uint32_t* aContentDisposition) {
   // NB: mContentDisposition may or may not be set to a non UINT32_MAX value in
   // nsExternalHelperAppService::DoContentContentProcessHelper
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ehap_no_disp(mContentDispositionHeader.IsEmpty() ? 1 : 0,
+                            mContentDisposition, UINT32_MAX) != 0)
+    return NS_ERROR_NOT_AVAILABLE;
+#else
   if (mContentDispositionHeader.IsEmpty() && mContentDisposition == UINT32_MAX)
     return NS_ERROR_NOT_AVAILABLE;
+#endif
 
   *aContentDisposition = mContentDisposition;
   return NS_OK;

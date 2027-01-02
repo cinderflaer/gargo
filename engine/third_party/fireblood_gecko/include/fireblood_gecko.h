@@ -23572,6 +23572,19 @@ uint32_t fb_xpcom_expat_chunk_len_release(void);
 uint32_t fb_xpcom_expat_chunk_len_debug(void);
 uint8_t fb_xpcom_expat_is_depth_ok(uint16_t depth, uint16_t max_depth);
 
+/* --- GARGO Media/Toolkit/Docshell Wave 32 (11 O(1) pure helpers) --- */
+int32_t fb_media_sfc_suspend_action(uint32_t state, uint32_t next, uint32_t xfer, uint32_t suspending, uint32_t resuming, uint32_t susp);
+int32_t fb_media_sfc_resume_action(uint32_t state, uint32_t next, uint32_t susp, uint32_t suspending, uint32_t resuming, uint32_t xfer);
+int32_t fb_media_sfc_disc_action(uint32_t state, uint32_t next, uint32_t susp, uint32_t xfer, uint32_t fin, uint32_t suspending, uint32_t resuming, uint32_t disc, uint32_t disconn);
+int32_t fb_media_sfc_close_action(uint32_t state, uint32_t susp, uint32_t xfer, uint32_t fin, uint32_t suspending, uint32_t resuming, uint32_t closing, uint32_t closed);
+int32_t fb_media_sfc_should_stop(int32_t recv_stop, int32_t buf_empty);
+int32_t fb_media_urldec_fatal_err(uint32_t rv, uint32_t ip_rv, uint32_t insuff_rv);
+int32_t fb_media_urldec_has_query(int32_t query_begins);
+int32_t fb_media_proflock_has_siginfo(uint32_t sa_flags, uint32_t siginfo_flag);
+int32_t fb_media_ehap_no_disp(int32_t hdr_empty, uint32_t disp, uint32_t max_u32);
+int32_t fb_media_proc_has_fields(int32_t nread, int32_t max_field);
+uint64_t fb_media_proc_rss_bytes(uint64_t resident, uint64_t shared, uint64_t page_size);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
