@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "WrapperFactory.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/dom/BindingUtils.h"
 #include "mozilla/dom/MaybeCrossOriginObject.h"
@@ -66,7 +69,13 @@ bool WrapperFactory::IsCOW(JSObject* obj) {
 
 JSObject* WrapperFactory::GetXrayWaiver(HandleObject obj) {
   // Object should come fully unwrapped but outerized.
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_wfact_is_unwrapped(
+                 reinterpret_cast<uint64_t>(obj.get()),
+                 reinterpret_cast<uint64_t>(UncheckedUnwrap(obj))) != 0);
+#else
   MOZ_ASSERT(obj == UncheckedUnwrap(obj));
+#endif
   MOZ_ASSERT(!js::IsWindow(obj));
   XPCWrappedNativeScope* scope = ObjectScope(obj);
   MOZ_ASSERT(scope);
@@ -83,7 +92,12 @@ JSObject* WrapperFactory::CreateXrayWaiver(JSContext* cx, HandleObject obj,
   // The caller is required to have already done a lookup, unless it's
   // trying to replace an existing waiver.
   // NB: This implictly performs the assertions of GetXrayWaiver.
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_wfact_waiver_matches(GetXrayWaiver(obj) ? 1 : 0,
+                                         allowExisting ? 1 : 0) != 0);
+#else
   MOZ_ASSERT(bool(GetXrayWaiver(obj)) == allowExisting);
+#endif
   XPCWrappedNativeScope* scope = ObjectScope(obj);
 
   JSAutoRealm ar(cx, obj);

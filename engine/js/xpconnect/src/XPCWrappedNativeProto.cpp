@@ -5,6 +5,9 @@
 /* Shared proto object for XPCWrappedNative. */
 
 #include "pratom.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "XPCMaps.h"
 #include "xpcprivate.h"
 
@@ -66,12 +69,24 @@ bool XPCWrappedNativeProto::Init(JSContext* cx, nsIXPCScriptable* scriptable) {
 
 void XPCWrappedNativeProto::JSProtoObjectFinalized(JS::GCContext* gcx,
                                                    JSObject* obj) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_xpcproto_ptr_eq(reinterpret_cast<uint64_t>(obj),
+                                    reinterpret_cast<uint64_t>(mJSProtoObject.get())) !=
+                 0,
+             "huh?");
+#else
   MOZ_ASSERT(obj == mJSProtoObject, "huh?");
+#endif
 
 #ifdef DEBUG
   // Check that this object has already been swept from the map.
   ClassInfo2WrappedNativeProtoMap* map = GetScope()->GetWrappedNativeProtoMap();
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_xpcproto_ptr_ne(reinterpret_cast<uint64_t>(map->Find(mClassInfo)),
+                                    reinterpret_cast<uint64_t>(this)) != 0);
+#else
   MOZ_ASSERT(map->Find(mClassInfo) != this);
+#endif
 #endif
 
   MOZ_ALWAYS_TRUE(GetRuntime()->GetDyingWrappedNativeProtos().append(this));
@@ -81,7 +96,12 @@ void XPCWrappedNativeProto::JSProtoObjectFinalized(JS::GCContext* gcx,
 void XPCWrappedNativeProto::JSProtoObjectMoved(JSObject* obj,
                                                const JSObject* old) {
   // Update without triggering barriers.
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_xpcproto_ptr_eq(reinterpret_cast<uint64_t>(mJSProtoObject.get()),
+                                    reinterpret_cast<uint64_t>(old)) != 0);
+#else
   MOZ_ASSERT(mJSProtoObject == old);
+#endif
   mJSProtoObject.unbarrieredSet(obj);
 }
 

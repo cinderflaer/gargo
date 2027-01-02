@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "SyncModuleLoader.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozJSModuleLoader.h"
 #include "nsContentSecurityUtils.h"
@@ -155,11 +158,21 @@ nsresult SyncModuleLoader::StartFetch(ModuleLoadRequest* aRequest) {
   nsresult rv =
       mozJSModuleLoader::LoadSingleModule(this, cx, aRequest, &module);
   MOZ_ASSERT_IF(jsapi.HasException(), NS_FAILED(rv));
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_syncmod_rv_matches_module(module ? 1 : 0,
+                                              NS_SUCCEEDED(rv) ? 1 : 0) != 0);
+
+  // Check for failure to load script source and abort.
+  bool threwException = jsapi.HasException();
+  if (fb_mod_syncmod_should_report(NS_FAILED(rv) ? 1 : 0,
+                                   threwException ? 1 : 0) != 0) {
+#else
   MOZ_ASSERT(bool(module) == NS_SUCCEEDED(rv));
 
   // Check for failure to load script source and abort.
   bool threwException = jsapi.HasException();
   if (NS_FAILED(rv) && !threwException) {
+#endif
     nsAutoCString uri;
     nsresult rv2 = aRequest->URI()->GetSpec(uri);
     NS_ENSURE_SUCCESS(rv2, rv2);

@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsThread.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "base/message_loop.h"
 #include "base/platform_thread.h"
@@ -472,7 +475,13 @@ void nsThread::ThreadFunc(void* aArg) {
   NotNull<RefPtr<nsThreadShutdownContext>> context =
       WrapNotNull(self->mShutdownContext);
   self->mShutdownContext = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_thread_is_same_ptr(
+                 reinterpret_cast<uint64_t>(context->mTerminatingThread.get()),
+                 reinterpret_cast<uint64_t>(self)) != 0);
+#else
   MOZ_ASSERT(context->mTerminatingThread == self);
+#endif
 
   // Take the joining thread from our shutdown context. This may have been
   // cleared by the joining thread if it decided to cancel waiting on us, in

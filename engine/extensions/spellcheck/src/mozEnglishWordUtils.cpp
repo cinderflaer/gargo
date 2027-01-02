@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozEnglishWordUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "nsComponentManagerUtils.h"
 #include "nsReadableUtils.h"
 #include "nsUnicharUtils.h"
@@ -27,7 +30,12 @@ bool mozEnglishWordUtils::ucIsAlpha(char16_t aChar) {
 
 bool mozEnglishWordUtils::FindNextWord(const nsAString& aWord, uint32_t offset,
                                        int32_t* begin, int32_t* end) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_spelleng_offset_oob(static_cast<uint64_t>(offset),
+                                 static_cast<uint64_t>(aWord.Length())) != 0) {
+#else
   if (offset >= aWord.Length()) {
+#endif
     *begin = -1;
     *end = -1;
     return false;

@@ -5,6 +5,9 @@
 /* Manage the shared info about interfaces for use by wrappedNatives. */
 
 #include "mozilla/MemoryReporting.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/SourceLocation.h"
 
 #include "jsapi.h"
@@ -48,8 +51,15 @@ bool XPCNativeMember::NewFunctionObject(XPCCallContext& ccx,
 
 bool XPCNativeMember::Resolve(XPCCallContext& ccx, XPCNativeInterface* iface,
                               HandleObject parent, Value* vp) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_xpcinfo_ptr_eq(reinterpret_cast<uint64_t>(iface),
+                                   reinterpret_cast<uint64_t>(GetInterface())) !=
+             0);
+  if (fb_mod_xpcinfo_is_const_flag(IsConstant() ? 1 : 0) != 0) {
+#else
   MOZ_ASSERT(iface == GetInterface());
   if (IsConstant()) {
+#endif
     RootedValue resultVal(ccx);
     nsCString name;
     if (NS_FAILED(iface->GetInterfaceInfo()->GetConstant(mIndex, &resultVal,
@@ -248,6 +258,23 @@ already_AddRefed<XPCNativeInterface> XPCNativeInterface::NewInstance(
     }
 
     if (info.IsSetter()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      MOZ_ASSERT(fb_mod_xpcinfo_members_nonempty(
+                     static_cast<uint64_t>(members.length())) != 0,
+                 "bad setter");
+      // Note: ASSUMES Getter/Setter pairs are next to each other
+      // This is a rule of the typelib spec.
+      XPCNativeMember* cur = &members.back();
+      MOZ_ASSERT(fb_mod_xpcinfo_ptr_eq(reinterpret_cast<uint64_t>(cur->GetName()),
+                                       reinterpret_cast<uint64_t>(name)) != 0,
+                 "bad setter");
+      MOZ_ASSERT(fb_mod_xpcinfo_is_readonly_ok(cur->IsReadOnlyAttribute() ? 1 : 0) !=
+                     0,
+                 "bad setter");
+      MOZ_ASSERT(fb_mod_xpcinfo_setter_idx_ok(static_cast<uint64_t>(cur->GetIndex()),
+                                              static_cast<uint64_t>(i)) != 0,
+                 "bad setter");
+#else
       MOZ_ASSERT(!members.empty(), "bad setter");
       // Note: ASSUMES Getter/Setter pairs are next to each other
       // This is a rule of the typelib spec.
@@ -255,6 +282,7 @@ already_AddRefed<XPCNativeInterface> XPCNativeInterface::NewInstance(
       MOZ_ASSERT(cur->GetName() == name, "bad setter");
       MOZ_ASSERT(cur->IsReadOnlyAttribute(), "bad setter");
       MOZ_ASSERT(cur->GetIndex() == i - 1, "bad setter");
+#endif
       cur->SetWritableAttribute();
     } else {
       // XXX need better way to find dups

@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/ProfilerThreadRegistrationData.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/CycleCollectedJSContext.h"
 #include "mozilla/FlowMarkers.h"
@@ -225,11 +228,24 @@ JSContext* ThreadRegistrationUnlockedReaderAndAtomicRWOnThread::GetJSContext()
 void ThreadRegistrationLockedRWFromAnyThread::SetProfilingFeaturesAndData(
     ThreadProfilingFeatures aProfilingFeatures,
     ProfiledThreadData* aProfiledThreadData, const PSAutoLock&) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_proftreg_is_unprofiled(
+                 static_cast<int32_t>(mProfilingFeatures),
+                 static_cast<int32_t>(ThreadProfilingFeatures::NotProfiled)) !=
+             0);
+  mProfilingFeatures = aProfilingFeatures;
+
+  MOZ_ASSERT(fb_mod_proftreg_has_data(
+                 reinterpret_cast<uint64_t>(mProfiledThreadData)) == 0);
+  MOZ_ASSERT(fb_mod_proftreg_has_data(
+                 reinterpret_cast<uint64_t>(aProfiledThreadData)) != 0);
+#else
   MOZ_ASSERT(mProfilingFeatures == ThreadProfilingFeatures::NotProfiled);
   mProfilingFeatures = aProfilingFeatures;
 
   MOZ_ASSERT(!mProfiledThreadData);
   MOZ_ASSERT(aProfiledThreadData);
+#endif
   mProfiledThreadData = aProfiledThreadData;
 
   if (mCCJSContext) {

@@ -13628,6 +13628,37 @@ int32_t fb_mod_lul_mapped_size_ok(uint64_t size);
 int32_t fb_mod_compmgr_status_eq(int32_t cur, int32_t expected);
 int32_t fb_mod_xpcwn_is_global_flag(uint32_t flags, uint32_t global_bit);
 
+/* Wave 72 (29 O(1) exports -> 411 fb_mod_*) */
+int32_t fb_mod_xpcinfo_setter_idx_ok(uint64_t idx, uint64_t cur_i);
+int32_t fb_mod_xpcinfo_ptr_eq(uint64_t a, uint64_t b);
+int32_t fb_mod_xpcinfo_is_readonly_ok(int32_t is_ro);
+int32_t fb_mod_xpcinfo_members_nonempty(uint64_t cnt);
+int32_t fb_mod_xpcinfo_is_const_flag(int32_t is_const);
+int32_t fb_mod_xpcproto_ptr_eq(uint64_t a, uint64_t b);
+int32_t fb_mod_xpcproto_ptr_ne(uint64_t a, uint64_t b);
+int32_t fb_mod_xpcvar_state_valid(int32_t state, int32_t err_state);
+int32_t fb_mod_xpcvar_type_valid(int32_t t, int32_t err_t, int32_t var_t, int32_t unk_t);
+int32_t fb_mod_xpcvar_state_not_unk(int32_t state, int32_t unk_state);
+int32_t fb_mod_xpcvar_is_done(int32_t state, int32_t var_state);
+int32_t fb_mod_wfact_is_unwrapped(uint64_t obj, uint64_t unwrapped);
+int32_t fb_mod_wfact_waiver_matches(int32_t has_waiver, int32_t allow_existing);
+int32_t fb_mod_syncmod_rv_matches_module(int32_t has_mod, int32_t ok);
+int32_t fb_mod_syncmod_should_report(int32_t failed, int32_t threw);
+int32_t fb_mod_block_cv_no_timeout(int32_t status, int32_t no_timeout);
+int32_t fb_mod_block_owner_is_null(uint64_t owner);
+int32_t fb_mod_winhw_wait_ok(uint32_t res, uint32_t ok_val);
+int32_t fb_mod_winhw_is_stale_cb(uint64_t cb_handle, uint64_t active_handle);
+int32_t fb_mod_proftreg_is_unprofiled(int32_t cur, int32_t not_prof);
+int32_t fb_mod_proftreg_has_data(uint64_t ptr);
+int32_t fb_mod_profcpu_is_avg_bulk(uint32_t ctype, uint32_t expected);
+int32_t fb_mod_profcpu_is_base_flag(uint32_t ctype, uint32_t base_flag);
+int32_t fb_mod_timer_pick_cutoff(int32_t cand_lt_cur);
+int32_t fb_mod_timer_bundle_order_ok(int32_t bundle_le_cutoff);
+int32_t fb_mod_timer_has_wait(int32_t delta_pos);
+int32_t fb_mod_timer_is_forever_wait(int32_t is_null);
+int32_t fb_mod_spelleng_offset_oob(uint64_t off, uint64_t len);
+int32_t fb_mod_thread_is_same_ptr(uint64_t a, uint64_t b);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

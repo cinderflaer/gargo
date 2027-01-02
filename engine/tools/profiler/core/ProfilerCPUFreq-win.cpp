@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ProfilerCPUFreq.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "nsString.h"
 #include "nsThreadUtils.h"
 #ifdef DEBUG
@@ -133,10 +136,20 @@ ProfilerCPUFreq::ProfilerCPUFreq() {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_profcpu_is_avg_bulk(
+                 static_cast<uint32_t>(counter->CounterType),
+                 static_cast<uint32_t>(PERF_AVERAGE_BULK)) != 0);
+  PERF_COUNTER_DEFINITION* baseCounter = counter + 1;
+  MOZ_ASSERT(fb_mod_profcpu_is_base_flag(
+                 static_cast<uint32_t>(baseCounter->CounterType),
+                 static_cast<uint32_t>(PERF_COUNTER_BASE)) != 0);
+#else
   MOZ_ASSERT(counter->CounterType == PERF_AVERAGE_BULK);
   PERF_COUNTER_DEFINITION* baseCounter = counter + 1;
   MOZ_ASSERT((baseCounter->CounterType & PERF_COUNTER_BASE) ==
              PERF_COUNTER_BASE);
+#endif
 
   PERF_INSTANCE_DEFINITION* instanceDef =
       (PERF_INSTANCE_DEFINITION*)(pObject + object->DefinitionLength);
@@ -213,10 +226,20 @@ void ProfilerCPUFreq::Sample() {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_profcpu_is_avg_bulk(
+                 static_cast<uint32_t>(counter->CounterType),
+                 static_cast<uint32_t>(PERF_AVERAGE_BULK)) != 0);
+  PERF_COUNTER_DEFINITION* baseCounter = counter + 1;
+  MOZ_ASSERT(fb_mod_profcpu_is_base_flag(
+                 static_cast<uint32_t>(baseCounter->CounterType),
+                 static_cast<uint32_t>(PERF_COUNTER_BASE)) != 0);
+#else
   MOZ_ASSERT(counter->CounterType == PERF_AVERAGE_BULK);
   PERF_COUNTER_DEFINITION* baseCounter = counter + 1;
   MOZ_ASSERT((baseCounter->CounterType & PERF_COUNTER_BASE) ==
              PERF_COUNTER_BASE);
+#endif
 
   PERF_INSTANCE_DEFINITION* instanceDef =
       (PERF_INSTANCE_DEFINITION*)(pObject + object->DefinitionLength);

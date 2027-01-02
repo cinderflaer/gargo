@@ -645,8 +645,17 @@ TimerThread::WakeupTime TimerThread::ComputeWakeupTimeFromTimers() const {
     // This timer can be included in the bundle. Update bundleWakeup and
     // cutoffTime.
     bundleWakeup = curTimerDue;
+#ifdef MOZ_FIREBLOOD_GECKO
+    const TimeStamp candCutoff = curTimerDue + curEntry.mFiringDelay;
+    cutoffTime = fb_mod_timer_pick_cutoff(candCutoff < cutoffTime ? 1 : 0) != 0
+                     ? candCutoff
+                     : cutoffTime;
+    MOZ_ASSERT(fb_mod_timer_bundle_order_ok(bundleWakeup <= cutoffTime ? 1 : 0) !=
+               0);
+#else
     cutoffTime = std::min(curTimerDue + curEntry.mFiringDelay, cutoffTime);
     MOZ_ASSERT(bundleWakeup <= cutoffTime);
+#endif
   }
 
   MOZ_ASSERT(bundleWakeup - mTimers[0].mTimeout <= mTimers[0].mFiringDelay);
@@ -812,10 +821,22 @@ TimerThread::Run() {
       // Determine how long to sleep for. Grab TimeStamp::Now() at the last
       // moment to get the most accurate value.
       const TimeStamp now = TimeStamp::Now();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_timer_is_forever_wait(wakeupTime.IsNull() ? 1 : 0) != 0) {
+        waitFor = TimeDuration::Forever();
+      } else {
+        const TimeDuration rawWait = wakeupTime + chaosWaitDelay - now;
+        waitFor = fb_mod_timer_has_wait(rawWait > TimeDuration::Zero() ? 1 : 0) !=
+                          0
+                      ? rawWait
+                      : TimeDuration::Zero();
+      }
+#else
       waitFor = !wakeupTime.IsNull()
                     ? std::max(TimeDuration::Zero(),
                                wakeupTime + chaosWaitDelay - now)
                     : TimeDuration::Forever();
+#endif
 
       if (MOZ_LOG_TEST(GetTimerLog(), LogLevel::Debug)) {
         if (waitFor == TimeDuration::Forever())

@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/WinHandleWatcher.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <threadpoolapiset.h>
 #include <windows.h>
@@ -85,12 +88,25 @@ class HandleWatcher::Impl final : public nsITargetShutdownTask {
 
   void OnWaitCompleted(PTP_WAIT aWaitHandle, TP_WAIT_RESULT aResult)
       MOZ_EXCLUDES(mMutex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    MOZ_ASSERT(fb_mod_winhw_wait_ok(static_cast<uint32_t>(aResult),
+                                    static_cast<uint32_t>(WAIT_OBJECT_0)) !=
+               0);
+
+    mMutex.Lock();
+    // If this callback is no longer the active callback, skip out.
+    // All cleanup is someone else's problem.
+    if (fb_mod_winhw_is_stale_cb(
+            reinterpret_cast<uint64_t>(aWaitHandle),
+            reinterpret_cast<uint64_t>(mData.waitHandle.get())) != 0) {
+#else
     MOZ_ASSERT(aResult == WAIT_OBJECT_0);
 
     mMutex.Lock();
     // If this callback is no longer the active callback, skip out.
     // All cleanup is someone else's problem.
     if (aWaitHandle != mData.waitHandle.get()) {
+#endif
       MOZ_LOG(sHWLog, LogLevel::Debug,
               ("Recv'd already-stopped callback: HW %p | PTP_WAIT %p", this,
                aWaitHandle));

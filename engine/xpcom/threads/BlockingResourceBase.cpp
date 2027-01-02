@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/BlockingResourceBase.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef DEBUG
 #  include "prthread.h"
@@ -380,11 +383,21 @@ void RWLock::ReadLock() {
   // read lock while this thread is holding the write lock.
   CheckAcquire();
   this->detail::RWLockImpl::readLock();
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_block_owner_is_null(reinterpret_cast<uint64_t>(mOwningThread)) !=
+             0);
+}
+
+void RWLock::ReadUnlock() {
+  MOZ_ASSERT(fb_mod_block_owner_is_null(reinterpret_cast<uint64_t>(mOwningThread)) !=
+             0);
+#else
   MOZ_ASSERT(mOwningThread == nullptr);
 }
 
 void RWLock::ReadUnlock() {
   MOZ_ASSERT(mOwningThread == nullptr);
+#endif
   this->detail::RWLockImpl::readUnlock();
 }
 
@@ -545,7 +558,13 @@ void OffTheBooksCondVar::Wait() {
   // Forward to the timed version of OffTheBooksCondVar::Wait to avoid code
   // duplication.
   CVStatus status = Wait(TimeDuration::Forever());
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_block_cv_no_timeout(static_cast<int32_t>(status),
+                                        static_cast<int32_t>(CVStatus::NoTimeout)) !=
+             0);
+#else
   MOZ_ASSERT(status == CVStatus::NoTimeout);
+#endif
 }
 
 CVStatus OffTheBooksCondVar::Wait(TimeDuration aDuration) {

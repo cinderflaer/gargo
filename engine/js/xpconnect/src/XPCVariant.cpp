@@ -5,6 +5,9 @@
 /* nsIVariant implementation for xpconnect. */
 
 #include "mozilla/HoldDropJSObjects.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/Range.h"
 
 #include "jsfriendapi.h"
@@ -187,6 +190,30 @@ bool XPCArrayHomogenizer::GetTypeForArray(JSContext* cx, HandleObject array,
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    MOZ_ASSERT(fb_mod_xpcvar_state_valid(static_cast<int32_t>(state),
+                                         static_cast<int32_t>(tErr)) != 0,
+               "bad state table!");
+    MOZ_ASSERT(fb_mod_xpcvar_type_valid(static_cast<int32_t>(type),
+                                        static_cast<int32_t>(tErr),
+                                        static_cast<int32_t>(tVar),
+                                        static_cast<int32_t>(tUnk)) != 0,
+               "bad type!");
+
+    state = StateTable[state][type];
+
+    MOZ_ASSERT(fb_mod_xpcvar_state_valid(static_cast<int32_t>(state),
+                                         static_cast<int32_t>(tErr)) != 0,
+               "bad state table!");
+    MOZ_ASSERT(fb_mod_xpcvar_state_not_unk(static_cast<int32_t>(state),
+                                           static_cast<int32_t>(tUnk)) != 0,
+               "bad state table!");
+
+    if (fb_mod_xpcvar_is_done(static_cast<int32_t>(state),
+                              static_cast<int32_t>(tVar)) != 0) {
+      break;
+    }
+#else
     MOZ_ASSERT(state != tErr, "bad state table!");
     MOZ_ASSERT(type != tErr, "bad type!");
     MOZ_ASSERT(type != tVar, "bad type!");
@@ -200,6 +227,7 @@ bool XPCArrayHomogenizer::GetTypeForArray(JSContext* cx, HandleObject array,
     if (state == tVar) {
       break;
     }
+#endif
   }
 
   switch (state) {
