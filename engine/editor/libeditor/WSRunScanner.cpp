@@ -18,6 +18,9 @@
 #include "nsError.h"
 #include "nsIContent.h"
 #include "nsIContentInlines.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -185,13 +188,25 @@ WSScanResult WSRunScanner::ScanPreviousVisibleNodeOrBlockBoundaryFrom(
   // For example, only some descendants in an editing host is temporarily
   // removed from the tree, they are not editable unless nested contenteditable
   // attribute is set to "true".
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsrs_is_uncomposed(
+          onlyEditableNodes ? 1 : 0,
+          (onlyEditableNodes && aPoint.IsInComposedDoc()) ? 1 : 0) != 0)
+      [[unlikely]] {
+#else
   if (onlyEditableNodes && !aPoint.IsInComposedDoc()) [[unlikely]] {
+#endif
     return WSScanResult(*this, WSScanResult::ScanDirection::Backward,
                         *aPoint.template ContainerAs<nsIContent>(),
                         WSType::InUncomposedDoc);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsrs_is_uninit(
+          TextFragmentDataAtStartRef().IsInitialized() ? 1 : 0) != 0) {
+#else
   if (!TextFragmentDataAtStartRef().IsInitialized()) {
+#endif
     return WSScanResult::Error();
   }
 
@@ -199,8 +214,17 @@ WSScanResult WSRunScanner::ScanPreviousVisibleNodeOrBlockBoundaryFrom(
   // aPoint, return previous character in the text.
   const VisibleWhiteSpacesData& visibleWhiteSpaces =
       TextFragmentDataAtStartRef().VisibleWhiteSpacesDataRef();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool visStartInit = visibleWhiteSpaces.IsInitialized();
+  if (fb_widget_wsrs_has_vis_before(
+          visStartInit ? 1 : 0,
+          (visStartInit && visibleWhiteSpaces.StartRef().IsBefore(aPoint))
+              ? 1
+              : 0) != 0) {
+#else
   if (visibleWhiteSpaces.IsInitialized() &&
       visibleWhiteSpaces.StartRef().IsBefore(aPoint)) {
+#endif
     // If the visible things are not editable, we shouldn't scan "editable"
     // things now.  Whether keep scanning editable things or not should be
     // considered by the caller.
@@ -212,7 +236,14 @@ WSScanResult WSRunScanner::ScanPreviousVisibleNodeOrBlockBoundaryFrom(
     const auto atPreviousChar =
         GetPreviousCharPoint<EditorRawDOMPointInText>(aPoint);
     // When it's a non-empty text node, return it.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool prevCharSet = atPreviousChar.IsSet();
+    if (fb_widget_wsrs_non_empty_text(
+            prevCharSet ? 1 : 0,
+            (prevCharSet && atPreviousChar.IsContainerEmpty()) ? 1 : 0) != 0) {
+#else
     if (atPreviousChar.IsSet() && !atPreviousChar.IsContainerEmpty()) {
+#endif
       MOZ_ASSERT(!atPreviousChar.IsEndOfContainer());
       return WSScanResult(*this, WSScanResult::ScanDirection::Backward,
                           atPreviousChar.template NextPoint<EditorDOMPoint>(),
@@ -224,8 +255,15 @@ WSScanResult WSRunScanner::ScanPreviousVisibleNodeOrBlockBoundaryFrom(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_wsrs_is_error_reason(
+                     static_cast<int32_t>(
+                         TextFragmentDataAtStartRef().StartRawReason()),
+                     static_cast<int32_t>(WSType::UnexpectedError)) != 0)) {
+#else
   if (NS_WARN_IF(TextFragmentDataAtStartRef().StartRawReason() ==
                  WSType::UnexpectedError)) {
+#endif
     return WSScanResult::Error();
   }
 
@@ -248,8 +286,16 @@ WSScanResult WSRunScanner::ScanPreviousVisibleNodeOrBlockBoundaryFrom(
   }
 
   // Otherwise, return the start of the range.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsrs_diff_content(
+          reinterpret_cast<uintptr_t>(
+              TextFragmentDataAtStartRef().GetStartReasonContent()),
+          reinterpret_cast<uintptr_t>(
+              TextFragmentDataAtStartRef().StartRef().GetContainer())) != 0) {
+#else
   if (TextFragmentDataAtStartRef().GetStartReasonContent() !=
       TextFragmentDataAtStartRef().StartRef().GetContainer()) {
+#endif
     if (NS_WARN_IF(!TextFragmentDataAtStartRef().GetStartReasonContent())) {
       return WSScanResult::Error();
     }
@@ -297,8 +343,17 @@ WSScanResult WSRunScanner::ScanInclusiveNextVisibleNodeOrBlockBoundaryFrom(
   // visible text, return inclusive next character in the text.
   const VisibleWhiteSpacesData& visibleWhiteSpaces =
       TextFragmentDataAtStartRef().VisibleWhiteSpacesDataRef();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool visEndInit = visibleWhiteSpaces.IsInitialized();
+  if (fb_widget_wsrs_has_vis_after(
+          visEndInit ? 1 : 0,
+          (visEndInit && aPoint.EqualsOrIsBefore(visibleWhiteSpaces.EndRef()))
+              ? 1
+              : 0) != 0) {
+#else
   if (visibleWhiteSpaces.IsInitialized() &&
       aPoint.EqualsOrIsBefore(visibleWhiteSpaces.EndRef())) {
+#endif
     // If the visible things are not editable, we shouldn't scan "editable"
     // things now.  Whether keep scanning editable things or not should be
     // considered by the caller.
@@ -309,7 +364,14 @@ WSScanResult WSRunScanner::ScanInclusiveNextVisibleNodeOrBlockBoundaryFrom(
     }
     const auto atNextChar = GetInclusiveNextCharPoint<EditorDOMPoint>(aPoint);
     // When it's a non-empty text node, return it.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool nextCharSet = atNextChar.IsSet();
+    if (fb_widget_wsrs_has_next_char(
+            nextCharSet ? 1 : 0,
+            (nextCharSet && atNextChar.IsContainerEmpty()) ? 1 : 0) != 0) {
+#else
     if (atNextChar.IsSet() && !atNextChar.IsContainerEmpty()) {
+#endif
       return WSScanResult(*this, WSScanResult::ScanDirection::Forward,
                           atNextChar,
                           !atNextChar.IsEndOfContainer() &&
@@ -322,8 +384,15 @@ WSScanResult WSRunScanner::ScanInclusiveNextVisibleNodeOrBlockBoundaryFrom(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_wsrs_is_end_err(
+                     static_cast<int32_t>(
+                         TextFragmentDataAtStartRef().EndRawReason()),
+                     static_cast<int32_t>(WSType::UnexpectedError)) != 0)) {
+#else
   if (NS_WARN_IF(TextFragmentDataAtStartRef().EndRawReason() ==
                  WSType::UnexpectedError)) {
+#endif
     return WSScanResult::Error();
   }
 
@@ -347,8 +416,16 @@ WSScanResult WSRunScanner::ScanInclusiveNextVisibleNodeOrBlockBoundaryFrom(
   }
 
   // Otherwise, return the end of the range.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsrs_diff_end_content(
+          reinterpret_cast<uintptr_t>(
+              TextFragmentDataAtStartRef().GetEndReasonContent()),
+          reinterpret_cast<uintptr_t>(
+              TextFragmentDataAtStartRef().EndRef().GetContainer())) != 0) {
+#else
   if (TextFragmentDataAtStartRef().GetEndReasonContent() !=
       TextFragmentDataAtStartRef().EndRef().GetContainer()) {
+#endif
     if (NS_WARN_IF(!TextFragmentDataAtStartRef().GetEndReasonContent())) {
       return WSScanResult::Error();
     }
@@ -376,8 +453,17 @@ EditorDOMPointType WSRunScanner::GetAfterLastVisiblePoint(
   EditorDOMPoint atLastCharOfTextNode(
       &aTextNode, AssertedCast<uint32_t>(std::max<int64_t>(
                       static_cast<int64_t>(aTextNode.Length()) - 1, 0)));
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool lastEmpty = atLastCharOfTextNode.IsContainerEmpty();
+  if (fb_widget_wsrs_has_last_vis_char(
+          lastEmpty ? 1 : 0,
+          (!lastEmpty && atLastCharOfTextNode.IsCharCollapsibleASCIISpace())
+              ? 1
+              : 0) != 0) {
+#else
   if (!atLastCharOfTextNode.IsContainerEmpty() &&
       !atLastCharOfTextNode.IsCharCollapsibleASCIISpace()) {
+#endif
     return EditorDOMPointType::AtEndOf(aTextNode);
   }
   const TextFragmentData textFragmentData(aOptions, atLastCharOfTextNode,
@@ -387,8 +473,15 @@ EditorDOMPointType WSRunScanner::GetAfterLastVisiblePoint(
   }
   const EditorDOMRange& invisibleWhiteSpaceRange =
       textFragmentData.InvisibleTrailingWhiteSpaceRangeRef();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool invisPos = invisibleWhiteSpaceRange.IsPositioned();
+  if (fb_widget_wsrs_is_invis_empty(
+          invisPos ? 1 : 0,
+          (invisPos && invisibleWhiteSpaceRange.Collapsed()) ? 1 : 0) != 0) {
+#else
   if (!invisibleWhiteSpaceRange.IsPositioned() ||
       invisibleWhiteSpaceRange.Collapsed()) {
+#endif
     return EditorDOMPointType::AtEndOf(aTextNode);
   }
   return invisibleWhiteSpaceRange.StartRef().To<EditorDOMPointType>();

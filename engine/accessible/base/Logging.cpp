@@ -27,6 +27,9 @@
 #include "nsIWebProgress.h"
 #include "nsPIDOMWindowInlines.h"
 #include "prenv.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::a11y;
@@ -67,7 +70,11 @@ static ModuleRep sModuleMap[] = {{"docload", logging::eDocLoad},
 
 static void EnableLogging(const char* aModulesStr) {
   sModules = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_alog_no_modules_str(aModulesStr ? 1 : 0) != 0) return;
+#else
   if (!aModulesStr) return;
+#endif
 
   const char* token = aModulesStr;
   while (*token != '\0') {
@@ -91,7 +98,11 @@ static void EnableLogging(const char* aModulesStr) {
 
 static void LogDocURI(dom::Document* aDocumentNode) {
   nsIURI* uri = aDocumentNode->GetDocumentURI();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_alog_has_uri(uri ? 1 : 0) != 0) {
+#else
   if (uri) {
+#endif
     printf("uri: %s", uri->GetSpecOrDefault().get());
   } else {
     printf("uri: null");
@@ -101,7 +112,11 @@ static void LogDocURI(dom::Document* aDocumentNode) {
 static void LogDocShellState(dom::Document* aDocumentNode) {
   printf("docshell busy: ");
   nsCOMPtr<nsIDocShell> docShell = aDocumentNode->GetDocShell();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_alog_no_docshell(docShell ? 1 : 0) != 0) {
+#else
   if (!docShell) {
+#endif
     printf("null docshell");
     return;
   }
@@ -109,22 +124,51 @@ static void LogDocShellState(dom::Document* aDocumentNode) {
   nsAutoCString docShellBusy;
   nsIDocShell::BusyFlags busyFlags = nsIDocShell::BUSY_FLAGS_NONE;
   docShell->GetBusyFlags(&busyFlags);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_alog_busy_is_none(
+          static_cast<uint32_t>(busyFlags),
+          static_cast<uint32_t>(nsIDocShell::BUSY_FLAGS_NONE)) != 0) {
+#else
   if (busyFlags == nsIDocShell::BUSY_FLAGS_NONE) {
+#endif
     printf("'none'");
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_alog_is_busy_flag(
+          static_cast<uint32_t>(busyFlags),
+          static_cast<uint32_t>(nsIDocShell::BUSY_FLAGS_BUSY)) != 0) {
+#else
   if (busyFlags & nsIDocShell::BUSY_FLAGS_BUSY) {
+#endif
     printf("'busy'");
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_alog_is_busy_flag(
+          static_cast<uint32_t>(busyFlags),
+          static_cast<uint32_t>(nsIDocShell::BUSY_FLAGS_BEFORE_PAGE_LOAD)) !=
+      0) {
+#else
   if (busyFlags & nsIDocShell::BUSY_FLAGS_BEFORE_PAGE_LOAD) {
+#endif
     printf(", 'before page load'");
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_alog_is_busy_flag(
+          static_cast<uint32_t>(busyFlags),
+          static_cast<uint32_t>(nsIDocShell::BUSY_FLAGS_PAGE_LOADING)) != 0) {
+#else
   if (busyFlags & nsIDocShell::BUSY_FLAGS_PAGE_LOADING) {
+#endif
     printf(", 'page loading'");
   }
 }
 
 static void LogDocType(dom::Document* aDocumentNode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_alog_is_active(aDocumentNode->IsActive() ? 1 : 0) != 0) {
+#else
   if (aDocumentNode->IsActive()) {
+#endif
     bool isContent = aDocumentNode->IsContentDocument();
     printf("%s document", (isContent ? "content" : "chrome"));
   } else {
@@ -135,7 +179,11 @@ static void LogDocType(dom::Document* aDocumentNode) {
 static void LogDocShellTree(dom::Document* aDocumentNode) {
   if (aDocumentNode->IsActive()) {
     nsCOMPtr<nsIDocShellTreeItem> treeItem(aDocumentNode->GetDocShell());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_alog_no_tree_item(treeItem ? 1 : 0) != 0) {
+#else
     if (!treeItem) {
+#endif
       printf("in-process docshell hierarchy, null docshell;");
       return;
     }
@@ -194,7 +242,11 @@ static void LogPresShell(dom::Document* aDocumentNode) {
   printf("presshell: %p", static_cast<void*>(presShell));
 
   ScrollContainerFrame* sf = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_alog_has_presshell(presShell ? 1 : 0) != 0) {
+#else
   if (presShell) {
+#endif
     printf(", is %s destroying", (presShell->IsDestroying() ? "" : "not"));
     sf = presShell->GetRootScrollContainerFrame();
   }
@@ -209,7 +261,11 @@ static void LogDocLoadGroup(dom::Document* aDocumentNode) {
 static void LogDocParent(dom::Document* aDocumentNode) {
   dom::Document* parentDoc = aDocumentNode->GetInProcessParentDocument();
   printf("parent DOM document: %p", static_cast<void*>(parentDoc));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_alog_has_parent_doc(parentDoc ? 1 : 0) != 0) {
+#else
   if (parentDoc) {
+#endif
     printf(", parent acc document: %p",
            static_cast<void*>(GetExistingDocAccessible(parentDoc)));
     printf("\n    parent ");
@@ -223,7 +279,11 @@ static void LogDocInfo(dom::Document* aDocumentNode, DocAccessible* aDocument) {
          static_cast<void*>(aDocumentNode), static_cast<void*>(aDocument));
 
   // log document info
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_alog_has_doc_node(aDocumentNode ? 1 : 0) != 0) {
+#else
   if (aDocumentNode) {
+#endif
     LogDocURI(aDocumentNode);
     printf("\n    ");
     LogDocShellState(aDocumentNode);
@@ -315,15 +375,30 @@ static void LogShellLoadType(nsIDocShell* aDocShell) {
 }
 
 static void LogRequest(nsIRequest* aRequest) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_alog_has_request(aRequest ? 1 : 0) != 0) {
+#else
   if (aRequest) {
+#endif
     nsAutoCString name;
     aRequest->GetName(name);
     printf("    request spec: %s\n", name.get());
     uint32_t loadFlags = 0;
     aRequest->GetLoadFlags(&loadFlags);
     printf("    request load flags: %x; ", loadFlags);
-    if (loadFlags & nsIChannel::LOAD_DOCUMENT_URI) printf("document uri; ");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_alog_is_load_flag_set(loadFlags,
+                                        nsIChannel::LOAD_DOCUMENT_URI) != 0)
+#else
+    if (loadFlags & nsIChannel::LOAD_DOCUMENT_URI)
+#endif
+      printf("document uri; ");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_alog_is_load_flag_set(
+            loadFlags, nsIChannel::LOAD_RETARGETED_DOCUMENT_URI) != 0) {
+#else
     if (loadFlags & nsIChannel::LOAD_RETARGETED_DOCUMENT_URI) {
+#endif
       printf("retargeted document uri; ");
     }
     if (loadFlags & nsIChannel::LOAD_REPLACE) printf("replace; ");
@@ -377,7 +452,11 @@ static void GetDocLoadEventType(AccEvent* aEvent, nsACString& aEventType) {
 }
 
 static void DescribeNode(nsINode* aNode, nsAString& aOutDescription) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_alog_no_node(aNode ? 1 : 0) != 0) {
+#else
   if (!aNode) {
+#endif
     aOutDescription.AppendLiteral("null");
     return;
   }
@@ -385,7 +464,11 @@ static void DescribeNode(nsINode* aNode, nsAString& aOutDescription) {
   aOutDescription.AppendPrintf("0x%p, ", (void*)aNode);
   aOutDescription.Append(aNode->NodeInfo()->QualifiedName());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_alog_is_element(aNode->IsElement() ? 1 : 0) == 0) {
+#else
   if (!aNode->IsElement()) {
+#endif
     return;
   }
 

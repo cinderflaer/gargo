@@ -16,6 +16,9 @@
 #include "nsDebug.h"
 #include "nsIContent.h"
 #include "nsIContentInlines.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -127,8 +130,15 @@ WSRunScanner::TextFragmentData::TextFragmentData(
                   ? BlockInlineCheck::UseHTMLDefaultStyle
                   : BlockInlineCheck::UseComputedDisplayOutsideStyle,
               aAncestorLimiter);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_wsnc_has_no_root(
+                     editableBlockElementOrInlineEditingHostOrNonEditableRootElement
+                         ? 1
+                         : 0) != 0)) {
+#else
   if (NS_WARN_IF(
           !editableBlockElementOrInlineEditingHostOrNonEditableRootElement)) {
+#endif
     return;
   }
   mStart = BoundaryData::ScanCollapsibleWhiteSpaceStartFrom(
@@ -155,11 +165,28 @@ Maybe<WSRunScanner::TextFragmentData::BoundaryData> WSRunScanner::
   MOZ_ASSERT(aPoint.IsSetAndValid());
   MOZ_DIAGNOSTIC_ASSERT(aPoint.IsInTextNode());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isWhiteSpaceCollapsible =
+      fb_widget_wsnc_ws_collapsible(
+          EditorUtils::IsWhiteSpacePreformatted(
+              *aPoint.template ContainerAs<Text>())
+              ? 1
+              : 0) != 0;
+  const bool isNewLineCollapsible =
+      fb_widget_wsnc_nl_collapsible(
+          isWhiteSpaceCollapsible ? 1 : 0,
+          (isWhiteSpaceCollapsible &&
+           EditorUtils::IsNewLinePreformatted(
+               *aPoint.template ContainerAs<Text>()))
+              ? 1
+              : 0) != 0;
+#else
   const bool isWhiteSpaceCollapsible = !EditorUtils::IsWhiteSpacePreformatted(
       *aPoint.template ContainerAs<Text>());
   const bool isNewLineCollapsible =
       isWhiteSpaceCollapsible &&
       !EditorUtils::IsNewLinePreformatted(*aPoint.template ContainerAs<Text>());
+#endif
   const bool isNewLineLineBreak =
       EditorUtils::IsNewLinePreformatted(*aPoint.template ContainerAs<Text>());
   const CharacterDataBuffer& characterDataBuffer =
@@ -226,11 +253,23 @@ WSRunScanner::TextFragmentData::BoundaryData WSRunScanner::TextFragmentData::
                 HTMLEditUtils::IsSimplyEditableNode(*aPoint.GetContainer()) ==
                     HTMLEditUtils::IsSimplyEditableNode(aAncestorLimiter));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool inTextStart = aPoint.IsInTextNode();
+  if (fb_widget_wsnc_in_text_not_start(
+          inTextStart ? 1 : 0,
+          (inTextStart && aPoint.IsStartOfContainer()) ? 1 : 0) != 0) {
+#else
   if (aPoint.IsInTextNode() && !aPoint.IsStartOfContainer()) {
+#endif
     Maybe<BoundaryData> startInTextNode =
         BoundaryData::ScanCollapsibleWhiteSpaceStartInTextNode(aPoint,
                                                                aNBSPData);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsnc_has_start_in_text(startInTextNode.isSome() ? 1 : 0) !=
+        0) {
+#else
     if (startInTextNode.isSome()) {
+#endif
       return startInTextNode.ref();
     }
     // The text node does not have visible character, let's keep scanning
@@ -249,7 +288,11 @@ WSRunScanner::TextFragmentData::BoundaryData WSRunScanner::TextFragmentData::
   nsIContent* previousLeafContentOrBlock =
       HTMLEditUtils::GetPreviousLeafContentOrPreviousBlockElement(
           aPoint, leafNodeOptions, blockInlineCheck, &aAncestorLimiter);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsnc_no_prev_content(previousLeafContentOrBlock ? 1 : 0) != 0) {
+#else
   if (!previousLeafContentOrBlock) {
+#endif
     // No previous content means that we reached the aAncestorLimiter boundary.
     return BoundaryData(
         aPoint, const_cast<Element&>(aAncestorLimiter),
@@ -259,28 +302,62 @@ WSRunScanner::TextFragmentData::BoundaryData WSRunScanner::TextFragmentData::
             : WSType::InlineEditingHostBoundary);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsnc_has_shadow_root(
+          previousLeafContentOrBlock->GetShadowRootForSelection() ? 1 : 0) != 0)
+      [[unlikely]] {
+#else
   if (previousLeafContentOrBlock->GetShadowRootForSelection()) [[unlikely]] {
+#endif
     // If the leaf content is has a shadow root, we should treat the element is
     // an atomic content.
     return BoundaryData(aPoint, *previousLeafContentOrBlock,
                         WSType::SpecialContent);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsnc_is_block_elem(
+          HTMLEditUtils::IsBlockElement(
+              *previousLeafContentOrBlock,
+              UseComputedDisplayOutsideStyleIfAuto(blockInlineCheck))
+              ? 1
+              : 0) != 0) {
+#else
   if (HTMLEditUtils::IsBlockElement(
           *previousLeafContentOrBlock,
           UseComputedDisplayOutsideStyleIfAuto(blockInlineCheck))) {
+#endif
     return BoundaryData(aPoint, *previousLeafContentOrBlock,
                         WSType::OtherBlockBoundary);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsnc_is_br_elem(
+          previousLeafContentOrBlock->IsHTMLElement(nsGkAtoms::br) ? 1 : 0) !=
+      0) {
+#else
   if (previousLeafContentOrBlock->IsHTMLElement(nsGkAtoms::br)) {
+#endif
     // <br>
     return BoundaryData(aPoint, *previousLeafContentOrBlock, WSType::BRElement);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool onlyEditPrev = aOptions.contains(Option::OnlyEditableNodes);
+  if (fb_widget_wsnc_editable_mismatch(
+          onlyEditPrev ? 1 : 0,
+          (onlyEditPrev &&
+           HTMLEditUtils::IsSimplyEditableNode(*previousLeafContentOrBlock))
+              ? 1
+              : 0,
+          (onlyEditPrev && HTMLEditUtils::IsSimplyEditableNode(aAncestorLimiter))
+              ? 1
+              : 0) != 0) {
+#else
   if (aOptions.contains(Option::OnlyEditableNodes) &&
       HTMLEditUtils::IsSimplyEditableNode(*previousLeafContentOrBlock) !=
           HTMLEditUtils::IsSimplyEditableNode(aAncestorLimiter)) {
+#endif
     // Non-editable nodes (assuming the start content is editable).
     return BoundaryData(aPoint, *previousLeafContentOrBlock,
                         WSType::SpecialContent);
@@ -298,13 +375,23 @@ WSRunScanner::TextFragmentData::BoundaryData WSRunScanner::TextFragmentData::
                         WSType::EmptyInlineContainerElement);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsnc_is_non_text(previousLeafContentOrBlock->IsText() ? 1 : 0) !=
+      0) {
+#else
   if (!previousLeafContentOrBlock->IsText()) {
+#endif
     // Other elements like <img> or #comment.
     return BoundaryData(aPoint, *previousLeafContentOrBlock,
                         WSType::SpecialContent);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_wsnc_is_empty_text(
+          previousLeafContentOrBlock->AsText()->TextLength()) != 0) {
+#else
   if (!previousLeafContentOrBlock->AsText()->TextLength()) {
+#endif
     // If it's an empty text node, keep looking for its previous leaf content.
     // Note that even if the empty text node is preformatted, we should keep
     // looking for the previous one.
@@ -405,10 +492,21 @@ WSRunScanner::TextFragmentData::BoundaryData::ScanCollapsibleWhiteSpaceEndFrom(
                 HTMLEditUtils::IsSimplyEditableNode(*aPoint.GetContainer()) ==
                     HTMLEditUtils::IsSimplyEditableNode(aAncestorLimiter));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool inTextEnd = aPoint.IsInTextNode();
+  if (fb_widget_wsnc_in_text_not_end(
+          inTextEnd ? 1 : 0,
+          (inTextEnd && aPoint.IsEndOfContainer()) ? 1 : 0) != 0) {
+#else
   if (aPoint.IsInTextNode() && !aPoint.IsEndOfContainer()) {
+#endif
     Maybe<BoundaryData> endInTextNode =
         BoundaryData::ScanCollapsibleWhiteSpaceEndInTextNode(aPoint, aNBSPData);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_wsnc_has_end_in_text(endInTextNode.isSome() ? 1 : 0) != 0) {
+#else
     if (endInTextNode.isSome()) {
+#endif
       return endInTextNode.ref();
     }
     // The text node does not have visible character, let's keep scanning
