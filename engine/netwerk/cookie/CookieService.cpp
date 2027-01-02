@@ -69,7 +69,12 @@ uint32_t MakeCookieBehavior(uint32_t aCookieBehavior) {
 void MigrateCookieLifetimePrefs() {
   // Former network.cookie.lifetimePolicy values ACCEPT_SESSION/ACCEPT_NORMALLY
   // are not available anymore 2 = ACCEPT_SESSION
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cksv_migrate_is_session(
+          mozilla::Preferences::GetInt("network.cookie.lifetimePolicy")) == 0) {
+#else
   if (mozilla::Preferences::GetInt("network.cookie.lifetimePolicy") != 2) {
+#endif
     return;
   }
   if (!mozilla::Preferences::GetBool("privacy.sanitize.sanitizeOnShutdown")) {
@@ -505,9 +510,18 @@ CookieService::GetCookieStringFromHttp(nsIURI* aHostURI, nsIChannel* aChannel,
       CookieCommons::GetCookieJarSettings(aChannel);
   bool isCHIPS = StaticPrefs::network_cookie_CHIPS_enabled() &&
                  !cookieJarSettings->GetBlockingAllContexts();
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool isUnpartitioned =
+      fb_net_cksv_chips_unpart_ok(
+          result.contains(ThirdPartyAnalysis::IsForeign) ? 1u : 0u,
+          result.contains(ThirdPartyAnalysis::IsStorageAccessPermissionGranted)
+              ? 1u
+              : 0u) != 0;
+#else
   bool isUnpartitioned =
       !result.contains(ThirdPartyAnalysis::IsForeign) ||
       result.contains(ThirdPartyAnalysis::IsStorageAccessPermissionGranted);
+#endif
   if (isCHIPS && isUnpartitioned) {
     // Assert that the storage originAttributes is empty. In other words,
     // it's unpartitioned.
@@ -669,11 +683,25 @@ CookieService::SetCookieStringFromHttp(nsIURI* aHostURI,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t isPartBeh =
+      (isForeignAndNotAddon && cookieJarSettings->GetCookieBehavior() ==
+                                   nsICookieService::BEHAVIOR_PARTITION_FOREIGN)
+          ? 1u
+          : 0u;
+  bool mustBePartitioned =
+      fb_net_cksv_must_partition(
+          isForeignAndNotAddon ? 1u : 0u, isPartBeh,
+          result.contains(ThirdPartyAnalysis::IsStorageAccessPermissionGranted)
+              ? 1u
+              : 0u) != 0;
+#else
   bool mustBePartitioned =
       isForeignAndNotAddon &&
       cookieJarSettings->GetCookieBehavior() ==
           nsICookieService::BEHAVIOR_PARTITION_FOREIGN &&
       !result.contains(ThirdPartyAnalysis::IsStorageAccessPermissionGranted);
+#endif
 
   nsCString cookieHeader(aCookieHeader);
 
@@ -729,8 +757,16 @@ CookieService::SetCookieStringFromHttp(nsIURI* aHostURI,
   // cookie jar independent of context. If the cookies are stored in the
   // partitioned cookie jar anyway no special treatment of CHIPS cookies
   // necessary.
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool needPartitioned =
+      fb_net_cksv_need_partitioned(
+          isCHIPS ? 1u : 0u,
+          (isCHIPS && cookieParser.CookieData().isPartitioned()) ? 1u : 0u,
+          isPartitionedPrincipal ? 1u : 0u) != 0;
+#else
   bool needPartitioned = isCHIPS && cookieParser.CookieData().isPartitioned() &&
                          !isPartitionedPrincipal;
+#endif
   OriginAttributes& cookieOriginAttributes =
       needPartitioned ? partitionedPrincipalOriginAttributes
                       : storagePrincipalOriginAttributes;
@@ -832,9 +868,20 @@ CookieService::Add(const nsACString& aHost, const nsACString& aPath,
                             aIsHttpOnly, aIsSession, aExpiry, &attrs, aSameSite,
                             aSchemeMap, aIsPartitioned, /* from-http: */ true,
                             Nothing(), getter_AddRefs(validation));
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t addIsIllegal = rv == NS_ERROR_ILLEGAL_VALUE ? 1u : 0u;
+  const uint32_t addHasVal = (addIsIllegal && validation) ? 1u : 0u;
+  const uint32_t addIsOk =
+      (addHasVal && CookieValidation::Cast(validation)->Result() ==
+                        nsICookieValidation::eOK)
+          ? 1u
+          : 0u;
+  if (fb_net_cksv_add_err_passthrough(addIsIllegal, addHasVal, addIsOk) != 0) {
+#else
   if (rv != NS_ERROR_ILLEGAL_VALUE || !validation ||
       CookieValidation::Cast(validation)->Result() ==
           nsICookieValidation::eOK) {
+#endif
     validation.forget(aValidation);
     return rv;
   }
@@ -1142,9 +1189,17 @@ void CookieService::GetCookiesForURI(
 
       // When both jars are queried, filter out non-CHIPS cookies from the
       // partitioned jar.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_cksv_chips_filter_skip(
+              StaticPrefs::network_cookie_CHIPS_affectsTCP() ? 1u : 0u,
+              hasBothPartitionedAndUnpartitioned ? 1u : 0u,
+              !attrs.mPartitionKey.IsEmpty() ? 1u : 0u,
+              cookie->RawIsPartitioned() ? 1u : 0u) != 0) {
+#else
       if (!StaticPrefs::network_cookie_CHIPS_affectsTCP() &&
           hasBothPartitionedAndUnpartitioned &&
           !attrs.mPartitionKey.IsEmpty() && !cookie->RawIsPartitioned()) {
+#endif
         continue;
       }
 
@@ -1154,6 +1209,23 @@ void CookieService::GetCookiesForURI(
       //
       // Note: If the cookie is on the 3pcd exception list, we will include
       // the cookie.
+#ifdef MOZ_FIREBLOOD_GECKO
+      const uint32_t ckOptIn =
+          (StaticPrefs::network_cookie_cookieBehavior_optInPartitioning() ||
+           (attrs.IsPrivateBrowsing() &&
+            StaticPrefs::
+                network_cookie_cookieBehavior_optInPartitioning_pbmode()))
+              ? 1u
+              : 0u;
+      if (fb_net_cksv_optin_part_block(
+              aIsForeign ? 1u : 0u,
+              (aIsForeign && cookieJarSettings->GetPartitionForeign()) ? 1u
+                                                                       : 0u,
+              ckOptIn, cookie->IsPartitioned() ? 1u : 0u,
+              cookie->RawIsPartitioned() ? 1u : 0u,
+              aStorageAccessPermissionGranted ? 1u : 0u,
+              on3pcdException ? 1u : 0u) != 0) {
+#else
       if (aIsForeign && cookieJarSettings->GetPartitionForeign() &&
           (StaticPrefs::network_cookie_cookieBehavior_optInPartitioning() ||
            (attrs.IsPrivateBrowsing() &&
@@ -1161,6 +1233,7 @@ void CookieService::GetCookiesForURI(
                 network_cookie_cookieBehavior_optInPartitioning_pbmode())) &&
           !(cookie->IsPartitioned() && cookie->RawIsPartitioned()) &&
           !aStorageAccessPermissionGranted && !on3pcdException) {
+#endif
         continue;
       }
 
@@ -1319,9 +1392,18 @@ CookieStatus CookieService::CheckPrefs(
   // Check aStorageAccessPermissionGranted when checking aCookieBehavior
   // so that we take things such as the content blocking allow list into
   // account.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cksv_checkprefs_reject_all(
+          aCookieJarSettings->GetCookieBehavior() ==
+                  nsICookieService::BEHAVIOR_REJECT
+              ? 1u
+              : 0u,
+          aStorageAccessPermissionGranted ? 1u : 0u) != 0) {
+#else
   if (aCookieJarSettings->GetCookieBehavior() ==
           nsICookieService::BEHAVIOR_REJECT &&
       !aStorageAccessPermissionGranted) {
+#endif
     COOKIE_LOGFAILURE(!aCookieHeader.IsVoid(), aHostURI, aCookieHeader,
                       "cookies are disabled");
     *aRejectedReason = nsIWebProgressListener::STATE_COOKIES_BLOCKED_ALL;
@@ -1345,8 +1427,15 @@ CookieStatus CookieService::CheckPrefs(
       return STATUS_REJECTED;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cksv_checkprefs_limit_foreign(
+            aCookieJarSettings->GetLimitForeignContexts() ? 1u : 0u,
+            aStorageAccessPermissionGranted ? 1u : 0u,
+            aHasExistingCookies ? 1u : 0u) != 0) {
+#else
     if (aCookieJarSettings->GetLimitForeignContexts() &&
         !aStorageAccessPermissionGranted && !aHasExistingCookies) {
+#endif
       COOKIE_LOGFAILURE(!aCookieHeader.IsVoid(), aHostURI, aCookieHeader,
                         "context is third party");
       CookieLogging::LogMessageToConsole(
@@ -1778,8 +1867,16 @@ CookieStorage* CookieService::PickStorage(
     const OriginAttributesPattern& aAttrs) {
   MOZ_ASSERT(IsInitialized());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cksv_pick_private_pattern(
+          aAttrs.mPrivateBrowsingId.WasPassed() ? 1u : 0u,
+          aAttrs.mPrivateBrowsingId.WasPassed()
+              ? aAttrs.mPrivateBrowsingId.Value()
+              : 0u) != 0) {
+#else
   if (aAttrs.mPrivateBrowsingId.WasPassed() &&
       aAttrs.mPrivateBrowsingId.Value() > 0) {
+#endif
     return mPrivateStorage;
   }
 

@@ -156,7 +156,11 @@ nsresult nsHttpRequestHead::SetHeader(const nsACString& h, const nsACString& v,
                                       bool m /*= false*/) {
   RecursiveMutexAutoLock mon(mRecursiveMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hreq_set_hdr_blocked(mInVisitHeaders ? 1u : 0u) != 0) {
+#else
   if (mInVisitHeaders) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -169,7 +173,11 @@ nsresult nsHttpRequestHead::SetHeader(
     nsHttpHeaderArray::HeaderVariety variety) {
   RecursiveMutexAutoLock mon(mRecursiveMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hreq_set_hdr_var_blocked(mInVisitHeaders ? 1u : 0u) != 0) {
+#else
   if (mInVisitHeaders) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -180,7 +188,11 @@ nsresult nsHttpRequestHead::SetHeader(const nsHttpAtom& h, const nsACString& v,
                                       bool m /*= false*/) {
   RecursiveMutexAutoLock mon(mRecursiveMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hreq_set_atom_blocked(mInVisitHeaders ? 1u : 0u) != 0) {
+#else
   if (mInVisitHeaders) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -193,7 +205,11 @@ nsresult nsHttpRequestHead::SetHeader(
     nsHttpHeaderArray::HeaderVariety variety) {
   RecursiveMutexAutoLock mon(mRecursiveMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hreq_set_atom_var_blocked(mInVisitHeaders ? 1u : 0u) != 0) {
+#else
   if (mInVisitHeaders) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -203,7 +219,11 @@ nsresult nsHttpRequestHead::SetHeader(
 nsresult nsHttpRequestHead::SetEmptyHeader(const nsACString& h) {
   RecursiveMutexAutoLock mon(mRecursiveMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hreq_set_empty_blocked(mInVisitHeaders ? 1u : 0u) != 0) {
+#else
   if (mInVisitHeaders) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -220,7 +240,11 @@ nsresult nsHttpRequestHead::GetHeader(const nsHttpAtom& h,
 nsresult nsHttpRequestHead::ClearHeader(const nsHttpAtom& h) {
   RecursiveMutexAutoLock mon(mRecursiveMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hreq_clear_hdr_blocked(mInVisitHeaders ? 1u : 0u) != 0) {
+#else
   if (mInVisitHeaders) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -231,7 +255,11 @@ nsresult nsHttpRequestHead::ClearHeader(const nsHttpAtom& h) {
 void nsHttpRequestHead::ClearHeaders() {
   RecursiveMutexAutoLock mon(mRecursiveMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hreq_clear_all_blocked(mInVisitHeaders ? 1u : 0u) != 0) {
+#else
   if (mInVisitHeaders) {
+#endif
     return;
   }
 
@@ -257,7 +285,13 @@ nsresult nsHttpRequestHead::SetHeaderOnce(const nsHttpAtom& h, const char* v,
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hreq_set_once_write(
+          merge ? 1u : 0u,
+          (merge && mHeaders.HasHeaderValue(h, v)) ? 1u : 0u) != 0) {
+#else
   if (!merge || !mHeaders.HasHeaderValue(h, v)) {
+#endif
     return mHeaders.SetHeader(h, nsDependentCString(v), merge,
                               nsHttpHeaderArray::eVarietyRequestOverride);
   }
@@ -377,7 +411,11 @@ void nsHttpRequestHead::SetOrigin(const nsACString& scheme,
   mOrigin.Assign(scheme);
   mOrigin.AppendLiteral("://");
   mOrigin.Append(host);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hreq_origin_has_port(port) != 0) {
+#else
   if (port >= 0) {
+#endif
     mOrigin.AppendLiteral(":");
     mOrigin.AppendInt(port);
   }
@@ -387,6 +425,19 @@ bool nsHttpRequestHead::IsSafeMethod() const {
   RecursiveMutexAutoLock mon(mRecursiveMutex);
   // This code will need to be extended for new safe methods, otherwise
   // they'll default to "not safe".
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isSafe4 =
+      (mParsedMethod == kMethod_Get) || (mParsedMethod == kMethod_Head) ||
+      (mParsedMethod == kMethod_Options) || (mParsedMethod == kMethod_Trace);
+  const int32_t safeAct = fb_net_hreq_is_safe_parsed(
+      isSafe4 ? 1u : 0u, mParsedMethod == kMethod_Custom ? 1u : 0u);
+  if (safeAct == 1) {
+    return true;
+  }
+  if (safeAct == 0) {
+    return false;
+  }
+#else
   if ((mParsedMethod == kMethod_Get) || (mParsedMethod == kMethod_Head) ||
       (mParsedMethod == kMethod_Options) || (mParsedMethod == kMethod_Trace)) {
     return true;
@@ -395,6 +446,7 @@ bool nsHttpRequestHead::IsSafeMethod() const {
   if (mParsedMethod != kMethod_Custom) {
     return false;
   }
+#endif
 
 #ifdef MOZ_FIREBLOOD_GECKO
   {

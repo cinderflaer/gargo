@@ -1953,15 +1953,25 @@ void nsHttpHandler::PrefsChanged(const char* pref) {
     rv =
         Preferences::GetInt(HTTP_PREF("pacing.requests.min-parallelism"), &val);
     if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      mRequestTokenBucketMinParallelism =
+          static_cast<uint16_t>(fb_net_hhd2_min_parallelism(val));
+#else
       mRequestTokenBucketMinParallelism =
           static_cast<uint16_t>(std::clamp(val, 1, 1024));
+#endif
       requestTokenBucketUpdated = true;
     }
   }
   if (PREF_CHANGED(HTTP_PREF("pacing.requests.hz"))) {
     rv = Preferences::GetInt(HTTP_PREF("pacing.requests.hz"), &val);
     if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      mRequestTokenBucketHz =
+          static_cast<uint32_t>(fb_net_hhd2_pacing_hz(val));
+#else
       mRequestTokenBucketHz = static_cast<uint32_t>(std::clamp(val, 1, 10000));
+#endif
       requestTokenBucketUpdated = true;
     }
   }
@@ -1992,7 +2002,11 @@ void nsHttpHandler::PrefsChanged(const char* pref) {
   if (PREF_CHANGED(HTTP_PREF("tcp_keepalive.short_lived_time"))) {
     rv = Preferences::GetInt(HTTP_PREF("tcp_keepalive.short_lived_time"), &val);
     if (NS_SUCCEEDED(rv) && val > 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      mTCPKeepaliveShortLivedTimeS = fb_net_hhd2_keepalive_short_time(val);
+#else
       mTCPKeepaliveShortLivedTimeS = std::clamp(val, 1, 300);  // Max 5 mins.
+#endif
     }
   }
 
@@ -2000,7 +2014,12 @@ void nsHttpHandler::PrefsChanged(const char* pref) {
     rv = Preferences::GetInt(HTTP_PREF("tcp_keepalive.short_lived_idle_time"),
                              &val);
     if (NS_SUCCEEDED(rv) && val > 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      mTCPKeepaliveShortLivedIdleTimeS =
+          fb_net_hhd2_keepalive_idle_time(val, kMaxTCPKeepIdle);
+#else
       mTCPKeepaliveShortLivedIdleTimeS = std::clamp(val, 1, kMaxTCPKeepIdle);
+#endif
     }
   }
 
@@ -2059,7 +2078,11 @@ void nsHttpHandler::PrefsChanged(const char* pref) {
     rv = Preferences::GetInt(HTTP_PREF("http3.default-max-stream-blocked"),
                              &val);
     if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      mHttp3MaxBlockedStreams = fb_net_hhd2_h3_max_blocked(val);
+#else
       mHttp3MaxBlockedStreams = std::clamp(val, 0, 0xffff);
+#endif
     }
   }
 
@@ -2154,8 +2177,14 @@ void nsHttpHandler::PrefsChanged(const char* pref) {
 #endif
 
   // Enable HTTP response timeout if TCP Keepalives are disabled.
+#ifdef MOZ_FIREBLOOD_GECKO
+  mResponseTimeoutEnabled =
+      fb_net_hhd2_resp_timeout_en(mTCPKeepaliveShortLivedEnabled ? 1u : 0u,
+                                  mTCPKeepaliveLongLivedEnabled ? 1u : 0u) != 0;
+#else
   mResponseTimeoutEnabled =
       !mTCPKeepaliveShortLivedEnabled && !mTCPKeepaliveLongLivedEnabled;
+#endif
 
 #undef PREF_CHANGED
 #undef MULTI_PREF_CHANGED
@@ -2839,7 +2868,12 @@ uint64_t nsHttpHandler::NewChannelId() {
   // values should not exceed safe JavaScript integer range (2^53 – 1).
   // Since the uniqueProcessId starts at 0, this should be safe to use
   // unless we create more than 2^22 processes.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_hhd2_channel_id_pack(static_cast<uint64_t>(mUniqueProcessId),
+                                     static_cast<uint64_t>(mNextChannelId++));
+#else
   return ((mUniqueProcessId << 31) & 0xFFFFFFFF80000000LL) | mNextChannelId++;
+#endif
 }
 
 void nsHttpHandler::NotifyActiveTabLoadOptimization() {
@@ -2926,8 +2960,15 @@ HttpTrafficAnalyzer* nsHttpHandler::GetHttpTrafficAnalyzer() {
 bool nsHttpHandler::IsHttp3Enabled() {
   static const uint32_t TLS3_PREF_VALUE = 4;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_hhd2_h3_enabled(
+             StaticPrefs::network_http_http3_enable() ? 1u : 0u,
+             static_cast<uint32_t>(StaticPrefs::security_tls_version_max())) !=
+         0;
+#else
   return StaticPrefs::network_http_http3_enable() &&
          (StaticPrefs::security_tls_version_max() >= TLS3_PREF_VALUE);
+#endif
 }
 
 bool nsHttpHandler::IsHttp3VersionSupported(const nsACString& version) {
@@ -2937,8 +2978,14 @@ bool nsHttpHandler::IsHttp3VersionSupported(const nsACString& version) {
 
 bool nsHttpHandler::IsHttp3SupportedByServer(
     nsHttpResponseHead* aResponseHead) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hhd2_h3_server_unsupported(
+          aResponseHead->Version() == HttpVersion::v2_0 ? 1u : 0u,
+          static_cast<uint32_t>(aResponseHead->Status())) != 0) {
+#else
   if ((aResponseHead->Version() != HttpVersion::v2_0) ||
       (aResponseHead->Status() >= 500) || (aResponseHead->Status() == 421)) {
+#endif
     return false;
   }
 
@@ -3113,6 +3160,18 @@ void nsHttpHandler::Exclude0RttTcp(const nsHttpConnectionInfo* ci) {
 
 bool nsHttpHandler::Is0RttTcpExcluded(const nsHttpConnectionInfo* ci) {
   MOZ_ASSERT(OnSocketThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t excAct = fb_net_hhd2_0rtt_excluded_limit(
+      StaticPrefs::network_http_early_data_disable_on_error() ? 1u : 0u,
+      static_cast<uint32_t>(mExcluded0RttTcpOrigins.Count()),
+      static_cast<uint32_t>(StaticPrefs::network_http_early_data_max_error()));
+  if (excAct == 0) {
+    return false;
+  }
+  if (excAct == 1) {
+    return true;
+  }
+#else
   if (!StaticPrefs::network_http_early_data_disable_on_error()) {
     return false;
   }
@@ -3121,6 +3180,7 @@ bool nsHttpHandler::Is0RttTcpExcluded(const nsHttpConnectionInfo* ci) {
       StaticPrefs::network_http_early_data_max_error()) {
     return true;
   }
+#endif
 
   return mExcluded0RttTcpOrigins.Contains(ci->GetOrigin());
 }

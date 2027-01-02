@@ -280,7 +280,12 @@ void nsHttpResponseHead::SetContentLength(int64_t len) {
 
 void nsHttpResponseHead::Flatten(nsACString& buf, bool pruneTransients) {
   RecursiveMutexAutoLock monitor(mRecursiveMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hrh_flatten_skip(mVersion == HttpVersion::v0_9 ? 1u : 0u) != 0)
+    return;
+#else
   if (mVersion == HttpVersion::v0_9) return;
+#endif
 
   buf.AppendLiteral("HTTP/");
   if (mVersion == HttpVersion::v3_0) {
@@ -303,7 +308,11 @@ void nsHttpResponseHead::Flatten(nsACString& buf, bool pruneTransients) {
 
 void nsHttpResponseHead::FlattenNetworkOriginalHeaders(nsACString& buf) {
   RecursiveMutexAutoLock monitor(mRecursiveMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hrh_orig_skip(mVersion == HttpVersion::v0_9 ? 1u : 0u) != 0) {
+#else
   if (mVersion == HttpVersion::v0_9) {
+#endif
     return;
   }
 
@@ -472,7 +481,12 @@ nsresult nsHttpResponseHead::ParseStatusLine_locked(const nsACString& line) {
 
   int32_t index = line.FindChar(' ');
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hrh_status_line_default(mVersion == HttpVersion::v0_9 ? 1u : 0u,
+                                     index) != 0) {
+#else
   if (mVersion == HttpVersion::v0_9 || index == -1) {
+#endif
     mStatus = 200;
     AssignDefaultStatusText();
     LOG1(("Have status line [version=%u status=%u statusText=%s]\n",
@@ -491,7 +505,13 @@ nsresult nsHttpResponseHead::ParseStatusLine_locked(const nsACString& line) {
 
   // Only accept 3 digits (including all leading zeros)
   // Also if next char isn't whitespace, fail (ie, code is 0x2)
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hrh_code_digits_bad(
+          static_cast<int64_t>(p - codeStart), p == end ? 1u : 0u,
+          (p < end && NS_IsHTTPWhitespace(*p)) ? 1u : 0u) != 0) {
+#else
   if (p - codeStart > 3 || (p < end && !NS_IsHTTPWhitespace(*p))) {
+#endif
     return NS_ERROR_PARSING_HTTP_STATUS_LINE;
   }
 
@@ -719,7 +739,11 @@ nsresult nsHttpResponseHead::ComputeFreshnessLifetime(uint32_t* result) {
   }
 
   // These responses can be cached indefinitely.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hrh_heuristic_gone_410(mStatus) != 0) {
+#else
   if (mStatus == 410) {
+#endif
     LOG(
         ("nsHttpResponseHead::ComputeFreshnessLifetime [this = %p] "
          "Assign an infinite heuristic lifetime\n",
@@ -728,7 +752,11 @@ nsresult nsHttpResponseHead::ComputeFreshnessLifetime(uint32_t* result) {
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hrh_heuristic_err_4xx(mStatus) != 0) {
+#else
   if (mStatus >= 400) {
+#endif
     LOG(
         ("nsHttpResponseHead::ComputeFreshnessLifetime [this = %p] "
          "Do not calculate heuristic max-age for most responses >= 400\n",
@@ -742,8 +770,14 @@ nsresult nsHttpResponseHead::ComputeFreshnessLifetime(uint32_t* result) {
   // status codes are defined as cacheable by default, and those responses
   // without explicit freshness that have been marked as explicitly cacheable.
   // Note that |MustValidate| handled most of non-cacheable status codes.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hrh_heuristic_skip_status(
+          mStatus, mCacheControlPublic ? 1u : 0u,
+          mCacheControlPrivate ? 1u : 0u) != 0) {
+#else
   if ((mStatus == 302 || mStatus == 303 || mStatus == 304 || mStatus == 307) &&
       !mCacheControlPublic && !mCacheControlPrivate) {
+#endif
     LOG((
         "nsHttpResponseHead::ComputeFreshnessLifetime [this = %p] "
         "Do not calculate heuristic max-age for non-cacheable status code %u\n",
@@ -757,9 +791,13 @@ nsresult nsHttpResponseHead::ComputeFreshnessLifetime(uint32_t* result) {
     LOG(("last-modified = %u, date = %u\n", date2, date));
     if (date2 <= date) {
       // this only makes sense if last-modified is actually in the past
-      *result = (date - date2) / 10;
       const uint32_t kOneWeek = 60 * 60 * 24 * 7;
+#ifdef MOZ_FIREBLOOD_GECKO
+      *result = fb_net_hrh_heuristic_lm_age(date2, date, kOneWeek);
+#else
+      *result = (date - date2) / 10;
       *result = std::min(kOneWeek, *result);
+#endif
       return NS_OK;
     }
   }
@@ -890,7 +928,12 @@ bool nsHttpResponseHead::IsResumable() {
   // If-Range. Also, while in theory it may be possible to resume when the
   // status code is not 200, it is unlikely to be worth the trouble, especially
   // for non-2xx responses.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_hrh_is_resumable_base(
+             mStatus, mVersion >= HttpVersion::v1_1 ? 1u : 0u) != 0 &&
+#else
   return mStatus == 200 && mVersion >= HttpVersion::v1_1 &&
+#endif
          mHeaders.PeekHeader(nsHttp::Content_Length) &&
          (mHeaders.PeekHeader(nsHttp::ETag) ||
           mHeaders.PeekHeader(nsHttp::Last_Modified)) &&
@@ -1233,6 +1276,22 @@ void nsHttpResponseHead::ParseVersion(const char* str) {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t majorVer = fb_net_hrh_parse_ver_major(major);
+  if (majorVer == 30) {
+    mVersion = HttpVersion::v3_0;
+    return;
+  }
+  if (majorVer == 20) {
+    mVersion = HttpVersion::v2_0;
+    return;
+  }
+  if (majorVer == 10) {
+    LOG(("server did not send a correct version number; assuming HTTP/1.0"));
+    mVersion = HttpVersion::v1_0;
+    return;
+  }
+#else
   if (major == 3) {
     mVersion = HttpVersion::v3_0;
     return;
@@ -1248,6 +1307,7 @@ void nsHttpResponseHead::ParseVersion(const char* str) {
     mVersion = HttpVersion::v1_0;
     return;
   }
+#endif
 
   if (!t.CheckChar('.')) {
     LOG(("mal-formed server version; assuming HTTP/1.0\n"));

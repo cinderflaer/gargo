@@ -2667,7 +2667,14 @@ nsresult nsHttpConnectionMgr::DispatchTransaction(ConnectionEntry* ent,
 
   rv = DispatchAbstractTransaction(ent, trans, caps, conn, priority);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hcm2_dispatch_stats_ok(
+          NS_SUCCEEDED(rv) ? 1u : 0u,
+          (NS_SUCCEEDED(rv) && trans->GetPendingTime().IsNull()) ? 1u : 0u) !=
+      0) {
+#else
   if (NS_SUCCEEDED(rv) && !trans->GetPendingTime().IsNull()) {
+#endif
     glean::http::transaction_wait_time_http.AccumulateRawDuration(
         now - trans->GetPendingTime());
     trans->SetPendingTime(false);
@@ -2863,7 +2870,13 @@ nsresult nsHttpConnectionMgr::ProcessNewTransaction(nsHttpTransaction* trans) {
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hcm2_process_rv_not_avail(
+          static_cast<uint32_t>(rv),
+          static_cast<uint32_t>(NS_ERROR_NOT_AVAILABLE)) != 0) {
+#else
   if (rv == NS_ERROR_NOT_AVAILABLE) {
+#endif
     if (!pendingTransInfo) {
       pendingTransInfo = new PendingTransactionInfo(trans);
     }
@@ -2910,9 +2923,13 @@ void nsHttpConnectionMgr::StartedConnect() {
 
 void nsHttpConnectionMgr::RecvdConnect() {
   MOZ_DIAGNOSTIC_ASSERT(mNumActiveConns > 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mNumActiveConns = fb_net_hcm2_recvd_dec_active(mNumActiveConns);
+#else
   if (mNumActiveConns > 0) {
     mNumActiveConns--;
   }
+#endif
 
   ConditionallyStopTimeoutTick();
 }
@@ -2927,10 +2944,19 @@ void nsHttpConnectionMgr::DispatchSpdyPendingQ(
   nsTArray<RefPtr<PendingTransactionInfo>> leftovers;
   uint32_t index;
   // Dispatch all the transactions we can
+#ifdef MOZ_FIREBLOOD_GECKO
+  for (index = 0;
+       fb_net_hcm2_pending_loop_ok(
+           index, pendingQ.Length(),
+           (connH3 && connH3->CanDirectlyActivate()) ? 1u : 0u,
+           (connH2 && connH2->CanDirectlyActivate()) ? 1u : 0u) != 0;
+       ++index) {
+#else
   for (index = 0; index < pendingQ.Length() &&
                   ((connH3 && connH3->CanDirectlyActivate()) ||
                    (connH2 && connH2->CanDirectlyActivate()));
        ++index) {
+#endif
     PendingTransactionInfo* pendingTransInfo = pendingQ[index];
 
     // We can not dispatch NS_HTTP_ALLOW_KEEPALIVE transactions.
@@ -3058,8 +3084,14 @@ void nsHttpConnectionMgr::ProcessSpdyPendingQ(ConnectionEntry* ent) {
     ent->InsertTransaction(transactionInfo);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hcm2_process_spdy_stop(
+          (connH3 && connH3->CanDirectlyActivate()) ? 1u : 0u,
+          (connH2 && connH2->CanDirectlyActivate()) ? 1u : 0u) != 0) {
+#else
   if ((!connH3 || !connH3->CanDirectlyActivate()) &&
       (!connH2 || !connH2->CanDirectlyActivate())) {
+#endif
     return;
   }
 
@@ -3563,7 +3595,15 @@ void nsHttpConnectionMgr::OnMsgDoShiftReloadConnectionCleanup(int32_t aIdleOnly,
     for (auto iter = mCoalescingHash.Iter(); !iter.Done(); iter.Next()) {
       iter.Data()->RemoveElementsBy([&oa](const CoalescedConnection& aEntry) {
         RefPtr<HttpConnectionBase> conn = do_QueryReferent(aEntry.mConn);
+#ifdef MOZ_FIREBLOOD_GECKO
+        return fb_net_hcm2_coalesce_rm_ok(
+                   conn ? 1u : 0u,
+                   (conn && conn->ConnectionInfo()->GetOriginAttributes() == oa)
+                       ? 1u
+                       : 0u) != 0;
+#else
         return !conn || conn->ConnectionInfo()->GetOriginAttributes() == oa;
+#endif
       });
       if (iter.Data()->IsEmpty()) {
         iter.Remove();
@@ -3776,7 +3816,11 @@ void nsHttpConnectionMgr::OnMsgCompleteUpgrade(int32_t, ARefBase* param) {
     }
 
     nsCOMPtr<nsIAsyncOutputStream> pipeOut;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_hcm2_upgrade_pipe_next(NS_SUCCEEDED(rv) ? 1u : 0u) != 0) {
+#else
     if (NS_SUCCEEDED(rv)) {
+#endif
       NS_NewPipe2(getter_AddRefs(socketIn), getter_AddRefs(pipeOut), true, true,
                   segsize, segcount);
       rv = NS_AsyncCopy(data->mSocketIn, pipeOut, gSocketTransportService,
@@ -4075,7 +4119,11 @@ void nsHttpConnectionMgr::AddActiveTransaction(nsHttpTransaction* aTrans) {
   // from inside of TouchThrottlingTimeWindow.
   TouchThrottlingTimeWindow(false);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hcm2_throttle_active_skip(mThrottleEnabled ? 1u : 0u) != 0) {
+#else
   if (!mThrottleEnabled) {
+#endif
     return;
   }
 
@@ -4220,7 +4268,12 @@ bool nsHttpConnectionMgr::ShouldThrottle(nsHttpTransaction* aTrans) {
 
   LOG(("nsHttpConnectionMgr::ShouldThrottle trans=%p", aTrans));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hcm2_should_throttle_entry(mThrottlingInhibitsReading ? 1u : 0u,
+                                        mThrottleEnabled ? 1u : 0u) != 0) {
+#else
   if (!mThrottlingInhibitsReading || !mThrottleEnabled) {
+#endif
     return false;
   }
 
@@ -4277,7 +4330,12 @@ bool nsHttpConnectionMgr::ShouldThrottle(nsHttpTransaction* aTrans) {
   }
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_hcm2_should_throttle_ret(stop ? 1u : 0u, inWindow ? 1u : 0u) !=
+         0;
+#else
   return stop && inWindow;
+#endif
 }
 
 bool nsHttpConnectionMgr::IsConnEntryUnderPressure(

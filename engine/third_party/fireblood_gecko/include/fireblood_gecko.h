@@ -31604,6 +31604,62 @@ int32_t fb_net_htx_status_is_1xx(uint32_t status);
 int32_t fb_net_htx_early_hints_103(uint32_t status, uint32_t pref_on, uint32_t is_h11);
 int32_t fb_net_htx_h23_tls_alert_abort(uint32_t is_h23, uint32_t is_tls_alert);
 
+/* ---------- GARGO Wave 122: netwerk (nsHttpResponseHead / nsHttpRequestHead / CookieService / nsHttpHandler / nsHttpConnectionMgr) ---------- */
+int32_t fb_net_hrh_flatten_skip(uint32_t is_v09);
+int32_t fb_net_hrh_orig_skip(uint32_t is_v09);
+int32_t fb_net_hrh_status_line_default(uint32_t is_v09, int32_t idx);
+int32_t fb_net_hrh_code_digits_bad(int64_t digit_cnt, uint32_t at_end, uint32_t next_ws);
+int32_t fb_net_hrh_heuristic_gone_410(uint32_t status);
+int32_t fb_net_hrh_heuristic_err_4xx(uint32_t status);
+int32_t fb_net_hrh_heuristic_skip_status(uint32_t status, uint32_t is_public, uint32_t is_private);
+uint32_t fb_net_hrh_heuristic_lm_age(uint32_t last_mod, uint32_t date, uint32_t max_week);
+int32_t fb_net_hrh_is_resumable_base(uint32_t status, uint32_t ver_ge_11);
+int32_t fb_net_hrh_parse_ver_major(uint32_t major);
+
+int32_t fb_net_hreq_set_hdr_blocked(uint32_t in_visit);
+int32_t fb_net_hreq_set_hdr_var_blocked(uint32_t in_visit);
+int32_t fb_net_hreq_set_atom_blocked(uint32_t in_visit);
+int32_t fb_net_hreq_set_atom_var_blocked(uint32_t in_visit);
+int32_t fb_net_hreq_set_empty_blocked(uint32_t in_visit);
+int32_t fb_net_hreq_clear_hdr_blocked(uint32_t in_visit);
+int32_t fb_net_hreq_clear_all_blocked(uint32_t in_visit);
+int32_t fb_net_hreq_set_once_write(uint32_t merge, uint32_t has_val);
+int32_t fb_net_hreq_origin_has_port(int32_t port);
+int32_t fb_net_hreq_is_safe_parsed(uint32_t parsed_is_safe_4, uint32_t is_custom);
+
+int32_t fb_net_cksv_migrate_is_session(int32_t policy);
+int32_t fb_net_cksv_chips_unpart_ok(uint32_t is_foreign, uint32_t has_sa);
+int32_t fb_net_cksv_add_err_passthrough(uint32_t is_illegal, uint32_t has_val, uint32_t is_ok);
+int32_t fb_net_cksv_must_partition(uint32_t is_foreign, uint32_t is_part_behavior, uint32_t has_sa);
+int32_t fb_net_cksv_need_partitioned(uint32_t is_chips, uint32_t cookie_part, uint32_t already_part);
+int32_t fb_net_cksv_chips_filter_skip(uint32_t affects_tcp, uint32_t has_both, uint32_t part_non_empty, uint32_t raw_part);
+int32_t fb_net_cksv_optin_part_block(uint32_t is_foreign, uint32_t part_foreign, uint32_t optin_on, uint32_t is_part, uint32_t raw_part, uint32_t has_sa, uint32_t on_exc);
+int32_t fb_net_cksv_checkprefs_reject_all(uint32_t is_reject, uint32_t has_sa);
+int32_t fb_net_cksv_checkprefs_limit_foreign(uint32_t limit_on, uint32_t has_sa, uint32_t has_existing);
+int32_t fb_net_cksv_pick_private_pattern(uint32_t was_passed, uint32_t pb_id);
+
+int32_t fb_net_hhd2_min_parallelism(int32_t val);
+int32_t fb_net_hhd2_pacing_hz(int32_t val);
+int32_t fb_net_hhd2_keepalive_short_time(int32_t val);
+int32_t fb_net_hhd2_keepalive_idle_time(int32_t val, int32_t max_idle);
+int32_t fb_net_hhd2_h3_max_blocked(int32_t val);
+int32_t fb_net_hhd2_resp_timeout_en(uint32_t short_en, uint32_t long_en);
+uint64_t fb_net_hhd2_channel_id_pack(uint64_t proc_id, uint64_t next_id);
+int32_t fb_net_hhd2_h3_enabled(uint32_t pref_on, uint32_t tls_max);
+int32_t fb_net_hhd2_h3_server_unsupported(uint32_t is_h2, uint32_t status);
+int32_t fb_net_hhd2_0rtt_excluded_limit(uint32_t pref_on, uint32_t count, uint32_t max_err);
+
+int32_t fb_net_hcm2_dispatch_stats_ok(uint32_t succeeded, uint32_t pending_null);
+int32_t fb_net_hcm2_process_rv_not_avail(uint32_t rv, uint32_t not_avail);
+int32_t fb_net_hcm2_recvd_dec_active(int32_t n);
+int32_t fb_net_hcm2_pending_loop_ok(uint32_t idx, uint32_t length, uint32_t h3_ok, uint32_t h2_ok);
+int32_t fb_net_hcm2_process_spdy_stop(uint32_t h3_ok, uint32_t h2_ok);
+int32_t fb_net_hcm2_coalesce_rm_ok(uint32_t has_conn, uint32_t oa_eq);
+int32_t fb_net_hcm2_upgrade_pipe_next(uint32_t succeeded);
+int32_t fb_net_hcm2_throttle_active_skip(uint32_t enabled);
+int32_t fb_net_hcm2_should_throttle_entry(uint32_t inhibits, uint32_t enabled);
+int32_t fb_net_hcm2_should_throttle_ret(uint32_t stop, uint32_t in_window);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 
