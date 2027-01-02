@@ -496,7 +496,7 @@ NS_DebugBreak(uint32_t aSeverity, const char* aStr, const char* aExpr,
 #ifdef MOZ_FIREBLOOD_GECKO
   if (aFile || fb_xpcom_dbg2_line_is_valid(aLine) != 0u) {
     nonPIDBuf.print("file %s:%d", aFile ? aFile : "<unknown>",
-                    fb_xpcom_dbg2_line_is_valid(aLine) != 0u ? aLine : 0);
+                    fb_xpcom_dbg4_line_nz(aLine) != 0u ? aLine : 0);
   }
 #else
   if (aFile || aLine != -1) {
@@ -519,7 +519,11 @@ NS_DebugBreak(uint32_t aSeverity, const char* aStr, const char* aExpr,
   PRThread* currentThread = PR_GetCurrentThread();
   const char* currentThreadName =
       isMainthread ? "Main Thread" : PR_GetThreadName(currentThread);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dbg4_has_thread_name(currentThreadName ? 1u : 0u) != 0u) {
+#else
   if (currentThreadName) {
+#endif
     buf.print("%" PRIPID ", %s] %s", base::GetCurrentProcId(),
               currentThreadName, nonPIDBuf.buffer);
   } else {
@@ -550,7 +554,12 @@ NS_DebugBreak(uint32_t aSeverity, const char* aStr, const char* aExpr,
 
   // Write the message to stderr unless it's a warning and MOZ_IGNORE_WARNINGS
   // is set.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dbg4_ignore_warn(PR_GetEnv("MOZ_IGNORE_WARNINGS") ? 1u : 0u,
+                                aSeverity, NS_DEBUG_WARNING) == 0u) {
+#else
   if (!(PR_GetEnv("MOZ_IGNORE_WARNINGS") && aSeverity == NS_DEBUG_WARNING)) {
+#endif
     fprintf(stderr, "%s\n", buf.buffer);
     fflush(stderr);
   }
@@ -567,7 +576,11 @@ NS_DebugBreak(uint32_t aSeverity, const char* aStr, const char* aExpr,
       // Updating crash annotations in the child causes us to do IPC. This can
       // really cause trouble if we're asserting from within IPC code. So we
       // have to do without the annotations in that case.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_dbg4_is_parent_proc(XRE_IsParentProcess() ? 1u : 0u) != 0u) {
+#else
       if (XRE_IsParentProcess()) {
+#endif
         // Don't include the PID in the crash report annotation to
         // allow faceting on crash-stats.mozilla.org.
         nsAutoCString note("xpcom_runtime_abort(");
@@ -749,7 +762,11 @@ static void Break([[maybe_unused]] const char* aMsg) {
 nsresult nsDebugImpl::Create(const nsIID& aIID, void** aInstancePtr) {
   static const nsDebugImpl* sImpl;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dbg4_has_impl(sImpl ? 1u : 0u) == 0u) {
+#else
   if (!sImpl) {
+#endif
     sImpl = new nsDebugImpl();
   }
 

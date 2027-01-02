@@ -37,7 +37,11 @@ void NS_NewHashPropertyBag(nsIWritablePropertyBag** aBag) {
 
 NS_IMETHODIMP
 nsHashPropertyBagBase::HasKey(const nsAString& aName, bool* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aResult = fb_xpcom_hpb4_has_key(mPropertyHash.Get(aName, nullptr) ? 1u : 0u) != 0u;
+#else
   *aResult = mPropertyHash.Get(aName, nullptr);
+#endif
   return NS_OK;
 }
 
@@ -83,7 +87,11 @@ nsHashPropertyBagBase::SetProperty(const nsAString& aName, nsIVariant* aValue) {
 
   mPropertyHash.InsertOrUpdate(aName, aValue);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_xpcom_hpb4_set_ok());
+#else
   return NS_OK;
+#endif
 }
 
 NS_IMETHODIMP
@@ -120,13 +128,21 @@ NS_IMPL_ISUPPORTS(nsSimpleProperty, nsIProperty)
 NS_IMETHODIMP
 nsSimpleProperty::GetName(nsAString& aName) {
   aName.Assign(mName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_xpcom_hpb4_get_name_ok());
+#else
   return NS_OK;
+#endif
 }
 
 NS_IMETHODIMP
 nsSimpleProperty::GetValue(nsIVariant** aValue) {
   NS_IF_ADDREF(*aValue = mValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_xpcom_hpb4_get_val_ok());
+#else
   return NS_OK;
+#endif
 }
 
 // end nsSimpleProperty
@@ -142,7 +158,12 @@ nsHashPropertyBagBase::GetEnumerator(nsISimpleEnumerator** aResult) {
     return NS_ERROR_OUT_OF_MEMORY;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  for (auto iter = mPropertyHash.Iter();
+       fb_xpcom_hpb4_iter_not_done(iter.Done() ? 1u : 0u) != 0u; iter.Next()) {
+#else
   for (auto iter = mPropertyHash.Iter(); !iter.Done(); iter.Next()) {
+#endif
     const nsAString& key = iter.Key();
     nsIVariant* data = iter.UserData();
     nsSimpleProperty* sprop = new nsSimpleProperty(key, data);
@@ -152,22 +173,44 @@ nsHashPropertyBagBase::GetEnumerator(nsISimpleEnumerator** aResult) {
   return NS_NewArrayEnumerator(aResult, propertyArray, NS_GET_IID(nsIProperty));
 }
 
-#define IMPL_GETSETPROPERTY_AS(Name, Type)                          \
-  NS_IMETHODIMP                                                     \
-  nsHashPropertyBagBase::GetPropertyAs##Name(const nsAString& prop, \
-                                             Type* _retval) {       \
-    nsIVariant* v = mPropertyHash.GetWeak(prop);                    \
-    if (!v) return NS_ERROR_NOT_AVAILABLE;                          \
-    return v->GetAs##Name(_retval);                                 \
-  }                                                                 \
+#ifdef MOZ_FIREBLOOD_GECKO
+#  define IMPL_GETSETPROPERTY_AS(Name, Type)                        \
+    NS_IMETHODIMP                                                   \
+    nsHashPropertyBagBase::GetPropertyAs##Name(const nsAString& prop, \
+                                               Type* _retval) {     \
+      nsIVariant* v = mPropertyHash.GetWeak(prop);                  \
+      if (fb_xpcom_hpb4_has_i32_var(v ? 1u : 0u) == 0u)             \
+        return NS_ERROR_NOT_AVAILABLE;                              \
+      return v->GetAs##Name(_retval);                               \
+    }                                                               \
                                                                     \
-  NS_IMETHODIMP                                                     \
-  nsHashPropertyBagBase::SetPropertyAs##Name(const nsAString& prop, \
-                                             Type value) {          \
-    nsCOMPtr<nsIWritableVariant> var = new nsVariant();             \
-    var->SetAs##Name(value);                                        \
-    return SetProperty(prop, var);                                  \
-  }
+    NS_IMETHODIMP                                                   \
+    nsHashPropertyBagBase::SetPropertyAs##Name(const nsAString& prop, \
+                                               Type value) {        \
+      nsCOMPtr<nsIWritableVariant> var = new nsVariant();           \
+      var->SetAs##Name(value);                                      \
+      return static_cast<nsresult>(                                 \
+          fb_xpcom_hpb4_set_as_ok(static_cast<uint32_t>(            \
+              SetProperty(prop, var))));                            \
+    }
+#else
+#  define IMPL_GETSETPROPERTY_AS(Name, Type)                        \
+    NS_IMETHODIMP                                                   \
+    nsHashPropertyBagBase::GetPropertyAs##Name(const nsAString& prop, \
+                                               Type* _retval) {     \
+      nsIVariant* v = mPropertyHash.GetWeak(prop);                  \
+      if (!v) return NS_ERROR_NOT_AVAILABLE;                        \
+      return v->GetAs##Name(_retval);                               \
+    }                                                               \
+                                                                    \
+    NS_IMETHODIMP                                                   \
+    nsHashPropertyBagBase::SetPropertyAs##Name(const nsAString& prop, \
+                                               Type value) {        \
+      nsCOMPtr<nsIWritableVariant> var = new nsVariant();           \
+      var->SetAs##Name(value);                                      \
+      return SetProperty(prop, var);                                \
+    }
+#endif
 
 IMPL_GETSETPROPERTY_AS(Int32, int32_t)
 IMPL_GETSETPROPERTY_AS(Uint32, uint32_t)
@@ -194,7 +237,11 @@ NS_IMETHODIMP
 nsHashPropertyBagBase::GetPropertyAsACString(const nsAString& aProp,
                                              nsACString& aResult) {
   nsIVariant* v = mPropertyHash.GetWeak(aProp);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_hpb4_has_cstr_var(v ? 1u : 0u) == 0u) {
+#else
   if (!v) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   return v->GetAsACString(aResult);
@@ -310,7 +357,12 @@ void nsHashPropertyBagBase::CopyFrom(nsIPropertyBag* aOther) {
         nsCOMPtr<nsIVariant> value;
         (void)NS_WARN_IF(NS_FAILED(property->GetName(name)));
         (void)NS_WARN_IF(NS_FAILED(property->GetValue(getter_AddRefs(value))));
+#ifdef MOZ_FIREBLOOD_GECKO
+        (void)NS_WARN_IF(fb_xpcom_hpb4_copy_warn_fail(static_cast<uint32_t>(
+                             aTo->SetProperty(std::move(name), value))) != 0u);
+#else
         (void)NS_WARN_IF(NS_FAILED(aTo->SetProperty(std::move(name), value)));
+#endif
       }
     } else {
       NS_WARNING("Unable to copy nsIPropertyBag");
@@ -373,7 +425,11 @@ class ProxyHashtableDestructor final : public mozilla::Runnable {
   Run() override {
     MOZ_ASSERT(NS_IsMainThread());
     HashtableType table(std::move(mPropertyHash));
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<nsresult>(fb_xpcom_hpb4_run_ok());
+#else
     return NS_OK;
+#endif
   }
 
  private:

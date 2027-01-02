@@ -77,9 +77,17 @@ nsresult nsDirectoryService::GetCurrentProcessDirectory(nsIFile** aFile) {
     }
 #else
     nsCOMPtr<nsIFile> file;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_dir4_bin_get_ok(
+            static_cast<uint32_t>(BinaryPath::GetFile(getter_AddRefs(file)))) !=
+        0u) {
+      nsresult rv = file->GetParent(getter_AddRefs(mXCurProcD));
+      if (fb_xpcom_dir4_parent_failed(static_cast<uint32_t>(rv)) != 0u) {
+#else
     if (NS_SUCCEEDED(BinaryPath::GetFile(getter_AddRefs(file)))) {
       nsresult rv = file->GetParent(getter_AddRefs(mXCurProcD));
       if (NS_FAILED(rv)) {
+#endif
         return rv;
       }
     }
@@ -113,7 +121,11 @@ nsresult nsDirectoryService::Create(REFNSIID aIID, void** aResult) {
 NS_IMETHODIMP
 nsDirectoryService::Init() {
   MOZ_ASSERT_UNREACHABLE("nsDirectoryService::Init() for internal use only!");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_xpcom_dir4_init_ok());
+#else
   return NS_OK;
+#endif
 }
 
 void nsDirectoryService::RealInit() {
@@ -154,7 +166,12 @@ nsDirectoryService::Undefine(const char* aProp) {
 
 NS_IMETHODIMP
 nsDirectoryService::GetKeys(nsTArray<nsCString>& aKeys) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_xpcom_dir4_get_keys_unimpl(
+      static_cast<uint32_t>(NS_ERROR_NOT_IMPLEMENTED)));
+#else
   return NS_ERROR_NOT_IMPLEMENTED;
+#endif
 }
 
 struct MOZ_STACK_CLASS FileData {
@@ -170,21 +187,41 @@ struct MOZ_STACK_CLASS FileData {
 static bool FindProviderFile(nsIDirectoryServiceProvider* aElement,
                              FileData* aData) {
   nsresult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dir4_is_enum_iid(
+          aData->uuid.Equals(NS_GET_IID(nsISimpleEnumerator)) ? 1u : 0u) !=
+      0u) {
+#else
   if (aData->uuid.Equals(NS_GET_IID(nsISimpleEnumerator))) {
+#endif
     // Not all providers implement this iface
     nsCOMPtr<nsIDirectoryServiceProvider2> prov2 = do_QueryInterface(aElement);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_dir4_has_prov2(prov2 ? 1u : 0u) != 0u) {
+#else
     if (prov2) {
+#endif
       nsCOMPtr<nsISimpleEnumerator> newFiles;
       rv = prov2->GetFiles(aData->property, getter_AddRefs(newFiles));
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_dir4_got_new_files(static_cast<uint32_t>(rv),
+                                      newFiles ? 1u : 0u) != 0u) {
+        if (fb_xpcom_dir4_has_existing(aData->data ? 1u : 0u) != 0u) {
+#else
       if (NS_SUCCEEDED(rv) && newFiles) {
         if (aData->data) {
+#endif
           nsCOMPtr<nsISimpleEnumerator> unionFiles;
 
           NS_NewUnionEnumerator(getter_AddRefs(unionFiles),
                                 (nsISimpleEnumerator*)aData->data.get(),
                                 newFiles);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_xpcom_dir4_has_union(unionFiles ? 1u : 0u) != 0u) {
+#else
           if (unionFiles) {
+#endif
             unionFiles.swap(*(nsISimpleEnumerator**)&aData->data);
           }
         } else {
@@ -235,7 +272,11 @@ nsDirectoryService::Get(const char* aProp, const nsIID& aUuid, void** aResult) {
 
   nsCOMPtr<nsIFile> cachedFile = mHashtable.Get(key);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dir4_has_cached(cachedFile ? 1u : 0u) != 0u) {
+#else
   if (cachedFile) {
+#endif
     nsCOMPtr<nsIFile> cloneFile;
     cachedFile->Clone(getter_AddRefs(cloneFile));
     return cloneFile->QueryInterface(aUuid, aResult);
@@ -244,13 +285,25 @@ nsDirectoryService::Get(const char* aProp, const nsIID& aUuid, void** aResult) {
   // it is not one of our defaults, lets check any providers
   FileData fileData(aProp, aUuid);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  for (int32_t i = mProviders.Length() - 1; fb_xpcom_dir4_prov_idx_ge0(i) != 0u;
+       i--) {
+    if (fb_xpcom_dir4_prov_stopped(
+            FindProviderFile(mProviders[i], &fileData) ? 1u : 0u) != 0u) {
+#else
   for (int32_t i = mProviders.Length() - 1; i >= 0; i--) {
     if (!FindProviderFile(mProviders[i], &fileData)) {
+#endif
       break;
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dir4_has_file_data(fileData.data ? 1u : 0u) != 0u) {
+    if (fb_xpcom_dir4_is_persistent(fileData.persistent ? 1u : 0u) != 0u) {
+#else
   if (fileData.data) {
     if (fileData.persistent) {
+#endif
       Set(aProp, static_cast<nsIFile*>(fileData.data.get()));
     }
     nsresult rv = (fileData.data)->QueryInterface(aUuid, aResult);
@@ -259,8 +312,13 @@ nsDirectoryService::Get(const char* aProp, const nsIID& aUuid, void** aResult) {
   }
 
   FindProviderFile(static_cast<nsIDirectoryServiceProvider*>(this), &fileData);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dir4_has_self_data(fileData.data ? 1u : 0u) != 0u) {
+    if (fb_xpcom_dir4_self_persistent(fileData.persistent ? 1u : 0u) != 0u) {
+#else
   if (fileData.data) {
     if (fileData.persistent) {
+#endif
       Set(aProp, static_cast<nsIFile*>(fileData.data.get()));
     }
     nsresult rv = (fileData.data)->QueryInterface(aUuid, aResult);
@@ -290,9 +348,15 @@ nsDirectoryService::Set(const char* aProp, nsISupports* aValue) {
 
   const nsDependentCString key(aProp);
   return mHashtable.WithEntryHandle(key, [&](auto&& entry) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_dir4_set_missing_entry(entry ? 1u : 0u) != 0u) {
+      nsCOMPtr<nsIFile> ourFile = do_QueryInterface(aValue);
+      if (fb_xpcom_dir4_set_has_file(ourFile ? 1u : 0u) != 0u) {
+#else
     if (!entry) {
       nsCOMPtr<nsIFile> ourFile = do_QueryInterface(aValue);
       if (ourFile) {
+#endif
         nsCOMPtr<nsIFile> cloneFile;
         ourFile->Clone(getter_AddRefs(cloneFile));
         entry.Insert(std::move(cloneFile));
@@ -316,11 +380,19 @@ nsDirectoryService::Has(const char* aProp, bool* aResult) {
   *aResult = false;
   nsCOMPtr<nsIFile> value;
   nsresult rv = Get(aProp, NS_GET_IID(nsIFile), getter_AddRefs(value));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dir4_has_get_failed(static_cast<uint32_t>(rv)) != 0u) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dir4_has_val_ptr(value ? 1u : 0u) != 0u) {
+#else
   if (value) {
+#endif
     *aResult = true;
   }
 
@@ -329,7 +401,11 @@ nsDirectoryService::Has(const char* aProp, bool* aResult) {
 
 NS_IMETHODIMP
 nsDirectoryService::RegisterProvider(nsIDirectoryServiceProvider* aProv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dir4_reg_has_prov(aProv ? 1u : 0u) == 0u) {
+#else
   if (!aProv) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -340,7 +416,11 @@ nsDirectoryService::RegisterProvider(nsIDirectoryServiceProvider* aProv) {
 void nsDirectoryService::RegisterCategoryProviders() {
   nsCOMPtr<nsICategoryManager> catman(
       do_GetService(NS_CATEGORYMANAGER_CONTRACTID));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dir4_has_catman(catman ? 1u : 0u) == 0u) {
+#else
   if (!catman) {
+#endif
     return;
   }
 
@@ -353,7 +433,12 @@ void nsDirectoryService::RegisterCategoryProviders() {
     categoryEntry->GetValue(contractID);
 
     if (nsCOMPtr<nsIDirectoryServiceProvider> provider =
-            do_GetService(contractID.get())) {
+            do_GetService(contractID.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_xpcom_dir4_cat_has_prov(provider ? 1u : 0u) != 0u) {
+#else
+        provider) {
+#endif
       RegisterProvider(provider);
     }
   }
@@ -361,7 +446,11 @@ void nsDirectoryService::RegisterCategoryProviders() {
 
 NS_IMETHODIMP
 nsDirectoryService::UnregisterProvider(nsIDirectoryServiceProvider* aProv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dir4_unreg_has_prov(aProv ? 1u : 0u) == 0u) {
+#else
   if (!aProv) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -386,20 +475,50 @@ nsDirectoryService::GetFile(const char* aProp, bool* aPersistent,
 
   // check to see if it is one of our defaults
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dir4_is_cur_proc(
+          inAtom == nsGkAtoms::DirectoryService_CurrentProcess ? 1u : 0u,
+          inAtom == nsGkAtoms::DirectoryService_OS_CurrentProcessDirectory ? 1u
+                                                                           : 0u) !=
+      0u) {
+#else
   if (inAtom == nsGkAtoms::DirectoryService_CurrentProcess ||
       inAtom == nsGkAtoms::DirectoryService_OS_CurrentProcessDirectory) {
+#endif
     rv = GetCurrentProcessDirectory(getter_AddRefs(localFile));
   }
 
   // Unless otherwise set, the core pieces of the GRE exist
   // in the current process directory.
+#ifdef MOZ_FIREBLOOD_GECKO
+  else if (fb_xpcom_dir4_is_gre_dir(
+               inAtom == nsGkAtoms::DirectoryService_GRE_Directory ? 1u : 0u,
+               inAtom == nsGkAtoms::DirectoryService_GRE_BinDirectory ? 1u
+                                                                      : 0u) !=
+           0u) {
+#else
   else if (inAtom == nsGkAtoms::DirectoryService_GRE_Directory ||
            inAtom == nsGkAtoms::DirectoryService_GRE_BinDirectory) {
+#endif
     rv = GetCurrentProcessDirectory(getter_AddRefs(localFile));
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_xpcom_dir4_is_tmp_dir(
+                 inAtom == nsGkAtoms::DirectoryService_OS_TemporaryDirectory
+                     ? 1u
+                     : 0u) != 0u) {
+#else
   } else if (inAtom == nsGkAtoms::DirectoryService_OS_TemporaryDirectory) {
+#endif
     rv = GetSpecialSystemDirectory(OS_TemporaryDirectory,
                                    getter_AddRefs(localFile));
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_xpcom_dir4_is_cwd_dir(
+                 inAtom == nsGkAtoms::DirectoryService_OS_CurrentWorkingDirectory
+                     ? 1u
+                     : 0u) != 0u) {
+#else
   } else if (inAtom == nsGkAtoms::DirectoryService_OS_CurrentWorkingDirectory) {
+#endif
     rv = GetSpecialSystemDirectory(OS_CurrentWorkingDirectory,
                                    getter_AddRefs(localFile));
   }
@@ -471,30 +590,70 @@ nsDirectoryService::GetFile(const char* aProp, bool* aPersistent,
                                    getter_AddRefs(localFile));
   }
 #elif defined(XP_UNIX)
+#ifdef MOZ_FIREBLOOD_GECKO
+  else if (fb_xpcom_dir4_is_home(inAtom == nsGkAtoms::Home ? 1u : 0u) != 0u) {
+#else
   else if (inAtom == nsGkAtoms::Home) {
+#endif
     rv = GetSpecialSystemDirectory(Unix_HomeDirectory,
                                    getter_AddRefs(localFile));
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_xpcom_dir4_is_desktop(
+                 inAtom == nsGkAtoms::DirectoryService_OS_DesktopDirectory
+                     ? 1u
+                     : 0u) != 0u) {
+#else
   } else if (inAtom == nsGkAtoms::DirectoryService_OS_DesktopDirectory) {
+#endif
     rv = GetSpecialSystemDirectory(Unix_XDG_Desktop, getter_AddRefs(localFile));
     *aPersistent = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_xpcom_dir4_is_download(
+                 inAtom == nsGkAtoms::DirectoryService_DefaultDownloadDirectory
+                     ? 1u
+                     : 0u) != 0u) {
+#else
   } else if (inAtom == nsGkAtoms::DirectoryService_DefaultDownloadDirectory) {
+#endif
     rv =
         GetSpecialSystemDirectory(Unix_XDG_Download, getter_AddRefs(localFile));
     *aPersistent = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_xpcom_dir4_is_sys_cfg(
+                 inAtom == nsGkAtoms::DirectoryService_OS_SystemConfigDir
+                     ? 1u
+                     : 0u) != 0u) {
+#else
   } else if (inAtom == nsGkAtoms::DirectoryService_OS_SystemConfigDir) {
+#endif
     rv = GetSpecialSystemDirectory(Unix_SystemConfigDirectory,
                                    getter_AddRefs(localFile));
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_xpcom_dir4_is_docs(
+                 inAtom == nsGkAtoms::DirectoryService_OS_DocumentsDirectory
+                     ? 1u
+                     : 0u) != 0u) {
+#else
   } else if (inAtom == nsGkAtoms::DirectoryService_OS_DocumentsDirectory) {
+#endif
     rv = GetSpecialSystemDirectory(Unix_XDG_Documents,
                                    getter_AddRefs(localFile));
   }
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dir4_get_file_failed(static_cast<uint32_t>(rv)) != 0u) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_dir4_has_local_file(localFile ? 1u : 0u) == 0u) {
+#else
   if (!localFile) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
