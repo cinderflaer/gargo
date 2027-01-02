@@ -12,6 +12,10 @@
 #include "nsCOMPtr.h"
 #include "nsString.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla::dom {
 
 CSSMatrixComponent::CSSMatrixComponent(nsCOMPtr<nsISupports> aParent,
@@ -73,8 +77,16 @@ already_AddRefed<CSSMatrixComponent> CSSMatrixComponent::Constructor(
   // implementations, which usually initialize all slots at once.
 
   // Step 1-4.
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool is2D =
+      fb_gfx_cmxc_resolve_is2d(
+          aOptions.mIs2D.WasPassed() ? 1 : 0,
+          (aOptions.mIs2D.WasPassed() && aOptions.mIs2D.Value()) ? 1 : 0,
+          aMatrix.Is2D() ? 1 : 0) != 0;
+#else
   bool is2D =
       aOptions.mIs2D.WasPassed() ? aOptions.mIs2D.Value() : aMatrix.Is2D();
+#endif
 
   auto matrix = MakeRefPtr<DOMMatrix>(global, aMatrix);
 
@@ -89,7 +101,11 @@ void CSSMatrixComponent::SetMatrix(DOMMatrix& aArg) { mMatrix = &aArg; }
 // end of CSSMatrixComponent Web IDL implementation
 
 already_AddRefed<DOMMatrix> CSSMatrixComponent::ToMatrix(ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cmxc_should_flatten_2d(Is2D() ? 1 : 0, mMatrix->Is2D() ? 1 : 0)) {
+#else
   if (Is2D() && !mMatrix->Is2D()) {
+#endif
     auto matrix = MakeRefPtr<DOMMatrix>(mParent);
 
     matrix->SetA(mMatrix->M11());
@@ -111,7 +127,11 @@ void CSSMatrixComponent::ToCssTextWithProperty(const CSSPropertyId& aPropertyId,
   nsAutoCString dest;
   IgnoredErrorResult rv;
   mMatrix->Stringify(mIs2D, dest, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cmxc_stringify_failed(rv.Failed() ? 1 : 0)) {
+#else
   if (rv.Failed()) {
+#endif
     return;
   }
   aDest.Append(dest);

@@ -15,6 +15,10 @@
 #include "mozilla/widget/SHMBufSurface.h"
 #include "mozilla/widget/WaylandBuffer.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace layers {
 
@@ -37,7 +41,12 @@ NativeLayerRemoteWayland::NativeLayerRemoteWayland(bool aIsOpaque)
     : mIsOpaque(aIsOpaque) {}
 
 NativeLayerRemoteWayland::NativeLayerRemoteWayland(gfx::DeviceColor aColor)
+#ifdef MOZ_FIREBLOOD_GECKO
+    : mColor(Some(aColor)),
+      mIsOpaque(fb_gfx_nlrw_color_is_opaque(aColor.a) != 0) {}
+#else
     : mColor(Some(aColor)), mIsOpaque(aColor.a >= 1.0f) {}
+#endif
 
 NativeLayerRemoteWayland::~NativeLayerRemoteWayland() {
   if (mSurfaceHandler) {
@@ -64,7 +73,12 @@ void NativeLayerRemoteWayland::AttachExternalImage(
   }
 
   auto lastSurface = reinterpret_cast<uintptr_t>(surface.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_nlrw_same_surface_ptr(static_cast<uint64_t>(mLastExternalSurface),
+                                   static_cast<uint64_t>(lastSurface))) {
+#else
   if (mLastExternalSurface == lastSurface) {
+#endif
     return;
   }
   mLastExternalSurface = lastSurface;
@@ -84,7 +98,12 @@ void NativeLayerRemoteWayland::AttachExternalImage(
 
   IntSize size = surface->GetSize(0);
   auto displayRect = IntRect(IntPoint{}, size);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mDirtyLayerInfo |=
+      fb_gfx_nlrw_rect_edges_changed(mDisplayRect.IsEqualEdges(displayRect) ? 1 : 0) != 0;
+#else
   mDirtyLayerInfo |= !mDisplayRect.IsEqualEdges(displayRect);
+#endif
   mDisplayRect = displayRect;
   mSize = size;
   mIsDRM = aExternalImage->IsFromDRMSource();
@@ -103,7 +122,12 @@ IntSize NativeLayerRemoteWayland::GetSize() {
 }
 
 void NativeLayerRemoteWayland::SetPosition(const IntPoint& aPosition) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_nlrw_pos_changed(mPosition.x, mPosition.y, aPosition.x,
+                              aPosition.y)) {
+#else
   if (mPosition != aPosition) {
+#endif
     mDirtyLayerInfo = true;
     mPosition = aPosition;
   }
@@ -124,7 +148,12 @@ Matrix4x4 NativeLayerRemoteWayland::GetTransform() { return mTransform; }
 
 void NativeLayerRemoteWayland::SetSamplingFilter(
     gfx::SamplingFilter aSamplingFilter) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_nlrw_filter_changed(static_cast<int32_t>(mSamplingFilter),
+                                 static_cast<int32_t>(aSamplingFilter))) {
+#else
   if (mSamplingFilter != aSamplingFilter) {
+#endif
     mDirtyLayerInfo = true;
     mSamplingFilter = aSamplingFilter;
   }
@@ -167,7 +196,11 @@ gfx::IntRect NativeLayerRemoteWayland::CurrentSurfaceDisplayRect() {
 }
 
 void NativeLayerRemoteWayland::SetSurfaceIsFlipped(bool aIsFlipped) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_nlrw_flip_changed(SurfaceIsFlipped() ? 1 : 0, aIsFlipped ? 1 : 0)) {
+#else
   if (SurfaceIsFlipped() != aIsFlipped) {
+#endif
     mDirtyLayerInfo = true;
     if (mSurfaceHandler) {
       mSurfaceHandler->SetSurfaceIsFlipped(aIsFlipped);
@@ -258,7 +291,11 @@ void NativeLayerRemoteWayland::ExportFrontBufferSurface(
   // Hold a global reference while the descriptor is in flight, so the
   // buffer isn't recycled before the parent process imports it. The
   // parent releases this reference once it has imported the surface.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_nlrw_should_add_global_ref(surface->GetGlobalRefCountFd() ? 1 : 0)) {
+#else
   if (surface->GetGlobalRefCountFd()) {
+#endif
     surface->GlobalRefAdd();
   }
   aDesc = Some(std::move(surfaceDesc));

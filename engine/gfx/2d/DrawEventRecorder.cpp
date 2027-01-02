@@ -8,6 +8,10 @@
 #include "RecordedEventImpl.h"
 #include "RecordingTypes.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace gfx {
 
@@ -43,6 +47,35 @@ void DrawEventRecorderPrivate::StoreSourceSurfaceRecording(
 
   RefPtr<DataSourceSurface> dataSurf;
   IntSize surfaceSize = aSurface->GetSize();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_drec_allowed_size(Factory::AllowedSurfaceSize(surfaceSize) ? 1 : 0)) {
+    dataSurf = aSurface->GetDataSurface();
+  }
+  if (fb_gfx_drec_should_fallback_surface(dataSurf ? 1 : 0)) {
+    gfxWarning() << "Recording failed to record SourceSurface for " << aReason;
+
+    // If surface size is not allowed, replace with reasonable size.
+    surfaceSize.width =
+        fb_gfx_drec_clamp_dim(surfaceSize.width, kReasonableSurfaceSize);
+    surfaceSize.height =
+        fb_gfx_drec_clamp_dim(surfaceSize.height, kReasonableSurfaceSize);
+
+    // Insert a dummy source surface.
+    if (fb_gfx_drec_allowed_size(
+            Factory::AllowedSurfaceSize(surfaceSize) ? 1 : 0)) {
+      dataSurf = Factory::CreateDataSourceSurface(surfaceSize,
+                                                  aSurface->GetFormat(), true);
+    }
+    if (fb_gfx_drec_should_fallback_surface(dataSurf ? 1 : 0)) {
+      // If the surface is too big just create a 1 x 1 dummy.
+      dataSurf = Factory::CreateDataSourceSurface(IntSize(1, 1),
+                                                  aSurface->GetFormat(), true);
+      if (fb_gfx_drec_should_fallback_surface(dataSurf ? 1 : 0)) {
+        return;
+      }
+    }
+  }
+#else
   if (Factory::AllowedSurfaceSize(surfaceSize)) {
     dataSurf = aSurface->GetDataSurface();
   }
@@ -67,6 +100,7 @@ void DrawEventRecorderPrivate::StoreSourceSurfaceRecording(
       }
     }
   }
+#endif
 
   RecordEvent(RecordedSourceSurfaceCreation(aSurface, dataSurf));
 }
@@ -87,7 +121,11 @@ void DrawEventRecorderPrivate::DecrementUnscaledFontRefCount(
   MOZ_DIAGNOSTIC_ASSERT(element,
                         "DecrementUnscaledFontRefCount calls should balance "
                         "with IncrementUnscaledFontRefCount calls");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_drec_refcount_zero(--element.Data())) {
+#else
   if (--element.Data() <= 0) {
+#endif
     RecordEvent(RecordedUnscaledFontDestruction(aUnscaledFont));
     element.Remove();
   }
@@ -157,7 +195,11 @@ bool DrawEventRecorderMemory::Finish() {
   size_t indexOffset = mOutputStream.mLength;
   // write out the index
   mOutputStream.write(mIndex.mData, mIndex.mLength);
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool hasItems = fb_gfx_drec_has_items(static_cast<uint64_t>(mIndex.mLength)) != 0;
+#else
   bool hasItems = mIndex.mLength != 0;
+#endif
   mIndex.reset();
   // write out the offset of the Index to the end of the output stream
   WriteElement(mOutputStream, indexOffset);
@@ -172,7 +214,11 @@ size_t DrawEventRecorderMemory::RecordingSize() {
 
 void DrawEventRecorderMemory::UseDeterministicReferenceIds() {
   NS_ASSERT_OWNINGTHREAD(DrawEventRecorderMemory);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_drec_need_ref_ids(mReferenceIds ? 1 : 0)) {
+#else
   if (!mReferenceIds) {
+#endif
     mReferenceIds.reset(new ReferenceIdMap());
     mOutputStream.mReferenceIds = mReferenceIds.get();
   }

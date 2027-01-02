@@ -18,12 +18,20 @@
 #include "mozilla/dom/Element.h"
 #include "mozilla/dom/ShadowRoot.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using namespace mozilla::dom;
 
 namespace mozilla {
 
 void ServoStyleRuleMap::EnsureTable(ServoStyleSet& aStyleSet) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ssrm_is_empty(IsEmpty() ? 1 : 0)) {
+#else
   if (!IsEmpty()) {
+#endif
     return;
   }
   aStyleSet.EnumerateStyleSheets(
@@ -31,7 +39,11 @@ void ServoStyleRuleMap::EnsureTable(ServoStyleSet& aStyleSet) {
 }
 
 void ServoStyleRuleMap::EnsureTable(ShadowRoot& aShadowRoot) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ssrm_is_empty(IsEmpty() ? 1 : 0)) {
+#else
   if (!IsEmpty()) {
+#endif
     return;
   }
   for (auto index : IntegerRange(aShadowRoot.SheetCount())) {
@@ -43,7 +55,11 @@ void ServoStyleRuleMap::EnsureTable(ShadowRoot& aShadowRoot) {
 }
 
 void ServoStyleRuleMap::SheetAdded(StyleSheet& aStyleSheet) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ssrm_should_fill_nonempty(IsEmpty() ? 1 : 0)) {
+#else
   if (!IsEmpty()) {
+#endif
     FillTableFromStyleSheet(aStyleSheet);
   }
 }
@@ -116,8 +132,14 @@ void ServoStyleRuleMap::RuleWillBeRemoved(StyleSheet& aStyleSheet,
 size_t ServoStyleRuleMap::SizeOfIncludingThis(
     MallocSizeOf aMallocSizeOf) const {
   size_t n = aMallocSizeOf(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<size_t>(fb_gfx_ssrm_table_mem_total(
+      static_cast<uint64_t>(n),
+      static_cast<uint64_t>(mTable.ShallowSizeOfExcludingThis(aMallocSizeOf))));
+#else
   n += mTable.ShallowSizeOfExcludingThis(aMallocSizeOf);
   return n;
+#endif
 }
 
 void ServoStyleRuleMap::RuleDeclarationsChanged(
@@ -165,7 +187,12 @@ void ServoStyleRuleMap::FillTableFromRule(css::Rule& aRule) {
     }
     case StyleCssRuleType::Import: {
       auto& rule = static_cast<CSSImportRule&>(aRule);
-      if (auto* sheet = rule.GetImportedSheet()) {
+      auto* sheet = rule.GetImportedSheet();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_ssrm_has_imported_sheet(sheet ? 1 : 0)) {
+#else
+      if (sheet) {
+#endif
         FillTableFromStyleSheet(*sheet);
       }
       break;
@@ -194,7 +221,11 @@ void ServoStyleRuleMap::FillTableFromRuleList(ServoCSSRuleList& aRuleList) {
 }
 
 void ServoStyleRuleMap::FillTableFromStyleSheet(StyleSheet& aSheet) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ssrm_sheet_complete(aSheet.IsComplete() ? 1 : 0)) {
+#else
   if (aSheet.IsComplete()) {
+#endif
     FillTableFromRuleList(*aSheet.GetCssRulesInternal());
   }
 }

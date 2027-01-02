@@ -12,6 +12,10 @@
 #include "mozilla/webrender/RenderThread.h"
 #include "nsRegion.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace layers {
 
@@ -41,8 +45,17 @@ RefPtr<DrawTarget> NativeLayerWaylandSurfaceHandler::NextSurfaceAsDrawTarget(
   mDirtyRegion = aUpdateRegion;
 
   MOZ_DIAGNOSTIC_ASSERT(!mInProgressBuffer);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_nwsh_can_reuse_buffer(
+          mFrontBuffer ? 1 : 0,
+          (mFrontBuffer &&
+           SurfacePoolHandleWayland::IsBufferInUse(mFrontBuffer, aProofOfLock))
+              ? 1
+              : 0)) {
+#else
   if (mFrontBuffer &&
       !SurfacePoolHandleWayland::IsBufferInUse(mFrontBuffer, aProofOfLock)) {
+#endif
     // the Wayland compositor released the buffer early, we can reuse it
     mInProgressBuffer = std::move(mFrontBuffer);
   } else {
@@ -56,7 +69,11 @@ RefPtr<DrawTarget> NativeLayerWaylandSurfaceHandler::NextSurfaceAsDrawTarget(
   }
   MOZ_DIAGNOSTIC_ASSERT(!mFrontBuffer);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_nwsh_has_buffer(mInProgressBuffer ? 1 : 0)) {
+#else
   if (!mInProgressBuffer) {
+#endif
     gfxCriticalError() << "Failed to obtain buffer";
     wr::RenderThread::Get()->HandleWebRenderError(
         wr::WebRenderError::NEW_SURFACE);
@@ -103,7 +120,11 @@ Maybe<GLuint> NativeLayerWaylandSurfaceHandler::NextSurfaceAsFramebuffer(
       mInProgressBuffer, aNeedsDepth);
   MOZ_DIAGNOSTIC_ASSERT(
       fbo, "NativeLayerWaylandRender: Failed to create framebuffer!");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_nwsh_has_fbo(fbo ? 1 : 0)) {
+#else
   if (!fbo) {
+#endif
     return Nothing();
   }
 
@@ -121,8 +142,13 @@ void NativeLayerWaylandSurfaceHandler::ReadBackFrontBuffer(
   IntRegion copyRegion = IntRegion(mDisplayRect);
   copyRegion.SubOut(mDirtyRegion);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_nwsh_copy_region_nonempty(copyRegion.IsEmpty() ? 1 : 0)) {
+    if (fb_gfx_nwsh_has_gl(mSurfacePoolHandle->gl() ? 1 : 0)) {
+#else
   if (!copyRegion.IsEmpty()) {
     if (mSurfacePoolHandle->gl()) {
+#endif
       mSurfacePoolHandle->gl()->MakeCurrent();
       Maybe<GLuint> sourceFB =
           mSurfacePoolHandle->GetFramebufferForBuffer(mFrontBuffer, false);
@@ -197,7 +223,11 @@ void NativeLayerWaylandSurfaceHandler::NotifySurfaceReady(
 }
 
 bool NativeLayerWaylandSurfaceHandler::IsFrontBufferChanged() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_nwsh_front_changed(mDirtyRegion.IsEmpty() ? 1 : 0) != 0;
+#else
   return !mDirtyRegion.IsEmpty();
+#endif
 }
 
 void NativeLayerWaylandSurfaceHandler::CopyFrontBufferToFrameBuffer(
@@ -228,6 +258,28 @@ gl::GLContext* NativeLayerWaylandSurfaceHandler::gl() {
 
 void NativeLayerWaylandSurfaceHandler::DiscardBackbuffersLocked(
     const widget::WaylandSurfaceLock* aProofOfLock, bool aForce) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_nwsh_should_discard_buf(
+          mInProgressBuffer ? 1 : 0,
+          (mInProgressBuffer && SurfacePoolHandleWayland::IsBufferInUse(
+                                    mInProgressBuffer, aProofOfLock))
+              ? 1
+              : 0,
+          aForce ? 1 : 0)) {
+    mSurfacePoolHandle->ReturnBufferToPool(aProofOfLock, mInProgressBuffer);
+    mInProgressBuffer = nullptr;
+  }
+  if (fb_gfx_nwsh_should_discard_buf(
+          mFrontBuffer ? 1 : 0,
+          (mFrontBuffer &&
+           SurfacePoolHandleWayland::IsBufferInUse(mFrontBuffer, aProofOfLock))
+              ? 1
+              : 0,
+          aForce ? 1 : 0)) {
+    mSurfacePoolHandle->ReturnBufferToPool(aProofOfLock, mFrontBuffer);
+    mFrontBuffer = nullptr;
+  }
+#else
   if (mInProgressBuffer && (!SurfacePoolHandleWayland::IsBufferInUse(
                                 mInProgressBuffer, aProofOfLock) ||
                             aForce)) {
@@ -240,6 +292,7 @@ void NativeLayerWaylandSurfaceHandler::DiscardBackbuffersLocked(
     mSurfacePoolHandle->ReturnBufferToPool(aProofOfLock, mFrontBuffer);
     mFrontBuffer = nullptr;
   }
+#endif
 }
 
 }  // namespace layers

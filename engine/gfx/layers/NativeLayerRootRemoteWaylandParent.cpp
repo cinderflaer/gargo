@@ -12,6 +12,10 @@
 #include "mozilla/widget/WaylandBuffer.h"
 #include "xpcpublic.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace layers {
 
@@ -95,7 +99,11 @@ NativeLayerRootRemoteWaylandParent::RecvCommitNativeLayerCommands(
 
 mozilla::ipc::IPCResult NativeLayerRootRemoteWaylandParent::RecvRequestReadback(
     IntSize aSize, Shmem* const aPixels) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_nlwp_in_automation(xpc::IsInAutomation() ? 1 : 0)) {
+#else
   if (!xpc::IsInAutomation()) {
+#endif
     return IPC_FAIL(this, "Should only be called from automation.");
   }
 
@@ -103,6 +111,24 @@ mozilla::ipc::IPCResult NativeLayerRootRemoteWaylandParent::RecvRequestReadback(
   // TODO: we'll probably have to handle higher bit depth formats at some point
   // with the upcoming HDR work, but for now assume B8G8R8A8.
   auto readbackFormat = gfx::SurfaceFormat::B8G8R8A8;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int64_t rbBytes = fb_gfx_nlwp_readback_size(
+      aSize.width, aSize.height,
+      static_cast<uint32_t>(gfx::BytesPerPixel(readbackFormat)));
+  if (rbBytes < 0) {
+    return IPC_FAIL(this, "Invalid readback size.");
+  }
+  Shmem buffer;
+  if (!AllocShmem(static_cast<size_t>(rbBytes), &buffer)) {
+    return IPC_FAIL(this, "Can't allocate shmem.");
+  }
+  if (!fb_gfx_nlwp_has_snapshotter(mSnapshotter ? 1 : 0)) {
+    mSnapshotter = mRealNativeLayerRoot->CreateSnapshotter();
+    if (!fb_gfx_nlwp_has_snapshotter(mSnapshotter ? 1 : 0)) {
+      return IPC_FAIL(this, "Can't create parent-side snapshotter.");
+    }
+  }
+#else
   auto readbackSize = (CheckedUint32(aSize.width) * aSize.height *
                        gfx::BytesPerPixel(readbackFormat));
   if (!readbackSize.isValid()) {
@@ -120,6 +146,7 @@ mozilla::ipc::IPCResult NativeLayerRootRemoteWaylandParent::RecvRequestReadback(
       return IPC_FAIL(this, "Can't create parent-side snapshotter.");
     }
   }
+#endif
 
   if (!mSnapshotter->ReadbackPixels(aSize, readbackFormat,
                                     buffer.Range<uint8_t>())) {
@@ -169,7 +196,11 @@ void NativeLayerRootRemoteWaylandParent::HandleSetLayers(
   nsTArray<RefPtr<NativeLayer>> layers;
   for (auto ID : aIDs) {
     auto entry = mKnownLayers.MaybeGet(ID);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_gfx_nlwp_has_entry(entry ? 1 : 0)) {
+#else
     if (!entry) {
+#endif
       gfxWarning() << "Got a SetLayers for an unknown layer.";
       continue;
     }
@@ -213,7 +244,11 @@ void NativeLayerRootRemoteWaylandParent::HandleChangedSurface(
   // compositor releases the buffer, which tells the GPU process when it can
   // reuse it.
   RefPtr<BufferSurface> surface;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_nlwp_has_desc(aDesc ? 1 : 0)) {
+#else
   if (aDesc) {
+#endif
     switch (aDesc->type()) {
       case SurfaceTransferWaylandBuffer::TSurfaceDescriptorDMABuf: {
         auto& desc = aDesc->get_SurfaceDescriptorDMABuf();
@@ -254,6 +289,25 @@ void NativeLayerRootRemoteWaylandParent::HandleChangedSurface(
   }
 
   NativeLayerWayland* layerWayland = (*entry)->AsNativeLayerWayland();
+#ifdef MOZ_FIREBLOOD_GECKO
+  RefPtr<NativeLayerWaylandPresentation> layer =
+      fb_gfx_nlwp_can_present(
+          layerWayland ? 1 : 0,
+          (layerWayland && layerWayland->AsNativeLayerWaylandPresentation())
+              ? 1
+              : 0)
+          ? layerWayland->AsNativeLayerWaylandPresentation()
+          : nullptr;
+  if (layer) {
+    RefPtr<widget::WaylandBuffer> buffer;
+    if (fb_gfx_nlwp_should_create_buffer(surface ? 1 : 0)) {
+      buffer = widget::WaylandBuffer::Create(surface);
+    }
+    layer->SetBufferToPresent(std::move(buffer), aSize);
+  } else {
+    gfxWarning() << "Got a ChangedSurface for a layer that can't present.";
+  }
+#else
   if (RefPtr<NativeLayerWaylandPresentation> layer =
           layerWayland ? layerWayland->AsNativeLayerWaylandPresentation()
                        : nullptr) {
@@ -265,6 +319,7 @@ void NativeLayerRootRemoteWaylandParent::HandleChangedSurface(
   } else {
     gfxWarning() << "Got a ChangedSurface for a layer that can't present.";
   }
+#endif
 }
 
 }  // namespace layers

@@ -23,6 +23,10 @@
 #include "nsThreadUtils.h"  // for Runnable
 #include "nscore.h"         // for NS_IMETHOD, NS_IMETHODIMP, etc
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 
 static nsTArray<nsCString>* gFeaturesAlreadyReported = nullptr;
@@ -45,6 +49,15 @@ NS_IMETHODIMP
 ObserverToDestroyFeaturesAlreadyReported::Observe(nsISupports* aSubject,
                                                   const char* aTopic,
                                                   const char16_t* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gcru_is_shutdown_topic(strcmp(aTopic, "xpcom-shutdown"))) {
+    StaticMutexAutoLock al(gFeaturesAlreadyReportedMutex);
+    if (fb_gfx_gcru_has_feature_array(gFeaturesAlreadyReported ? 1 : 0)) {
+      delete gFeaturesAlreadyReported;
+      gFeaturesAlreadyReported = nullptr;
+    }
+  }
+#else
   if (!strcmp(aTopic, "xpcom-shutdown")) {
     StaticMutexAutoLock al(gFeaturesAlreadyReportedMutex);
     if (gFeaturesAlreadyReported) {
@@ -52,6 +65,7 @@ ObserverToDestroyFeaturesAlreadyReported::Observe(nsISupports* aSubject,
       gFeaturesAlreadyReported = nullptr;
     }
   }
+#endif
   return NS_OK;
 }
 
@@ -95,6 +109,36 @@ void ScopedGfxFeatureReporter::WriteAppNote(char statusChar,
                                             int32_t statusNumber) {
   StaticMutexAutoLock al(gFeaturesAlreadyReportedMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_gcru_has_feature_array(gFeaturesAlreadyReported ? 1 : 0)) {
+    gFeaturesAlreadyReported = new nsTArray<nsCString>;
+    nsCOMPtr<nsIRunnable> r = new RegisterObserverRunnable();
+    SchedulerGroup::Dispatch(r.forget());
+  }
+
+  nsAutoCString featureString;
+  if (fb_gfx_gcru_status_number_zero(statusNumber)) {
+    featureString.AppendPrintf("%s%c ", mFeature, statusChar);
+  } else {
+    featureString.AppendPrintf("%s%c%d ", mFeature, statusChar, statusNumber);
+  }
+
+  if (fb_gfx_gcru_should_append_feature(
+          gFeaturesAlreadyReported->Contains(featureString) ? 1 : 0)) {
+    gFeaturesAlreadyReported->AppendElement(featureString);
+    AppNote(featureString);
+  }
+}
+
+void ScopedGfxFeatureReporter::AppNote(const nsACString& aMessage) {
+  if (fb_gfx_gcru_on_main_thread(NS_IsMainThread() ? 1 : 0)) {
+    CrashReporter::AppendAppNotesToCrashReport(aMessage);
+  } else {
+    nsCOMPtr<nsIRunnable> r = new AppendAppNotesRunnable(aMessage);
+    NS_DispatchToMainThread(r.forget());
+  }
+}
+#else
   if (!gFeaturesAlreadyReported) {
     gFeaturesAlreadyReported = new nsTArray<nsCString>;
     nsCOMPtr<nsIRunnable> r = new RegisterObserverRunnable();
@@ -122,5 +166,6 @@ void ScopedGfxFeatureReporter::AppNote(const nsACString& aMessage) {
     NS_DispatchToMainThread(r.forget());
   }
 }
+#endif
 
 }  // end namespace mozilla

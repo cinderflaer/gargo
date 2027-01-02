@@ -11,6 +11,10 @@
 #include "mozilla/layers/SurfacePoolWayland.h"
 #include "mozilla/widget/DMABufDevice.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace layers {
 
@@ -59,7 +63,11 @@ void NativeLayerRootRemoteWaylandChild::AppendLayer(NativeLayer* aLayer) {
 }
 
 void NativeLayerRootRemoteWaylandChild::RemoveLayer(NativeLayer* aLayer) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_nlwc_removed_layer(mNativeLayers.RemoveElement(aLayer) ? 1 : 0)) {
+#else
   if (mNativeLayers.RemoveElement(aLayer)) {
+#endif
     mNativeLayersChanged = true;
   }
 }
@@ -75,7 +83,11 @@ void NativeLayerRootRemoteWaylandChild::SetLayers(
     layers.AppendElement(std::move(layerWayland));
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_nlwc_layers_unchanged(mNativeLayers == layers ? 1 : 0)) {
+#else
   if (mNativeLayers == layers) {
+#endif
     // A no-op.
     return;
   }
@@ -126,7 +138,11 @@ bool NativeLayerRootRemoteWaylandChild::CommitToScreen() {
   nsTArray<NativeLayerCommand> commands;
   mCommandQueue->FlushToArray(commands);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_nlwc_should_send_commands(commands.IsEmpty() ? 1 : 0)) {
+#else
   if (!commands.IsEmpty()) {
+#endif
     // Send all the queued commands, including the ones we just added.
     MOZ_ASSERT(mRemoteChild);
     mRemoteChild->SendCommitNativeLayerCommands(std::move(commands));
@@ -144,7 +160,12 @@ NativeLayerRootRemoteWaylandChild::NativeLayerRootRemoteWaylandChild()
       mCommandQueue(MakeRefPtr<NativeLayerCommandQueue>()) {
   // Get DRM format for surfaces created by GBM. The formats come from gfxVars,
   // because we don't have a connection to the Wayland display.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_nlwc_need_dmabuf_formats(
+          gfx::gfxVars::UseDMABufSurfaceExport() ? 1 : 0)) {
+#else
   if (!gfx::gfxVars::UseDMABufSurfaceExport()) {
+#endif
     if (auto* formats = widget::GetGlobalDMABufFormats()) {
       mDRMFormat = formats->GetDRMFormat(DRM_FORMAT_ARGB8888);
     }

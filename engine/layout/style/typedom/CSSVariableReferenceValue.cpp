@@ -13,6 +13,10 @@
 #include "nsCSSProps.h"
 #include "nsCycleCollectionParticipant.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla::dom {
 
 CSSVariableReferenceValue::CSSVariableReferenceValue(
@@ -29,7 +33,11 @@ RefPtr<CSSVariableReferenceValue> CSSVariableReferenceValue::Create(
     nsCOMPtr<nsISupports> aParent,
     const StyleVariableReferenceValue& aVariableReferenceValue) {
   RefPtr<CSSUnparsedValue> fallback;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cvrv_has_fallback(aVariableReferenceValue.has_fallback ? 1 : 0)) {
+#else
   if (aVariableReferenceValue.has_fallback) {
+#endif
     fallback =
         CSSUnparsedValue::Create(aParent, aVariableReferenceValue.fallback);
   }
@@ -69,7 +77,13 @@ CSSVariableReferenceValue::Constructor(const GlobalObject& aGlobal,
                                        ErrorResult& aRv) {
   // Step 1.
   NonCustomCSSPropertyId id = nsCSSProps::LookupProperty(aVariable);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_cvrv_is_valid_var_prop(
+          static_cast<int32_t>(id),
+          static_cast<int32_t>(eCSSPropertyExtra_variable))) {
+#else
   if (id != eCSSPropertyExtra_variable) {
+#endif
     aRv.ThrowTypeError("Invalid custom property name");
     return nullptr;
   }
@@ -89,7 +103,13 @@ void CSSVariableReferenceValue::SetVariable(const nsACString& aArg,
                                             ErrorResult& aRv) {
   // Step 1.
   NonCustomCSSPropertyId id = nsCSSProps::LookupProperty(aArg);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_cvrv_is_valid_var_prop(
+          static_cast<int32_t>(id),
+          static_cast<int32_t>(eCSSPropertyExtra_variable))) {
+#else
   if (id != eCSSPropertyExtra_variable) {
+#endif
     aRv.ThrowTypeError("Invalid custom property name");
     return;
   }
