@@ -165,7 +165,14 @@ nsresult nsZipWriter::ReadFile(nsIFile* aFile) {
         else if (pos + commentlen <= length)
           mComment.Assign((const char*)buf + pos, commentlen);
         else {
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_mod_zip_eocdr_comment_fits(
+                  static_cast<uint64_t>(seek), static_cast<uint64_t>(pos),
+                  static_cast<uint64_t>(commentlen),
+                  static_cast<uint64_t>(size)) == 0) {
+#else
           if ((seek + pos + commentlen) > size) {
+#endif
             inputStream->Close();
             return NS_ERROR_FILE_CORRUPTED;
           }
@@ -596,6 +603,17 @@ NS_IMETHODIMP nsZipWriter::Close() {
 
     uint8_t buf[ZIP_EOCDR_HEADER_SIZE];
     uint32_t pos = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_zip_encode_eocdr(buf, sizeof(buf),
+                                static_cast<uint16_t>(mHeaders.Count()), size,
+                                mCDSOffset,
+                                static_cast<uint16_t>(mComment.Length())) ==
+        0) {
+      Cleanup();
+      return NS_ERROR_FAILURE;
+    }
+    pos = ZIP_EOCDR_HEADER_SIZE;
+#else
     WRITE32(buf, &pos, ZIP_EOCDR_HEADER_SIGNATURE);
     WRITE16(buf, &pos, 0);
     WRITE16(buf, &pos, 0);
@@ -604,6 +622,7 @@ NS_IMETHODIMP nsZipWriter::Close() {
     WRITE32(buf, &pos, size);
     WRITE32(buf, &pos, mCDSOffset);
     WRITE16(buf, &pos, mComment.Length());
+#endif
 
     nsresult rv = ZW_WriteData(mStream, (const char*)buf, pos);
     if (NS_FAILED(rv)) {

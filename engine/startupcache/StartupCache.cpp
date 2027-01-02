@@ -860,6 +860,33 @@ nsresult StartupCacheListener::Observe(nsISupports* subject, const char* topic,
   StartupCache* sc = StartupCache::GetSingleton();
   if (!sc) return NS_OK;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_mod_scache_observe_topic(
+      reinterpret_cast<const uint8_t*>(topic),
+      static_cast<uint64_t>(::strlen(topic)))) {
+#  ifdef ANDROID
+    case 4:
+      sc->MaybeWriteOnAppBackground();
+      return NS_OK;
+#  endif
+    case 1:
+      sc->WaitOnPrefetch();
+      StartupCache::gShutdownInitiated = true;
+      break;
+    case 2:
+      sc->InvalidateCache(
+          data &&
+          fb_mod_scache_is_memory_only_u16(
+              reinterpret_cast<const uint16_t*>(data),
+              static_cast<uint64_t>(NS_strlen(data))) != 0);
+      break;
+    case 3:
+      sc->CountAllowedInvalidation();
+      break;
+    default:
+      break;
+  }
+#else
 #ifdef ANDROID
   if (strcmp(topic, APP_BACKGROUND_TOPIC) == 0) {
     sc->MaybeWriteOnAppBackground();
@@ -884,6 +911,7 @@ nsresult StartupCacheListener::Observe(nsISupports* subject, const char* topic,
     // number of times.
     sc->CountAllowedInvalidation();
   }
+#endif
   return NS_OK;
 }
 

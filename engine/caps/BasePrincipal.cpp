@@ -1517,7 +1517,15 @@ BasePrincipal::GetLocalStorageQuotaKey(nsACString& aKey) {
   rv = uri->GetAsciiHost(baseDomain);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsAutoCString fb_scheme;
+  if (baseDomain.IsEmpty() && NS_SUCCEEDED(uri->GetScheme(fb_scheme)) &&
+      fb_mod_bp_is_file_scheme(
+          reinterpret_cast<const uint8_t*>(fb_scheme.get()),
+          static_cast<uint64_t>(fb_scheme.Length())) != 0) {
+#else
   if (baseDomain.IsEmpty() && uri->SchemeIs("file")) {
+#endif
     nsCOMPtr<nsIURL> url = do_QueryInterface(uri, &rv);
     NS_ENSURE_SUCCESS(rv, rv);
 

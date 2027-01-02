@@ -80,17 +80,22 @@ NS_IMETHODIMP nsZipHeader::GetLastModifiedTime(PRTime* aLastModifiedTime) {
   const uint8_t* tsField =
       GetExtraField(ZIP_EXTENDED_TIMESTAMP_FIELD, false, &blocksize);
   if (tsField && blocksize >= 5) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t fb_epoch = 0;
+    if (fb_mod_zip_read_ext_ts_epoch(
+            tsField, static_cast<uint64_t>(blocksize) + 4u, &fb_epoch) != 0) {
+      *aLastModifiedTime = static_cast<PRTime>(fb_epoch) * PR_USEC_PER_SEC;
+      return NS_OK;
+    }
+#else
     uint32_t pos = 4;
     uint8_t flags;
     flags = READ8(tsField, &pos);
-#ifdef MOZ_FIREBLOOD_GECKO
-    if (fb_mod_zip_is_ext_ts_valid(blocksize, flags) != 0) {
-#else
     if (flags & ZIP_EXTENDED_TIMESTAMP_MODTIME) {
-#endif
       *aLastModifiedTime = (PRTime)(READ32(tsField, &pos)) * PR_USEC_PER_SEC;
       return NS_OK;
     }
+#endif
   }
 
   // Use DOS date/time fields
@@ -224,14 +229,15 @@ nsresult nsZipHeader::WriteFileHeader(nsIOutputStream* aStream) {
   uint8_t buf[ZIP_FILE_HEADER_SIZE];
   uint32_t pos = 0;
 #ifdef MOZ_FIREBLOOD_GECKO
-  if (fb_mod_zip_write_le32_at(buf, sizeof(buf), pos,
-                               ZIP_FILE_HEADER_SIGNATURE) == 0) {
+  if (fb_mod_zip_encode_local_hdr(buf, sizeof(buf), mVersionNeeded, mFlags,
+                                  mMethod, mTime, mDate, mCRC, mCSize, mUSize,
+                                  static_cast<uint16_t>(mName.Length()),
+                                  mLocalFieldLength) == 0) {
     return NS_ERROR_FAILURE;
   }
-  pos += 4;
+  pos = ZIP_FILE_HEADER_SIZE;
 #else
   WRITE32(buf, &pos, ZIP_FILE_HEADER_SIGNATURE);
-#endif
   WRITE16(buf, &pos, mVersionNeeded);
   WRITE16(buf, &pos, mFlags);
   WRITE16(buf, &pos, mMethod);
@@ -242,6 +248,7 @@ nsresult nsZipHeader::WriteFileHeader(nsIOutputStream* aStream) {
   WRITE32(buf, &pos, mUSize);
   WRITE16(buf, &pos, mName.Length());
   WRITE16(buf, &pos, mLocalFieldLength);
+#endif
 
   nsresult rv = ZW_WriteData(aStream, (const char*)buf, pos);
   NS_ENSURE_SUCCESS(rv, rv);

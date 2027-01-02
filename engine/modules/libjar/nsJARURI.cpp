@@ -480,7 +480,14 @@ nsJARURI::SchemeIs(const char* i_Scheme, bool* o_Equals) {
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *o_Equals =
+      fb_mod_jar_is_scheme_jar_ci(reinterpret_cast<const uint8_t*>(i_Scheme),
+                                  static_cast<uint64_t>(::strlen(i_Scheme))) !=
+      0;
+#else
   *o_Equals = nsCRT::strcasecmp("jar", i_Scheme) == 0;
+#endif
   return NS_OK;
 }
 

@@ -1261,8 +1261,11 @@ PRTime nsZipItem::LastModTime() {
   uint16_t blocksize;
   const uint8_t* tsField = GetExtraField(EXTENDED_TIMESTAMP_FIELD, &blocksize);
 #ifdef MOZ_FIREBLOOD_GECKO
-  if (tsField && fb_mod_zip_is_ext_ts_valid(blocksize, tsField[4]) != 0) {
-    return (PRTime)(xtolong(tsField + 5)) * PR_USEC_PER_SEC;
+  uint32_t fb_epoch = 0;
+  if (tsField && blocksize >= 5 &&
+      fb_mod_zip_read_ext_ts_epoch(
+          tsField, static_cast<uint64_t>(blocksize) + 4u, &fb_epoch) != 0) {
+    return static_cast<PRTime>(fb_epoch) * PR_USEC_PER_SEC;
   }
 #else
   if (tsField && blocksize >= 5 && tsField[4] & EXTENDED_TIMESTAMP_MODTIME) {

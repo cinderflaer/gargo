@@ -12525,6 +12525,76 @@ int32_t fb_mod_zip_ext_ts_encode(
     uint64_t buf_len,
     uint32_t epoch_sec);
 
+/* Wave 56: zipwriter, libjar, startupcache, libpref, caps */
+int32_t fb_mod_zip_encode_eocdr(
+    uint8_t *buf,
+    uint64_t buf_len,
+    uint16_t entries,
+    uint32_t cds_size,
+    uint32_t cds_offset,
+    uint16_t comment_len);
+
+int32_t fb_mod_zip_encode_local_hdr(
+    uint8_t *buf,
+    uint64_t buf_len,
+    uint16_t ver,
+    uint16_t flags,
+    uint16_t method,
+    uint16_t time,
+    uint16_t date,
+    uint32_t crc,
+    uint32_t csize,
+    uint32_t usize,
+    uint16_t name_len,
+    uint16_t extra_len);
+
+int32_t fb_mod_zip_read_ext_ts_epoch(
+    const uint8_t *buf,
+    uint64_t buf_len,
+    uint32_t *out_epoch);
+
+int32_t fb_mod_jar_is_scheme_jar_ci(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_scache_is_memory_only_u16(
+    const uint16_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_scache_observe_topic(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_pref_cstr_cmp(
+    const uint8_t *p1,
+    uint64_t l1,
+    const uint8_t *p2,
+    uint64_t l2);
+
+int32_t fb_mod_pref_is_same_cstr(
+    const uint8_t *p1,
+    uint64_t l1,
+    const uint8_t *p2,
+    uint64_t l2);
+
+int32_t fb_mod_oa_has_wildcard(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_oa_is_suffix_start(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_zip_eocdr_comment_fits(
+    uint64_t seek,
+    uint64_t pos,
+    uint64_t comment_len,
+    uint64_t file_size);
+
+int32_t fb_mod_bp_is_file_scheme(
+    const uint8_t *ptr,
+    uint64_t len);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

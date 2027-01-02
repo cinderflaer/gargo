@@ -78,7 +78,16 @@ bool SharedPrefMap::Find(const char* aKey, size_t* aIndex) const {
   return BinarySearchIf(
       Entries(), 0, EntryCount(),
       [&](const Entry& aEntry) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        const char* b = keys.GetBare(aEntry.mKey);
+        return fb_mod_pref_cstr_cmp(
+            reinterpret_cast<const uint8_t*>(aKey),
+            static_cast<uint64_t>(::strlen(aKey)),
+            reinterpret_cast<const uint8_t*>(b),
+            static_cast<uint64_t>(::strlen(b)));
+#else
         return strcmp(aKey, keys.GetBare(aEntry.mKey));
+#endif
       },
       aIndex);
 }
@@ -159,7 +168,15 @@ Result<ReadOnlySharedMemoryHandle, nsresult> SharedPrefMapBuilder::Finalize() {
     entries.AppendElement(&entry);
   }
   entries.Sort([](const Entry* aA, const Entry* aB) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_mod_pref_cstr_cmp(
+        reinterpret_cast<const uint8_t*>(aA->mKeyString),
+        static_cast<uint64_t>(::strlen(aA->mKeyString)),
+        reinterpret_cast<const uint8_t*>(aB->mKeyString),
+        static_cast<uint64_t>(::strlen(aB->mKeyString)));
+#else
     return strcmp(aA->mKeyString, aB->mKeyString);
+#endif
   });
 
   Header header = {uint32_t(entries.Length())};

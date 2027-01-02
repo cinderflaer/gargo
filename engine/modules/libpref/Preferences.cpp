@@ -232,7 +232,15 @@ union PrefValue {
     switch (aType) {
       case PrefType::String: {
         if (mStringVal && aValue.mStringVal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          return fb_mod_pref_is_same_cstr(
+                     reinterpret_cast<const uint8_t*>(mStringVal),
+                     static_cast<uint64_t>(::strlen(mStringVal)),
+                     reinterpret_cast<const uint8_t*>(aValue.mStringVal),
+                     static_cast<uint64_t>(::strlen(aValue.mStringVal))) != 0;
+#else
           return strcmp(mStringVal, aValue.mStringVal) == 0;
+#endif
         }
         if (!mStringVal && !aValue.mStringVal) {
           return true;
@@ -1258,7 +1266,15 @@ struct PrefHasher {
       return false;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_mod_pref_is_same_cstr(
+               reinterpret_cast<const uint8_t*>(aLookup),
+               static_cast<uint64_t>(::strlen(aLookup)),
+               reinterpret_cast<const uint8_t*>(aKey->Name()),
+               static_cast<uint64_t>(::strlen(aKey->Name()))) != 0;
+#else
     return strcmp(aLookup, aKey->Name()) == 0;
+#endif
   }
 };
 
@@ -1483,7 +1499,18 @@ class MOZ_STACK_CLASS PrefWrapper : public PrefWrapperBase {
       case PrefType::Int:
         return GetIntValue(aKind) == aValue.mIntVal;
       case PrefType::String:
+#ifdef MOZ_FIREBLOOD_GECKO
+      {
+        const char* fb_sv = GetBareStringValue(aKind);
+        return fb_mod_pref_is_same_cstr(
+                   reinterpret_cast<const uint8_t*>(fb_sv),
+                   static_cast<uint64_t>(::strlen(fb_sv)),
+                   reinterpret_cast<const uint8_t*>(aValue.mStringVal),
+                   static_cast<uint64_t>(::strlen(aValue.mStringVal))) != 0;
+      }
+#else
         return strcmp(GetBareStringValue(aKind), aValue.mStringVal) == 0;
+#endif
       default:
         MOZ_ASSERT_UNREACHABLE("Unexpected preference type");
         return false;

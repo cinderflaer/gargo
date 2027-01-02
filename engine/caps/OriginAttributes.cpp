@@ -319,7 +319,15 @@ void OriginAttributes::CreateSuffix(nsACString& aStr) const {
   // asterisk is illegal in file names on
   // Windows, percent-encode it explicitly. URLParams::Parse decodes it back in
   // PopulateFromSuffix.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_oa_has_wildcard(
+          reinterpret_cast<const uint8_t*>(value.BeginReading()),
+          static_cast<uint64_t>(value.Length())) != 0) {
+    value.ReplaceSubstring("*"_ns, "%2A"_ns);
+  }
+#else
   value.ReplaceSubstring("*"_ns, "%2A"_ns);
+#endif
 
   if (!value.IsEmpty()) {
     aStr.AppendLiteral("^");
@@ -361,9 +369,17 @@ bool OriginAttributes::PopulateFromSuffix(const nsACString& aStr) {
     return true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_oa_is_suffix_start(
+          reinterpret_cast<const uint8_t*>(aStr.BeginReading()),
+          static_cast<uint64_t>(aStr.Length())) == 0) {
+    return false;
+  }
+#else
   if (aStr[0] != '^') {
     return false;
   }
+#endif
 
   // If a non-default mPrivateBrowsingId is passed and is not present in the
   // suffix, then it will retain the id when it should be default according
