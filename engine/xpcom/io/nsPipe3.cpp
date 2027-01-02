@@ -1807,14 +1807,24 @@ nsPipeInputStream::AsyncWait(nsIInputStreamCallback* aCallback, uint32_t aFlags,
     // replace a pending callback
     mCallback = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_p3e_wait_has_cb(aCallback ? 1u : 0u) == 0u) {
+#else
     if (!aCallback) {
+#endif
       return NS_OK;
     }
 
     CallbackHolder callback(this, aCallback, aFlags, aTarget, mPriority);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_p3e_wait_notify_now(static_cast<uint32_t>(Status(mon)),
+                                     mReadState.mAvailable, aFlags,
+                                     WAIT_CLOSURE_ONLY) != 0u) {
+#else
     if (NS_FAILED(Status(mon)) ||
         (mReadState.mAvailable && !(aFlags & WAIT_CLOSURE_ONLY))) {
+#endif
       // stream is already closed or readable; post event.
       pipeEvents.NotifyReady(std::move(callback));
     } else {
@@ -1830,7 +1840,12 @@ nsPipeInputStream::Tell(int64_t* aOffset) {
   ReentrantMonitorAutoEnter mon(mPipe->mReentrantMonitor);
 
   // return error if closed
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_p3e_tell_closed(mReadState.mAvailable,
+                               static_cast<uint32_t>(Status(mon))) != 0u) {
+#else
   if (!mReadState.mAvailable && NS_FAILED(Status(mon))) {
+#endif
     return Status(mon);
   }
 
@@ -1850,11 +1865,20 @@ nsPipeInputStream::Clone(nsIInputStream** aCloneOut) {
 }
 
 nsresult nsPipeInputStream::Status(const ReentrantMonitorAutoEnter& ev) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_p3e_status_input_fail(static_cast<uint32_t>(mInputStatus)) !=
+      0u) {
+#else
   if (NS_FAILED(mInputStatus)) {
+#endif
     return mInputStatus;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_p3e_status_has_avail(mReadState.mAvailable) != 0u) {
+#else
   if (mReadState.mAvailable) {
+#endif
     // Still something to read and this input stream state is OK.
     return NS_OK;
   }
@@ -1902,7 +1926,14 @@ nsresult nsPipeOutputStream::Wait() {
          static_cast<uint32_t>(mPipe->mStatus), mWritable));
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_xpcom_p3e_out_wait_rv(
+      static_cast<uint32_t>(mPipe->mStatus),
+      static_cast<uint32_t>(NS_BASE_STREAM_CLOSED),
+      static_cast<uint32_t>(NS_OK)));
+#else
   return mPipe->mStatus == NS_BASE_STREAM_CLOSED ? NS_OK : mPipe->mStatus;
+#endif
 }
 
 MonitorAction nsPipeOutputStream::OnOutputWritable(nsPipeEvents& aEvents) {
@@ -1910,9 +1941,19 @@ MonitorAction nsPipeOutputStream::OnOutputWritable(nsPipeEvents& aEvents) {
 
   mWritable = true;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_p3e_out_notify_now(mCallback ? 1u : 0u,
+                                  mCallback ? mCallback.Flags() : 0u,
+                                  WAIT_CLOSURE_ONLY) != 0u) {
+#else
   if (mCallback && !(mCallback.Flags() & WAIT_CLOSURE_ONLY)) {
+#endif
     aEvents.NotifyReady(std::move(mCallback));
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_xpcom_p3e_out_blocked(mBlocked ? 1u : 0u) != 0u) {
+#else
   } else if (mBlocked) {
+#endif
     result = NotifyMonitor;
   }
 
@@ -1929,9 +1970,17 @@ MonitorAction nsPipeOutputStream::OnOutputException(nsresult aReason,
   MOZ_DIAGNOSTIC_ASSERT(NS_FAILED(aReason));
   mWritable = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_p3e_out_exc_has_cb(mCallback ? 1u : 0u) != 0u) {
+#else
   if (mCallback) {
+#endif
     aEvents.NotifyReady(std::move(mCallback));
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_xpcom_p3e_out_exc_blocked(mBlocked ? 1u : 0u) != 0u) {
+#else
   } else if (mBlocked) {
+#endif
     result = NotifyMonitor;
   }
 
@@ -1962,7 +2011,11 @@ nsPipeOutputStream::CloseWithStatus(nsresult aReason) {
   LOG(("OOO CloseWithStatus [this=%p reason=%" PRIx32 "]\n", this,
        static_cast<uint32_t>(aReason)));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_p3e_out_cws_ok(static_cast<uint32_t>(aReason)) != 0u) {
+#else
   if (NS_SUCCEEDED(aReason)) {
+#endif
     aReason = NS_BASE_STREAM_CLOSED;
   }
 
@@ -1985,21 +2038,40 @@ nsPipeOutputStream::WriteSegments(nsReadSegmentFun aReader, void* aClosure,
   uint32_t segmentLen;
 
   *aWriteCount = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_xpcom_p3e_wseg_has_cnt(aCount) != 0u) {
+#else
   while (aCount) {
+#endif
     rv = mPipe->GetWriteSegment(segment, segmentLen);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_p3e_wseg_rv_fail(static_cast<uint32_t>(rv)) != 0u) {
+      if (fb_xpcom_p3e_wseg_would_block(
+              static_cast<uint32_t>(rv),
+              static_cast<uint32_t>(NS_BASE_STREAM_WOULD_BLOCK)) != 0u) {
+        // pipe is full
+        if (fb_xpcom_p3e_wseg_not_blocking(mBlocking ? 1u : 0u) != 0u) {
+          // ignore this error if we've already written something
+          if (fb_xpcom_p3e_wseg_wrote_nz(*aWriteCount) != 0u) {
+#else
     if (NS_FAILED(rv)) {
       if (rv == NS_BASE_STREAM_WOULD_BLOCK) {
         // pipe is full
         if (!mBlocking) {
           // ignore this error if we've already written something
           if (*aWriteCount > 0) {
+#endif
             rv = NS_OK;
           }
           break;
         }
         // wait for the pipe to have an empty segment.
         rv = Wait();
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_p3e_wseg_wait_ok(static_cast<uint32_t>(rv)) != 0u) {
+#else
         if (NS_SUCCEEDED(rv)) {
+#endif
           continue;
         }
       }
@@ -2017,13 +2089,22 @@ nsPipeOutputStream::WriteSegments(nsReadSegmentFun aReader, void* aClosure,
 #endif
 
     uint32_t readCount, originalLen = segmentLen;
+#ifdef MOZ_FIREBLOOD_GECKO
+    while (fb_xpcom_p3e_wseg_seg_len_nz(segmentLen) != 0u) {
+#else
     while (segmentLen) {
+#endif
       readCount = 0;
 
       rv = aReader(this, aClosure, segment, *aWriteCount, segmentLen,
                    &readCount);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_p3e_reader_stop(static_cast<uint32_t>(rv), readCount) !=
+          0u) {
+#else
       if (NS_FAILED(rv) || readCount == 0) {
+#endif
         aCount = 0;
         // any errors returned from the aReader end here: do not
         // propagate to the caller of WriteSegments.
@@ -2099,14 +2180,24 @@ nsPipeOutputStream::AsyncWait(nsIOutputStreamCallback* aCallback,
     // replace a pending callback
     mCallback = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_p3e_out_wait_has_cb(aCallback ? 1u : 0u) == 0u) {
+#else
     if (!aCallback) {
+#endif
       return NS_OK;
     }
 
     CallbackHolder callback(this, aCallback, aFlags, aTarget);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_p3e_out_wait_ready(static_cast<uint32_t>(mPipe->mStatus),
+                                    mWritable ? 1u : 0u, aFlags,
+                                    WAIT_CLOSURE_ONLY) != 0u) {
+#else
     if (NS_FAILED(mPipe->mStatus) ||
         (mWritable && !(aFlags & WAIT_CLOSURE_ONLY))) {
+#endif
       // stream is already closed or writable; post event.
       pipeEvents.NotifyReady(std::move(callback));
     } else {
@@ -2155,8 +2246,14 @@ void NS_NewPipe2(nsIAsyncInputStream** aPipeIn, nsIAsyncOutputStream** aPipeOut,
                  uint32_t aSegmentSize,
                  uint32_t aSegmentCount) MOZ_NO_THREAD_SAFETY_ANALYSIS {
   RefPtr<nsPipe> pipe =
+#ifdef MOZ_FIREBLOOD_GECKO
+      new nsPipe(fb_xpcom_p3e_def_seg_size(aSegmentSize, DEFAULT_SEGMENT_SIZE),
+                 fb_xpcom_sb4_def_seg_cnt(aSegmentCount,
+                                          DEFAULT_SEGMENT_COUNT));
+#else
       new nsPipe(aSegmentSize ? aSegmentSize : DEFAULT_SEGMENT_SIZE,
                  aSegmentCount ? aSegmentCount : DEFAULT_SEGMENT_COUNT);
+#endif
 
   RefPtr pipeIn = MakeRefPtr<nsPipeInputStream>(pipe);
   pipe->mInputList.AppendElement(pipeIn);
@@ -2205,7 +2302,11 @@ nsPipeHolder::Init(bool aNonBlockingInput, bool aNonBlockingOutput,
 
 NS_IMETHODIMP
 nsPipeHolder::GetInputStream(nsIAsyncInputStream** aInputStream) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_p3e_holder_has_in(mInput ? 1u : 0u) != 0u) {
+#else
   if (mInput) {
+#endif
     *aInputStream = do_AddRef(mInput).take();
     return NS_OK;
   }
@@ -2214,7 +2315,11 @@ nsPipeHolder::GetInputStream(nsIAsyncInputStream** aInputStream) {
 
 NS_IMETHODIMP
 nsPipeHolder::GetOutputStream(nsIAsyncOutputStream** aOutputStream) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_p3e_holder_has_out(mOutput ? 1u : 0u) != 0u) {
+#else
   if (mOutput) {
+#endif
     *aOutputStream = do_AddRef(mOutput).take();
     return NS_OK;
   }

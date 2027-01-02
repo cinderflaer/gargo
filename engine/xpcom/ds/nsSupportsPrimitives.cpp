@@ -47,7 +47,11 @@ nsSupportsCString::GetData(nsACString& aData) {
 NS_IMETHODIMP
 nsSupportsCString::ToString(char** aResult) {
   *aResult = ToNewCString(mData, mozilla::fallible);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_spr4_cstr_tostr_ok(*aResult ? 1u : 0u) == 0u) {
+#else
   if (!*aResult) {
+#endif
     return NS_ERROR_OUT_OF_MEMORY;
   }
 
@@ -57,7 +61,11 @@ nsSupportsCString::ToString(char** aResult) {
 NS_IMETHODIMP
 nsSupportsCString::SetData(const nsACString& aData) {
   bool ok = mData.Assign(aData, mozilla::fallible);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_spr4_cstr_set_ok(ok ? 1u : 0u) == 0u) {
+#else
   if (!ok) {
+#endif
     return NS_ERROR_OUT_OF_MEMORY;
   }
 
@@ -90,7 +98,11 @@ nsSupportsString::GetData(nsAString& aData) {
 NS_IMETHODIMP
 nsSupportsString::ToString(char16_t** aResult) {
   *aResult = ToNewUnicode(mData, mozilla::fallible);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_spr4_str_tostr_ok(*aResult ? 1u : 0u) == 0u) {
+#else
   if (!*aResult) {
+#endif
     return NS_ERROR_OUT_OF_MEMORY;
   }
 
@@ -100,7 +112,11 @@ nsSupportsString::ToString(char16_t** aResult) {
 NS_IMETHODIMP
 nsSupportsString::SetData(const nsAString& aData) {
   bool ok = mData.Assign(aData, mozilla::fallible);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_spr4_str_set_ok(ok ? 1u : 0u) == 0u) {
+#else
   if (!ok) {
+#endif
     return NS_ERROR_OUT_OF_MEMORY;
   }
 
@@ -489,7 +505,11 @@ nsSupportsFloat::nsSupportsFloat() : mData(float(0.0)) {}
 NS_IMETHODIMP
 nsSupportsFloat::GetType(uint16_t* aType) {
   NS_ASSERTION(aType, "Bad pointer");
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aType = fb_xpcom_spr4_type_float(TYPE_FLOAT);
+#else
   *aType = TYPE_FLOAT;
+#endif
   return NS_OK;
 }
 
@@ -522,7 +542,11 @@ nsSupportsDouble::nsSupportsDouble() : mData(double(0.0)) {}
 NS_IMETHODIMP
 nsSupportsDouble::GetType(uint16_t* aType) {
   NS_ASSERTION(aType, "Bad pointer");
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aType = fb_xpcom_spr4_type_double(TYPE_DOUBLE);
+#else
   *aType = TYPE_DOUBLE;
+#endif
   return NS_OK;
 }
 
@@ -554,7 +578,11 @@ NS_IMPL_ISUPPORTS(nsSupportsInterfacePointer, nsISupportsInterfacePointer,
 nsSupportsInterfacePointer::nsSupportsInterfacePointer() : mIID(nullptr) {}
 
 nsSupportsInterfacePointer::~nsSupportsInterfacePointer() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_spr4_dtor_has_iid(mIID ? 1u : 0u) != 0u) {
+#else
   if (mIID) {
+#endif
     free(mIID);
   }
 }
@@ -562,7 +590,11 @@ nsSupportsInterfacePointer::~nsSupportsInterfacePointer() {
 NS_IMETHODIMP
 nsSupportsInterfacePointer::GetType(uint16_t* aType) {
   NS_ASSERTION(aType, "Bad pointer");
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aType = fb_xpcom_spr4_type_iface(TYPE_INTERFACE_POINTER);
+#else
   *aType = TYPE_INTERFACE_POINTER;
+#endif
   return NS_OK;
 }
 
@@ -584,17 +616,31 @@ NS_IMETHODIMP
 nsSupportsInterfacePointer::GetDataIID(nsID** aIID) {
   NS_ASSERTION(aIID, "Bad pointer");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aIID = fb_xpcom_spr4_get_has_iid(mIID ? 1u : 0u) != 0u ? mIID->Clone()
+                                                          : nullptr;
+#else
   *aIID = mIID ? mIID->Clone() : nullptr;
+#endif
   return NS_OK;
 }
 
 NS_IMETHODIMP
 nsSupportsInterfacePointer::SetDataIID(const nsID* aIID) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_spr4_set_has_old_iid(mIID ? 1u : 0u) != 0u) {
+#else
   if (mIID) {
+#endif
     free(mIID);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mIID = fb_xpcom_spr4_set_has_new_iid(aIID ? 1u : 0u) != 0u ? aIID->Clone()
+                                                             : nullptr;
+#else
   mIID = aIID ? aIID->Clone() : nullptr;
+#endif
   return NS_OK;
 }
 
@@ -618,7 +664,11 @@ nsSupportsDependentCString::nsSupportsDependentCString(const char* aStr)
 
 NS_IMETHODIMP
 nsSupportsDependentCString::GetType(uint16_t* aType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_spr4_dep_has_type_ptr(aType ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!aType)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -634,12 +684,20 @@ nsSupportsDependentCString::GetData(nsACString& aData) {
 
 NS_IMETHODIMP
 nsSupportsDependentCString::ToString(char** aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_spr4_dep_has_res_ptr(aResult ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!aResult)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
   *aResult = ToNewCString(mData, mozilla::fallible);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_spr4_dep_tostr_ok(*aResult ? 1u : 0u) == 0u) {
+#else
   if (!*aResult) {
+#endif
     return NS_ERROR_OUT_OF_MEMORY;
   }
 

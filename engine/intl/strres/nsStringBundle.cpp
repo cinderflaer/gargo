@@ -552,13 +552,13 @@ nsresult nsStringBundleBase::ParseProperties(nsIPersistentProperties** aProps) {
                        nsILoadInfo::SEC_ALLOW_CROSS_ORIGIN_SEC_CONTEXT_IS_NULL,
                        nsIContentPolicy::TYPE_OTHER);
 
-    if (fb_xpcom_sb2_rv_failed(static_cast<uint32_t>(rv)) != 0u) return rv;
+    if (fb_xpcom_sb4_chan_rv_failed(static_cast<uint32_t>(rv)) != 0u) return rv;
 
     // It's a string bundle.  We expect a text/plain type, so set that as hint
     channel->SetContentType("text/plain"_ns);
 
     rv = channel->Open(getter_AddRefs(in));
-    if (fb_xpcom_sb2_rv_failed(static_cast<uint32_t>(rv)) != 0u) return rv;
+    if (fb_xpcom_sb4_open_rv_failed(static_cast<uint32_t>(rv)) != 0u) return rv;
   }
 #else
   if (mAttemptedLoad) {
@@ -673,7 +673,12 @@ nsresult SharedStringBundle::LoadProperties() {
   // our string bundles come from). Since shared string bundles won't be
   // useful after shutdown has started anyway (and we almost certainly got
   // here from a pre-load attempt in an idle task), just bail out.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sb4_shared_past_shut(
+          PastShutdownPhase(ShutdownPhase::XPCOMShutdown) ? 1u : 0u) != 0u) {
+#else
   if (PastShutdownPhase(ShutdownPhase::XPCOMShutdown)) {
+#endif
     return NS_ERROR_ILLEGAL_DURING_SHUTDOWN;
   }
 
@@ -764,7 +769,13 @@ nsresult SharedStringBundle::GetStringImpl(const nsACString& aName,
                                            nsAString& aResult) {
   MOZ_TRY(LoadProperties());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sb4_shared_map_get(
+          mStringMap->Get(PromiseFlatCString(aName), aResult) ? 1u : 0u) !=
+      0u) {
+#else
   if (mStringMap->Get(PromiseFlatCString(aName), aResult)) {
+#endif
     return NS_OK;
   }
   return NS_ERROR_FAILURE;
@@ -790,7 +801,11 @@ nsStringBundleBase::FormatStringFromName(const char* aName,
 
   nsAutoString formatStr;
   nsresult rv = GetStringFromName(aName, formatStr);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sb4_fmt_rv_failed(static_cast<uint32_t>(rv)) != 0u) return rv;
+#else
   if (NS_FAILED(rv)) return rv;
+#endif
 
   return FormatString(formatStr.get(), aParams, aResult);
 }
@@ -956,12 +971,23 @@ size_t nsStringBundleService::SizeOfIncludingThis(
 NS_IMETHODIMP
 nsStringBundleService::Observe(nsISupports* aSubject, const char* aTopic,
                                const char16_t* aSomeData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sb4_obs_flush_all(
+          strcmp("profile-do-change", aTopic) == 0 ? 1u : 0u,
+          strcmp("chrome-flush-caches", aTopic) == 0 ? 1u : 0u,
+          strcmp("intl:app-locales-changed", aTopic) == 0 ? 1u : 0u) != 0u) {
+    flushBundleCache(/* ignoreShared = */ false);
+    mBundleMap.Clear();
+  } else if (fb_xpcom_sb4_obs_mem_press(
+                 strcmp("memory-pressure", aTopic) == 0 ? 1u : 0u) != 0u) {
+#else
   if (strcmp("profile-do-change", aTopic) == 0 ||
       strcmp("chrome-flush-caches", aTopic) == 0 ||
       strcmp("intl:app-locales-changed", aTopic) == 0) {
     flushBundleCache(/* ignoreShared = */ false);
     mBundleMap.Clear();
   } else if (strcmp("memory-pressure", aTopic) == 0) {
+#endif
     flushBundleCache(/* ignoreShared = */ true);
   }
 
@@ -971,7 +997,11 @@ nsStringBundleService::Observe(nsISupports* aSubject, const char* aTopic,
 void nsStringBundleService::flushBundleCache(bool ignoreShared) {
   LinkedList<bundleCacheEntry_t> newList;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_xpcom_sb4_cache_not_empty(mBundleCache.isEmpty() ? 1u : 0u) != 0u) {
+#else
   while (!mBundleCache.isEmpty()) {
+#endif
     UniquePtr<bundleCacheEntry_t> entry(mBundleCache.popFirst());
     auto* bundle = nsStringBundleBase::Cast(entry->mBundle);
 
@@ -1020,9 +1050,16 @@ void nsStringBundleService::RegisterContentBundle(
   RefPtr<StringBundleProxy> proxy;
 
   bundleCacheEntry_t* cacheEntry = mBundleMap.Get(aBundleURL);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sb4_reg_has_entry(cacheEntry ? 1u : 0u) != 0u) {
+    if (RefPtr<SharedStringBundle> shared =
+            do_QueryObject(cacheEntry->mBundle);
+        fb_xpcom_sb4_reg_has_shared(shared ? 1u : 0u) != 0u) {
+#else
   if (cacheEntry) {
     if (RefPtr<SharedStringBundle> shared =
             do_QueryObject(cacheEntry->mBundle)) {
+#endif
       return;
     }
 
@@ -1153,7 +1190,11 @@ bundleCacheEntry_t* nsStringBundleService::insertIntoCache(
     cacheEntry = evictOneEntry();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sb4_insert_no_entry(cacheEntry ? 1u : 0u) != 0u) {
+#else
   if (!cacheEntry) {
+#endif
     cacheEntry = std::make_unique<bundleCacheEntry_t>();
   }
 
