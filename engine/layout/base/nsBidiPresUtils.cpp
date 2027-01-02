@@ -618,24 +618,43 @@ static bool IsBidiSplittable(nsIFrame* aFrame) {
   MOZ_ASSERT(aFrame);
   // Bidi inline containers should be split, unless they're line frames.
   LayoutFrameType frameType = aFrame->Type();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_bidi_is_bidi_splittable(
+             aFrame->IsBidiInlineContainer() ? 1 : 0,
+             frameType == LayoutFrameType::Line ? 1 : 0,
+             frameType == LayoutFrameType::Text ? 1 : 0) != 0;
+#else
   return (aFrame->IsBidiInlineContainer() &&
           frameType != LayoutFrameType::Line) ||
          frameType == LayoutFrameType::Text;
+#endif
 }
 
 // Does this frame require bidi resolution of its children?
 static bool RequiresBidiResolution(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_bidi_requires_bidi_res(
+             aFrame->IsBidiInlineContainer() ? 1 : 0,
+             RubyUtils::IsRubyBox(aFrame->Type()) ? 1 : 0) != 0;
+#else
   return aFrame->IsBidiInlineContainer() ||
          RubyUtils::IsRubyBox(aFrame->Type());
+#endif
 }
 
 // Should this frame be treated as a leaf (e.g. when building mLogicalFrames)?
 static bool IsBidiLeaf(const nsIFrame* aFrame) {
   nsIFrame* kid = aFrame->PrincipalChildList().FirstChild();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasKid = kid != nullptr;
+  const bool reqBidi = hasKid && RequiresBidiResolution(aFrame);
+  return fb_gfx_bidi_is_bidi_leaf(hasKid ? 1 : 0, reqBidi ? 1 : 0) != 0;
+#else
   if (kid && RequiresBidiResolution(aFrame)) {
     return false;
   }
   return true;
+#endif
 }
 
 /**
@@ -1633,11 +1652,20 @@ static const nsIFrame* FirstChildForBidiLeafSearch(const nsIFrame* aFrame) {
 }
 
 static bool IsEmptyTextFrame(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isTxt = aFrame->IsTextFrame();
+  if (!isTxt) {
+    return fb_gfx_bidi_is_empty_text_frame(0, 0, 0) != 0;
+  }
+  auto [start, end] = aFrame->GetOffsets();
+  return fb_gfx_bidi_is_empty_text_frame(1, start, end) != 0;
+#else
   if (!aFrame->IsTextFrame()) {
     return false;
   }
   auto [start, end] = aFrame->GetOffsets();
   return start == end;
+#endif
 }
 
 // Returns the first bidi leaf in aFrame's subtree that will actually hold

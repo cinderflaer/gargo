@@ -566,7 +566,14 @@ static nsRect JoinBoxesForSlice(nsIFrame* aFrame, const nsRect& aBorderArea,
 
 /* static */
 bool nsCSSRendering::IsBoxDecorationSlice(const nsStyleBorder& aStyleBorder) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cssr_is_box_deco_slice(
+             aStyleBorder.mBoxDecorationBreak == StyleBoxDecorationBreak::Slice
+                 ? 1
+                 : 0) != 0;
+#else
   return aStyleBorder.mBoxDecorationBreak == StyleBoxDecorationBreak::Slice;
+#endif
 }
 
 /* static */
@@ -2114,9 +2121,16 @@ static inline void SetupDirtyRects(const nsRect& aBGClipArea,
 }
 
 static bool IsSVGStyleGeometryBox(StyleGeometryBox aBox) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cssr_is_svg_geom_box(
+             aBox == StyleGeometryBox::FillBox ? 1 : 0,
+             aBox == StyleGeometryBox::StrokeBox ? 1 : 0,
+             aBox == StyleGeometryBox::ViewBox ? 1 : 0) != 0;
+#else
   return aBox == StyleGeometryBox::FillBox ||
          aBox == StyleGeometryBox::StrokeBox ||
          aBox == StyleGeometryBox::ViewBox;
+#endif
 }
 
 static StyleGeometryBox ComputeBoxValueForOrigin(
@@ -2189,6 +2203,12 @@ static StyleGeometryBox ComputeBoxValueForClip(const nsIFrame* aForFrame,
 bool nsCSSRendering::ImageLayerClipState::IsValid() const {
   // mDirtyRectInDevPx comes from mDirtyRectInAppUnits. mDirtyRectInAppUnits
   // can not be empty if mDirtyRectInDevPx is not.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cssr_clip_state_is_valid(
+             mDirtyRectInDevPx.IsEmpty() ? 1 : 0,
+             mDirtyRectInAppUnits.IsEmpty() ? 1 : 0,
+             mHasRoundedCorners ? 1 : 0, mClippedRadii.IsEmpty() ? 1 : 0) != 0;
+#else
   if (!mDirtyRectInDevPx.IsEmpty() && mDirtyRectInAppUnits.IsEmpty()) {
     return false;
   }
@@ -2198,6 +2218,7 @@ bool nsCSSRendering::ImageLayerClipState::IsValid() const {
   }
 
   return true;
+#endif
 }
 
 /* static */

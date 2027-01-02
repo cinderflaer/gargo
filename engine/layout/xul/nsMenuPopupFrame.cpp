@@ -212,16 +212,34 @@ void nsMenuPopupFrame::Init(nsIContent* aContent, nsContainerFrame* aParent,
 }
 
 bool nsMenuPopupFrame::HasRemoteContent() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool inCont = mInContentShell;
+  const bool isPanel = !inCont && mPopupType == PopupType::Panel;
+  const bool remote =
+      isPanel && mContent->AsElement()->GetBoolAttr(nsGkAtoms::remote);
+  return fb_gfx_mnpf_has_remote_content(inCont ? 1 : 0, isPanel ? 1 : 0,
+                                        remote ? 1 : 0) != 0;
+#else
   return !mInContentShell && mPopupType == PopupType::Panel &&
          mContent->AsElement()->GetBoolAttr(nsGkAtoms::remote);
+#endif
 }
 
 bool nsMenuPopupFrame::IsNoAutoHide() const {
   // Panels with noautohide="true" don't hide when the mouse is clicked
   // outside of them, or when another application is made active. Non-autohide
   // panels cannot be used in content windows.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool inCont = mInContentShell;
+  const bool isPanel = !inCont && mPopupType == PopupType::Panel;
+  const bool noAuto =
+      isPanel && mContent->AsElement()->GetBoolAttr(nsGkAtoms::noautohide);
+  return fb_gfx_mnpf_is_no_auto_hide(inCont ? 1 : 0, isPanel ? 1 : 0,
+                                     noAuto ? 1 : 0) != 0;
+#else
   return !mInContentShell && mPopupType == PopupType::Panel &&
          mContent->AsElement()->GetBoolAttr(nsGkAtoms::noautohide);
+#endif
 }
 
 widget::PopupLevel nsMenuPopupFrame::GetPopupLevel() const {
@@ -595,7 +613,13 @@ bool nsMenuPopupFrame::CanSkipLayout() const {
   //
   // TODO(emilio): We should consider adding a way to do that more reliably
   // instead, but this preserves existing behavior.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool vis = IsVisibleOrShowing();
+  const bool ml = !vis && IsMenuList();
+  return fb_gfx_mnpf_can_skip_layout(vis ? 1 : 0, ml ? 1 : 0) != 0;
+#else
   return !IsVisibleOrShowing() && !IsMenuList();
+#endif
 }
 
 void nsMenuPopupFrame::LayoutPopup(nsPresContext* aPresContext,
@@ -713,9 +737,19 @@ bool nsMenuPopupFrame::IsMenuList() const {
 }
 
 bool nsMenuPopupFrame::ShouldExpandToInflowParentOrAnchor() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isMl = IsMenuList();
+  const bool noneAttr =
+      isMl && mContent->GetParent()->AsElement()->AttrValueIs(
+                  kNameSpaceID_None, nsGkAtoms::sizetopopup, nsGkAtoms::none,
+                  eCaseMatters);
+  return fb_gfx_mnpf_should_expand_to_anchor(isMl ? 1 : 0,
+                                             noneAttr ? 1 : 0) != 0;
+#else
   return IsMenuList() && !mContent->GetParent()->AsElement()->AttrValueIs(
                              kNameSpaceID_None, nsGkAtoms::sizetopopup,
                              nsGkAtoms::none, eCaseMatters);
+#endif
 }
 
 nsIContent* nsMenuPopupFrame::GetTriggerContent(
@@ -2431,9 +2465,15 @@ bool nsMenuPopupFrame::ShouldFollowAnchor() const {
 }
 
 bool nsMenuPopupFrame::ShouldFollowAnchor(nsRect& aRect) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_mnpf_should_follow_anchor(ShouldFollowAnchor() ? 1 : 0) == 0) {
+    return false;
+  }
+#else
   if (!ShouldFollowAnchor()) {
     return false;
   }
+#endif
 
   if (nsIFrame* anchorFrame = GetAnchorFrame()) {
     if (nsPresContext* rootPresContext = PresContext()->GetRootPresContext()) {
@@ -2447,7 +2487,13 @@ bool nsMenuPopupFrame::ShouldFollowAnchor(nsRect& aRect) {
 bool nsMenuPopupFrame::IsDirectionRTL() const {
   const nsIFrame* anchor = GetAnchorFrame();
   const nsIFrame* f = anchor ? anchor : this;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_mnpf_is_direction_rtl(
+             f->StyleVisibility()->mDirection == StyleDirection::Rtl ? 1 : 0) !=
+         0;
+#else
   return f->StyleVisibility()->mDirection == StyleDirection::Rtl;
+#endif
 }
 
 nsIFrame* nsMenuPopupFrame::GetAnchorFrame() const {
@@ -2579,11 +2625,20 @@ void nsMenuPopupFrame::WindowResized(nsIWidget* aWidget,
 
 bool nsMenuPopupFrame::RequestWindowClose(nsIWidget* aWidget) {
   MOZ_ASSERT(aWidget == mWidget);
-  if (nsXULPopupManager* pm = nsXULPopupManager::GetInstance()) {
+  nsXULPopupManager* pm = nsXULPopupManager::GetInstance();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_mnpf_req_window_close_ok(pm != nullptr ? 1 : 0) != 0) {
     pm->HidePopup(&PopupElement(), {HidePopupOption::DeselectMenu});
     return true;
   }
   return false;
+#else
+  if (pm) {
+    pm->HidePopup(&PopupElement(), {HidePopupOption::DeselectMenu});
+    return true;
+  }
+  return false;
+#endif
 }
 
 nsEventStatus nsMenuPopupFrame::HandleEvent(mozilla::WidgetGUIEvent* aEvent) {

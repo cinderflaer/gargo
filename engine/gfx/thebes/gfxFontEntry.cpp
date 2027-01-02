@@ -192,7 +192,12 @@ bool gfxFontEntry::TestCharacterMap(uint32_t aCh) {
   }
   AutoReadLock lock(mLock);
   gfxCharacterMap* map = mCharacterMap;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gfne_test_cmap_or_false(map != nullptr ? 1 : 0,
+                                        map && map->test(aCh) ? 1 : 0) != 0;
+#else
   return map ? map->test(aCh) : false;
+#endif
 }
 
 void gfxFontEntry::EnsureUVSMapInitialized() {
@@ -788,7 +793,12 @@ void gfxFontEntry::DisconnectSVG() {
 // Default implementation, may be overridden by platform backends
 bool gfxFontEntry::HasFontTableInternal(uint32_t aTableTag) {
   AutoTable table(this, aTableTag);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gfne_has_font_table(
+             table ? 1 : 0, table ? hb_blob_get_length(table) : 0) != 0;
+#else
   return table && hb_blob_get_length(table) > 0;
+#endif
 }
 
 tainted_boolean_hint gfxFontEntry::HasGraphiteSpaceContextuals() {
@@ -1351,7 +1361,12 @@ bool gfxFontEntry::HasBoldVariableWeight() {
   MOZ_ASSERT(!mIsUserFontContainer,
              "should not be called for user-font containers!");
   CheckForVariationAxes();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gfne_has_bold_var_weight(
+             bool(mRangeFlags & RangeFlags::eBoldVariableWeight) ? 1 : 0) != 0;
+#else
   return bool(mRangeFlags & RangeFlags::eBoldVariableWeight);
+#endif
 }
 
 bool gfxFontEntry::HasItalicVariation() {

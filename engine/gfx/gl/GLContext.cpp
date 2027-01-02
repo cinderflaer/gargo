@@ -1920,7 +1920,11 @@ bool GLContext::IsFramebufferComplete(GLuint fb, GLenum* pStatus) {
   GLenum status = fCheckFramebufferStatus(LOCAL_GL_FRAMEBUFFER);
   if (pStatus) *pStatus = status;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_glcx_is_fb_complete(status, LOCAL_GL_FRAMEBUFFER_COMPLETE) != 0;
+#else
   return status == LOCAL_GL_FRAMEBUFFER_COMPLETE;
+#endif
 }
 
 void GLContext::AttachBuffersToFB(GLuint colorTex, GLuint colorRB,
@@ -2267,8 +2271,15 @@ bool GLContext::IsOffscreenSizeAllowed(const IntSize& aSize) const {
 }
 
 bool GLContext::IsValidOwningThread() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasOwner = mOwningThreadId.isSome();
+  const bool same = hasOwner && PlatformThread::CurrentId() == *mOwningThreadId;
+  return fb_gfx_glcx_is_valid_owning_thread(hasOwner ? 1 : 0, same ? 1 : 0) !=
+         0;
+#else
   if (!mOwningThreadId) return true;  // Free for all!
   return PlatformThread::CurrentId() == *mOwningThreadId;
+#endif
 }
 
 GLBlitHelper* GLContext::BlitHelper() {

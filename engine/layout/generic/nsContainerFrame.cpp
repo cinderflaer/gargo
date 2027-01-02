@@ -1139,6 +1139,17 @@ bool nsContainerFrame::TryRemoveFrame(FrameListPropertyDescriptor aProp,
 }
 
 bool nsContainerFrame::MaybeStealOverflowContainerFrame(nsIFrame* aChild) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isOf =
+      MOZ_UNLIKELY(aChild->HasAnyStateBits(NS_FRAME_IS_OVERFLOW_CONTAINER));
+  const bool remFirst =
+      isOf && TryRemoveFrame(OverflowContainersProperty(), aChild);
+  const bool remExcess =
+      isOf && !remFirst &&
+      TryRemoveFrame(ExcessOverflowContainersProperty(), aChild);
+  return fb_gfx_ctnf_maybe_steal_overflow(isOf ? 1 : 0, remFirst ? 1 : 0,
+                                          remExcess ? 1 : 0) != 0;
+#else
   bool removed = false;
   if (MOZ_UNLIKELY(aChild->HasAnyStateBits(NS_FRAME_IS_OVERFLOW_CONTAINER))) {
     // Try removing from the overflow container list.
@@ -1149,6 +1160,7 @@ bool nsContainerFrame::MaybeStealOverflowContainerFrame(nsIFrame* aChild) {
     }
   }
   return removed;
+#endif
 }
 
 void nsContainerFrame::StealFrame(nsIFrame* aChild) {
@@ -1846,11 +1858,19 @@ bool nsContainerFrame::MoveInlineOverflowToChildList(nsIFrame* aLineContainer) {
 
 bool nsContainerFrame::DrainSelfOverflowList() {
   AutoFrameListPtr overflowFrames(StealOverflowFrames());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ctnf_drain_self_overflow(overflowFrames ? 1 : 0) != 0) {
+    mFrames.AppendFrames(nullptr, std::move(*overflowFrames));
+    return true;
+  }
+  return false;
+#else
   if (overflowFrames) {
     mFrames.AppendFrames(nullptr, std::move(*overflowFrames));
     return true;
   }
   return false;
+#endif
 }
 
 bool nsContainerFrame::DrainAndMergeSelfOverflowList() {

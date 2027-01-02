@@ -1758,6 +1758,17 @@ void Loader::MarkLoadTreeFailed(SheetLoadData& aLoadData,
 }
 
 static bool URIsEqual(nsIURI* aA, nsIURI* aB) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aA == aB) {
+    return fb_gfx_stld_uris_equal_gate(1, 0, 0, 0) != 0;
+  }
+  if (!aA || !aB) {
+    return fb_gfx_stld_uris_equal_gate(0, 0, 0, 0) != 0;
+  }
+  bool equal = false;
+  const bool ok = NS_SUCCEEDED(aA->Equals(aB, &equal));
+  return fb_gfx_stld_uris_equal_gate(0, 1, ok ? 1 : 0, equal ? 1 : 0) != 0;
+#else
   if (aA == aB) {
     return true;
   }
@@ -1766,6 +1777,7 @@ static bool URIsEqual(nsIURI* aA, nsIURI* aB) {
   }
   bool equal = false;
   return NS_SUCCEEDED(aA->Equals(aB, &equal)) && equal;
+#endif
 }
 
 // The intention is that this would return true for inputs like
@@ -1775,14 +1787,22 @@ static bool URIsEqual(nsIURI* aA, nsIURI* aB) {
 // where "regular" relative URIs would resolve differently.
 static bool BaseURIsArePathCompatible(nsIURI* aA, nsIURI* aB) {
   if (!aA || !aB) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_stld_base_uris_compat_gate(0, 0) != 0;
+#else
     return false;
+#endif
   }
   constexpr auto kDummyPath = "foo.css"_ns;
   nsAutoCString resultA;
   nsAutoCString resultB;
   aA->Resolve(kDummyPath, resultA);
   aB->Resolve(kDummyPath, resultB);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_stld_base_uris_compat_gate(1, resultA == resultB ? 1 : 0) != 0;
+#else
   return resultA == resultB;
+#endif
 }
 
 static bool CanReuseInlineSheet(SharedStyleSheetCache::InlineSheetEntry& aEntry,
@@ -2402,7 +2422,12 @@ void Loader::Stop() {
 
 bool Loader::HasPendingNonDeferredLoads() const {
   MOZ_ASSERT(mOngoingLoadCount >= mPendingLoadCount);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_stld_has_pending_non_deferred(mOngoingLoadCount,
+                                              mPendingLoadCount) != 0;
+#else
   return mOngoingLoadCount - mPendingLoadCount > 0;
+#endif
 }
 
 void Loader::AddObserver(nsICSSLoaderObserver* aObserver) {
@@ -2466,7 +2491,14 @@ nsIPrincipal* Loader::PartitionedPrincipal() const {
 
 bool Loader::ShouldBypassCache() const {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasDoc = mDocument != nullptr;
+  const bool bypass =
+      hasDoc && nsContentUtils::ShouldBypassSubResourceCache(mDocument);
+  return fb_gfx_stld_should_bypass_cache(hasDoc ? 1 : 0, bypass ? 1 : 0) != 0;
+#else
   return mDocument && nsContentUtils::ShouldBypassSubResourceCache(mDocument);
+#endif
 }
 
 void Loader::BlockOnload() {

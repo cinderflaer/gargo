@@ -592,8 +592,16 @@ static void MaybeMarkAncestorsAsHavingDescendantDependentOnItsStaticPos(
 }
 
 static bool IsSnapshotContainingBlock(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_abcb_is_snapshot_cb(
+             aFrame->Style()->GetPseudoType() ==
+                     PseudoStyleType::MozSnapshotContainingBlock
+                 ? 1
+                 : 0) != 0;
+#else
   return aFrame->Style()->GetPseudoType() ==
          PseudoStyleType::MozSnapshotContainingBlock;
+#endif
 }
 
 static PhysicalAxes CheckEarlyCompensatingForScroll(const nsIFrame* aKidFrame) {
@@ -1118,15 +1126,27 @@ void AbsoluteContainingBlock::Reflow(nsContainerFrame* aDelegatingFrame,
 }
 
 static inline bool IsFixedPaddingSize(const LengthPercentage& aCoord) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_abcb_is_fixed_padding(aCoord.ConvertsToLength() ? 1 : 0) != 0;
+#else
   return aCoord.ConvertsToLength();
+#endif
 }
 static inline bool IsFixedMarginSize(const AnchorResolvedMargin& aCoord) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_abcb_is_fixed_margin(aCoord->ConvertsToLength() ? 1 : 0) != 0;
+#else
   return aCoord->ConvertsToLength();
+#endif
 }
 static inline bool IsFixedOffset(const AnchorResolvedInset& aInset) {
   // For anchor positioning functions, even if the computed value may be a
   // fixed length, it depends on the absolute containing block's size.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_abcb_is_fixed_offset(aInset->ConvertsToLength() ? 1 : 0) != 0;
+#else
   return aInset->ConvertsToLength();
+#endif
 }
 
 bool AbsoluteContainingBlock::FrameDependsOnContainer(

@@ -438,6 +438,10 @@ void nsDocumentViewer::PrepareToStartLoad() {
 }
 
 bool nsDocumentViewer::ShouldHaveGalleyPresentation() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_docv_should_have_galley(mDocument != nullptr ? 1 : 0,
+                                        mPrintJob != nullptr ? 1 : 0) != 0;
+#else
   if (!mDocument) {
     return false;
   }
@@ -447,6 +451,7 @@ bool nsDocumentViewer::ShouldHaveGalleyPresentation() const {
     return false;
   }
   return true;
+#endif
 }
 
 nsDocumentViewer::nsDocumentViewer()
@@ -2698,10 +2703,16 @@ nsDocumentViewer::GetPrintPreviewNumPages(int32_t* aPrintPreviewNumPages) {
 //------------------------------------------------------------
 // XXX this always returns false for subdocuments
 bool nsDocumentViewer::GetIsPrinting() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_docv_is_printing(
+             mPrintJob != nullptr ? 1 : 0,
+             mPrintJob && mPrintJob->GetIsPrinting() ? 1 : 0) != 0;
+#else
   if (mPrintJob) {
     return mPrintJob->GetIsPrinting();
   }
   return false;
+#endif
 }
 
 //------------------------------------------------------------
@@ -2709,7 +2720,13 @@ bool nsDocumentViewer::GetIsPrinting() const {
 // this called from inside the DocViewer.
 // XXX it always returns false for subdocuments
 bool nsDocumentViewer::GetIsPrintPreview() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_docv_is_print_preview(
+             mPrintJob != nullptr ? 1 : 0,
+             mPrintJob && mPrintJob->CreatedForPrintPreview() ? 1 : 0) != 0;
+#else
   return mPrintJob && mPrintJob->CreatedForPrintPreview();
+#endif
 }
 
 //------------------------------------------------------------

@@ -223,11 +223,17 @@ static bool IsTextContentElement(const nsIContent* aContent) {
  */
 static bool IsNonEmptyTextFrame(const nsIFrame* aFrame) {
   const nsTextFrame* textFrame = do_QueryFrame(aFrame);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_svgt2_is_non_empty_text_frame(
+             textFrame ? 1 : 0,
+             textFrame ? textFrame->GetContentLength() : 0) != 0;
+#else
   if (!textFrame) {
     return false;
   }
 
   return textFrame->GetContentLength() != 0;
+#endif
 }
 
 /**
@@ -270,9 +276,17 @@ static bool GetNonEmptyTextFrameAndNode(nsIFrame* aFrame,
  * elements -- x, y, dx, dy or rotate.
  */
 static bool IsGlyphPositioningAttribute(const nsAtom* aAttribute) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_svgt2_is_glyph_pos_attr(
+             (aAttribute == nsGkAtoms::x || aAttribute == nsGkAtoms::y) ? 1 : 0,
+             (aAttribute == nsGkAtoms::dx || aAttribute == nsGkAtoms::dy) ? 1
+                                                                          : 0,
+             aAttribute == nsGkAtoms::rotate ? 1 : 0) != 0;
+#else
   return aAttribute == nsGkAtoms::x || aAttribute == nsGkAtoms::y ||
          aAttribute == nsGkAtoms::dx || aAttribute == nsGkAtoms::dy ||
          aAttribute == nsGkAtoms::rotate;
+#endif
 }
 
 /**
@@ -1281,9 +1295,18 @@ static uint32_t GetUndisplayedCharactersBeforeFrame(nsTextFrame* aFrame) {
     NS_ERROR(
         "expected a TextNodeCorrespondenceProperty on nsTextFrame "
         "used for SVG text");
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_svgt2_undisplayed_chars_or_zero(0, 0);
+#else
     return 0;
+#endif
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_svgt2_undisplayed_chars_or_zero(
+      1, correspondence->mUndisplayedCharacters);
+#else
   return correspondence->mUndisplayedCharacters;
+#endif
 }
 
 /**
@@ -3177,11 +3200,16 @@ void SVGTextFrame::NotifySVGChanged(ChangeFlags aFlags) {
  */
 static int32_t GetCaretOffset(nsCaret* aCaret) {
   RefPtr<Selection> selection = aCaret->GetSelection();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_svgt2_caret_offset_or_neg1(
+      selection ? 1 : 0, selection ? selection->AnchorOffset() : 0);
+#else
   if (!selection) {
     return -1;
   }
 
   return selection->AnchorOffset();
+#endif
 }
 
 /**
@@ -3194,6 +3222,11 @@ static int32_t GetCaretOffset(nsCaret* aCaret) {
 static bool ShouldPaintCaret(const TextRenderedRun& aThisRun, nsCaret* aCaret) {
   int32_t caretOffset = GetCaretOffset(aCaret);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_svgt2_should_paint_caret(caretOffset,
+                                         aThisRun.mTextFrameContentOffset,
+                                         aThisRun.mTextFrameContentLength) != 0;
+#else
   if (caretOffset < 0) {
     return false;
   }
@@ -3201,6 +3234,7 @@ static bool ShouldPaintCaret(const TextRenderedRun& aThisRun, nsCaret* aCaret) {
   return uint32_t(caretOffset) >= aThisRun.mTextFrameContentOffset &&
          uint32_t(caretOffset) < aThisRun.mTextFrameContentOffset +
                                      aThisRun.mTextFrameContentLength;
+#endif
 }
 
 void SVGTextFrame::PaintSVG(gfxContext& aContext, const gfxMatrix& aTransform,

@@ -1055,10 +1055,19 @@ void RasterImage::Discard() {
 }
 
 bool RasterImage::CanDiscard() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool loaded = LoadAllSourceData();
+  const bool hasAnim = loaded && mAnimationState != nullptr;
+  const bool animDisc =
+      hasAnim && StaticPrefs::image_mem_animated_discardable_AtStartup();
+  return fb_gfx_rasi_can_discard(loaded ? 1 : 0, hasAnim ? 1 : 0,
+                                 animDisc ? 1 : 0) != 0;
+#else
   return LoadAllSourceData() &&
          // Can discard animated images if the pref is set
          (!mAnimationState ||
           StaticPrefs::image_mem_animated_discardable_AtStartup());
+#endif
 }
 
 NS_IMETHODIMP
@@ -1614,8 +1623,17 @@ RasterImage::HandleErrorWorker::Run() {
 }
 
 bool RasterImage::ShouldAnimate() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool baseAnim = ImageResource::ShouldAnimate();
+  const bool hasAnim = baseAnim && mAnimationState != nullptr;
+  const int32_t fc = hasAnim ? static_cast<int32_t>(mAnimationState->KnownFrameCount()) : 0;
+  const bool fin = hasAnim && fc >= 1 && LoadAnimationFinished();
+  return fb_gfx_rasi_should_animate(baseAnim ? 1 : 0, hasAnim ? 1 : 0, fc,
+                                    fin ? 1 : 0) != 0;
+#else
   return ImageResource::ShouldAnimate() && mAnimationState &&
          mAnimationState->KnownFrameCount() >= 1 && !LoadAnimationFinished();
+#endif
 }
 
 #ifdef DEBUG

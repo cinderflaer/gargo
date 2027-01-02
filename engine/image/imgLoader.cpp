@@ -3053,6 +3053,20 @@ ProxyListener::~ProxyListener() = default;
 
 #ifdef NIGHTLY_BUILD
 static bool ShouldEnableWAICT(Document* aDoc) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool prefOn = StaticPrefs::security_waict_enabled();
+  const bool hasDoc = prefOn && aDoc != nullptr;
+  auto* policy =
+      hasDoc ? PolicyContainer::GetIntegrityPolicyWAICT(
+                   aDoc->GetPolicyContainer())
+             : nullptr;
+  const bool hasPol = policy != nullptr;
+  const bool handlesImg =
+      hasPol && policy->ShouldHandle(IntegrityPolicy::DestinationType::Image);
+  return fb_gfx_imgl_should_enable_waict(prefOn ? 1 : 0, hasDoc ? 1 : 0,
+                                         hasPol ? 1 : 0,
+                                         handlesImg ? 1 : 0) != 0;
+#else
   if (!StaticPrefs::security_waict_enabled()) {
     return false;
   }
@@ -3063,6 +3077,7 @@ static bool ShouldEnableWAICT(Document* aDoc) {
       PolicyContainer::GetIntegrityPolicyWAICT(aDoc->GetPolicyContainer());
   return policy &&
          policy->ShouldHandle(IntegrityPolicy::DestinationType::Image);
+#endif
 }
 
 // Reads and buffers image data from aInStr into aBufferedImage while updating

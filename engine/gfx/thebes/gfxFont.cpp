@@ -224,11 +224,22 @@ gfxFontCache::~gfxFontCache() {
 
 bool gfxFontCache::HashEntry::KeyEquals(const KeyTypePointer aKey) const {
   const gfxCharacterMap* fontUnicodeRangeMap = mFont->GetUnicodeRangeMap();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool entryEq = aKey->mFontEntry == mFont->GetFontEntry();
+  const bool styleEq = entryEq && aKey->mStyle->Equals(*mFont->GetStyle());
+  const bool bothNull = !aKey->mUnicodeRangeMap && !fontUnicodeRangeMap;
+  const bool mapsEq = entryEq && styleEq && !bothNull &&
+                      aKey->mUnicodeRangeMap && fontUnicodeRangeMap &&
+                      aKey->mUnicodeRangeMap->Equals(fontUnicodeRangeMap);
+  return fb_gfx_gfnt_key_equals_gate(entryEq ? 1 : 0, styleEq ? 1 : 0,
+                                     bothNull ? 1 : 0, mapsEq ? 1 : 0) != 0;
+#else
   return aKey->mFontEntry == mFont->GetFontEntry() &&
          aKey->mStyle->Equals(*mFont->GetStyle()) &&
          ((!aKey->mUnicodeRangeMap && !fontUnicodeRangeMap) ||
           (aKey->mUnicodeRangeMap && fontUnicodeRangeMap &&
            aKey->mUnicodeRangeMap->Equals(fontUnicodeRangeMap)));
+#endif
 }
 
 already_AddRefed<gfxFont> gfxFontCache::Lookup(
@@ -843,7 +854,12 @@ void gfxShapedText::SetDetailedGlyphs(uint32_t aIndex, uint32_t aGlyphCount,
 #define ZWNJ 0x200C
 #define ZWJ 0x200D
 static inline bool IsIgnorable(uint32_t aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gfnt_is_ignorable(IsDefaultIgnorable(aChar) ? 1 : 0, aChar,
+                                  ZWNJ, ZWJ) != 0;
+#else
   return (IsDefaultIgnorable(aChar)) || aChar == ZWNJ || aChar == ZWJ;
+#endif
 }
 
 void gfxShapedText::SetMissingGlyph(uint32_t aIndex, uint32_t aChar,
@@ -1444,8 +1460,13 @@ Atomic<nsTHashMap<nsUint32HashKey, intl::Script>*> gfxFont::sScriptTagToCode;
 Atomic<nsTHashSet<uint32_t>*> gfxFont::sDefaultFeatures;
 
 static inline bool HasSubstitution(uint32_t* aBitVector, intl::Script aScript) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t sid = static_cast<uint32_t>(aScript);
+  return fb_gfx_gfnt_has_substitution(aBitVector[sid >> 5], sid) != 0;
+#else
   return (aBitVector[static_cast<uint32_t>(aScript) >> 5] &
           (1 << (static_cast<uint32_t>(aScript) & 0x1f))) != 0;
+#endif
 }
 
 // union of all default substitution features across scripts
@@ -1702,9 +1723,17 @@ bool gfxFont::SupportsFeature(Script aScript, uint32_t aFeatureTag) {
   // mGraphiteShaper may be observed non-null on a worker thread, but workers
   // shape via harfbuzz regardless, because graphite shaping is only available
   // on the main thread.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasGr = mGraphiteShaper != nullptr;
+  const bool useGr = hasGr && gfxPlatform::GetPlatform()->UseGraphiteShaping();
+  if (fb_gfx_gfnt_supports_feature_gate(hasGr ? 1 : 0, useGr ? 1 : 0) != 0) {
+    return GetFontEntry()->SupportsGraphiteFeature(aFeatureTag);
+  }
+#else
   if (mGraphiteShaper && gfxPlatform::GetPlatform()->UseGraphiteShaping()) {
     return GetFontEntry()->SupportsGraphiteFeature(aFeatureTag);
   }
+#endif
   return GetFontEntry()->SupportsOpenTypeFeature(aScript, aFeatureTag);
 }
 
@@ -3157,9 +3186,16 @@ static void UnionRange(gfxFloat aX, gfxFloat* aDestMin, gfxFloat* aDestMax) {
 // if the font is a user font --- in which case the author may be relying
 // on overflowing glyphs.
 static bool NeedsGlyphExtents(gfxFont* aFont, const gfxTextRun* aTextRun) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool needBbox =
+      (aTextRun->GetFlags() & gfx::ShapedTextFlags::TEXT_NEED_BOUNDING_BOX) != 0;
+  const bool isUser = !needBbox && aFont->GetFontEntry()->IsUserFont();
+  return fb_gfx_gfnt_needs_glyph_extents(needBbox ? 1 : 0, isUser ? 1 : 0) != 0;
+#else
   return (aTextRun->GetFlags() &
           gfx::ShapedTextFlags::TEXT_NEED_BOUNDING_BOX) ||
          aFont->GetFontEntry()->IsUserFont();
+#endif
 }
 
 bool gfxFont::IsSpaceGlyphInvisible(DrawTarget* aRefDrawTarget,

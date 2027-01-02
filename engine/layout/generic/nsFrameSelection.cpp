@@ -2355,7 +2355,14 @@ nsresult nsFrameSelection::NotifySelectionListeners(
 // Start of Table Selection methods
 
 static bool IsCell(nsIContent* aContent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fsel2_is_cell(
+             aContent->IsAnyOfHTMLElements(nsGkAtoms::td, nsGkAtoms::th) ? 1
+                                                                         : 0) !=
+         0;
+#else
   return aContent->IsAnyOfHTMLElements(nsGkAtoms::td, nsGkAtoms::th);
+#endif
 }
 
 // static

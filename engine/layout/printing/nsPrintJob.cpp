@@ -505,11 +505,24 @@ nsresult nsPrintJob::PrintPreview(Document& aDoc,
 int32_t nsPrintJob::GetRawNumPages() const {
   auto [seqFrame, numSheets] = GetSeqFrameAndCountSheets();
   (void)numSheets;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_prtj_raw_num_pages_or_zero(
+      seqFrame != nullptr ? 1 : 0,
+      seqFrame ? seqFrame->GetRawNumPages() : 0);
+#else
   return seqFrame ? seqFrame->GetRawNumPages() : 0;
+#endif
 }
 
 bool nsPrintJob::GetIsEmpty() const {
   auto [seqFrame, numSheets] = GetSeqFrameAndCountSheets();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasSeq = seqFrame != nullptr;
+  const bool firstSheet =
+      hasSeq && numSheets <= 1 && seqFrame->GetPagesInFirstSheet();
+  return fb_gfx_prtj_is_empty(hasSeq ? 1 : 0, numSheets,
+                              firstSheet ? 1 : 0) != 0;
+#else
   if (!seqFrame) {
     return true;
   }
@@ -517,6 +530,7 @@ bool nsPrintJob::GetIsEmpty() const {
     return false;
   }
   return !seqFrame->GetPagesInFirstSheet();
+#endif
 }
 
 int32_t nsPrintJob::GetPrintPreviewNumSheets() const {

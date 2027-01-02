@@ -4014,11 +4014,22 @@ void gfxFontGroup::SetUserFontSet(gfxUserFontSet* aUserFontSet) {
 }
 
 uint64_t gfxFontGroup::GetGeneration() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gtxn_gen_or_zero(mUserFontSet ? 1 : 0,
+                                 mUserFontSet ? mUserFontSet->GetGeneration() : 0);
+#else
   return mUserFontSet ? mUserFontSet->GetGeneration() : 0;
+#endif
 }
 
 uint64_t gfxFontGroup::GetRebuildGeneration() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gtxn_rebuild_gen_or_zero(
+      mUserFontSet ? 1 : 0,
+      mUserFontSet ? mUserFontSet->GetRebuildGeneration() : 0);
+#else
   return mUserFontSet ? mUserFontSet->GetRebuildGeneration() : 0;
+#endif
 }
 
 void gfxFontGroup::UpdateUserFonts() {
