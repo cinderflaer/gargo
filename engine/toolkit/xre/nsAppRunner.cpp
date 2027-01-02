@@ -603,7 +603,14 @@ bool BrowserTabsRemoteAutostart() {
 
   if (gBrowserTabsRemoteAutostart && allowDisablingE10s) {
     const char* forceDisable = PR_GetEnv("MOZ_FORCE_DISABLE_E10S");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (forceDisable &&
+        fb_media_xre_is_one_flag(
+            reinterpret_cast<const uint8_t*>(forceDisable),
+            static_cast<uint64_t>(strlen(forceDisable)))) {
+#else
     if (forceDisable && !strcmp(forceDisable, "1")) {
+#endif
       gBrowserTabsRemoteAutostart = false;
       status = kE10sForceDisabled;
     }
@@ -2480,7 +2487,14 @@ ShowProfileSelectorObserver::Observe(nsISupports* aSubject, const char* aTopic,
                                      const char16_t* aData) {
   (void)aSubject;
   (void)aData;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aTopic &&
+      fb_media_xre_is_show_selector_topic(
+          reinterpret_cast<const uint8_t*>(aTopic),
+          static_cast<uint64_t>(strlen(aTopic)))) {
+#else
   if (!strcmp(aTopic, "profile-show-selector-changed")) {
+#endif
     ReflectSkeletonUIPrefToRegistry(nullptr, nullptr);
   }
 
@@ -4085,10 +4099,19 @@ CompatCheckResult CheckCompatibility(nsIFile* aProfileDir,
   // returns below. Consumed by the encryption gate in XRE_mainStartup.
   {
     nsAutoCString encBuf;
+#ifdef MOZ_FIREBLOOD_GECKO
+    result.hasEncryptedDatabases =
+        NS_SUCCEEDED(
+            parser.GetString("Compatibility", "EncryptedDatabases", encBuf)) &&
+        fb_media_xre_is_one_flag(
+            reinterpret_cast<const uint8_t*>(encBuf.BeginReading()),
+            static_cast<uint64_t>(encBuf.Length()));
+#else
     result.hasEncryptedDatabases =
         NS_SUCCEEDED(
             parser.GetString("Compatibility", "EncryptedDatabases", encBuf)) &&
         encBuf.EqualsLiteral("1");
+#endif
   }
 
   rv = parser.GetString("Compatibility", "LastVersion", result.lastVersion);
@@ -4150,7 +4173,15 @@ CompatCheckResult CheckCompatibility(nsIFile* aProfileDir,
 
   // If we see this flag, caches are invalid.
   rv = parser.GetString("Compatibility", "InvalidateCaches", buf);
+#ifdef MOZ_FIREBLOOD_GECKO
+  result.cachesOK =
+      (NS_FAILED(rv) ||
+       !fb_media_xre_is_one_flag(
+           reinterpret_cast<const uint8_t*>(buf.BeginReading()),
+           static_cast<uint64_t>(buf.Length())));
+#else
   result.cachesOK = (NS_FAILED(rv) || !buf.EqualsLiteral("1"));
+#endif
 
   bool purgeCaches = false;
   if (aFlagFile && NS_SUCCEEDED(aFlagFile->Exists(&purgeCaches)) &&

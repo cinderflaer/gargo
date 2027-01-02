@@ -1892,7 +1892,13 @@ PendingLookup::GetName(nsACString& aName) {
 NS_IMETHODIMP
 PendingLookup::Observe(nsISupports* aSubject, const char* aTopic,
                        const char16_t* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aTopic &&
+      fb_media_rep_is_quit_app_topic(reinterpret_cast<const uint8_t*>(aTopic),
+                                     static_cast<uint64_t>(strlen(aTopic)))) {
+#else
   if (!strcmp(aTopic, "quit-application")) {
+#endif
     if (mTimeoutTimer) {
       mTimeoutTimer->Cancel();
       mTimeoutTimer = nullptr;

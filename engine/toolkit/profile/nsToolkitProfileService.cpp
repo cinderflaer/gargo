@@ -1068,7 +1068,13 @@ nsresult nsToolkitProfileService::Init() {
 
     rv = mProfileDB.GetString("General", "StartWithLastProfile", buffer);
     if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      mStartWithLast = !fb_media_xre_is_zero_flag(
+          reinterpret_cast<const uint8_t*>(buffer.BeginReading()),
+          static_cast<uint64_t>(buffer.Length()));
+#else
       mStartWithLast = !buffer.EqualsLiteral("0");
+#endif
     }
 
     rv = mProfileDB.GetString("General", "Version", mStartupFileVersion);
@@ -1174,7 +1180,13 @@ nsresult nsToolkitProfileService::Init() {
     rv = mProfileDB.GetString(profileID.get(), "IsRelative", buffer);
     if (NS_FAILED(rv)) break;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool isRelative = fb_media_xre_is_one_flag(
+        reinterpret_cast<const uint8_t*>(buffer.BeginReading()),
+        static_cast<uint64_t>(buffer.Length())) != 0;
+#else
     bool isRelative = buffer.EqualsLiteral("1");
+#endif
 
     nsAutoCString filePath;
 
@@ -1226,7 +1238,13 @@ nsresult nsToolkitProfileService::Init() {
     if (!storeID.IsVoid()) {
       rv = mProfileDB.GetString(profileID.get(), "ShowSelector", buffer);
       if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        showProfileSelector = fb_media_xre_is_one_flag(
+            reinterpret_cast<const uint8_t*>(buffer.BeginReading()),
+            static_cast<uint64_t>(buffer.Length())) != 0;
+#else
         showProfileSelector = buffer.EqualsLiteral("1");
+#endif
       }
     }
 
@@ -1252,7 +1270,14 @@ nsresult nsToolkitProfileService::Init() {
     }
 
     rv = mProfileDB.GetString(profileID.get(), "Default", buffer);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_SUCCEEDED(rv) &&
+        fb_media_xre_is_one_flag(
+            reinterpret_cast<const uint8_t*>(buffer.BeginReading()),
+            static_cast<uint64_t>(buffer.Length()))) {
+#else
     if (NS_SUCCEEDED(rv) && buffer.EqualsLiteral("1")) {
+#endif
       mNormalDefault = currentProfile;
     }
 

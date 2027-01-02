@@ -18611,6 +18611,62 @@ int32_t fb_media_xre_is_mozilla_pkg_prefix_u16(
     const uint16_t *src_ptr,
     uint64_t src_len);
 
+int32_t fb_media_about_crash_spec_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_about_is_config_path(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_ext_observe_topic_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_ext_ends_with_part_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_ext_ends_with_app_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_xre_is_one_flag(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_xre_is_show_selector_topic(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_xre_is_message_key(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_uc_is_pref_or_shutdown_threads(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_rep_is_quit_app_topic(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_addon_is_chrome_manifests_topic(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_addon_ends_with_slash(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_addon_is_empty_or_star_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+uint64_t fb_media_cc_trim_trailing_dots_len(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

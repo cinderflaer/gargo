@@ -41,7 +41,14 @@ already_AddRefed<nsIFile> nsMIMEInfoBase::GetCanonicalExecutable(
   if (binary) {
     binary->GetPath(path);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_ext_ends_with_app_u16(
+          reinterpret_cast<const uint16_t*>(path.BeginReading()),
+          static_cast<uint64_t>(path.Length())) &&
+      path.RFind(u".app/"_ns) == -1) {
+#else
   if (!StringEndsWith(path, u".app"_ns) && path.RFind(u".app/"_ns) == -1) {
+#endif
     // This shouldn't ever happen with Firefox's own binary, tracked in
     // sOurAppFile, but might happen when called with other files.
     return binary.forget();
@@ -50,7 +57,13 @@ already_AddRefed<nsIFile> nsMIMEInfoBase::GetCanonicalExecutable(
   if (binary) {
     binary->GetLeafName(leafName);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (binary && !fb_media_ext_ends_with_app_u16(
+                       reinterpret_cast<const uint16_t*>(leafName.BeginReading()),
+                       static_cast<uint64_t>(leafName.Length()))) {
+#else
   while (binary && !StringEndsWith(leafName, u".app"_ns)) {
+#endif
     nsCOMPtr<nsIFile> parent;
     binary->GetParent(getter_AddRefs(parent));
     binary = std::move(parent);

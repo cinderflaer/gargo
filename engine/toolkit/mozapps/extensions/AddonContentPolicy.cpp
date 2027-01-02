@@ -141,7 +141,13 @@ class CSPValidator final : public nsCSPSrcVisitor {
         mFoundSelf = url.Equals(mURL);
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_addon_is_empty_or_star_u16(
+              reinterpret_cast<const uint16_t*>(host.BeginReading()),
+              static_cast<uint64_t>(host.Length()))) {
+#else
       if (host.IsEmpty() || host.EqualsLiteral("*")) {
+#endif
         FormatError("csp-error-missing-host"_ns, "scheme"_ns, scheme);
         return false;
       }

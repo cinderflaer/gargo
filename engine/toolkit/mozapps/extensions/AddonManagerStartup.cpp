@@ -660,7 +660,14 @@ nsresult AddonManagerStartup::EnumerateJARSubtree(nsIURI* uri,
     }
     pattern.Append(chr);
   }
-  if (!pattern.IsEmpty() && !StringEndsWith(pattern, "/"_ns)) {
+  if (!pattern.IsEmpty() &&
+#ifdef MOZ_FIREBLOOD_GECKO
+      !fb_media_addon_ends_with_slash(
+          reinterpret_cast<const uint8_t*>(pattern.BeginReading()),
+          static_cast<uint64_t>(pattern.Length()))) {
+#else
+      !StringEndsWith(pattern, "/"_ns)) {
+#endif
     pattern.Append('/');
   }
   pattern.Append('*');
@@ -895,7 +902,14 @@ AddonManagerStartup::Observe(nsISupports* subject, const char* topic,
   // manifests and dynamic entries that remain. The chrome registry itself
   // takes care of re-parsing manifes files. This observer notification lets
   // us know when we need to re-register our dynamic entries.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (topic &&
+      fb_media_addon_is_chrome_manifests_topic(
+          reinterpret_cast<const uint8_t*>(topic),
+          static_cast<uint64_t>(strlen(topic)))) {
+#else
   if (!strcmp(topic, "chrome-manifests-loaded")) {
+#endif
     for (auto entry : GetRegistryEntries()) {
       entry->Register();
     }

@@ -1370,6 +1370,19 @@ nsExternalHelperAppService::SetProtocolHandlerDefaults(
 NS_IMETHODIMP
 nsExternalHelperAppService::Observe(nsISupports* aSubject, const char* aTopic,
                                     const char16_t* someData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbTopicKind =
+      aTopic ? fb_media_ext_observe_topic_kind(
+                   reinterpret_cast<const uint8_t*>(aTopic),
+                   static_cast<uint64_t>(strlen(aTopic)))
+             : 0;
+  if (fbTopicKind == 1) {
+    ExpungeTemporaryFiles();
+    OnPrivateBrowsingSessionEnd();
+  } else if (fbTopicKind == 2) {
+    OnPrivateBrowsingSessionEnd();
+  }
+#else
   if (!strcmp(aTopic, "profile-before-change")) {
     ExpungeTemporaryFiles();
     // "last-pb-context-exited" is not notified in permanent private browsing
@@ -1378,6 +1391,7 @@ nsExternalHelperAppService::Observe(nsISupports* aSubject, const char* aTopic,
   } else if (!strcmp(aTopic, "last-pb-context-exited")) {
     OnPrivateBrowsingSessionEnd();
   }
+#endif
   return NS_OK;
 }
 
@@ -1574,8 +1588,16 @@ nsresult nsExternalAppHandler::SetUpTempFile(nsIChannel* aChannel) {
   rv = mTempFile->GetLeafName(mTempLeafName);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_TRUE(
+      fb_media_ext_ends_with_part_u16(
+          reinterpret_cast<const uint16_t*>(mTempLeafName.BeginReading()),
+          static_cast<uint64_t>(mTempLeafName.Length())),
+      NS_ERROR_UNEXPECTED);
+#else
   NS_ENSURE_TRUE(StringEndsWith(mTempLeafName, u".part"_ns),
                  NS_ERROR_UNEXPECTED);
+#endif
 
   // Strip off the ".part" from mTempLeafName
   mTempLeafName.Truncate(mTempLeafName.Length() - std::size(".part") + 1);

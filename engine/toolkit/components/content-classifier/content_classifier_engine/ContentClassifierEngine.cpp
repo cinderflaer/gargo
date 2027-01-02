@@ -31,9 +31,18 @@ bool IsNonRecommendedAddonFromLoadInfo(nsILoadInfo* aLoadInfo) {
 
 // Normalizes a hostname for rule matching by removing its trailing dots.
 void NormalizeHostname(nsACString& aHost) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint64_t newLen = fb_media_cc_trim_trailing_dots_len(
+      reinterpret_cast<const uint8_t*>(aHost.BeginReading()),
+      static_cast<uint64_t>(aHost.Length()));
+  if (newLen < static_cast<uint64_t>(aHost.Length())) {
+    aHost.Truncate(static_cast<nsACString::size_type>(newLen));
+  }
+#else
   while (StringEndsWith(aHost, "."_ns)) {
     aHost.Truncate(aHost.Length() - 1);
   }
+#endif
 }
 
 // Gets aURI's normalized host, and aURI's spec rewritten to carry that host.

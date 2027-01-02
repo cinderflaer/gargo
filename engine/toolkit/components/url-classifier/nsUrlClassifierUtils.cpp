@@ -1110,6 +1110,23 @@ nsUrlClassifierUtils::ParseFindFullHashResponseV4(
 NS_IMETHODIMP
 nsUrlClassifierUtils::Observe(nsISupports* aSubject, const char* aTopic,
                               const char16_t* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbTopicKind =
+      aTopic ? fb_media_uc_is_pref_or_shutdown_threads(
+                   reinterpret_cast<const uint8_t*>(aTopic),
+                   static_cast<uint64_t>(strlen(aTopic)))
+             : 0;
+  if (fbTopicKind == 1) {
+    MutexAutoLock lock(mProviderDictLock);
+    return ReadProvidersFromPrefs(mProviderDict);
+  }
+
+  if (fbTopicKind == 2) {
+    nsCOMPtr<nsIPrefBranch> prefs = do_GetService(NS_PREFSERVICE_CONTRACTID);
+    NS_ENSURE_TRUE(prefs, NS_ERROR_FAILURE);
+    return prefs->RemoveObserver("browser.safebrowsing", this);
+  }
+#else
   if (0 == strcmp(aTopic, NS_PREFBRANCH_PREFCHANGE_TOPIC_ID)) {
     MutexAutoLock lock(mProviderDictLock);
     return ReadProvidersFromPrefs(mProviderDict);
@@ -1120,6 +1137,7 @@ nsUrlClassifierUtils::Observe(nsISupports* aSubject, const char* aTopic,
     NS_ENSURE_TRUE(prefs, NS_ERROR_FAILURE);
     return prefs->RemoveObserver("browser.safebrowsing", this);
   }
+#endif
 
   return NS_ERROR_UNEXPECTED;
 }

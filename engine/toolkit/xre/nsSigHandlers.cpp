@@ -275,7 +275,15 @@ GLogWriterOutput glib_log_writer_func(GLogLevelFlags flags,
   static const GLogWriterFunc sLogWriterDefault =
       (GLogWriterFunc)dlsym(RTLD_DEFAULT, "g_log_writer_default");
   for (gsize i = 0; i < n_fields; ++i) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fields[i].key &&
+        fb_media_xre_is_message_key(
+            reinterpret_cast<const uint8_t*>(fields[i].key),
+            static_cast<uint64_t>(strlen(fields[i].key))) &&
+        fields[i].value) {
+#else
     if (!strcmp(fields[i].key, "MESSAGE") && fields[i].value) {
+#endif
       const char* value = (const char*)fields[i].value;
       // A negative length means the value is NUL-terminated.
       if (fields[i].length < 0) {

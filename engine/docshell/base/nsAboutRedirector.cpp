@@ -39,6 +39,43 @@ class CrashChannel final : public nsBaseChannel {
     nsAutoCString spec;
     mURI->GetSpec(spec);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t fbCrashSpec = fb_media_about_crash_spec_kind(
+        reinterpret_cast<const uint8_t*>(spec.BeginReading()),
+        static_cast<uint64_t>(spec.Length()));
+    if (fbCrashSpec == 1 && XRE_IsParentProcess()) {
+      MOZ_CRASH("Crash via about:crashparent");
+    }
+
+    if (fbCrashSpec == 2 && XRE_IsParentProcess()) {
+      if (auto* gpu = mozilla::gfx::GPUProcessManager::Get()) {
+        gpu->CrashProcess();
+      }
+    }
+
+    if (fbCrashSpec == 3 && XRE_IsContentProcess()) {
+      MOZ_CRASH("Crash via about:crashcontent");
+    }
+
+#  ifdef MOZ_WIDGET_ANDROID
+    if (fbCrashSpec == 4 && XRE_IsContentProcess()) {
+      mozilla::java::GeckoAppShell::CrashByUncaughtException();
+    }
+#  endif
+
+    if (fbCrashSpec == 5 && XRE_IsParentProcess()) {
+      using ContentParent = mozilla::dom::ContentParent;
+      nsTArray<RefPtr<ContentParent>> toKill;
+      for (auto* cp : ContentParent::AllProcesses(ContentParent::eLive)) {
+        if (cp->GetRemoteType().IsExtension()) {
+          toKill.AppendElement(cp);
+        }
+      }
+      for (auto& cp : toKill) {
+        cp->KillHard("Killed via about:crashextensions");
+      }
+    }
+#else
     if (spec.EqualsASCII("about:crashparent") && XRE_IsParentProcess()) {
       MOZ_CRASH("Crash via about:crashparent");
     }
@@ -71,6 +108,7 @@ class CrashChannel final : public nsBaseChannel {
         cp->KillHard("Killed via about:crashextensions");
       }
     }
+#endif
 
     NS_WARNING("Unhandled about:crash* URI or wrong process");
     return NS_ERROR_NOT_IMPLEMENTED;
@@ -295,8 +333,15 @@ nsAboutRedirector::NewChannel(nsIURI* aURI, nsILoadInfo* aLoadInfo,
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_about_is_config_path(
+          reinterpret_cast<const uint8_t*>(path.BeginReading()),
+          static_cast<uint64_t>(path.Length())) &&
+      !mozilla::Preferences::GetBool(ABOUT_CONFIG_ENABLED_PREF, true)) {
+#else
   if (path.EqualsASCII("config") &&
       !mozilla::Preferences::GetBool(ABOUT_CONFIG_ENABLED_PREF, true)) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
