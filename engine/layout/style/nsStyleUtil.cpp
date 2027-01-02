@@ -294,13 +294,30 @@ void nsStyleUtil::GetSerializedColorValue(nscolor aColor,
 bool nsStyleUtil::IsSignificantChild(nsIContent* aChild,
                                      bool aWhitespaceIsSignificant) {
   bool isText = aChild->IsText();
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_styu2_non_text_significant(
+          isText ? 1 : 0, aChild->IsComment() ? 1 : 0,
+          aChild->IsProcessingInstruction() ? 1 : 0) != 0) {
+    return true;
+  }
+  if (!isText) {
+    return false;
+  }
+  const uint32_t textLen = aChild->TextLength();
+  if (textLen == 0) {
+    return false;
+  }
+  return fb_gfx_styu2_text_is_significant(
+             textLen, aWhitespaceIsSignificant ? 1 : 0,
+             aWhitespaceIsSignificant ? 0 : (aChild->TextIsOnlyWhitespace() ? 1 : 0)) != 0;
+#else
   if (!isText && !aChild->IsComment() && !aChild->IsProcessingInstruction()) {
     return true;
   }
 
   return isText && aChild->TextLength() != 0 &&
          (aWhitespaceIsSignificant || !aChild->TextIsOnlyWhitespace());
+#endif
 }
 
 /* static */

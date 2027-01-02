@@ -28,6 +28,9 @@
 #include "mozilla/gfx/Blur.h"
 #include "mozilla/gfx/Logging.h"
 #include "mozilla/gfx/Types.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/image/WebRenderImageProvider.h"
 #include "mozilla/layers/AnimationHelper.h"
 #include "mozilla/layers/ClipManager.h"
@@ -64,11 +67,15 @@ static void GP(const char* fmt, ...) {
 }
 
 bool FitsInt32(const float aVal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_wrcb2_fits_int32(aVal) != 0;
+#else
   // Although int32_t min and max can't be represented exactly with floats, the
   // cast truncates towards zero which is what we want here.
   const float min = static_cast<float>(std::numeric_limits<int32_t>::min());
   const float max = static_cast<float>(std::numeric_limits<int32_t>::max());
   return aVal > min && aVal < max;
+#endif
 }
 
 // XXX: problems:
@@ -1110,7 +1117,12 @@ ItemActivity CombineActivity(ItemActivity a, ItemActivity b) {
 }
 
 bool ActivityAtLeast(ItemActivity rhs, ItemActivity atLeast) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_wrcb2_activity_at_least(static_cast<uint32_t>(rhs),
+                                        static_cast<uint32_t>(atLeast)) != 0;
+#else
   return rhs >= atLeast;
+#endif
 }
 
 static ItemActivity IsItemProbablyActive(

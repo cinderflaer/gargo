@@ -1823,17 +1823,37 @@ nscoord nsLineLayout::ComputeTopAlignFrameStart(const PerFrameData* pfd,
                                                 const WritingMode& aWM,
                                                 nscoord aDistanceFromStart,
                                                 nscoord aLineBSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (PerSpanData* span = pfd->mSpan) {
+    return fb_gfx_lnly2_top_align_frame_start(1, aDistanceFromStart,
+                                              span->mMinBCoord, 0);
+  }
+  return fb_gfx_lnly2_top_align_frame_start(0, aDistanceFromStart, 0,
+                                            pfd->mMargin.BStart(aWM));
+#else
   if (PerSpanData* span = pfd->mSpan) {
     return -aDistanceFromStart - span->mMinBCoord;
   } else {
     return -aDistanceFromStart + pfd->mMargin.BStart(aWM);
   }
+#endif
 }
 
 nscoord nsLineLayout::ComputeBottomAlignFrameStart(const PerFrameData* pfd,
                                                    const WritingMode& aWM,
                                                    nscoord aDistanceFromStart,
                                                    nscoord aLineBSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (PerSpanData* span = pfd->mSpan) {
+    return fb_gfx_lnly2_bottom_align_frame_start(1, aDistanceFromStart,
+                                                 aLineBSize, span->mMaxBCoord,
+                                                 0, 0);
+  }
+  return fb_gfx_lnly2_bottom_align_frame_start(0, aDistanceFromStart,
+                                               aLineBSize, 0,
+                                               pfd->mMargin.BEnd(aWM),
+                                               pfd->mBounds.BSize(aWM));
+#else
   if (PerSpanData* span = pfd->mSpan) {
     // Compute bottom leading
     return -aDistanceFromStart + aLineBSize - span->mMaxBCoord;
@@ -1841,6 +1861,7 @@ nscoord nsLineLayout::ComputeBottomAlignFrameStart(const PerFrameData* pfd,
     return -aDistanceFromStart + aLineBSize - pfd->mMargin.BEnd(aWM) -
            pfd->mBounds.BSize(aWM);
   }
+#endif
 }
 
 // Place frames with CSS property vertical-align: top/bottom/center.

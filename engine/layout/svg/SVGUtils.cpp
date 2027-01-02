@@ -247,11 +247,18 @@ float SVGUtils::ObjectSpace(const gfxRect& aRect,
   float axis =
       float(SVGContentUtils::AxisLength(aRect.Size(), aLength->Axis()));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isPct = aLength->IsPercentage();
+  return fb_gfx_svgu3_object_space(
+      axis, isPct ? 1 : 0, isPct ? aLength->GetAnimValInSpecifiedUnits() : 0.0f,
+      isPct ? 0.0f : aLength->GetAnimValueWithZoom(aMetrics));
+#else
   if (aLength->IsPercentage()) {
     // Multiply first to avoid precision errors:
     return axis * aLength->GetAnimValInSpecifiedUnits() / 100;
   }
   return aLength->GetAnimValueWithZoom(aMetrics) * axis;
+#endif
 }
 
 float SVGUtils::UserSpace(nsIFrame* aNonSVGContext,
@@ -1466,7 +1473,14 @@ float SVGUtils::GetOpacity(const StyleSVGOpacity& aOpacity,
 bool SVGUtils::HasStroke(const nsIFrame* aFrame,
                          const SVGContextPaint* aContextPaint) {
   const nsStyleSVG* style = aFrame->StyleSVG();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasStroke = style->HasStroke();
+  return fb_gfx_svgu3_has_stroke(
+             hasStroke ? 1 : 0,
+             hasStroke ? GetStrokeWidth(aFrame, aContextPaint) : 0.0f) != 0;
+#else
   return style->HasStroke() && GetStrokeWidth(aFrame, aContextPaint) > 0;
+#endif
 }
 
 float SVGUtils::GetStrokeWidth(const nsIFrame* aFrame,

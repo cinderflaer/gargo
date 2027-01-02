@@ -2516,6 +2516,12 @@ bool nsContainerFrame::ShouldAvoidBreakInside(
 bool nsContainerFrame::CanBreakBefore(const ReflowInput& aReflowInput) const {
   MOZ_ASSERT(this == aReflowInput.mFrame,
              "Caller should pass a ReflowInput for this frame!");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cntf2_can_break_before(
+             aReflowInput.mFlags.mIsTopOfPage ? 1 : 0,
+             IsAbsolutelyPositioned() ? 1 : 0,
+             GetPrevInFlow() ? 1 : 0) != 0;
+#else
   if (aReflowInput.mFlags.mIsTopOfPage) {
     return false;
   }
@@ -2526,6 +2532,7 @@ bool nsContainerFrame::CanBreakBefore(const ReflowInput& aReflowInput) const {
     return false;
   }
   return true;
+#endif
 }
 
 void nsContainerFrame::ConsiderChildOverflow(OverflowAreas& aOverflowAreas,

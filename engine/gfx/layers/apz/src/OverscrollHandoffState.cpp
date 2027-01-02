@@ -8,6 +8,9 @@
 
 #include "AsyncPanZoomController.h"
 #include "mozilla/Assertions.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace layers {
@@ -256,10 +259,18 @@ SideBits OverscrollHandoffChain::GetSwipableDirections(
 bool OverscrollHandoffState::IsScrolledByHandedOffGesture() const {
   // A chain index > 0 means the gesture originated on a descendant APZ
   // and was handed off to this one, rather than starting here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ovhs2_is_handed_off_src(
+             mChainIndex, static_cast<int32_t>(mScrollSource),
+             static_cast<int32_t>(ScrollSource::Touchscreen),
+             static_cast<int32_t>(ScrollSource::Touchpad)) != 0 &&
+         mChain.GetApzcAtIndex(0)->IsInScrollingGesture();
+#else
   return mChainIndex > 0 &&
          (mScrollSource == ScrollSource::Touchscreen ||
           mScrollSource == ScrollSource::Touchpad) &&
          mChain.GetApzcAtIndex(0)->IsInScrollingGesture();
+#endif
 }
 
 }  // namespace layers

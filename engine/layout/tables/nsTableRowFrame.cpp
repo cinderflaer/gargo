@@ -443,6 +443,13 @@ Maybe<nscoord> nsTableRowFrame::GetRowBaseline(WritingMode aWM) {
 }
 
 nscoord nsTableRowFrame::GetInitialBSize(nscoord aPctBasis) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasPct = (aPctBasis > 0) && HasPctBSize();
+  const bool hasFixed = HasFixedBSize();
+  return fb_gfx_tblr2_initial_bsize(
+      aPctBasis, hasPct ? 1 : 0, hasPct ? GetPctBSize() : 0.0f,
+      hasFixed ? 1 : 0, hasFixed ? GetFixedBSize() : 0, GetContentBSize());
+#else
   nscoord bsize = 0;
   if ((aPctBasis > 0) && HasPctBSize()) {
     bsize = NSToCoordRound(GetPctBSize() * (float)aPctBasis);
@@ -451,6 +458,7 @@ nscoord nsTableRowFrame::GetInitialBSize(nscoord aPctBasis) const {
     bsize = std::max(bsize, GetFixedBSize());
   }
   return std::max(bsize, GetContentBSize());
+#endif
 }
 
 void nsTableRowFrame::ResetBSize() {

@@ -14,6 +14,9 @@
 #include "mozilla/layers/APZUtils.h"  // for AsyncTransform, CompleteAsyncTransform
 #include "mozilla/layers/AsyncDragMetrics.h"  // for AsyncDragMetrics
 #include "nsPrintfCString.h"                  // for nsPrintfCString
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 static mozilla::LazyLogModule sApzMgrLog("apz.manager");
 
@@ -73,7 +76,12 @@ void HitTestingTreeNode::Destroy() {
 
 bool HitTestingTreeNode::IsRecyclable(
     const RecursiveMutexAutoLock& aProofOfTreeLock) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_httn2_is_recyclable(IsPrimaryHolder() ? 1 : 0,
+                                    static_cast<uint32_t>(mLockCount)) != 0;
+#else
   return !(IsPrimaryHolder() || (mLockCount > 0));
+#endif
 }
 
 void HitTestingTreeNode::SetLastChild(HitTestingTreeNode* aChild) {
@@ -102,23 +110,50 @@ void HitTestingTreeNode::SetScrollbarData(
 
 bool HitTestingTreeNode::MatchesScrollDragMetrics(
     const AsyncDragMetrics& aDragMetrics, LayersId aLayersId) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_httn2_matches_drag_metrics(
+             IsScrollThumbNode() ? 1 : 0, static_cast<uint64_t>(mLayersId),
+             static_cast<uint64_t>(aLayersId),
+             mScrollbarData.mDirection == aDragMetrics.mDirection ? 1 : 0,
+             static_cast<uint64_t>(mScrollbarData.mTargetViewId),
+             static_cast<uint64_t>(aDragMetrics.mViewId)) != 0;
+#else
   return IsScrollThumbNode() && mLayersId == aLayersId &&
          mScrollbarData.mDirection == aDragMetrics.mDirection &&
          mScrollbarData.mTargetViewId == aDragMetrics.mViewId;
+#endif
 }
 
 bool HitTestingTreeNode::IsScrollThumbNode() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_httn2_is_scroll_thumb(
+             static_cast<int32_t>(mScrollbarData.mScrollbarLayerType),
+             static_cast<int32_t>(layers::ScrollbarLayerType::Thumb)) != 0;
+#else
   return mScrollbarData.mScrollbarLayerType ==
          layers::ScrollbarLayerType::Thumb;
+#endif
 }
 
 bool HitTestingTreeNode::IsScrollbarNode() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_httn2_is_scrollbar_node(
+             static_cast<int32_t>(mScrollbarData.mScrollbarLayerType),
+             static_cast<int32_t>(layers::ScrollbarLayerType::None)) != 0;
+#else
   return mScrollbarData.mScrollbarLayerType != layers::ScrollbarLayerType::None;
+#endif
 }
 
 bool HitTestingTreeNode::IsScrollbarContainerNode() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_httn2_is_scrollbar_container(
+             static_cast<int32_t>(mScrollbarData.mScrollbarLayerType),
+             static_cast<int32_t>(layers::ScrollbarLayerType::Container)) != 0;
+#else
   return mScrollbarData.mScrollbarLayerType ==
          layers::ScrollbarLayerType::Container;
+#endif
 }
 
 ScrollDirection HitTestingTreeNode::GetScrollbarDirection() const {

@@ -2444,12 +2444,21 @@ static inline nsChangeHint CompareMotionValues(
 
 static bool ScrollbarGenerationChanged(const nsStyleDisplay& aOld,
                                        const nsStyleDisplay& aNew) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_stys2_scrollbar_gen_changed(
+             static_cast<int32_t>(aOld.mOverflowX),
+             static_cast<int32_t>(aNew.mOverflowX),
+             static_cast<int32_t>(aOld.mOverflowY),
+             static_cast<int32_t>(aNew.mOverflowY),
+             static_cast<int32_t>(StyleOverflow::Hidden)) != 0;
+#else
   auto changed = [](StyleOverflow aOld, StyleOverflow aNew) {
     return aOld != aNew &&
            (aOld == StyleOverflow::Hidden || aNew == StyleOverflow::Hidden);
   };
   return changed(aOld.mOverflowX, aNew.mOverflowX) ||
          changed(aOld.mOverflowY, aNew.mOverflowY);
+#endif
 }
 
 static bool AppearanceValueAffectsFrames(StyleAppearance aAppearance,

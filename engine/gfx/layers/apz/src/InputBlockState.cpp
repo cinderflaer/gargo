@@ -17,6 +17,9 @@
 #include "mozilla/ToString.h"
 #include "mozilla/layers/APZEventState.h"
 #include "mozilla/layers/IAPZCTreeManager.h"  // for AllowedTouchBehavior
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 static mozilla::LazyLogModule sApzIbsLog("apz.inputstate");
 #define TBS_LOG(...) MOZ_LOG(sApzIbsLog, LogLevel::Debug, (__VA_ARGS__))
@@ -135,12 +138,25 @@ InputBlockState::GetOverscrollHandoffChain() const {
 uint64_t InputBlockState::GetBlockId() const { return mBlockId; }
 
 bool InputBlockState::IsTargetConfirmed() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ibs2_is_target_confirmed(
+             static_cast<int32_t>(mTargetConfirmed),
+             static_cast<int32_t>(TargetConfirmationState::eUnconfirmed)) != 0;
+#else
   return mTargetConfirmed != TargetConfirmationState::eUnconfirmed;
+#endif
 }
 
 bool InputBlockState::ShouldDropEvents() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ibs2_should_drop_events(
+             mRequiresTargetConfirmation ? 1 : 0,
+             static_cast<int32_t>(mTargetConfirmed),
+             static_cast<int32_t>(TargetConfirmationState::eConfirmed)) != 0;
+#else
   return mRequiresTargetConfirmation &&
          (mTargetConfirmed != TargetConfirmationState::eConfirmed);
+#endif
 }
 
 bool InputBlockState::IsDownchainOf(AsyncPanZoomController* aA,
@@ -233,14 +249,26 @@ bool CancelableBlockState::IsDefaultPrevented() const {
 }
 
 bool CancelableBlockState::IsReadyForHandling() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ibs2_cancel_is_ready(
+             IsTargetConfirmed() ? 1 : 0, mContentResponded ? 1 : 0,
+             mContentResponseTimerExpired ? 1 : 0) != 0;
+#else
   if (!IsTargetConfirmed()) {
     return false;
   }
   return mContentResponded || mContentResponseTimerExpired;
+#endif
 }
 
 bool CancelableBlockState::ShouldDropEvents() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ibs2_cancel_should_drop(
+             InputBlockState::ShouldDropEvents() ? 1 : 0,
+             IsDefaultPrevented() ? 1 : 0) != 0;
+#else
   return InputBlockState::ShouldDropEvents() || IsDefaultPrevented();
+#endif
 }
 
 BrowserGesturableBlockState::BrowserGesturableBlockState(
@@ -266,7 +294,13 @@ void BrowserGesturableBlockState::SetBrowserGestureResponse(
 }
 
 bool BrowserGesturableBlockState::ShouldDropEvents() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ibs2_browser_should_drop(
+             CancelableBlockState::ShouldDropEvents() ? 1 : 0,
+             mStartedBrowserGesture ? 1 : 0) != 0;
+#else
   return CancelableBlockState::ShouldDropEvents() || mStartedBrowserGesture;
+#endif
 }
 
 DragBlockState::DragBlockState(
@@ -536,7 +570,12 @@ bool WheelBlockState::InTransaction() const {
 bool WheelBlockState::AllowScrollHandoff() const {
   // If we're in a wheel transaction, we do not allow overscroll handoff until
   // a new event ends the wheel transaction.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ibs2_wheel_allow_handoff(IsTargetConfirmed() ? 1 : 0,
+                                         InTransaction() ? 1 : 0) != 0;
+#else
   return !IsTargetConfirmed() || !InTransaction();
+#endif
 }
 
 void WheelBlockState::EndTransaction() {
@@ -605,11 +644,22 @@ bool PanGestureBlockState::SetContentResponse(bool aPreventDefault) {
 }
 
 bool PanGestureBlockState::IsReadyForHandling() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool baseReady = CancelableBlockState::IsReadyForHandling();
+  if (!baseReady) {
+    return false;
+  }
+  return fb_gfx_ibs2_pan_is_ready(
+             1, mWaitingForBrowserGestureResponse ? 1 : 0,
+             mWaitingForContentResponse ? 1 : 0,
+             IsContentResponseTimerExpired() ? 1 : 0) != 0;
+#else
   if (!CancelableBlockState::IsReadyForHandling()) {
     return false;
   }
   return !mWaitingForBrowserGestureResponse &&
          (!mWaitingForContentResponse || IsContentResponseTimerExpired());
+#endif
 }
 
 bool PanGestureBlockState::TimeoutContentResponse() {
@@ -655,10 +705,20 @@ bool PinchGestureBlockState::SetContentResponse(bool aPreventDefault) {
 }
 
 bool PinchGestureBlockState::IsReadyForHandling() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool baseReady = CancelableBlockState::IsReadyForHandling();
+  if (!baseReady) {
+    return false;
+  }
+  return fb_gfx_ibs2_pinch_is_ready(
+             1, mWaitingForContentResponse ? 1 : 0,
+             IsContentResponseTimerExpired() ? 1 : 0) != 0;
+#else
   if (!CancelableBlockState::IsReadyForHandling()) {
     return false;
   }
   return !mWaitingForContentResponse || IsContentResponseTimerExpired();
+#endif
 }
 
 void PinchGestureBlockState::SetNeedsToWaitForContentResponse(
@@ -720,10 +780,25 @@ void TouchBlockState::CopyPropertiesFrom(const TouchBlockState& aOther) {
 }
 
 bool TouchBlockState::IsReadyForHandling() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ibs2_touch_is_ready(
+             IsReadyForTouchSwipeDecision() ? 1 : 0,
+             mWaitingForBrowserGestureResponse ? 1 : 0) != 0;
+#else
   return IsReadyForTouchSwipeDecision() && !mWaitingForBrowserGestureResponse;
+#endif
 }
 
 bool TouchBlockState::IsReadyForTouchSwipeDecision() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!CancelableBlockState::IsReadyForHandling()) {
+    return false;
+  }
+  return fb_gfx_ibs2_touch_swipe_ready(
+             1, mIsWaitingLongTapResult ? 1 : 0,
+             mAllowedTouchBehaviorSet ? 1 : 0,
+             IsContentResponseTimerExpired() ? 1 : 0) != 0;
+#else
   if (!CancelableBlockState::IsReadyForHandling()) {
     return false;
   }
@@ -733,6 +808,7 @@ bool TouchBlockState::IsReadyForTouchSwipeDecision() const {
   }
 
   return mAllowedTouchBehaviorSet || IsContentResponseTimerExpired();
+#endif
 }
 
 void TouchBlockState::SetDuringFastFling() {
@@ -752,7 +828,12 @@ bool TouchBlockState::MustStayActive() {
   // If this touch block is for long-tap, it doesn't need to be active after the
   // block was processed, it will be taken over by the original touch block
   // which will stay active.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ibs2_touch_must_stay_active(
+             mForLongTap ? 1 : 0, IsReadyForHandling() ? 1 : 0) != 0;
+#else
   return !mForLongTap || !IsReadyForHandling();
+#endif
 }
 
 const char* TouchBlockState::Type() { return "touch"; }
@@ -807,7 +888,13 @@ bool TouchBlockState::TouchActionAllowsPanningX() const {
     return true;
   }
   TouchBehaviorFlags flags = mAllowedTouchBehaviors[0];
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ibs2_touch_allows_pan_x(
+             static_cast<uint32_t>(flags),
+             static_cast<uint32_t>(AllowedTouchBehavior::HORIZONTAL_PAN)) != 0;
+#else
   return (flags & AllowedTouchBehavior::HORIZONTAL_PAN);
+#endif
 }
 
 bool TouchBlockState::TouchActionAllowsPanningY() const {
@@ -816,7 +903,13 @@ bool TouchBlockState::TouchActionAllowsPanningY() const {
     return true;
   }
   TouchBehaviorFlags flags = mAllowedTouchBehaviors[0];
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ibs2_touch_allows_pan_y(
+             static_cast<uint32_t>(flags),
+             static_cast<uint32_t>(AllowedTouchBehavior::VERTICAL_PAN)) != 0;
+#else
   return (flags & AllowedTouchBehavior::VERTICAL_PAN);
+#endif
 }
 
 bool TouchBlockState::TouchActionAllowsPanningXY() const {
@@ -825,8 +918,15 @@ bool TouchBlockState::TouchActionAllowsPanningXY() const {
     return true;
   }
   TouchBehaviorFlags flags = mAllowedTouchBehaviors[0];
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ibs2_touch_allows_pan_xy(
+             static_cast<uint32_t>(flags),
+             static_cast<uint32_t>(AllowedTouchBehavior::HORIZONTAL_PAN),
+             static_cast<uint32_t>(AllowedTouchBehavior::VERTICAL_PAN)) != 0;
+#else
   return (flags & AllowedTouchBehavior::HORIZONTAL_PAN) &&
          (flags & AllowedTouchBehavior::VERTICAL_PAN);
+#endif
 }
 
 bool TouchBlockState::UpdateSlopState(const MultiTouchInput& aInput,

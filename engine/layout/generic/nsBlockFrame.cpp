@@ -3652,12 +3652,26 @@ static inline bool IsAlignedLeft(StyleTextAlign aAlignment,
                                  StyleDirection aDirection,
                                  StyleUnicodeBidi aUnicodeBidi,
                                  nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_blkf2_is_aligned_left(
+             aFrame->IsInSVGTextSubtree() ? 1 : 0,
+             static_cast<int32_t>(aAlignment),
+             static_cast<int32_t>(StyleTextAlign::Left),
+             static_cast<int32_t>(StyleTextAlign::Start),
+             static_cast<int32_t>(StyleTextAlign::End),
+             static_cast<int32_t>(aDirection),
+             static_cast<int32_t>(StyleDirection::Ltr),
+             static_cast<int32_t>(StyleDirection::Rtl),
+             static_cast<int32_t>(aUnicodeBidi),
+             static_cast<int32_t>(StyleUnicodeBidi::Plaintext)) != 0;
+#else
   return aFrame->IsInSVGTextSubtree() || StyleTextAlign::Left == aAlignment ||
          (((StyleTextAlign::Start == aAlignment &&
             StyleDirection::Ltr == aDirection) ||
            (StyleTextAlign::End == aAlignment &&
             StyleDirection::Rtl == aDirection)) &&
           aUnicodeBidi != StyleUnicodeBidi::Plaintext);
+#endif
 }
 
 void nsBlockFrame::PrepareResizeReflow(BlockReflowState& aState) {

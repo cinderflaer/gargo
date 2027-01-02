@@ -335,11 +335,25 @@ static bool MustCreateSurface(gfxContext* aContext, const nsIntSize& aSize,
                               const ImageRegion& aRegion,
                               const uint32_t aFlags) {
   gfxRect imageRect(0, 0, aSize.width, aSize.height);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool willTile = fb_gfx_cimg2_will_tile(
+                            imageRect.Contains(aRegion.Rect()) ? 1 : 0, aFlags,
+                            imgIContainer::FLAG_CLAMP) != 0;
+  if (willTile) {
+    return true;
+  }
+  const bool hasNonIntTrans =
+      aContext->CurrentMatrix().HasNonIntegerTranslation();
+  return fb_gfx_cimg2_must_create_surface(
+             0, hasNonIntTrans ? 1 : 0,
+             hasNonIntTrans ? (aRegion.RestrictionContains(imageRect) ? 1 : 0) : 1) != 0;
+#else
   bool willTile = !imageRect.Contains(aRegion.Rect()) &&
                   !(aFlags & imgIContainer::FLAG_CLAMP);
   bool willResample = aContext->CurrentMatrix().HasNonIntegerTranslation() &&
                       (willTile || !aRegion.RestrictionContains(imageRect));
   return willTile || willResample;
+#endif
 }
 
 NS_IMETHODIMP_(ImgDrawResult)

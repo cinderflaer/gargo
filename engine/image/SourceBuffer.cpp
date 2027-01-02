@@ -770,12 +770,24 @@ nsresult SourceBuffer::HandleError(
 
 bool SourceBuffer::IsEmpty() {
   mMutex.AssertCurrentThreadOwns();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint64_t chunkCount = static_cast<uint64_t>(mChunks.Length());
+  const uint64_t firstLen =
+      chunkCount == 0 ? 0 : static_cast<uint64_t>(mChunks[0].Length());
+  return fb_gfx_sbuf2_is_empty(chunkCount, firstLen) != 0;
+#else
   return mChunks.Length() == 0 || mChunks[0].Length() == 0;
+#endif
 }
 
 bool SourceBuffer::IsLastChunk(uint32_t aChunk) {
   mMutex.AssertCurrentThreadOwns();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_sbuf2_is_last_chunk(
+             aChunk, static_cast<uint64_t>(mChunks.Length())) != 0;
+#else
   return aChunk + 1 == mChunks.Length();
+#endif
 }
 
 }  // namespace image

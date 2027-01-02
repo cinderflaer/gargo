@@ -45,7 +45,13 @@ bool AnimationFrameRetainedBuffer::InsertInternal(RefPtr<imgFrame>&& aFrame) {
   ++mSize;
   mFrames.AppendElement(std::move(aFrame));
   MOZ_ASSERT(mSize == mFrames.Length());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_afbf2_insert_should_continue(
+             static_cast<uint64_t>(mSize),
+             static_cast<uint64_t>(mThreshold)) != 0;
+#else
   return mSize < mThreshold;
+#endif
 }
 
 bool AnimationFrameRetainedBuffer::ResetInternal() {
@@ -139,7 +145,15 @@ bool AnimationFrameRetainedBuffer::IsFirstFrameFinished() const {
 }
 
 bool AnimationFrameRetainedBuffer::IsLastInsertedFrame(imgFrame* aFrame) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool nonEmpty = !mFrames.IsEmpty();
+  return fb_gfx_afbf2_is_last_inserted(
+             nonEmpty ? 1 : 0,
+             nonEmpty ? reinterpret_cast<uintptr_t>(mFrames.LastElement().get()) : 0,
+             reinterpret_cast<uintptr_t>(aFrame)) != 0;
+#else
   return !mFrames.IsEmpty() && mFrames.LastElement().get() == aFrame;
+#endif
 }
 
 void AnimationFrameRetainedBuffer::AddSizeOfExcludingThis(

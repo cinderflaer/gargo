@@ -453,7 +453,13 @@ nsresult VectorImage::StopAnimation() {
 }
 
 bool VectorImage::ShouldAnimate() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_vimg2_should_animate(
+             ImageResource::ShouldAnimate() ? 1 : 0,
+             mIsFullyLoaded ? 1 : 0, mHaveAnimations ? 1 : 0) != 0;
+#else
   return ImageResource::ShouldAnimate() && mIsFullyLoaded && mHaveAnimations;
+#endif
 }
 
 // Helper for GetWidth/GetHeight:
@@ -1171,6 +1177,11 @@ VectorImage::GetResolution() { return {}; }
 
 //******************************************************************************
 int32_t VectorImage::GetFirstFrameDelay() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_vimg2_first_frame_delay(
+      mError ? 1 : 0,
+      !mError && mSVGDocumentWrapper->IsAnimated() ? 1 : 0);
+#else
   if (mError) {
     return -1;
   }
@@ -1182,6 +1193,7 @@ int32_t VectorImage::GetFirstFrameDelay() {
   // We don't really have a frame delay, so just pretend that we constantly
   // need updates.
   return 0;
+#endif
 }
 
 NS_IMETHODIMP_(void)

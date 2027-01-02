@@ -149,12 +149,19 @@ static bool IsSingleLine(const nsIFrame* aFlexContainer,
                          const nsStylePosition* aStylePos) {
   MOZ_ASSERT(aFlexContainer->IsFlexContainerFrame());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_flxb2_is_single_line(
+             aFlexContainer->IsLegacyWebkitBox() ? 1 : 0,
+             static_cast<int32_t>(aStylePos->mFlexWrap),
+             static_cast<int32_t>(StyleFlexWrap::NOWRAP)) != 0;
+#else
   if (aFlexContainer->IsLegacyWebkitBox()) {
     // For legacy -webkit-{inline-}box, ignore the flex-wrap property.
     // These containers are always treated as single-line.
     return true;
   }
   return aStylePos->mFlexWrap == StyleFlexWrap::NOWRAP;
+#endif
 }
 
 // Encapsulates our flex container's main & cross axes. This class is backed by
@@ -5405,10 +5412,16 @@ bool nsFlexContainerFrame::IsUsedFlexBasisContent(
   // value, OR if flex-basis is 'auto' (deferring to the main-size property)
   // and the main-size property is also 'auto'.
   // See https://drafts.csswg.org/css-flexbox-1/#valdef-flex-basis-auto
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_flxb2_used_flex_basis_content(
+             aFlexBasis.IsContent() ? 1 : 0, aFlexBasis.IsAuto() ? 1 : 0,
+             aMainSize.IsAuto() ? 1 : 0) != 0;
+#else
   if (aFlexBasis.IsContent()) {
     return true;
   }
   return aFlexBasis.IsAuto() && aMainSize.IsAuto();
+#endif
 }
 
 nsFlexContainerFrame::FlexLayoutResult nsFlexContainerFrame::DoFlexLayout(

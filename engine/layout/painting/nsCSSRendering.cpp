@@ -2991,11 +2991,15 @@ nsRect nsCSSRendering::ComputeImageLayerPositioningArea(
 /* static */
 nscoord nsCSSRendering::ComputeRoundedSize(nscoord aCurrentSize,
                                            nscoord aPositioningSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cssr2_compute_rounded_size(aCurrentSize, aPositioningSize);
+#else
   float repeatCount = NS_roundf(float(aPositioningSize) / float(aCurrentSize));
   if (repeatCount < 1.0f) {
     return aPositioningSize;
   }
   return nscoord(NS_lround(float(aPositioningSize) / repeatCount));
+#endif
 }
 
 // Apply the CSS image sizing algorithm as it applies to background images.

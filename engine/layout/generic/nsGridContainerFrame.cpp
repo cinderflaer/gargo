@@ -160,7 +160,13 @@ static nscoord ClampToCSSMaxBSize(nscoord aSize,
 template <typename Size>
 static bool IsPercentOfIndefiniteSize(const Size& aCoord,
                                       nscoord aPercentBasis) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_grdf2_is_percent_indefinite(
+             aPercentBasis, NS_UNCONSTRAINEDSIZE,
+             aCoord.HasPercent() ? 1 : 0) != 0;
+#else
   return aPercentBasis == NS_UNCONSTRAINEDSIZE && aCoord.HasPercent();
+#endif
 }
 
 static nscoord ResolveToDefiniteSize(const StyleTrackBreadth& aBreadth,
@@ -7882,7 +7888,11 @@ nscoord nsGridContainerFrame::LineRange::ToLength(
   MOZ_ASSERT(mStart < mEnd);
   nscoord startPos = aTrackSizes[mStart].mPosition;
   const TrackSize& sz = aTrackSizes[mEnd - 1];
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_grdf2_line_range_to_length(startPos, sz.mPosition, sz.mBase);
+#else
   return (sz.mPosition + sz.mBase) - startPos;
+#endif
 }
 
 void nsGridContainerFrame::Tracks::ToPositionAndLengthForAbsPos(
@@ -10875,10 +10885,20 @@ bool nsGridContainerFrame::ShouldInhibitSubgridDueToIFC(
   // NS_FRAME_OUT_OF_FLOW bit potentially isn't set yet, so we check our style.
   // * contain:layout and contain:paint each make us establish an IFC.
   const auto* display = aFrame->StyleDisplay();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasSizeContainer =
+      bool(display->mContainerType &
+           (StyleContainerType::SIZE | StyleContainerType::INLINE_SIZE));
+  return fb_gfx_grdf2_inhibit_subgrid_ifc(
+             display->IsContainLayout() ? 1 : 0,
+             display->IsContainPaint() ? 1 : 0, hasSizeContainer ? 1 : 0,
+             display->IsAbsolutelyPositionedStyle() ? 1 : 0) != 0;
+#else
   return display->IsContainLayout() || display->IsContainPaint() ||
          display->mContainerType &
              (StyleContainerType::SIZE | StyleContainerType::INLINE_SIZE) ||
          display->IsAbsolutelyPositionedStyle();
+#endif
 }
 
 nsGridContainerFrame* nsGridContainerFrame::GetGridContainerFrame(

@@ -265,8 +265,15 @@ uint32_t nsBMPDecoder::GetCompressedImageSize() const {
   // Keep this in sync with the overflow check in ReadInfoHeaderRest.
   // In the RGB case mImageSize might not be set, so compute it manually.
   MOZ_ASSERT(mPixelRowSize != 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_bmpd2_compressed_image_size(
+      static_cast<int32_t>(mH.mCompression),
+      static_cast<int32_t>(Compression::RGB), mPixelRowSize,
+      AbsoluteHeight(), mH.mImageSize);
+#else
   return mH.mCompression == Compression::RGB ? mPixelRowSize * AbsoluteHeight()
                                              : mH.mImageSize;
+#endif
 }
 
 nsresult nsBMPDecoder::BeforeFinishInternal() {
@@ -422,13 +429,23 @@ void BitFields::SetR8G8B8() {
 }
 
 bool BitFields::IsR5G5B5() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_bmpd2_is_r5g5b5(mRed.mBitWidth, mGreen.mBitWidth,
+                                mBlue.mBitWidth, mAlpha.mMask) != 0;
+#else
   return mRed.mBitWidth == 5 && mGreen.mBitWidth == 5 && mBlue.mBitWidth == 5 &&
          mAlpha.mMask == 0x0;
+#endif
 }
 
 bool BitFields::IsR8G8B8() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_bmpd2_is_r8g8b8(mRed.mBitWidth, mGreen.mBitWidth,
+                                mBlue.mBitWidth, mAlpha.mMask) != 0;
+#else
   return mRed.mBitWidth == 8 && mGreen.mBitWidth == 8 && mBlue.mBitWidth == 8 &&
          mAlpha.mMask == 0x0;
+#endif
 }
 
 uint32_t* nsBMPDecoder::RowBuffer() { return mRowBuffer.get() + mCurrentPos; }

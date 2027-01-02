@@ -2482,6 +2482,19 @@ bool CharIterator::NextCharacter() {
 }
 
 bool CharIterator::MatchesFilter() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool skipped =
+      mFilter != CharacterFilter::Original && IsOriginalCharSkipped();
+  const bool unaddr =
+      mFilter == CharacterFilter::Addressable && !skipped &&
+      IsOriginalCharUnaddressable();
+  return fb_gfx_svgt3_matches_filter(
+             static_cast<int32_t>(mFilter),
+             static_cast<int32_t>(CharacterFilter::Original),
+             static_cast<int32_t>(CharacterFilter::Unskipped),
+             static_cast<int32_t>(CharacterFilter::Addressable),
+             skipped ? 1 : 0, unaddr ? 1 : 0) != 0;
+#else
   switch (mFilter) {
     case CharacterFilter::Original:
       return true;
@@ -2492,6 +2505,7 @@ bool CharIterator::MatchesFilter() const {
   }
   MOZ_ASSERT_UNREACHABLE("Invalid mFilter value");
   return true;
+#endif
 }
 
 // -----------------------------------------------------------------------------
