@@ -1443,7 +1443,12 @@ nsresult TextServicesDocument::OffsetEntryArray::DidInsertText(
 
   NS_ASSERTION((entry->mIsValid), "Invalid insertion point!");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_offset_eq(entry->mOffsetInTextInBlock,
+                              mSelection.StartOffsetInTextInBlock()) != 0) {
+#else
   if (entry->mOffsetInTextInBlock == mSelection.StartOffsetInTextInBlock()) {
+#endif
     if (entry->mIsInsertedText) {
       // If the caret is in an inserted text offset entry,
       // we simply insert the text at the end of the entry.
@@ -1460,15 +1465,24 @@ nsresult TextServicesDocument::OffsetEntryArray::DidInsertText(
       // pretended earlier.
       InsertElementAt(mSelection.StartIndex(), std::move(newInsertedTextEntry));
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_widget_tsd_end_eq(entry->EndOffsetInTextInBlock(),
+                                  mSelection.EndOffsetInTextInBlock()) != 0) {
+#else
   } else if (entry->EndOffsetInTextInBlock() ==
              mSelection.EndOffsetInTextInBlock()) {
+#endif
     // We are inserting text at the end of the current offset entry.
     // Look at the next valid entry in the table. If it's an inserted
     // text entry, add to its length and adjust its node offset. If
     // it isn't, add a new inserted text entry.
     uint32_t nextIndex = mSelection.StartIndex() + 1;
     OffsetEntry* insertedTextEntry = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_tsd_has_next_idx(Length(), nextIndex) != 0) {
+#else
     if (Length() > nextIndex) {
+#endif
       insertedTextEntry = ElementAt(nextIndex).get();
       if (!insertedTextEntry) {
         return NS_ERROR_FAILURE;
@@ -1476,14 +1490,25 @@ nsresult TextServicesDocument::OffsetEntryArray::DidInsertText(
 
       // Check if the entry is a match. If it isn't, set
       // iEntry to zero.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_tsd_ins_entry_mismatch(
+              insertedTextEntry->mIsInsertedText ? 1 : 0,
+              insertedTextEntry->mOffsetInTextInBlock,
+              mSelection.StartOffsetInTextInBlock()) != 0) {
+#else
       if (!insertedTextEntry->mIsInsertedText ||
           insertedTextEntry->mOffsetInTextInBlock !=
               mSelection.StartOffsetInTextInBlock()) {
+#endif
         insertedTextEntry = nullptr;
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_tsd_no_ins_entry(insertedTextEntry ? 1 : 0) != 0) {
+#else
     if (!insertedTextEntry) {
+#endif
       // We didn't find an inserted text offset entry, so
       // create one.
       auto newInsertedTextEntry = std::make_unique<OffsetEntry>(
@@ -1505,7 +1530,11 @@ nsresult TextServicesDocument::OffsetEntryArray::DidInsertText(
     MOZ_DIAGNOSTIC_ASSERT(nextIndex < Length());
     mSelection.SetIndex(nextIndex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_tsd_no_dom_sel(aSelection ? 1 : 0) != 0) {
+#else
     if (!aSelection) {
+#endif
       return NS_OK;
     }
 
@@ -1516,8 +1545,14 @@ nsresult TextServicesDocument::OffsetEntryArray::DidInsertText(
       NS_WARNING("Selection::CollapseInLimiter() failed");
       return rv;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_widget_tsd_end_gt_start(entry->EndOffsetInTextInBlock(),
+                                        mSelection.StartOffsetInTextInBlock()) !=
+             0) {
+#else
   } else if (entry->EndOffsetInTextInBlock() >
              mSelection.StartOffsetInTextInBlock()) {
+#endif
     // We are inserting text into the middle of the current offset entry.
     // split the current entry into two parts, then insert an inserted text
     // entry between them!
@@ -1553,10 +1588,20 @@ nsresult TextServicesDocument::OffsetEntryArray::DidInsertText(
   for (size_t i = mSelection.StartIndex() + 1; i < Length(); i++) {
     const UniquePtr<OffsetEntry>& entry = ElementAt(i);
     LockOffsetEntryArrayLengthInDebugBuild(observer, *this);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_tsd_same_text_ptr(
+            reinterpret_cast<uintptr_t>(entry->mTextNode.get()),
+            reinterpret_cast<uintptr_t>(textNodeAtStartEntry.get())) == 0) {
+#else
     if (entry->mTextNode != textNodeAtStartEntry) {
+#endif
       break;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_tsd_is_entry_valid(entry->mIsValid ? 1 : 0) != 0) {
+#else
     if (entry->mIsValid) {
+#endif
       entry->mOffsetInTextNode += aInsertedString.Length();
     }
   }
@@ -1565,21 +1610,36 @@ nsresult TextServicesDocument::OffsetEntryArray::DidInsertText(
 }
 
 void TextServicesDocument::DidDeleteContent(const nsIContent& aChildContent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_no_iter_or_nontext(mFilteredIter ? 1 : 0,
+                                       aChildContent.IsText() ? 1 : 0) != 0) {
+#else
   if (NS_WARN_IF(!mFilteredIter) || !aChildContent.IsText()) {
+#endif
     return;
   }
 
   Maybe<size_t> maybeNodeIndex =
       mOffsetTable.FirstIndexOf(*aChildContent.AsText());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_is_nothing_idx(maybeNodeIndex.isNothing() ? 1 : 0) != 0) {
+#else
   if (maybeNodeIndex.isNothing()) {
+#endif
     // It's okay if the node isn't in the offset table, the
     // editor could be cleaning house.
     return;
   }
 
   nsINode* node = mFilteredIter->GetCurrentNode();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_iter_cur_deleted(
+          node ? 1 : 0, node == &aChildContent ? 1 : 0,
+          mIteratorStatus != IteratorStatus::eDone ? 1 : 0) != 0) {
+#else
   if (node && node == &aChildContent &&
       mIteratorStatus != IteratorStatus::eDone) {
+#endif
     // XXX: This should never really happen because
     // AdjustContentIterator() should have been called prior
     // to the delete to try and position the iterator on the
@@ -1610,7 +1670,12 @@ void TextServicesDocument::DidDeleteContent(const nsIContent& aChildContent) {
 void TextServicesDocument::DidJoinContents(
     const EditorRawDOMPoint& aJoinedPoint, const nsIContent& aRemovedContent) {
   // Make sure that both nodes are text nodes -- otherwise we don't care.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_join_bad_type(aJoinedPoint.IsInTextNode() ? 1 : 0,
+                                  aRemovedContent.IsText() ? 1 : 0) != 0) {
+#else
   if (!aJoinedPoint.IsInTextNode() || !aRemovedContent.IsText()) {
+#endif
     return;
   }
 
@@ -1636,7 +1701,12 @@ void TextServicesDocument::DidJoinContents(
   const size_t removedIndex = *maybeRemovedIndex;
   const size_t joinedIndex = *maybeJoinedIndex;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_tsd_join_bad_order(joinedIndex, removedIndex) !=
+                   0)) {
+#else
   if (MOZ_UNLIKELY(joinedIndex > removedIndex)) {
+#endif
     NS_ASSERTION(joinedIndex < removedIndex, "Indexes out of order.");
     return;
   }
@@ -1673,7 +1743,12 @@ void TextServicesDocument::DidJoinContents(
 nsresult TextServicesDocument::CreateFilteredContentIterator(
     const AbstractRange* aAbstractRange,
     FilteredContentIterator** aFilteredIter) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_no_range_or_out(aAbstractRange ? 1 : 0,
+                                    aFilteredIter ? 1 : 0) != 0) {
+#else
   if (NS_WARN_IF(!aAbstractRange) || NS_WARN_IF(!aFilteredIter)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -1703,13 +1778,27 @@ nsresult TextServicesDocument::CreateFilteredContentIterator(
 }
 
 Element* TextServicesDocument::GetDocumentContentRootNode() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_tsd_no_doc_root(mDocument ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!mDocument)) {
+#endif
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_is_html_xhtml(mDocument->IsHTMLOrXHTML() ? 1 : 0) != 0) {
+#else
   if (mDocument->IsHTMLOrXHTML()) {
+#endif
     Element* rootElement = mDocument->GetRootElement();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_tsd_is_xul_root(
+            rootElement ? 1 : 0,
+            (rootElement && rootElement->IsXULElement()) ? 1 : 0) != 0) {
+#else
     if (rootElement && rootElement->IsXULElement()) {
+#endif
       // HTML documents with root XUL elements should eventually be transitioned
       // to a regular document structure, but for now the content root node will
       // be the document element.
@@ -1726,7 +1815,11 @@ Element* TextServicesDocument::GetDocumentContentRootNode() const {
 already_AddRefed<dom::Range>
 TextServicesDocument::CreateDocumentContentRange() {
   nsCOMPtr<nsINode> node = GetDocumentContentRootNode();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_tsd_no_content_node(node ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!node)) {
+#endif
     return nullptr;
   }
 
@@ -1740,7 +1833,11 @@ TextServicesDocument::CreateDocumentContentRange() {
 already_AddRefed<dom::Range>
 TextServicesDocument::CreateDocumentContentRootToNodeOffsetRange(
     nsINode* aParent, uint32_t aOffset, bool aToStart) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_tsd_no_parent_arg(aParent ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!aParent)) {
+#endif
     return nullptr;
   }
 

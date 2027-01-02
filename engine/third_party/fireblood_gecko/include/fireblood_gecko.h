@@ -20888,6 +20888,109 @@ uint8_t fb_widget_tsd_no_valid_entry(
     uint8_t has_entry);
 uint8_t fb_widget_tsd_was_not_collapsed(
     uint8_t was_coll);
+uint8_t fb_widget_racc_has_aria_attrs(
+    uint8_t has_a);
+uint8_t fb_widget_racc_is_atomic_true(
+    uint8_t eq);
+uint8_t fb_widget_racc_has_action_fields(
+    uint8_t has_f);
+uint8_t fb_widget_racc_has_any_primary(
+    uint8_t has_p,
+    uint8_t has_a);
+uint8_t fb_widget_racc_has_action_anc(
+    uint8_t has_p,
+    uint8_t has_a);
+uint8_t fb_widget_racc_is_case_one_action(
+    uint8_t has_p,
+    uint8_t has_a,
+    uint8_t has_ld);
+uint8_t fb_widget_racc_bad_action_idx(
+    uint8_t cnt,
+    uint8_t idx);
+uint8_t fb_widget_racc_sel_out_of_range(
+    int32_t sel_cnt,
+    int32_t sel_num);
+uint8_t fb_widget_racc_has_group_info(
+    uint8_t has_gi);
+uint8_t fb_widget_racc_no_group_fields(
+    uint8_t has_f);
+uint8_t fb_widget_racc_is_radio_btn(
+    uint8_t is_r);
+uint8_t fb_widget_racc_is_self_ptr(
+    uint64_t a,
+    uint64_t b);
+uint8_t fb_widget_racc_has_primary_ok(
+    uint8_t has_f,
+    uint8_t has_attr);
+uint8_t fb_widget_racc_already_focused(
+    uint64_t a,
+    uint64_t b);
+uint8_t fb_widget_racc_no_embedder_rem(
+    uint8_t has_rem);
+uint8_t fb_widget_racc_is_top_in_content(
+    uint8_t is_top);
+uint8_t fb_widget_racc_has_live_ptr(
+    uint8_t has_p);
+uint8_t fb_widget_racc_has_relevant_ptr(
+    uint8_t has_p);
+uint8_t fb_widget_racc_has_atomic_ptr(
+    uint8_t has_p);
+uint8_t fb_widget_racc_has_busy_ptr(
+    uint8_t has_p);
+uint8_t fb_widget_tsd_offset_eq(
+    uint32_t a,
+    uint32_t b);
+uint8_t fb_widget_tsd_end_eq(
+    uint32_t a,
+    uint32_t b);
+uint8_t fb_widget_tsd_has_next_idx(
+    uint64_t len,
+    uint64_t next_idx);
+uint8_t fb_widget_tsd_no_ins_entry(
+    uint8_t has_e);
+uint8_t fb_widget_tsd_ins_entry_mismatch(
+    uint8_t is_ins,
+    uint32_t off_a,
+    uint32_t off_b);
+uint8_t fb_widget_tsd_no_dom_sel(
+    uint8_t has_sel);
+uint8_t fb_widget_tsd_end_gt_start(
+    uint32_t entry_end,
+    uint32_t sel_start);
+uint8_t fb_widget_tsd_same_text_ptr(
+    uint64_t a,
+    uint64_t b);
+uint8_t fb_widget_tsd_is_entry_valid(
+    uint8_t valid);
+uint8_t fb_widget_tsd_no_iter_or_nontext(
+    uint8_t has_iter,
+    uint8_t is_text);
+uint8_t fb_widget_tsd_is_nothing_idx(
+    uint8_t is_nothing);
+uint8_t fb_widget_tsd_iter_cur_deleted(
+    uint8_t has_n,
+    uint8_t same_n,
+    uint8_t not_done);
+uint8_t fb_widget_tsd_join_bad_type(
+    uint8_t in_text,
+    uint8_t is_text);
+uint8_t fb_widget_tsd_join_bad_order(
+    uint64_t joined,
+    uint64_t removed);
+uint8_t fb_widget_tsd_no_range_or_out(
+    uint8_t has_r,
+    uint8_t has_out);
+uint8_t fb_widget_tsd_no_doc_root(
+    uint8_t has_doc);
+uint8_t fb_widget_tsd_is_html_xhtml(
+    uint8_t is_h);
+uint8_t fb_widget_tsd_is_xul_root(
+    uint8_t has_r,
+    uint8_t is_xul);
+uint8_t fb_widget_tsd_no_content_node(
+    uint8_t has_n);
+uint8_t fb_widget_tsd_no_parent_arg(
+    uint8_t has_p);
 
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(

@@ -2758,22 +2758,48 @@ void RemoteAccessible::LiveRegionAttributes(nsAString* aLive,
     return;
   }
   auto attrs = GetCachedARIAAttributes();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_has_aria_attrs(attrs ? 1 : 0) == 0) {
+#else
   if (!attrs) {
+#endif
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_has_live_ptr(aLive ? 1 : 0) != 0) {
+#else
   if (aLive) {
+#endif
     attrs->GetAttribute(nsGkAtoms::aria_live, *aLive);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_has_relevant_ptr(aRelevant ? 1 : 0) != 0) {
+#else
   if (aRelevant) {
+#endif
     attrs->GetAttribute(nsGkAtoms::aria_relevant, *aRelevant);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_has_atomic_ptr(aAtomic ? 1 : 0) != 0) {
+#else
   if (aAtomic) {
+#endif
     if (auto value =
             attrs->GetAttribute<RefPtr<nsAtom>>(nsGkAtoms::aria_atomic)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      *aAtomic = Some(
+          fb_widget_racc_is_atomic_true(*value == nsGkAtoms::_true ? 1 : 0) !=
+          0);
+#else
       *aAtomic = Some(*value == nsGkAtoms::_true);
+#endif
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_has_busy_ptr(aBusy ? 1 : 0) != 0) {
+#else
   if (aBusy) {
+#endif
     attrs->GetAttribute(nsGkAtoms::aria_busy, *aBusy);
   }
 }
@@ -2806,8 +2832,14 @@ uint8_t RemoteAccessible::ActionCount() const {
   if (mDoc->RequestDomainsIfInactive(CacheDomain::Actions)) {
     return actionCount;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_has_action_fields(mCachedFields ? 1 : 0) != 0) {
+    if (fb_widget_racc_has_any_primary(HasPrimaryAction() ? 1 : 0,
+                                       ActionAncestor() ? 1 : 0) != 0) {
+#else
   if (mCachedFields) {
     if (HasPrimaryAction() || ActionAncestor()) {
+#endif
       actionCount++;
     }
 
@@ -2828,7 +2860,14 @@ void RemoteAccessible::ActionNameAt(uint8_t aIndex, nsAString& aName) {
   if (mCachedFields) {
     aName.Truncate();
     nsAtom* action = GetPrimaryAction();
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool hasActionAncestor =
+        fb_widget_racc_has_action_anc(action ? 1 : 0,
+                                      (!action && ActionAncestor()) ? 1 : 0) !=
+        0;
+#else
     bool hasActionAncestor = !action && ActionAncestor();
+#endif
 
     switch (aIndex) {
       case 0:
@@ -2841,8 +2880,15 @@ void RemoteAccessible::ActionNameAt(uint8_t aIndex, nsAString& aName) {
         }
         break;
       case 1:
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_racc_is_case_one_action(
+                action ? 1 : 0, hasActionAncestor ? 1 : 0,
+                mCachedFields->HasAttribute(CacheKey::HasLongdesc) ? 1 : 0) !=
+            0) {
+#else
         if ((action || hasActionAncestor) &&
             mCachedFields->HasAttribute(CacheKey::HasLongdesc)) {
+#endif
           aName.AssignLiteral("showlongdesc");
         }
         break;
@@ -2858,7 +2904,11 @@ bool RemoteAccessible::DoAction(uint8_t aIndex) const {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_bad_action_idx(ActionCount(), aIndex) != 0) {
+#else
   if (ActionCount() < aIndex + 1) {
+#endif
     return false;
   }
 
@@ -2886,7 +2936,11 @@ void RemoteAccessible::SelectionRanges(nsTArray<TextRange>* aRanges) const {
 
 bool RemoteAccessible::RemoveFromSelection(int32_t aSelectionNum) {
   MOZ_ASSERT(IsHyperText());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_sel_out_of_range(SelectionCount(), aSelectionNum) != 0) {
+#else
   if (SelectionCount() <= aSelectionNum) {
+#endif
     return false;
   }
 
@@ -2951,13 +3005,21 @@ AccGroupInfo* RemoteAccessible::GetOrCreateGroupInfo() {
   }
 
   AccGroupInfo* groupInfo = GetGroupInfo();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_has_group_info(groupInfo ? 1 : 0) != 0) {
+#else
   if (groupInfo) {
+#endif
     return groupInfo;
   }
 
   groupInfo = AccGroupInfo::CreateGroupInfo(this);
   if (groupInfo) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_racc_no_group_fields(mCachedFields ? 1 : 0) != 0) {
+#else
     if (!mCachedFields) {
+#endif
       mCachedFields = new AccAttributes();
     }
 
@@ -2982,12 +3044,21 @@ void RemoteAccessible::GetPositionAndSetSize(int32_t* aPosInSet,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_is_radio_btn(IsHTMLRadioButton() ? 1 : 0) != 0) {
+#else
   if (IsHTMLRadioButton()) {
+#endif
     *aSetSize = 0;
     Relation rel = RelationByType(RelationType::MEMBER_OF);
     while (Accessible* radio = rel.Next()) {
       ++*aSetSize;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_racc_is_self_ptr(reinterpret_cast<uintptr_t>(radio),
+                                     reinterpret_cast<uintptr_t>(this)) != 0) {
+#else
       if (radio == this) {
+#endif
         *aPosInSet = *aSetSize;
       }
     }
@@ -3001,14 +3072,29 @@ bool RemoteAccessible::HasPrimaryAction() const {
   if (mDoc->RequestDomainsIfInactive(CacheDomain::Actions)) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_racc_has_primary_ok(
+             mCachedFields ? 1 : 0,
+             (mCachedFields &&
+              mCachedFields->HasAttribute(CacheKey::PrimaryAction))
+                 ? 1
+                 : 0) != 0;
+#else
   return mCachedFields && mCachedFields->HasAttribute(CacheKey::PrimaryAction);
+#endif
 }
 
 void RemoteAccessible::TakeFocus() const {
   (void)mDoc->SendTakeFocus(mID);
   auto* bp = mDoc->GetBrowserParent();
   MOZ_ASSERT(bp);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_racc_already_focused(
+          reinterpret_cast<uintptr_t>(nsFocusManager::GetFocusedElementStatic()),
+          reinterpret_cast<uintptr_t>(bp->GetOwnerElement())) != 0) {
+#else
   if (nsFocusManager::GetFocusedElementStatic() == bp->GetOwnerElement()) {
+#endif
     // This remote document tree is already focused. We don't need to do
     // anything else.
     return;
@@ -3026,14 +3112,23 @@ void RemoteAccessible::TakeFocus() const {
   while (embedder) {
     MOZ_ASSERT(embedder->IsOuterDoc());
     RemoteAccessible* embedderRemote = embedder->AsRemote();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_racc_no_embedder_rem(embedderRemote ? 1 : 0) != 0) {
+#else
     if (!embedderRemote) {
+#endif
       // This is the element in the parent process which embeds the remote
       // document.
       embedder->TakeFocus();
       break;
     }
     // This is a remote <iframe>.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_racc_is_top_in_content(
+            embeddedDoc->IsTopLevelInContentProcess() ? 1 : 0) != 0) {
+#else
     if (embeddedDoc->IsTopLevelInContentProcess()) {
+#endif
       // We only need to focus OOP iframes because these are where we cross
       // process boundaries.
       (void)embedderRemote->mDoc->SendTakeFocus(embedderRemote->mID);
