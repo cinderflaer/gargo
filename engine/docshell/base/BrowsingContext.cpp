@@ -876,12 +876,27 @@ bool BrowsingContext::IsActive() const {
       return true;
     }
     auto explicit_ = current->GetExplicitActive();
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t expRes = fb_media_bcx2_is_active_explicit_res(
+        static_cast<int32_t>(explicit_),
+        static_cast<int32_t>(ExplicitActiveStatus::None),
+        static_cast<int32_t>(ExplicitActiveStatus::Active));
+    if (expRes >= 0) {
+      return expRes != 0;
+    }
+    if (fb_media_bcx2_is_active_parent_stale(
+            mParentWindow ? 1 : 0,
+            (mParentWindow && mParentWindow->IsCurrent()) ? 1 : 0)) {
+      return false;
+    }
+#else
     if (explicit_ != ExplicitActiveStatus::None) {
       return explicit_ == ExplicitActiveStatus::Active;
     }
     if (mParentWindow && !mParentWindow->IsCurrent()) {
       return false;
     }
+#endif
   } while ((current = current->GetParent()));
 
   return false;
@@ -943,7 +958,13 @@ void BrowsingContext::SetEmbedderElement(Element* aEmbedder) {
     txn.SetEmbeddedInContentDocument(
         aEmbedder->OwnerDoc()->IsContentDocument());
     txn.SetFullscreenAllowedByOwner(OwnerAllowsFullscreen(*aEmbedder));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_bcx2_is_embed_chrome_top(
+            XRE_IsParentProcess() ? 1 : 0, aEmbedder->IsXULElement() ? 1 : 0,
+            IsTopContent() ? 1 : 0)) {
+#else
     if (XRE_IsParentProcess() && aEmbedder->IsXULElement() && IsTopContent()) {
+#endif
       nsAutoString messageManagerGroup;
       aEmbedder->GetAttr(nsGkAtoms::messagemanagergroup, messageManagerGroup);
       txn.SetMessageManagerGroup(messageManagerGroup);
@@ -986,7 +1007,13 @@ void BrowsingContext::SetEmbedderElement(Element* aEmbedder) {
 
 bool BrowsingContext::IsEmbedderTypeObjectOrEmbed() {
   if (const Maybe<nsString>& type = GetEmbedderElementType()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_media_bcx2_is_embed_obj_or_embed(
+               nsGkAtoms::object->Equals(*type) ? 1 : 0,
+               nsGkAtoms::embed->Equals(*type) ? 1 : 0) != 0;
+#else
     return nsGkAtoms::object->Equals(*type) || nsGkAtoms::embed->Equals(*type);
+#endif
   }
   return false;
 }
@@ -1020,17 +1047,36 @@ const char* BrowsingContext::BrowsingContextCoherencyChecks(
 #define COHERENCY_ASSERT(condition) \
   if (!(condition)) return "Assertion " #condition " failed";
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx2_is_coherency_coi_bad(
+          mGroup->IsPotentiallyCrossOriginIsolated() ? 1 : 0,
+          (Top()->GetOpenerPolicy() ==
+           nsILoadInfo::OPENER_POLICY_SAME_ORIGIN_EMBEDDER_POLICY_REQUIRE_CORP)
+              ? 1
+              : 0)) {
+#else
   if (mGroup->IsPotentiallyCrossOriginIsolated() !=
       (Top()->GetOpenerPolicy() ==
        nsILoadInfo::OPENER_POLICY_SAME_ORIGIN_EMBEDDER_POLICY_REQUIRE_CORP)) {
+#endif
     return "Invalid CrossOriginIsolated state";
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx2_is_coherency_origin_chrome(aOriginProcess ? 1 : 0,
+                                               IsContent() ? 1 : 0)) {
+#else
   if (aOriginProcess && !IsContent()) {
+#endif
     return "Content cannot create chrome BCs";
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx2_is_coherency_origin_sw(
+          aOriginProcess ? 1 : 0, GetServiceWorkersTestingEnabled() ? 1 : 0)) {
+#else
   if (aOriginProcess && GetServiceWorkersTestingEnabled()) {
+#endif
     return "Content cannot enable ServiceWorkersTestingEnabled";
   }
 
@@ -1068,7 +1114,12 @@ const char* BrowsingContext::BrowsingContextCoherencyChecks(
   }
 
   // UseRemoteSubframes and UseRemoteTabs must match.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx2_is_coherency_fission_bad(mUseRemoteSubframes ? 1 : 0,
+                                             mUseRemoteTabs ? 1 : 0)) {
+#else
   if (mUseRemoteSubframes && !mUseRemoteTabs) {
+#endif
     return "Cannot set useRemoteSubframes without also setting useRemoteTabs";
   }
 
@@ -1131,8 +1182,14 @@ void BrowsingContext::Attach(bool aFromIPC, ContentParent* aOriginProcess,
       MOZ_DIAGNOSTIC_ASSERT(mParentWindow->GetWindowGlobalChild()->CanSend(),
                             "local attach call with dead parent window");
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    mChildOffset = fb_media_bcx2_is_child_offset_sel(
+        mCreatedDynamically ? 1 : 0,
+        static_cast<int32_t>(mParentWindow->Children().Length()));
+#else
     mChildOffset =
         mCreatedDynamically ? -1 : mParentWindow->Children().Length();
+#endif
     mParentWindow->AppendChildBrowsingContext(this);
     RecomputeCanExecuteScripts();
   } else {
@@ -1143,7 +1200,13 @@ void BrowsingContext::Attach(bool aFromIPC, ContentParent* aOriginProcess,
     PopupBlocker::RegisterOpenPopupSpam();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx2_should_create_top_shist(
+          IsTop() ? 1 : 0,
+          GetHasSessionHistory() ? 1 : 0, mChildSessionHistory ? 1 : 0)) {
+#else
   if (IsTop() && GetHasSessionHistory() && !mChildSessionHistory) {
+#endif
     CreateChildSHistory();
   }
 
@@ -1152,7 +1215,12 @@ void BrowsingContext::Attach(bool aFromIPC, ContentParent* aOriginProcess,
   // replaced in the parent process.
   const char16_t* why = u"attach";
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx2_is_attach_child_send(XRE_IsContentProcess() ? 1 : 0,
+                                         aFromIPC ? 1 : 0)) {
+#else
   if (XRE_IsContentProcess() && !aFromIPC) {
+#endif
     // Send attach to our parent if we need to.
     auto init = GetIPCInitializer();
     init.mCreationURI = aCreationURI;
@@ -1180,13 +1248,24 @@ void BrowsingContext::Attach(bool aFromIPC, ContentParent* aOriginProcess,
       }
     });
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_bcx2_is_attach_top_replace(
+            IsTop() ? 1 : 0, IsContent() ? 1 : 0,
+            Canonical()->GetWebProgress() ? 1 : 0)) {
+#else
     if (IsTop() && IsContent() && Canonical()->GetWebProgress()) {
+#endif
       why = u"replace";
     }
 
     // We want to create a BrowsingContextWebProgress for all content
     // BrowsingContexts.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_bcx2_should_create_webprog(
+            IsContent() ? 1 : 0, Canonical()->mWebProgress ? 1 : 0)) {
+#else
     if (IsContent() && !Canonical()->mWebProgress) {
+#endif
       Canonical()->mWebProgress =
           MakeRefPtr<BrowsingContextWebProgress>(Canonical());
     }
@@ -1253,8 +1332,15 @@ void BrowsingContext::Detach(bool aFromIPC) {
       // If the owner process is not the same as the embedder process, its
       // BrowsingContext will be detached when its nsWebBrowser instance is
       // destroyed.
+#ifdef MOZ_FIREBLOOD_GECKO
+      bool doDiscard =
+          fb_media_bcx2_should_do_discard(
+              Canonical()->IsEmbeddedInProcess(aParent->ChildID()) ? 1 : 0,
+              Canonical()->IsOwnedByProcess(aParent->ChildID()) ? 1 : 0) != 0;
+#else
       bool doDiscard = !Canonical()->IsEmbeddedInProcess(aParent->ChildID()) &&
                        !Canonical()->IsOwnedByProcess(aParent->ChildID());
+#endif
 
       // Hold a strong reference to ourself, and keep our BrowsingContextGroup
       // alive, until the responses comes back to ensure we don't die while
@@ -1297,7 +1383,12 @@ void BrowsingContext::Detach(bool aFromIPC) {
     // content process, but may be "replace" if it's known the context being
     // replaced in the parent process.
     const char16_t* why = u"discard";
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_bcx2_is_discard_replace(XRE_IsParentProcess() ? 1 : 0,
+                                         Canonical()->IsReplaced() ? 1 : 0)) {
+#else
     if (XRE_IsParentProcess() && Canonical()->IsReplaced()) {
+#endif
       why = u"replace";
     }
     obs->NotifyWhenScriptSafe(ToSupports(this), "browsing-context-discarded",
@@ -1361,7 +1452,13 @@ void BrowsingContext::PrepareForProcessChange() {
 }
 
 bool BrowsingContext::IsTargetable() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_bcx2_is_targetable(GetClosed() ? 1 : 0,
+                                     AncestorsAreCurrent() ? 1 : 0,
+                                     Top()->GetIsPrinting() ? 1 : 0) != 0;
+#else
   return !GetClosed() && AncestorsAreCurrent() && !Top()->GetIsPrinting();
+#endif
 }
 
 void BrowsingContext::SetOpener(BrowsingContext* aOpener) {
@@ -1370,7 +1467,12 @@ void BrowsingContext::SetOpener(BrowsingContext* aOpener) {
 
   MOZ_ALWAYS_SUCCEEDS(SetOpenerId(aOpener ? aOpener->Id() : 0));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx2_is_opener_inherit_cs(IsChrome() ? 1 : 0, IsTop() ? 1 : 0,
+                                         aOpener ? 1 : 0)) {
+#else
   if (IsChrome() && IsTop() && aOpener) {
+#endif
     // Inherit color scheme overrides from parent window. This is to inherit the
     // color scheme of dark themed PBM windows in dialogs opened by such
     // windows.
@@ -1397,7 +1499,12 @@ bool BrowsingContext::AncestorsAreCurrent() const {
     }
 
     if (WindowContext* wc = bc->GetParentWindowContext()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_bcx2_is_wc_not_current_or_disc(wc->IsCurrent() ? 1 : 0,
+                                                  wc->IsDiscarded() ? 1 : 0)) {
+#else
       if (!wc->IsCurrent() || wc->IsDiscarded()) {
+#endif
         return false;
       }
 
@@ -1435,7 +1542,12 @@ void BrowsingContext::DeactivateDocuments(
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx2_is_deactivate_deconn_child(XRE_IsContentProcess() ? 1 : 0,
+                                               mDocShell ? 1 : 0)) {
+#else
   if (XRE_IsContentProcess() && mDocShell) {
+#endif
     nsDocShell::Cast(mDocShell)->MaybeDisconnectChildListenersOnPageHide();
   }
 
@@ -1513,7 +1625,12 @@ void BrowsingContext::UpdateForReactivation(
     const nsTArray<SessionHistoryInfo>& aNewSHEs,
     const Maybe<PreviousSessionHistoryInfo>& aPreviousEntryForActivation) {
   if (RefPtr docShell = nsDocShell::Cast(GetDocShell());
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_media_bcx2_is_reactivate_pair(docShell ? 1 : 0,
+                                       aReactivatedEntry ? 1 : 0)) {
+#else
       docShell && aReactivatedEntry) {
+#endif
     if (RefPtr window = docShell->GetActiveWindow()) {
       if (RefPtr navigation = window->Navigation()) {
         // The spec actually performs these to steps in reverse order, but we
@@ -1663,8 +1780,15 @@ BrowsingContext* BrowsingContext::FindChildWithName(
   }
 
   for (BrowsingContext* child : NonSyntheticChildren()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_bcx2_is_find_child_match(
+            child->NameEquals(aName) ? 1 : 0,
+            aRequestingWindow.CanNavigate(child) ? 1 : 0,
+            child->IsTargetable() ? 1 : 0)) {
+#else
     if (child->NameEquals(aName) && aRequestingWindow.CanNavigate(child) &&
         child->IsTargetable()) {
+#endif
       return child;
     }
   }
@@ -1721,9 +1845,16 @@ BrowsingContext* BrowsingContext::FindWithNameInSubtree(
     const nsAString& aName, WindowGlobalChild* aRequestingWindow) {
   MOZ_DIAGNOSTIC_ASSERT(!aName.IsEmpty());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx2_is_find_subtree_match(
+          NameEquals(aName) ? 1 : 0,
+          (!aRequestingWindow || aRequestingWindow->CanNavigate(this)) ? 1 : 0,
+          IsTargetable() ? 1 : 0)) {
+#else
   if (NameEquals(aName) &&
       (!aRequestingWindow || aRequestingWindow->CanNavigate(this)) &&
       IsTargetable()) {
+#endif
     return this;
   }
 
@@ -1740,14 +1871,21 @@ BrowsingContext* BrowsingContext::FindWithNameInSubtree(
 // https://html.spec.whatwg.org/#allowed-to-navigate
 bool BrowsingContext::IsSandboxedFrom(BrowsingContext* aTarget) {
   // If no target then not sandboxed.
+  // We cannot be sandboxed from ourselves.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx2_is_sandbox_self_or_null(aTarget ? 1 : 0,
+                                            aTarget == this ? 1 : 0)) {
+    return false;
+  }
+#else
   if (!aTarget) {
     return false;
   }
 
-  // We cannot be sandboxed from ourselves.
   if (aTarget == this) {
     return false;
   }
+#endif
 
   // Default the sandbox flags to our flags, so that if we can't retrieve the
   // active document, we will still enforce our own.
@@ -1785,7 +1923,13 @@ bool BrowsingContext::IsSandboxedFrom(BrowsingContext* aTarget) {
 
   // If SANDBOXED_TOPLEVEL_NAVIGATION flag is not on, we are not sandboxed
   // from our top.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx2_is_sandbox_top_nav_allow(
+          sandboxFlags, static_cast<uint32_t>(SANDBOXED_TOPLEVEL_NAVIGATION),
+          aTarget == Top() ? 1 : 0)) {
+#else
   if (!(sandboxFlags & SANDBOXED_TOPLEVEL_NAVIGATION) && aTarget == Top()) {
+#endif
     return false;
   }
 
@@ -1794,11 +1938,24 @@ bool BrowsingContext::IsSandboxedFrom(BrowsingContext* aTarget) {
   // valid transient user gesture interaction if this check happens in the
   // target process given that we have checked in the triggering process
   // already.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx2_is_sandbox_top_ua_allow(
+          sandboxFlags,
+          static_cast<uint32_t>(SANDBOXED_TOPLEVEL_NAVIGATION_USER_ACTIVATION),
+          mCurrentWindowContext ? 1 : 0,
+          (mCurrentWindowContext &&
+           (!mCurrentWindowContext->IsInProcess() ||
+            mCurrentWindowContext->HasValidTransientUserGestureActivation()))
+              ? 1
+              : 0,
+          aTarget == Top() ? 1 : 0)) {
+#else
   if (!(sandboxFlags & SANDBOXED_TOPLEVEL_NAVIGATION_USER_ACTIVATION) &&
       mCurrentWindowContext &&
       (!mCurrentWindowContext->IsInProcess() ||
        mCurrentWindowContext->HasValidTransientUserGestureActivation()) &&
       aTarget == Top()) {
+#endif
     return false;
   }
 
@@ -1817,6 +1974,23 @@ RefPtr<SessionStorageManager> BrowsingContext::GetSessionStorageManager() {
 bool BrowsingContext::CrossOriginIsolated() {
   MOZ_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_bcx2_is_coi_full(
+             StaticPrefs::
+                     dom_postMessage_sharedArrayBuffer_withCOOP_COEP_AtStartup()
+                 ? 1
+                 : 0,
+             Top()->GetOpenerPolicy() ==
+                     nsILoadInfo::
+                         OPENER_POLICY_SAME_ORIGIN_EMBEDDER_POLICY_REQUIRE_CORP
+                 ? 1
+                 : 0,
+             XRE_IsContentProcess() ? 1 : 0,
+             (XRE_IsContentProcess() &&
+              ContentChild::GetSingleton()->GetRemoteType().IsWebCoopCoep())
+                 ? 1
+                 : 0) != 0;
+#else
   return StaticPrefs::
              dom_postMessage_sharedArrayBuffer_withCOOP_COEP_AtStartup() &&
          Top()->GetOpenerPolicy() ==
@@ -1824,6 +1998,7 @@ bool BrowsingContext::CrossOriginIsolated() {
                  OPENER_POLICY_SAME_ORIGIN_EMBEDDER_POLICY_REQUIRE_CORP &&
          XRE_IsContentProcess() &&
          ContentChild::GetSingleton()->GetRemoteType().IsWebCoopCoep();
+#endif
 }
 
 void BrowsingContext::SetTriggeringAndInheritPrincipals(
@@ -1854,8 +2029,14 @@ nsIPrincipal* BrowsingContext::GetSavedPrincipal(
     std::tie(principal, loadIdentifier) = *aPrincipalTuple;
     // We want to return a principal only if the load identifier for it
     // matches the current one for this BC.
-    if (auto current = GetCurrentLoadIdentifier();
-        current && *current == loadIdentifier) {
+    auto current = GetCurrentLoadIdentifier();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_bcx2_is_saved_principal_match(
+            current.isSome() ? 1 : 0, current.isSome() ? *current : 0ULL,
+            loadIdentifier)) {
+#else
+    if (current && *current == loadIdentifier) {
+#endif
       return principal;
     }
   }
@@ -1886,7 +2067,13 @@ void BrowsingContext::DiscardFromContentParent(ContentParent* aCP) {
     AutoTArray<RefPtr<BrowsingContext>, 8> toDiscard;
     for (const auto& data : sBrowsingContexts->Values()) {
       auto* bc = data->Canonical();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_bcx2_is_discard_cp_match(
+              bc->IsDiscarded() ? 1 : 0,
+              bc->IsEmbeddedInProcess(aCP->ChildID()) ? 1 : 0)) {
+#else
       if (!bc->IsDiscarded() && bc->IsEmbeddedInProcess(aCP->ChildID())) {
+#endif
         toDiscard.AppendElement(bc);
       }
     }
@@ -1923,7 +2110,12 @@ JSObject* BrowsingContext::ReadStructuredClone(JSContext* aCx,
   if (!JS_ReadUint32Pair(aReader, &idLow, &idHigh)) {
     return nullptr;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t id = fb_media_bcx2_is_clone_id_pack(static_cast<uint64_t>(idLow),
+                                               static_cast<uint64_t>(idHigh));
+#else
   uint64_t id = uint64_t(idHigh) << 32 | idLow;
+#endif
 
   // Note: Do this check after reading our ID data. Returning null will abort
   // the decode operation anyway, but we should at least be as safe as possible.
@@ -2074,7 +2266,12 @@ NS_IMETHODIMP BrowsingContext::SetPrivateBrowsing(bool aPrivateBrowsing) {
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool changed = fb_media_bcx2_is_pb_changed(aPrivateBrowsing ? 1 : 0,
+                                             mPrivateBrowsingId) != 0;
+#else
   bool changed = aPrivateBrowsing != (mPrivateBrowsingId > 0);
+#endif
   if (changed) {
     mPrivateBrowsingId = aPrivateBrowsing ? 1 : 0;
     if (IsContent()) {
@@ -2087,7 +2284,11 @@ NS_IMETHODIMP BrowsingContext::SetPrivateBrowsing(bool aPrivateBrowsing) {
   }
   AssertOriginAttributesMatchPrivateBrowsing();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx2_is_pb_notify(changed ? 1 : 0, mDocShell ? 1 : 0)) {
+#else
   if (changed && mDocShell) {
+#endif
     nsDocShell::Cast(mDocShell)->NotifyPrivateBrowsingChanged();
   }
   return NS_OK;
@@ -2109,7 +2310,12 @@ NS_IMETHODIMP BrowsingContext::SetRemoteTabs(bool aUseRemoteTabs) {
   }
 
   // Don't allow non-remote tabs with remote subframes.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_media_bcx2_is_remote_tabs_conflict(
+          aUseRemoteTabs ? 1 : 0, mUseRemoteSubframes ? 1 : 0))) {
+#else
   if (NS_WARN_IF(!aUseRemoteTabs && mUseRemoteSubframes)) {
+#endif
     return NS_ERROR_UNEXPECTED;
   }
 
@@ -2134,7 +2340,12 @@ NS_IMETHODIMP BrowsingContext::SetRemoteSubframes(bool aUseRemoteSubframes) {
   }
 
   // Don't allow non-remote tabs with remote subframes.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_media_bcx2_is_remote_sub_conflict(
+          aUseRemoteSubframes ? 1 : 0, mUseRemoteTabs ? 1 : 0))) {
+#else
   if (NS_WARN_IF(aUseRemoteSubframes && !mUseRemoteTabs)) {
+#endif
     return NS_ERROR_UNEXPECTED;
   }
 
@@ -2146,8 +2357,16 @@ NS_IMETHODIMP BrowsingContext::GetUseTrackingProtection(
     bool* aUseTrackingProtection) {
   *aUseTrackingProtection = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx2_is_tracking_prot_on(
+          GetForceEnableTrackingProtection() ? 1 : 0,
+          AntiTrackingUtils::IsTrackingProtectionEnabled(UsePrivateBrowsing())
+              ? 1
+              : 0)) {
+#else
   if (GetForceEnableTrackingProtection() ||
       AntiTrackingUtils::IsTrackingProtectionEnabled(UsePrivateBrowsing())) {
+#endif
     *aUseTrackingProtection = true;
     return NS_OK;
   }
@@ -2191,7 +2410,11 @@ nsresult BrowsingContext::SetOriginAttributes(const OriginAttributes& aAttrs) {
   bool isPrivate = mOriginAttributes.mPrivateBrowsingId !=
                    nsIScriptSecurityManager::DEFAULT_PRIVATE_BROWSING_ID;
   // Chrome Browsing Context can not contain OriginAttributes.mPrivateBrowsingId
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx2_is_chrome_pb_clear(IsChrome() ? 1 : 0, isPrivate ? 1 : 0)) {
+#else
   if (IsChrome() && isPrivate) {
+#endif
     mOriginAttributes.mPrivateBrowsingId =
         nsIScriptSecurityManager::DEFAULT_PRIVATE_BROWSING_ID;
   }
@@ -2256,10 +2479,21 @@ NS_IMPL_CYCLE_COLLECTION_TRAVERSE_BEGIN(BrowsingContext)
 NS_IMPL_CYCLE_COLLECTION_TRAVERSE_END
 
 static bool IsCertainlyAliveForCC(BrowsingContext* aContext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_bcx2_is_alive_for_cc(
+             aContext->HasKnownLiveWrapper() ? 1 : 0,
+             AppShutdown::GetCurrentShutdownPhase() ==
+                     ShutdownPhase::NotInShutdown
+                 ? 1
+                 : 0,
+             aContext->EverAttached() ? 1 : 0,
+             aContext->IsDiscarded() ? 1 : 0) != 0;
+#else
   return aContext->HasKnownLiveWrapper() ||
          (AppShutdown::GetCurrentShutdownPhase() ==
               ShutdownPhase::NotInShutdown &&
           aContext->EverAttached() && !aContext->IsDiscarded());
+#endif
 }
 
 NS_IMPL_CYCLE_COLLECTION_CAN_SKIP_BEGIN(BrowsingContext)
@@ -2392,12 +2626,25 @@ nsresult BrowsingContext::CheckFramebusting(nsDocShellLoadState* aLoadState) {
   if (BrowsingContext* sourceBC = maybeSourceBC.GetMaybeDiscarded()) {
     // If the source lives in a different top-level browser, it is a
     // cross-tab navigation (e.g. via window.opener) and allowed.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_bcx2_is_fb_cross_tab_ok(sourceBC->BrowserId(), BrowserId())) {
+#else
     if (sourceBC->BrowserId() != BrowserId()) {
+#endif
       return NS_OK;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_bcx2_is_fb_wc_allowed(
+            sourceBC->GetCurrentWindowContext() ? 1 : 0,
+            (sourceBC->GetCurrentWindowContext() &&
+             sourceBC->GetCurrentWindowContext()->GetIsFramebustingAllowed())
+                ? 1
+                : 0)) {
+#else
     if (sourceBC->GetCurrentWindowContext() &&
         sourceBC->GetCurrentWindowContext()->GetIsFramebustingAllowed()) {
+#endif
       return NS_OK;
     }
 
@@ -2412,9 +2659,20 @@ nsresult BrowsingContext::CheckFramebusting(nsDocShellLoadState* aLoadState) {
     // same-site, it is allowed.
     Document* topDoc = GetExtantDocument();
     Document* sourceDoc = sourceBC->GetExtantDocument();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_bcx2_is_fb_same_site_all(
+            (topDoc && topDoc->NodePrincipal()->IsSameSite(aLoadState->URI()))
+                ? 1
+                : 0,
+            (sourceDoc &&
+             sourceDoc->NodePrincipal()->IsSameSite(aLoadState->URI()))
+                ? 1
+                : 0)) {
+#else
     if (topDoc && topDoc->NodePrincipal()->IsSameSite(aLoadState->URI()) &&
         sourceDoc &&
         sourceDoc->NodePrincipal()->IsSameSite(aLoadState->URI())) {
+#endif
       return NS_OK;
     }
 
@@ -2456,7 +2714,12 @@ bool BrowsingContext::ComputeIsFramebustingAllowed() {
   // document). Check the parent too, otherwise a page could grant itself
   // "allow-top-navigation".
   uint32_t sandboxFlags = GetSandboxFlags();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx2_is_fb_compute_sandbox_ok(
+          sandboxFlags, static_cast<uint32_t>(SANDBOXED_TOPLEVEL_NAVIGATION))) {
+#else
   if (sandboxFlags && !(sandboxFlags & SANDBOXED_TOPLEVEL_NAVIGATION)) {
+#endif
     return GetParentWindowContext() &&
            GetParentWindowContext()->GetIsFramebustingAllowed();
   }
@@ -2481,6 +2744,18 @@ nsresult BrowsingContext::LoadURI(nsDocShellLoadState* aLoadState,
   // When this tab sets these load flags, we disable or force TRR for the
   // browsing context ensuring subsequent navigations will keep the same
   // TRR mode.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t trrFlags = fb_media_bcx2_is_load_uri_trr_mode(
+      aLoadState->HasLoadFlags(nsIWebNavigation::LOAD_FLAGS_DISABLE_TRR) ? 1
+                                                                         : 0,
+      aLoadState->HasLoadFlags(nsIWebNavigation::LOAD_FLAGS_FORCE_TRR) ? 1 : 0,
+      GetDefaultLoadFlags(),
+      static_cast<uint32_t>(nsIRequest::LOAD_TRR_DISABLED_MODE),
+      static_cast<uint32_t>(nsIRequest::LOAD_TRR_ONLY_MODE));
+  if (trrFlags != GetDefaultLoadFlags()) {
+    (void)SetDefaultLoadFlags(trrFlags);
+  }
+#else
   if (aLoadState->HasLoadFlags(nsIWebNavigation::LOAD_FLAGS_DISABLE_TRR)) {
     (void)SetDefaultLoadFlags(GetDefaultLoadFlags() |
                               nsIRequest::LOAD_TRR_DISABLED_MODE);
@@ -2488,6 +2763,7 @@ nsresult BrowsingContext::LoadURI(nsDocShellLoadState* aLoadState,
     (void)SetDefaultLoadFlags(GetDefaultLoadFlags() |
                               nsIRequest::LOAD_TRR_ONLY_MODE);
   }
+#endif
 
   if (mDocShell) {
     nsCOMPtr<nsIDocShell> docShell = mDocShell;
@@ -2507,6 +2783,18 @@ nsresult BrowsingContext::LoadURI(nsDocShellLoadState* aLoadState,
 
   const auto& sourceBC = aLoadState->SourceBrowsingContext();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx2_is_load_uri_js_deny(
+          aLoadState->URI()->SchemeIs("javascript") ? 1 : 0,
+          XRE_IsParentProcess() ? 1 : 0)) {
+    return NS_ERROR_DOM_BAD_CROSS_ORIGIN_URI;
+  }
+  if (aLoadState->URI()->SchemeIs("javascript")) {
+    MOZ_DIAGNOSTIC_ASSERT(!sourceBC,
+                          "Should never see a cross-process javascript: load "
+                          "triggered from content");
+  } else {
+#else
   if (aLoadState->URI()->SchemeIs("javascript")) {
     if (!XRE_IsParentProcess()) {
       // Web content should only be able to load javascript: URIs into documents
@@ -2518,6 +2806,7 @@ nsresult BrowsingContext::LoadURI(nsDocShellLoadState* aLoadState,
                           "Should never see a cross-process javascript: load "
                           "triggered from content");
   } else {
+#endif
     // We do the same check in the nsDocShellLoadState constructor when
     // deserializing, but that check causes parent processes crashes for loads
     // started in the parent with a remote effectiveRemoteType.
@@ -2558,9 +2847,19 @@ nsresult BrowsingContext::LoadURI(nsDocShellLoadState* aLoadState,
       // arrives, and the flag would land on that entry instead. This has to
       // stay above SendLoadURI: PContent is FIFO, so the content process then
       // sees the field already set and skips its own notification.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_bcx2_is_load_uri_sys_interact(
+              aLoadState->LoadIsFromSessionHistory() ? 1 : 0,
+              aLoadState->TriggeringPrincipal() ? 1 : 0,
+              (aLoadState->TriggeringPrincipal() &&
+               aLoadState->TriggeringPrincipal()->IsSystemPrincipal())
+                  ? 1
+                  : 0)) {
+#else
       if (!aLoadState->LoadIsFromSessionHistory() &&
           aLoadState->TriggeringPrincipal() &&
           aLoadState->TriggeringPrincipal()->IsSystemPrincipal()) {
+#endif
         WindowContext* topWc = GetTopWindowContext();
         if (topWc && !topWc->IsDiscarded()) {
           MOZ_ALWAYS_SUCCEEDS(topWc->SetSHEntryHasUserInteraction(true));
@@ -2679,7 +2978,12 @@ nsresult BrowsingContext::InternalLoad(nsDocShellLoadState* aLoadState) {
 
   if (XRE_IsParentProcess()) {
     ContentParent* cp = Canonical()->GetContentParent();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_bcx2_is_internal_load_cp_dead(
+            cp ? 1 : 0, (cp && cp->CanSend()) ? 1 : 0)) {
+#else
     if (!cp || !cp->CanSend()) {
+#endif
       return NS_ERROR_FAILURE;
     }
 
@@ -2756,7 +3060,13 @@ BrowsingContext::CheckURLAndCreateLoadState(nsIURI* aURI,
   referrerPolicy = aSourceDocument->GetReferrerPolicy();
 
   bool urisEqual = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx2_is_create_ls_eq_uri_ok(docOriginalURI ? 1 : 0,
+                                           docCurrentURI ? 1 : 0,
+                                           principal ? 1 : 0)) {
+#else
   if (docOriginalURI && docCurrentURI && principal) {
+#endif
     principal->EqualsURI(docOriginalURI, &urisEqual);
   }
   if (urisEqual) {
@@ -2804,11 +3114,18 @@ void BrowsingContext::Navigate(
   loadState->SetNeedsCompletelyLoadedDocument(aNeedsCompletelyLoadedDocument);
   loadState->SetHistoryBehavior(aHistoryHandling);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  loadState->SetLoadType(fb_media_bcx2_nav_select_load_type(
+      aHistoryHandling == NavigationHistoryBehavior::Replace ? 1 : 0,
+      static_cast<uint32_t>(LOAD_STOP_CONTENT_AND_REPLACE),
+      static_cast<uint32_t>(LOAD_STOP_CONTENT)));
+#else
   if (aHistoryHandling == NavigationHistoryBehavior::Replace) {
     loadState->SetLoadType(LOAD_STOP_CONTENT_AND_REPLACE);
   } else {
     loadState->SetLoadType(LOAD_STOP_CONTENT);
   }
+#endif
 
   const auto snapShot = [&](auto& source) {
     loadState->SetSourceBrowsingContext(source->GetBrowsingContext());
@@ -2847,8 +3164,14 @@ void BrowsingContext::Navigate(
 
   nsresult rv = LoadURI(loadState);
   if (NS_WARN_IF(NS_FAILED(rv))) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_bcx2_is_nav_cross_origin_js_noop(
+            rv == NS_ERROR_DOM_BAD_CROSS_ORIGIN_URI ? 1 : 0,
+            loadState->URI()->SchemeIs("javascript") ? 1 : 0)) {
+#else
     if (rv == NS_ERROR_DOM_BAD_CROSS_ORIGIN_URI &&
         loadState->URI()->SchemeIs("javascript")) {
+#endif
       // Per spec[1], attempting to load a javascript: URI into a cross-origin
       // BrowsingContext is a no-op, and should not raise an exception.
       // Technically, Location setters run with exceptions enabled should only
@@ -2870,7 +3193,12 @@ void BrowsingContext::Navigate(
   }
 
   Document* doc = GetDocument();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_bcx2_is_nav_exit_fullscreen(
+          doc ? 1 : 0, nsContentUtils::IsExternalProtocol(aURI) ? 1 : 0)) {
+#else
   if (doc && nsContentUtils::IsExternalProtocol(aURI)) {
+#endif
     doc->EnsureNotEnteringAndExitFullscreen();
   }
 }
@@ -2974,12 +3302,17 @@ PopupBlocker::PopupControlState BrowsingContext::RevisePopupAbuseLevel(
   switch (abuse) {
     case PopupBlocker::openControlled:
     case PopupBlocker::openOverridden:
+#ifdef MOZ_FIREBLOOD_GECKO
+      abuse = PopupBlocker::PopupControlState(fb_media_bcx2_popup_step_down(
+          static_cast<int32_t>(abuse), IsPopupAllowed() ? 1 : 0));
+#else
       if (IsPopupAllowed()) {
         // Go down one state enum step:
         //   openControlled (1) -> openAllowed (0)
         //   openOverridden (4) -> openAbused (3)
         abuse = PopupBlocker::PopupControlState(abuse - 1);
       }
+#endif
       break;
     case PopupBlocker::openAbused:
       if (IsPopupAllowed() ||
@@ -3007,8 +3340,14 @@ PopupBlocker::PopupControlState BrowsingContext::RevisePopupAbuseLevel(
   if (abuse == PopupBlocker::openAbused || abuse == PopupBlocker::openBlocked ||
       abuse == PopupBlocker::openControlled) {
     int32_t popupMax = StaticPrefs::dom_popup_maximum();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_bcx2_is_popup_over_max(
+            static_cast<int64_t>(popupMax),
+            static_cast<int64_t>(PopupBlocker::GetOpenPopupSpamCount()))) {
+#else
     if (popupMax >= 0 &&
         PopupBlocker::GetOpenPopupSpamCount() >= (uint32_t)popupMax) {
+#endif
       abuse = PopupBlocker::openOverridden;
     }
   }
@@ -3132,8 +3471,15 @@ void BrowsingContext::Focus(CallerType aCallerType, ErrorResult& /*aError*/) {
 bool BrowsingContext::CanBlurCheck(CallerType aCallerType) {
   // If dom.disable_window_flip == true, then content should not be allowed
   // to do blur (this would allow popunders, bug 369306)
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_bcx2_is_can_blur(
+             aCallerType == CallerType::System ? 1 : 0,
+             Preferences::GetBool("dom.disable_window_flip", true) ? 1 : 0) !=
+         0;
+#else
   return aCallerType == CallerType::System ||
          !Preferences::GetBool("dom.disable_window_flip", true);
+#endif
 }
 
 void BrowsingContext::Blur(CallerType aCallerType, ErrorResult& /*aError*/) {
