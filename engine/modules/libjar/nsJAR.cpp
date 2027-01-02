@@ -211,7 +211,14 @@ nsJAR::Extract(const nsACString& aEntryName, nsIFile* outFile) {
   // an exception and return.
 
   nsresult rv = outFile->Remove(false);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jar_remove_err(static_cast<uint32_t>(rv),
+                            static_cast<uint32_t>(NS_ERROR_FILE_DIR_NOT_EMPTY),
+                            static_cast<uint32_t>(NS_ERROR_FAILURE)) != 0)
+    return rv;
+#else
   if (rv == NS_ERROR_FILE_DIR_NOT_EMPTY || rv == NS_ERROR_FAILURE) return rv;
+#endif
 
   if (item->IsDirectory()) {
     rv = outFile->Create(nsIFile::DIRECTORY_TYPE, item->Mode());
@@ -377,7 +384,11 @@ nsresult nsJAR::LoadEntry(const nsACString& aFilename, nsCString& aBuf) {
   if (!buf) return NS_ERROR_OUT_OF_MEMORY;
   uint32_t bytesRead;
   rv = manifestStream->Read(buf, len, &bytesRead);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jar_short_read(bytesRead, len) != 0) {
+#else
   if (bytesRead != len) {
+#endif
     rv = NS_ERROR_FILE_CORRUPTED;
   }
   if (NS_FAILED(rv)) {
@@ -440,7 +451,13 @@ nsJAREnumerator::HasMore(bool* aResult) {
   if (!mName) {
     NS_ASSERTION(mFind, "nsJAREnumerator: Missing zipFind.");
     nsresult rv = mFind->FindNext(&mName, &mNameLen);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jar_is_not_found(
+            static_cast<uint32_t>(rv),
+            static_cast<uint32_t>(NS_ERROR_FILE_NOT_FOUND)) != 0) {
+#else
     if (rv == NS_ERROR_FILE_NOT_FOUND) {
+#endif
       *aResult = false;  // No more matches available
       return NS_OK;
     }
@@ -809,14 +826,31 @@ nsresult nsZipReaderCache::ReleaseZip(nsJAR* zip) {
 
   zip->SetReleaseTime();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jar_within_cache(static_cast<uint32_t>(mZips.Count()),
+                              mCacheSize) != 0)
+    return NS_OK;
+#else
   if (mZips.Count() <= mCacheSize) return NS_OK;
+#endif
 
   // Find the oldest zip.
   nsJAR* oldest = nullptr;
   for (const auto& current : mZips.Values()) {
     PRIntervalTime currentReleaseTime = current->GetReleaseTime();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jar_has_timeout(
+            static_cast<uint32_t>(currentReleaseTime),
+            static_cast<uint32_t>(PR_INTERVAL_NO_TIMEOUT)) != 0) {
+      if (fb_mod_jar_is_older(
+              oldest != nullptr ? 1 : 0,
+              static_cast<uint32_t>(currentReleaseTime),
+              oldest != nullptr ? static_cast<uint32_t>(oldest->GetReleaseTime())
+                                : 0u) != 0) {
+#else
     if (currentReleaseTime != PR_INTERVAL_NO_TIMEOUT) {
       if (oldest == nullptr || currentReleaseTime < oldest->GetReleaseTime()) {
+#endif
         oldest = current;
       }
     }

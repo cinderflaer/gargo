@@ -487,7 +487,12 @@ nsComponentManagerImpl::~nsComponentManagerImpl() {
   MOZ_LOG(nsComponentManagerLog, LogLevel::Debug,
           ("nsComponentManager: Beginning destruction."));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_cm2_need_shutdown(static_cast<int32_t>(mStatus),
+                               static_cast<int32_t>(SHUTDOWN_COMPLETE)) != 0) {
+#else
   if (SHUTDOWN_COMPLETE != mStatus) {
+#endif
     Shutdown();
   }
 
@@ -538,7 +543,12 @@ Maybe<EntryWrapper> nsComponentManagerImpl::LookupByContractID(
     // UnregisterFactory might have left a stale nsFactoryEntry in
     // mContractIDs, so we should check to see whether this entry has
     // anything useful.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_cm2_has_entry_target(entry->mFactory ? 1 : 0,
+                                    entry->ServiceInstance() ? 1 : 0) != 0) {
+#else
     if (entry->mFactory || entry->ServiceInstance()) {
+#endif
       return Some(EntryWrapper(entry));
     }
   }
@@ -783,8 +793,16 @@ nsresult nsComponentManagerImpl::GetServiceLocked(Maybe<MonitorAutoLock>& aLock,
   MOZ_ASSERT(currentPRThread, "This should never be null!");
 
   PRThread* pendingPRThread;
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_mod_cm2_has_pending_tid(static_cast<uint64_t>(
+             reinterpret_cast<uintptr_t>(pendingPRThread = GetPendingServiceThread(aEntry.CID())))) != 0) {
+    if (fb_mod_cm2_is_recursive_tid(
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(pendingPRThread)),
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(currentPRThread))) != 0) {
+#else
   while ((pendingPRThread = GetPendingServiceThread(aEntry.CID()))) {
     if (pendingPRThread == currentPRThread) {
+#endif
       NS_ERROR("Recursive GetService!");
       return NS_ERROR_NOT_AVAILABLE;
     }

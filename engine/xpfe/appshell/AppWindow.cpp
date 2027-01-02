@@ -653,7 +653,11 @@ nsresult AppWindow::MoveResize(const Maybe<DesktopPoint>& aPosition,
   NS_ENSURE_STATE(mWindow);
   PersistentAttributes dirtyAttributes;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appw_both_missing(aPosition ? 1 : 0, aSize ? 1 : 0) != 0) {
+#else
   if (!aPosition && !aSize) {
+#endif
     MOZ_ASSERT_UNREACHABLE("Doing nothing?");
     return NS_ERROR_UNEXPECTED;
   }
@@ -664,7 +668,11 @@ nsresult AppWindow::MoveResize(const Maybe<DesktopPoint>& aPosition,
     mRequestedClientSize = {};
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appw_both_present(aPosition ? 1 : 0, aSize ? 1 : 0) != 0) {
+#else
   if (aPosition && aSize) {
+#endif
     mWindow->Resize(DesktopRect(*aPosition, *aSize), aRepaint);
     dirtyAttributes = {PersistentAttribute::Size,
                        PersistentAttribute::Position};
@@ -712,7 +720,11 @@ nsresult AppWindow::CenterImpl(nsIAppWindow* aRelative, bool aScreen,
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appw_no_ref(aScreen ? 1 : 0, aRelative ? 1 : 0) != 0) {
+#else
   if (!aScreen && !aRelative) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -745,12 +757,20 @@ nsresult AppWindow::CenterImpl(nsIAppWindow* aRelative, bool aScreen,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appw_use_screen(aScreen ? 1 : 0, screen ? 1 : 0) != 0) {
+#else
   if (aScreen && screen) {
+#endif
     rect = screen->GetAvailRectDisplayPix();
     screenCoordinates = true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appw_no_coords(screenCoordinates ? 1 : 0, windowCoordinates ? 1 : 0) != 0) {
+#else
   if (!screenCoordinates && !windowCoordinates) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -770,7 +790,12 @@ nsresult AppWindow::CenterImpl(nsIAppWindow* aRelative, bool aScreen,
 
   // If moving the window caused it to change size, re-do the centering.
   // Allow only one recursion here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appw_should_center((GetSize() != ourDevSize) ? 1 : 0,
+                                aAllowCenteringForSizeChange ? 1 : 0) != 0) {
+#else
   if (GetSize() != ourDevSize && aAllowCenteringForSizeChange) {
+#endif
     return CenterImpl(aRelative, aScreen, aAlert,
                       /* aAllowCenteringForSizeChange */ false);
   }
@@ -854,7 +879,12 @@ NS_IMETHODIMP AppWindow::SetVisibility(bool aVisibility) {
   //
   // After bug 1917458, that remote browser resize would happen asynchronously,
   // which means content might be able to observe the old size unexpectedly.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appw_sync_resize(aVisibility ? 1 : 0,
+                              IsClientSizedWindow() ? 1 : 0) != 0) {
+#else
   if (aVisibility && IsClientSizedWindow()) {
+#endif
     if (RefPtr doc = mDocShell->GetDocument()) {
       doc->SynchronouslyUpdateRemoteBrowserDimensions();
     }
@@ -1085,7 +1115,13 @@ bool AppWindow::LoadPositionFromXUL(int32_t aSpecWidth, int32_t aSpecHeight) {
   // * If we're the hidden window (we're hidden, so...)
   // * If we're not in normal sizemode (no point in moving the window around).
   // * If disabled (like on GTK) (the WM does a better job at this than us).
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_appw_skip_persist(mIsHiddenWindow ? 1 : 0,
+                               static_cast<int32_t>(mWindow->SizeMode()),
+                               static_cast<int32_t>(nsSizeMode_Normal)) != 0 ||
+#else
   if (mIsHiddenWindow || mWindow->SizeMode() != nsSizeMode_Normal ||
+#endif
       !StaticPrefs::browser_load_xul_position_enabled()) {
     return false;
   }

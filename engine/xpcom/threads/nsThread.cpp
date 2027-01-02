@@ -799,13 +799,27 @@ nsThread::UnregisterShutdownTask(nsITargetShutdownTask* aTask) {
 }
 
 nsIEventTarget::FeatureFlags nsThread::GetFeatures() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsIEventTarget::FeatureFlags>(fb_mod_nthr_features(
+      mIsMainThread ? 1 : 0, static_cast<uint32_t>(SUPPORTS_PRIORITIZATION),
+      static_cast<uint32_t>(SUPPORTS_BASE),
+      static_cast<uint32_t>(SUPPORTS_SHUTDOWN_TASKS |
+                            SUPPORTS_SHUTDOWN_TASK_DISPATCH)));
+#else
   return (mIsMainThread ? SUPPORTS_PRIORITIZATION : SUPPORTS_BASE) |
          (SUPPORTS_SHUTDOWN_TASKS | SUPPORTS_SHUTDOWN_TASK_DISPATCH);
+#endif
 }
 
 NS_IMETHODIMP
 nsThread::GetRunningEventDelay(TimeDuration* aDelay, TimeStamp* aStart) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_nthr_pool_free(
+          mIsAPoolThreadFreePtr ? 1 : 0,
+          (mIsAPoolThreadFreePtr && *mIsAPoolThreadFreePtr) ? 1 : 0) != 0) {
+#else
   if (mIsAPoolThreadFreePtr && *mIsAPoolThreadFreePtr) {
+#endif
     // If there are idle or unstarted threads in the pool, a new event to the
     // pool would not be delayed at all (beyond thread wake / start time).
     *aDelay = TimeDuration();

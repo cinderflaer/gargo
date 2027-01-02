@@ -268,7 +268,13 @@ nsresult nsJARChannel::CreateJarInput(nsIZipReaderCache* jarCache,
       new nsJARInputThunk(reader, mJarEntry, jarCache != nullptr);
   rv = input->Init();
   if (NS_FAILED(rv)) {
-    if (rv == NS_ERROR_FILE_NOT_FOUND) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jarc_is_not_found(
+          static_cast<uint32_t>(rv),
+          static_cast<uint32_t>(NS_ERROR_FILE_NOT_FOUND)) != 0) {
+#else
+  if (rv == NS_ERROR_FILE_NOT_FOUND) {
+#endif
       CheckForBrokenChromeURL(mLoadInfo, mOriginalURI);
     }
     return rv;
@@ -405,7 +411,11 @@ nsresult nsJARChannel::OpenLocalFile() {
   }
   SetOpened();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jarc_skip_omt(mPreCachedJarReader ? 1 : 0, mEnableOMT ? 1 : 0) != 0) {
+#else
   if (mPreCachedJarReader || !mEnableOMT) {
+#endif
     RefPtr<nsJARInputThunk> input;
     rv = CreateJarInput(jarCache, getter_AddRefs(input));
     if (NS_WARN_IF(NS_FAILED(rv))) {
@@ -486,7 +496,13 @@ nsresult nsJARChannel::OnOpenLocalFileComplete(nsresult aResult,
   MOZ_ASSERT(mIsPending);
 
   if (NS_FAILED(aResult)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jarc_is_not_found(
+            static_cast<uint32_t>(aResult),
+            static_cast<uint32_t>(NS_ERROR_FILE_NOT_FOUND)) != 0) {
+#else
     if (aResult == NS_ERROR_FILE_NOT_FOUND) {
+#endif
       CheckForBrokenChromeURL(mLoadInfo, mOriginalURI);
     }
     if (!aIsSyncCall) {
@@ -564,7 +580,11 @@ nsJARChannel::IsPending(bool* result) {
 
 NS_IMETHODIMP
 nsJARChannel::GetStatus(nsresult* status) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jarc_has_active_pump(mPump ? 1 : 0, NS_SUCCEEDED(mStatus) ? 1 : 0) != 0)
+#else
   if (mPump && NS_SUCCEEDED(mStatus))
+#endif
     mPump->GetStatus(status);
   else
     *status = mStatus;
@@ -588,7 +608,11 @@ NS_IMETHODIMP
 nsJARChannel::Cancel(nsresult status) {
   mCanceled = true;
   mStatus = status;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jarc_has_pump(mPump ? 1 : 0) != 0) {
+#else
   if (mPump) {
+#endif
     return mPump->Cancel(status);
   }
 
@@ -618,7 +642,12 @@ nsJARChannel::Suspend() {
 
 NS_IMETHODIMP
 nsJARChannel::Resume() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_mod_jarc_suspend_zero(
+                   static_cast<uint32_t>(mPendingEvent.suspendCount)) != 0)) {
+#else
   if (NS_WARN_IF(mPendingEvent.suspendCount == 0)) {
+#endif
     return NS_ERROR_UNEXPECTED;
   }
   --mPendingEvent.suspendCount;

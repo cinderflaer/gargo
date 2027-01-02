@@ -118,7 +118,11 @@ class FDWrapper {
  public:
   explicit FDWrapper(int fd) : fd_(fd) {}
   ~FDWrapper() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_lelf_has_fd(fd_) != 0) close(fd_);
+#else
     if (fd_ != -1) close(fd_);
+#endif
   }
   int get() { return fd_; }
   int release() {
@@ -140,7 +144,13 @@ class MmapWrapper {
  public:
   MmapWrapper() : is_set_(false), base_(nullptr), size_(0) {}
   ~MmapWrapper() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_lelf_has_mmap(
+            is_set_ ? 1 : 0,
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(base_))) != 0) {
+#else
     if (is_set_ && base_ != nullptr) {
+#endif
       MOZ_ASSERT(size_ > 0);
       munmap(base_, size_);
     }
@@ -255,14 +265,22 @@ bool LoadDwarfCFI(const string& dwarf_filename,
 bool LoadELF(const string& obj_file, MmapWrapper* map_wrapper,
              void** elf_header) {
   int obj_fd = open(obj_file.c_str(), O_RDONLY);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_lelf_open_failed(obj_fd) != 0) {
+#else
   if (obj_fd < 0) {
+#endif
     fprintf(stderr, "Failed to open ELF file '%s': %s\n", obj_file.c_str(),
             strerror(errno));
     return false;
   }
   FDWrapper obj_fd_wrapper(obj_fd);
   struct stat st;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_lelf_stat_bad(fstat(obj_fd, &st), static_cast<int64_t>(st.st_size)) != 0) {
+#else
   if (fstat(obj_fd, &st) != 0 && st.st_size <= 0) {
+#endif
     fprintf(stderr, "Unable to fstat ELF file '%s': %s\n", obj_file.c_str(),
             strerror(errno));
     return false;
@@ -289,11 +307,21 @@ bool LoadELF(const string& obj_file, MmapWrapper* map_wrapper,
 template <typename ElfClass>
 bool ElfEndianness(const typename ElfClass::Ehdr* elf_header,
                    bool* big_endian) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_lelf_is_lsb(static_cast<uint8_t>(elf_header->e_ident[EI_DATA]),
+                         static_cast<uint8_t>(ELFDATA2LSB)) != 0) {
+#else
   if (elf_header->e_ident[EI_DATA] == ELFDATA2LSB) {
+#endif
     *big_endian = false;
     return true;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_lelf_is_msb(static_cast<uint8_t>(elf_header->e_ident[EI_DATA]),
+                         static_cast<uint8_t>(ELFDATA2MSB)) != 0) {
+#else
   if (elf_header->e_ident[EI_DATA] == ELFDATA2MSB) {
+#endif
     *big_endian = true;
     return true;
   }

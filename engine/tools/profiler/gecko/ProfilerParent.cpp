@@ -117,16 +117,36 @@ class ProfileBufferGlobalController final {
 
     // For searching and sorting.
     bool operator==(base::ProcessId aSearchedProcessId) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_mod_ppar_pid_eq(static_cast<int64_t>(mProcessId),
+                                static_cast<int64_t>(aSearchedProcessId)) != 0;
+#else
       return mProcessId == aSearchedProcessId;
+#endif
     }
     bool operator==(const PidAndBytes& aOther) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_mod_ppar_pid_eq(static_cast<int64_t>(mProcessId),
+                                static_cast<int64_t>(aOther.mProcessId)) != 0;
+#else
       return mProcessId == aOther.mProcessId;
+#endif
     }
     bool operator<(base::ProcessId aSearchedProcessId) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_mod_ppar_pid_lt(static_cast<int64_t>(mProcessId),
+                                static_cast<int64_t>(aSearchedProcessId)) != 0;
+#else
       return mProcessId < aSearchedProcessId;
+#endif
     }
     bool operator<(const PidAndBytes& aOther) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_mod_ppar_pid_lt(static_cast<int64_t>(mProcessId),
+                                static_cast<int64_t>(aOther.mProcessId)) != 0;
+#else
       return mProcessId < aOther.mProcessId;
+#endif
     }
   };
   using PidAndBytesArray = nsTArray<PidAndBytes>;
@@ -143,14 +163,29 @@ class ProfileBufferGlobalController final {
     bool operator==(const TimeStampAndBytesAndPid& aOther) const {
       // Sort first by timestamps, and then by pid in rare cases with the same
       // timestamps.
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_mod_ppar_ts_pid_eq(
+                 (mTimeStamp == aOther.mTimeStamp) ? 1 : 0,
+                 static_cast<int64_t>(mProcessId),
+                 static_cast<int64_t>(aOther.mProcessId)) != 0;
+#else
       return mTimeStamp == aOther.mTimeStamp && mProcessId == aOther.mProcessId;
+#endif
     }
     bool operator<(const TimeStampAndBytesAndPid& aOther) const {
       // Sort first by timestamps, and then by pid in rare cases with the same
       // timestamps.
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_mod_ppar_ts_pid_lt(
+                 (mTimeStamp < aOther.mTimeStamp) ? 1 : 0,
+                 (mTimeStamp == aOther.mTimeStamp) ? 1 : 0,
+                 static_cast<int64_t>(mProcessId),
+                 static_cast<int64_t>(aOther.mProcessId)) != 0;
+#else
       return mTimeStamp < aOther.mTimeStamp ||
              (MOZ_UNLIKELY(mTimeStamp == aOther.mTimeStamp) &&
               mProcessId < aOther.mProcessId);
+#endif
     }
   };
   using TimeStampAndBytesAndPidArray = nsTArray<TimeStampAndBytesAndPid>;
@@ -399,9 +434,17 @@ void ProfileBufferGlobalController::HandleChildChunkManagerUpdate(
             }
             return match;
           });
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_ppar_released_nz(static_cast<uint64_t>(released)) != 0) {
+        mReleasedTotalBytes = static_cast<size_t>(fb_mod_ppar_sub_bytes(
+            static_cast<uint64_t>(mReleasedTotalBytes),
+            static_cast<uint64_t>(released)));
+      }
+#else
       if (released != 0) {
         mReleasedTotalBytes -= released;
       }
+#endif
 
       // Total can only have gone down, so there's no need to check the limit.
       return;

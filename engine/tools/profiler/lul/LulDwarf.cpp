@@ -104,7 +104,11 @@ uint64 ByteReader::ReadInitialLength(const char* start, size_t* len) {
 
   // In DWARF2/3, if the initial length is all 1 bits, then the offset
   // size is 8 and we need to read the next 8 bytes for the real length.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ldw_is_dwarf64_len(static_cast<uint32_t>(initial_length)) != 0) {
+#else
   if (initial_length == 0xffffffff) {
+#endif
     SetOffsetSize(8);
     *len = 12;
     return ReadOffset(start);
@@ -116,11 +120,25 @@ uint64 ByteReader::ReadInitialLength(const char* start, size_t* len) {
 }
 
 bool ByteReader::ValidEncoding(DwarfPointerEncoding encoding) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t enc = static_cast<uint32_t>(encoding);
+  if (fb_mod_ldw_is_omit_enc(enc, static_cast<uint32_t>(DW_EH_PE_omit)) != 0)
+    return true;
+  if (fb_mod_ldw_is_aligned_enc(
+          enc, static_cast<uint32_t>(DW_EH_PE_aligned)) != 0)
+    return true;
+  if (fb_mod_ldw_fmt_ok(enc, static_cast<uint32_t>(DW_EH_PE_udata8)) == 0)
+    return false;
+  if (fb_mod_ldw_rel_ok(enc, static_cast<uint32_t>(DW_EH_PE_funcrel)) == 0)
+    return false;
+  return true;
+#else
   if (encoding == DW_EH_PE_omit) return true;
   if (encoding == DW_EH_PE_aligned) return true;
   if ((encoding & 0x7) > DW_EH_PE_udata8) return false;
   if ((encoding & 0x70) > DW_EH_PE_funcrel) return false;
   return true;
+#endif
 }
 
 bool ByteReader::UsableEncoding(DwarfPointerEncoding encoding) const {
@@ -383,12 +401,21 @@ class CallFrameInfo::Rule final {
       case Tag::INVALID:
       case Tag::Undefined:
       case Tag::SameValue:
+#ifdef MOZ_FIREBLOOD_GECKO
+        return fb_mod_ldw_both_zero(static_cast<uint64_t>(word1_),
+                                      static_cast<uint64_t>(word2_)) != 0;
+#else
         return word1_ == 0 && word2_ == 0;
+#endif
       case Tag::Offset:
       case Tag::ValOffset:
         return true;
       case Tag::Register:
+#ifdef MOZ_FIREBLOOD_GECKO
+        return fb_mod_ldw_word2_zero(static_cast<uint64_t>(word2_)) != 0;
+#else
         return word2_ == 0;
+#endif
       case Tag::Expression:
       case Tag::ValExpression:
         return true;
@@ -496,7 +523,12 @@ class CallFrameInfo::Rule final {
     MOZ_ASSERT(isVALID() && rhs.isVALID());
     MOZ_ASSERT(isCanonical());
     MOZ_ASSERT(rhs.isCanonical());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ldw_tag_mismatch(static_cast<int32_t>(tag_),
+                                static_cast<int32_t>(rhs.tag_)) != 0) {
+#else
     if (tag_ != rhs.tag_) {
+#endif
       return false;
     }
     switch (tag_) {

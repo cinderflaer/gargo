@@ -523,7 +523,11 @@ nsresult CompressString(const nsCString& aString,
   zerr =
       deflateInit2(&stream, Z_DEFAULT_COMPRESSION, Z_DEFLATED,
                    /* windowBits */ 31, /* memLevel */ 8, Z_DEFAULT_STRATEGY);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_nspr_z_not_ok(zerr, Z_OK) != 0) {
+#else
   if (zerr != Z_OK) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -531,7 +535,11 @@ nsresult CompressString(const nsCString& aString,
   outSize = stream.total_out;
   deflateEnd(&stream);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_nspr_z_not_end(zerr, Z_STREAM_END) != 0) {
+#else
   if (zerr != Z_STREAM_END) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -579,7 +587,12 @@ nsProfiler::GetProfileDataAsGzippedArrayBuffer(double aSinceTime,
             FallibleTArray<uint8_t> outBuff;
             nsresult result = CompressString(aResult.mProfile, outBuff);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_nspr_rv_not_ok(static_cast<uint32_t>(result),
+                                      static_cast<uint32_t>(NS_OK)) != 0) {
+#else
             if (result != NS_OK) {
+#endif
               promise->MaybeReject(result);
               return;
             }
@@ -647,8 +660,15 @@ nsProfiler::DumpProfileToFileAsync(const nsACString& aFilename,
           GetMainThreadSerialEventTarget(), __func__,
           [filename,
            promise](const mozilla::ProfileAndAdditionalInformation& aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_nspr_profile_too_big(
+                    static_cast<uint64_t>(aResult.mProfile.Length()),
+                    static_cast<uint64_t>(
+                        std::numeric_limits<std::streamsize>::max())) != 0) {
+#else
             if (aResult.mProfile.Length() >=
                 size_t(std::numeric_limits<std::streamsize>::max())) {
+#endif
               promise->MaybeReject(NS_ERROR_FILE_TOO_BIG);
               return;
             }
@@ -686,8 +706,15 @@ nsProfiler::DumpProfileToFileAsyncNoJs(const nsACString& aFilename,
       ->Then(
           GetMainThreadSerialEventTarget(), __func__,
           [filename](const mozilla::ProfileAndAdditionalInformation& aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_nspr_profile_too_big(
+                    static_cast<uint64_t>(aResult.mProfile.Length()),
+                    static_cast<uint64_t>(
+                        std::numeric_limits<std::streamsize>::max())) != 0) {
+#else
             if (aResult.mProfile.Length() >=
                 size_t(std::numeric_limits<std::streamsize>::max())) {
+#endif
               return GatheringPromiseFileDump::CreateAndReject(
                   NS_ERROR_FILE_TOO_BIG, __func__);
             }
@@ -882,7 +909,11 @@ bool nsProfiler::SendProgressRequest(PendingProfile& aPendingProfile) {
       GetMainThreadSerialEventTarget(), __func__,
       [self = RefPtr<nsProfiler>(this),
        childPid = aPendingProfile.childPid](GatherProfileProgress&& aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_nspr_not_gathering(self->mGathering ? 1 : 0) != 0) {
+#else
         if (!self->mGathering) {
+#endif
           return;
         }
         PendingProfile* pendingProfile = self->GetPendingProfile(childPid);
@@ -925,7 +956,11 @@ bool nsProfiler::SendProgressRequest(PendingProfile& aPendingProfile) {
       },
       [self = RefPtr<nsProfiler>(this), childPid = aPendingProfile.childPid](
           ipc::ResponseRejectReason&& aReason) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_nspr_not_gathering(self->mGathering ? 1 : 0) != 0) {
+#else
         if (!self->mGathering) {
+#endif
           return;
         }
         PendingProfile* pendingProfile = self->GetPendingProfile(childPid);
