@@ -23,6 +23,9 @@
 #include "nsJSUtils.h"
 #include "nsPrintfCString.h"
 #include "nsVariant.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "TelemetryCommon.h"
 #include "TelemetryScalarData.h"
 
@@ -401,7 +404,13 @@ nsresult ScalarBase::StoreIndex(const nsACString& aStoreName,
                                 size_t* aStoreIndex) const {
   if (mStoreCount == 1 && mStoreOffset == kMaxStaticStoreOffset) {
     // This Scalar is only in the "main" store.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_tel_is_main_store(
+            reinterpret_cast<const uint8_t*>(aStoreName.BeginReading()),
+            static_cast<uint64_t>(aStoreName.Length()))) {
+#else
     if (aStoreName.EqualsLiteral("main")) {
+#endif
       *aStoreIndex = 0;
       return NS_OK;
     }
@@ -2454,7 +2463,14 @@ nsresult TelemetryScalar::RegisterScalars(const nsACString& aCategoryName,
         stores.AppendElement(NS_ConvertUTF16toUTF8(jsStr));
       }
       // In the event of the usual case (just "main"), save the storage.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (stores.Length() == 1 &&
+          fb_media_tel_is_main_store(
+              reinterpret_cast<const uint8_t*>(stores[0].BeginReading()),
+              static_cast<uint64_t>(stores[0].Length()))) {
+#else
       if (stores.Length() == 1 && stores[0].EqualsLiteral("main")) {
+#endif
         stores.ClearAndRetainStorage();
       }
     }

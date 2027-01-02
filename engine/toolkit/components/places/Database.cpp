@@ -23,6 +23,9 @@
 #include "nsPlacesIndexes.h"
 #include "nsPlacesTriggers.h"
 #include "nsPlacesMacros.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsVariant.h"
 #include "SQLFunctions.h"
 #include "ScopedNSSTypes.h"
@@ -220,6 +223,15 @@ enum JournalMode SetJournalMode(nsCOMPtr<mozIStorageConnection>& aDBConn,
   bool hasResult = false;
   if (NS_SUCCEEDED(statement->ExecuteStep(&hasResult)) && hasResult &&
       NS_SUCCEEDED(statement->GetUTF8String(0, journalMode))) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t jm = fb_media_places_journal_mode(
+        reinterpret_cast<const uint8_t*>(journalMode.BeginReading()),
+        static_cast<uint64_t>(journalMode.Length()));
+    if (jm >= 0) {
+      return static_cast<JournalMode>(jm);
+    }
+    MOZ_ASSERT(false, "Got an unknown journal mode.");
+#else
     if (journalMode.EqualsLiteral("delete")) {
       return JOURNAL_DELETE;
     }
@@ -233,6 +245,7 @@ enum JournalMode SetJournalMode(nsCOMPtr<mozIStorageConnection>& aDBConn,
       return JOURNAL_WAL;
     }
     MOZ_ASSERT(false, "Got an unknown journal mode.");
+#endif
   }
 
   return JOURNAL_DELETE;
@@ -1636,6 +1649,37 @@ nsresult Database::CheckRoots() {
 
     int64_t parentId = stmt->AsInt64(3);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t rk = fb_media_places_root_guid_kind(
+        reinterpret_cast<const uint8_t*>(guid.BeginReading()),
+        static_cast<uint64_t>(guid.Length()));
+    if (rk == 1) {
+      mRootId = stmt->AsInt64(1);
+      shouldReparentRoots |= parentId != 0;
+    } else {
+      maxPosition = std::max(stmt->AsInt32(2), maxPosition);
+      switch (rk) {
+        case 2:
+          mMenuRootId = stmt->AsInt64(1);
+          break;
+        case 3:
+          mToolbarRootId = stmt->AsInt64(1);
+          break;
+        case 4:
+          mTagsRootId = stmt->AsInt64(1);
+          break;
+        case 5:
+          mUnfiledRootId = stmt->AsInt64(1);
+          break;
+        case 6:
+          mMobileRootId = stmt->AsInt64(1);
+          break;
+        default:
+          break;
+      }
+      shouldReparentRoots |= parentId != mRootId;
+    }
+#else
     if (guid.EqualsLiteral(ROOT_GUID)) {
       mRootId = stmt->AsInt64(1);
       shouldReparentRoots |= parentId != 0;
@@ -1655,6 +1699,7 @@ nsresult Database::CheckRoots() {
       }
       shouldReparentRoots |= parentId != mRootId;
     }
+#endif
   }
 
   rv = EnsureBookmarkRoots(maxPosition + 1, shouldReparentRoots);

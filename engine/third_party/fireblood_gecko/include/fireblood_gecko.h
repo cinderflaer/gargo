@@ -15829,6 +15829,64 @@ int32_t fb_dom_esm_outside_drag_threshold(
     int32_t thresh_x,
     int32_t thresh_y);
 
+/* ---------- GARGO Media Wave 12: sessionstore / places / rfp / telemetry / rep ---------- */
+
+int32_t fb_media_ss_capability_id(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_ss_is_session_data_key_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_ss_is_session_restore_url(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_ss_is_file_type_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_ss_is_autocomplete_off_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_ss_is_bool_type_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_ss_is_javascript_cap(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_ss_is_dom_title_changed_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_places_journal_mode(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_places_root_guid_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_places_is_root_favicon_path(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_rfp_is_chrome_or_resource_scheme(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_tel_is_main_store(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_rep_scheme_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

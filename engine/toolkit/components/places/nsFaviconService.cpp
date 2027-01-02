@@ -23,6 +23,9 @@
 #include "nsStreamUtils.h"
 #include "plbase64.h"
 #include "nsIClassInfoImpl.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/AppShutdown.h"
 #include "mozilla/LoadInfo.h"
 #include "mozilla/NullPrincipal.h"
@@ -422,8 +425,16 @@ nsFaviconService::SetFaviconForPage(nsIURI* aPageURI, nsIURI* aFaviconURI,
   // is just /favicon.ico. These icons are considered valid for the whole
   // origin and expired with the origin through a trigger.
   nsAutoCString path;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_SUCCEEDED(faviconURI->GetPathQueryRef(path)) && !icon.host.IsEmpty() &&
+      icon.host.Equals(page.host) &&
+      fb_media_places_is_root_favicon_path(
+          reinterpret_cast<const uint8_t*>(path.BeginReading()),
+          static_cast<uint64_t>(path.Length()))) {
+#else
   if (NS_SUCCEEDED(faviconURI->GetPathQueryRef(path)) && !icon.host.IsEmpty() &&
       icon.host.Equals(page.host) && path.EqualsLiteral("/favicon.ico")) {
+#endif
     icon.rootIcon = 1;
   }
 

@@ -1476,6 +1476,21 @@ nsresult PendingLookup::GetStrippedSpec(nsIURI* aUri, nsACString& escaped) {
   rv = aUri->GetScheme(escaped);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbSchemeKind = fb_media_rep_scheme_kind(
+      reinterpret_cast<const uint8_t*>(escaped.BeginReading()),
+      static_cast<uint64_t>(escaped.Length()));
+  if (fbSchemeKind == 1) {
+    aUri->GetSpec(escaped);
+    LOG(
+        ("PendingLookup::GetStrippedSpec(): blob URL left unstripped as '%s' "
+         "[this = %p]",
+         PromiseFlatCString(escaped).get(), this));
+    return NS_OK;
+  }
+
+  if (fbSchemeKind == 2) {
+#else
   if (escaped.EqualsLiteral("blob")) {
     aUri->GetSpec(escaped);
     LOG(
@@ -1486,6 +1501,7 @@ nsresult PendingLookup::GetStrippedSpec(nsIURI* aUri, nsACString& escaped) {
   }
 
   if (escaped.EqualsLiteral("data")) {
+#endif
     // Replace URI with "data:<everything before comma>,SHA256(<whole URI>)"
     aUri->GetSpec(escaped);
     int32_t comma = escaped.FindChar(',');

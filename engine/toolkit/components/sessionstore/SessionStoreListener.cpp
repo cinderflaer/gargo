@@ -23,6 +23,9 @@
 #include "nsIXPConnect.h"
 #include "nsIXULRuntime.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsPrintfCString.h"
 #include "nsISessionStoreFunctions.h"
 
@@ -298,7 +301,13 @@ TabListener::HandleEvent(Event* aEvent) {
 
   nsAutoString eventType;
   aEvent->GetType(eventType);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ss_is_dom_title_changed_u16(
+          reinterpret_cast<const uint16_t*>(eventType.BeginReading()),
+          static_cast<uint64_t>(eventType.Length()))) {
+#else
   if (eventType.EqualsLiteral("DOMTitleChanged")) {
+#endif
     mSessionStore->SetSHistoryChanged();
     AddTimerForUpdate();
   }

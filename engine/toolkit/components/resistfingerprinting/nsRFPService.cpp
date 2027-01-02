@@ -2497,9 +2497,17 @@ static void MaybeCurrentCaller(nsACString& aFilename, uint32_t& aLineNum,
   nsAutoCString scheme;
   (void)aURI->GetScheme(scheme);
   // We exclude reporting for chrome and resource URIs.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_rfp_is_chrome_or_resource_scheme(
+          reinterpret_cast<const uint8_t*>(scheme.BeginReading()),
+          static_cast<uint64_t>(scheme.Length()))) {
+    return;
+  }
+#else
   if (scheme.EqualsLiteral("chrome") || scheme.EqualsLiteral("resource")) {
     return;
   }
+#endif
 
   bool extractedWebGL = false;
   bool seenExtractedWebGL_300x150 = false;
@@ -2656,9 +2664,17 @@ static void MaybeCurrentCaller(nsACString& aFilename, uint32_t& aLineNum,
   nsAutoCString scheme;
   (void)aURI->GetScheme(scheme);
   // We exclude reporting for chrome and resource URIs.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_rfp_is_chrome_or_resource_scheme(
+          reinterpret_cast<const uint8_t*>(scheme.BeginReading()),
+          static_cast<uint64_t>(scheme.Length()))) {
+    return;
+  }
+#else
   if (scheme.EqualsLiteral("chrome") || scheme.EqualsLiteral("resource")) {
     return;
   }
+#endif
 
   // The logging of the event will access nsLoadGroup which is main-thread only.
   // So we need to dispatch the task to the main thread if we are reporting

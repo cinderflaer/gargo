@@ -154,6 +154,44 @@ void SessionStoreUtils::RestoreDocShellCapabilities(
 
   for (const nsACString& token :
        nsCCharSeparatedTokenizer(aDisallowCapabilities, ',').ToRange()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    switch (fb_media_ss_capability_id(
+        reinterpret_cast<const uint8_t*>(token.BeginReading()),
+        static_cast<uint64_t>(token.Length()))) {
+      case 1:
+        aDocShell->SetAllowMetaRedirects(false);
+        break;
+      case 2:
+        aDocShell->SetAllowSubframes(false);
+        break;
+      case 3:
+        aDocShell->SetAllowImages(false);
+        break;
+      case 4:
+        aDocShell->SetAllowMedia(false);
+        break;
+      case 5:
+        aDocShell->SetAllowDNSPrefetch(false);
+        break;
+      case 6:
+        aDocShell->SetAllowWindowControl(false);
+        break;
+      case 7: {
+        bool allow;
+        aDocShell->GetAllowContentRetargetingOnChildren(&allow);
+        aDocShell->SetAllowContentRetargeting(
+            false);  // will also set AllowContentRetargetingOnChildren
+        aDocShell->SetAllowContentRetargetingOnChildren(
+            allow);  // restore the allowProp to original
+        break;
+      }
+      case 8:
+        aDocShell->SetAllowContentRetargetingOnChildren(false);
+        break;
+      default:
+        break;
+    }
+#else
     if (token.EqualsLiteral("MetaRedirects")) {
       aDocShell->SetAllowMetaRedirects(false);
     } else if (token.EqualsLiteral("Subframes")) {
@@ -176,6 +214,7 @@ void SessionStoreUtils::RestoreDocShellCapabilities(
     } else if (token.EqualsLiteral("ContentRetargetingOnChildren")) {
       aDocShell->SetAllowContentRetargetingOnChildren(false);
     }
+#endif
   }
 }
 
@@ -354,11 +393,22 @@ static void AppendValueToCollectedData(Document& aDocument, nsINode* aNode,
     // We want to avoid saving data for about:sessionrestore as a string.
     // Since it's stored in the form as stringified JSON, stringifying
     // further causes an explosion of escape characters. cf. bug 467409
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_ss_is_session_data_key_u16(
+            reinterpret_cast<const uint16_t*>(aId.BeginReading()),
+            static_cast<uint64_t>(aId.Length()))) {
+      nsAutoCString url;
+      (void)aDocument.GetDocumentURI()->GetSpecIgnoringRef(url);
+      if (fb_media_ss_is_session_restore_url(
+              reinterpret_cast<const uint8_t*>(url.BeginReading()),
+              static_cast<uint64_t>(url.Length()))) {
+#else
     if (aId.EqualsLiteral("sessionData")) {
       nsAutoCString url;
       (void)aDocument.GetDocumentURI()->GetSpecIgnoringRef(url);
       if (url.EqualsLiteral("about:sessionrestore") ||
           url.EqualsLiteral("about:welcomeback")) {
+#endif
         JS::Rooted<JS::Value> jsval(aCx);
         if (JS_ParseJSON(aCx, aValue.get(), aValue.Length(), &jsval) &&
             jsval.isObject()) {
@@ -383,7 +433,13 @@ static void AppendValueToCollectedData(nsINode* aNode, const nsAString& aId,
                                        JSContext* aCx,
                                        Nullable<CollectedData>& aRetVal) {
   JS::Rooted<JS::Value> jsval(aCx);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_ss_is_file_type_u16(
+          reinterpret_cast<const uint16_t*>(aValueType.BeginReading()),
+          static_cast<uint64_t>(aValueType.Length()))) {
+#else
   if (aValueType.EqualsLiteral("file")) {
+#endif
     CollectedFileListValue val;
     val.mType = aValueType;
     val.mFileList = std::move(aValue);
@@ -528,7 +584,13 @@ static uint32_t CollectTextAreaElement(Document* aDocument,
     }
     DOMString autocomplete;
     textArea->GetAutocomplete(autocomplete);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_ss_is_autocomplete_off_u16(
+            reinterpret_cast<const uint16_t*>(autocomplete.BeginReading()),
+            static_cast<uint64_t>(autocomplete.Length()))) {
+#else
     if (autocomplete.EqualsLiteral("off")) {
+#endif
       continue;
     }
     nsAutoString id;
@@ -785,7 +847,13 @@ void SessionStoreUtils::CollectFromTextAreaElement(Document& aDocument,
     }
     DOMString autocomplete;
     textArea->GetAutocomplete(autocomplete);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_ss_is_autocomplete_off_u16(
+            reinterpret_cast<const uint16_t*>(autocomplete.BeginReading()),
+            static_cast<uint64_t>(autocomplete.Length()))) {
+#else
     if (autocomplete.EqualsLiteral("off")) {
+#endif
       continue;
     }
     nsAutoString id;
@@ -1288,9 +1356,18 @@ bool SessionStoreUtils::RestoreFormData(const GlobalObject& aGlobal,
         // avoid nested instances causing humongous sessionstore.js files.
         // cf. bug 467409
         JSContext* cx = aGlobal.Context();
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_ss_is_session_data_key_u16(
+                reinterpret_cast<const uint16_t*>(entry.mKey.BeginReading()),
+                static_cast<uint64_t>(entry.mKey.Length()))) {
+          if (fb_media_ss_is_session_restore_url(
+                  reinterpret_cast<const uint8_t*>(url.BeginReading()),
+                  static_cast<uint64_t>(url.Length()))) {
+#else
         if (entry.mKey.EqualsLiteral("sessionData")) {
           if (url.EqualsLiteral("about:sessionrestore") ||
               url.EqualsLiteral("about:welcomeback")) {
+#endif
             JS::Rooted<JS::Value> object(
                 cx, JS::ObjectValue(*entry.mValue.GetAsObject()));
             SetSessionData(cx, node, &object);
@@ -1503,7 +1580,13 @@ static void CollectFrameTreeData(JSContext* aCx,
     } else if (data.value.is<nsString>()) {
       valueIdx.AppendElement(strVal.Length());
       strVal.AppendElement(data.value.as<nsString>());
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_media_ss_is_bool_type_u16(
+                   reinterpret_cast<const uint16_t*>(data.type.BeginReading()),
+                   static_cast<uint64_t>(data.type.Length()))) {
+#else
     } else if (data.type.EqualsLiteral("bool")) {
+#endif
       valueIdx.AppendElement(boolVal.Length());
       boolVal.AppendElement(data.value.as<bool>());
     }
@@ -1604,7 +1687,13 @@ already_AddRefed<Promise> SessionStoreUtils::RestoreDocShellState(
   bool allowJavascript = true;
   for (const nsACString& token :
        nsCCharSeparatedTokenizer(aDocShellCaps, ',').ToRange()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_ss_is_javascript_cap(
+            reinterpret_cast<const uint8_t*>(token.BeginReading()),
+            static_cast<uint64_t>(token.Length()))) {
+#else
     if (token.EqualsLiteral("Javascript")) {
+#endif
       allowJavascript = false;
     }
   }
