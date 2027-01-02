@@ -16,6 +16,9 @@
 #include "nsIClassifiedChannel.h"
 #include "nsILoadInfo.h"
 #include "nsIWebProgressListener.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -80,7 +83,12 @@ void UrlClassifierFeatureConsentManagerAnnotation::MaybeInitialize() {
 void UrlClassifierFeatureConsentManagerAnnotation::MaybeShutdown() {
   UC_LOG_LEAK(("UrlClassifierFeatureConsentManagerAnnotation::MaybeShutdown"));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_uccma_has_singleton(gFeatureConsentManagerAnnotation ? 1u : 0u) !=
+      0) {
+#else
   if (gFeatureConsentManagerAnnotation) {
+#endif
     gFeatureConsentManagerAnnotation->ShutdownPreferences();
     gFeatureConsentManagerAnnotation = nullptr;
   }
@@ -96,22 +104,36 @@ UrlClassifierFeatureConsentManagerAnnotation::MaybeCreate(
       ("UrlClassifierFeatureConsentManagerAnnotation::MaybeCreate - channel %p",
        aChannel));
 
-  if (!StaticPrefs::
-          privacy_trackingprotection_consentmanager_annotate_channels()) {
+  const bool prefOn = StaticPrefs::
+      privacy_trackingprotection_consentmanager_annotate_channels();
+  const bool tpOn =
+      prefOn && ScopedPrefs::BoolPrefScoped(
+                    ScopedPrefs::PRIVACY_TRACKINGPROTECTION_ENABLED, aChannel);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_uccma_skip_create(prefOn ? 1u : 0u, tpOn ? 1u : 0u) != 0) {
     return nullptr;
   }
-
+#else
+  if (!prefOn) {
+    return nullptr;
+  }
   // We also don't need to annotate the channel if we are not blocking trackers
-  if (!ScopedPrefs::BoolPrefScoped(
-          ScopedPrefs::PRIVACY_TRACKINGPROTECTION_ENABLED, aChannel)) {
+  if (!tpOn) {
     return nullptr;
   }
+#endif
 
   RefPtr<nsILoadInfo> loadInfo = aChannel->LoadInfo();
   bool isThirdParty = loadInfo->GetIsThirdPartyContextToTopWindow();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_uccma_skip_first_party(isThirdParty ? 1u : 0u) != 0) {
+    return nullptr;
+  }
+#else
   if (!isThirdParty) {
     return nullptr;
   }
+#endif
 
   MaybeInitialize();
   MOZ_ASSERT(gFeatureConsentManagerAnnotation);
@@ -178,7 +200,13 @@ UrlClassifierFeatureConsentManagerAnnotation::GetURIByListType(
   NS_ENSURE_ARG_POINTER(aURIType);
   NS_ENSURE_ARG_POINTER(aURI);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_uccma_is_blocklist(
+          static_cast<uint32_t>(aListType),
+          static_cast<uint32_t>(nsIUrlClassifierFeature::blocklist)) != 0) {
+#else
   if (aListType == nsIUrlClassifierFeature::blocklist) {
+#endif
     *aURIType = nsIUrlClassifierFeature::blocklistURI;
     return aChannel->GetURI(aURI);
   }

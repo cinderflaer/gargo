@@ -15,6 +15,9 @@
 #include "nsIClassifiedChannel.h"
 #include "nsILoadInfo.h"
 #include "nsIWebProgressListener.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -77,7 +80,11 @@ void UrlClassifierFeatureAntiFraudAnnotation::MaybeInitialize() {
 void UrlClassifierFeatureAntiFraudAnnotation::MaybeShutdown() {
   UC_LOG_LEAK(("UrlClassifierFeatureAntiFraudAnnotation::MaybeShutdown"));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucafa_has_singleton(gFeatureAntiFraudAnnotation ? 1u : 0u) != 0) {
+#else
   if (gFeatureAntiFraudAnnotation) {
+#endif
     gFeatureAntiFraudAnnotation->ShutdownPreferences();
     gFeatureAntiFraudAnnotation = nullptr;
   }
@@ -92,21 +99,36 @@ UrlClassifierFeatureAntiFraudAnnotation::MaybeCreate(nsIChannel* aChannel) {
       ("UrlClassifierFeatureAntiFraudAnnotation::MaybeCreate - channel %p",
        aChannel));
 
-  if (!StaticPrefs::privacy_trackingprotection_antifraud_annotate_channels()) {
+  const bool afOn =
+      StaticPrefs::privacy_trackingprotection_antifraud_annotate_channels();
+  const bool fpOn =
+      StaticPrefs::privacy_trackingprotection_fingerprinting_enabled();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucafa_skip_create(afOn ? 1u : 0u, fpOn ? 1u : 0u) != 0) {
     return nullptr;
   }
-
+#else
+  if (!afOn) {
+    return nullptr;
+  }
   // We also don't need to annotate the channel if we are not blocking
   // fingerprinters
-  if (!StaticPrefs::privacy_trackingprotection_fingerprinting_enabled()) {
+  if (!fpOn) {
     return nullptr;
   }
+#endif
 
   RefPtr<nsILoadInfo> loadInfo = aChannel->LoadInfo();
   bool isThirdParty = loadInfo->GetIsThirdPartyContextToTopWindow();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucafa_skip_first_party(isThirdParty ? 1u : 0u) != 0) {
+    return nullptr;
+  }
+#else
   if (!isThirdParty) {
     return nullptr;
   }
+#endif
 
   MaybeInitialize();
   MOZ_ASSERT(gFeatureAntiFraudAnnotation);
@@ -172,7 +194,13 @@ UrlClassifierFeatureAntiFraudAnnotation::GetURIByListType(
   NS_ENSURE_ARG_POINTER(aURIType);
   NS_ENSURE_ARG_POINTER(aURI);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucafa_is_blocklist(
+          static_cast<uint32_t>(aListType),
+          static_cast<uint32_t>(nsIUrlClassifierFeature::blocklist)) != 0) {
+#else
   if (aListType == nsIUrlClassifierFeature::blocklist) {
+#endif
     *aURIType = nsIUrlClassifierFeature::blocklistURI;
     return aChannel->GetURI(aURI);
   }

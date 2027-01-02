@@ -12,6 +12,9 @@
 #include "nsNetCID.h"
 #include "nsNetUtil.h"
 #include "nsURLHelper.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WIDGET_ANDROID
 #  include "mozilla/java/GeckoAppShellWrappers.h"
@@ -28,7 +31,11 @@ mozilla::StaticRefPtr<nsResProtocolHandler> nsResProtocolHandler::sSingleton;
 
 already_AddRefed<nsResProtocolHandler> nsResProtocolHandler::GetSingleton() {
   MOZ_ASSERT(NS_IsMainThread() || sSingleton);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_resph_has_singleton(sSingleton ? 1u : 0u) == 0) {
+#else
   if (!sSingleton) {
+#endif
     RefPtr<nsResProtocolHandler> handler = new nsResProtocolHandler();
     if (NS_WARN_IF(NS_FAILED(handler->Init()))) {
       return nullptr;
@@ -48,12 +55,21 @@ nsresult nsResProtocolHandler::Init() {
 
   // mozilla::Omnijar::GetURIString always returns a string ending with /,
   // and we want to remove it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  mGREURI.Truncate(fb_net_resph_trim_len(static_cast<uint64_t>(mGREURI.Length())));
+  if (fb_net_resph_has_app_uri(static_cast<uint64_t>(mAppURI.Length())) != 0) {
+    mAppURI.Truncate(fb_net_resph_trim_len(static_cast<uint64_t>(mAppURI.Length())));
+  } else {
+    mAppURI = mGREURI;
+  }
+#else
   mGREURI.Truncate(mGREURI.Length() - 1);
   if (mAppURI.Length()) {
     mAppURI.Truncate(mAppURI.Length() - 1);
   } else {
     mAppURI = mGREURI;
   }
+#endif
 
 #ifdef ANDROID
   rv = GetApkURI(mApkURI);
@@ -103,7 +119,13 @@ nsResProtocolHandler::AllowContentToAccess(nsIURI* aURI, bool* aResult) {
   rv = GetSubstitutionFlags(host, &flags);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aResult = fb_net_resph_allow_content(
+                 flags, nsISubstitutingProtocolHandler::ALLOW_CONTENT_ACCESS) !=
+             0;
+#else
   *aResult = flags & nsISubstitutingProtocolHandler::ALLOW_CONTENT_ACCESS;
+#endif
   return NS_OK;
 }
 
@@ -131,17 +153,34 @@ bool nsResProtocolHandler::ResolveSpecialCases(const nsACString& aHost,
                                                const nsACString& aPath,
                                                const nsACString& aPathname,
                                                nsACString& aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t kind = fb_net_resph_special_host(
+      reinterpret_cast<const uint8_t*>(aHost.BeginReading()),
+      static_cast<uint64_t>(aHost.Length()));
+  if (kind == 1) {
+    aResult.Assign(mAppURI);
+  } else if (kind == 2) {
+    aResult.Assign(mGREURI);
+#  ifdef ANDROID
+  } else if (kind == 3) {
+    aResult.Assign(mApkURI);
+#  endif
+  } else {
+    return false;
+  }
+#else
   if (aHost.EqualsLiteral("") || aHost.EqualsLiteral(kAPP)) {
     aResult.Assign(mAppURI);
   } else if (aHost.Equals(kGRE)) {
     aResult.Assign(mGREURI);
-#ifdef ANDROID
+#  ifdef ANDROID
   } else if (aHost.Equals(kAndroid)) {
     aResult.Assign(mApkURI);
-#endif
+#  endif
   } else {
     return false;
   }
+#endif
   aResult.Append(aPath);
   return true;
 }

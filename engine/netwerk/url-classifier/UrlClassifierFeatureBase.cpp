@@ -8,6 +8,9 @@
 #include "mozilla/Preferences.h"
 #include "nsIUrlClassifierExceptionList.h"
 #include "nsIUrlClassifierExceptionListEntry.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -67,13 +70,21 @@ UrlClassifierFeatureBase::~UrlClassifierFeatureBase() = default;
 
 void UrlClassifierFeatureBase::InitializePreferences() {
   for (uint32_t i = 0; i < 2; ++i) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_ucfb_pref_non_empty(mPrefTables[i].IsEmpty() ? 1u : 0u) != 0) {
+#else
     if (!mPrefTables[i].IsEmpty()) {
+#endif
       mTablesCbData[i] = {&mDataMutex, &mTables[i]};
       Preferences::RegisterCallbackAndCall(OnPrefsChange, mPrefTables[i],
                                            &mTablesCbData[i]);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_ucfb_pref_non_empty(mPrefHosts[i].IsEmpty() ? 1u : 0u) != 0) {
+#else
     if (!mPrefHosts[i].IsEmpty()) {
+#endif
       mHostsCbData[i] = {&mDataMutex, &mHosts[i]};
       Preferences::RegisterCallbackAndCall(OnPrefsChange, mPrefHosts[i],
                                            &mHostsCbData[i]);
@@ -127,10 +138,19 @@ UrlClassifierFeatureBase::GetName(nsACString& aName) {
 NS_IMETHODIMP
 UrlClassifierFeatureBase::GetTables(nsIUrlClassifierFeature::listType aListType,
                                     nsTArray<nsCString>& aTables) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucfb_valid_list_type(
+          static_cast<uint32_t>(aListType),
+          static_cast<uint32_t>(nsIUrlClassifierFeature::blocklist),
+          static_cast<uint32_t>(nsIUrlClassifierFeature::entitylist)) == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   if (aListType != nsIUrlClassifierFeature::blocklist &&
       aListType != nsIUrlClassifierFeature::entitylist) {
     return NS_ERROR_INVALID_ARG;
   }
+#endif
 
   MutexAutoLock lock(mDataMutex);
   aTables = mTables[aListType].Clone();
@@ -143,10 +163,19 @@ UrlClassifierFeatureBase::HasTable(const nsACString& aTable,
                                    bool* aResult) {
   NS_ENSURE_ARG_POINTER(aResult);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucfb_valid_list_type(
+          static_cast<uint32_t>(aListType),
+          static_cast<uint32_t>(nsIUrlClassifierFeature::blocklist),
+          static_cast<uint32_t>(nsIUrlClassifierFeature::entitylist)) == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   if (aListType != nsIUrlClassifierFeature::blocklist &&
       aListType != nsIUrlClassifierFeature::entitylist) {
     return NS_ERROR_INVALID_ARG;
   }
+#endif
 
   MutexAutoLock lock(mDataMutex);
   *aResult = mTables[aListType].Contains(aTable);
@@ -159,16 +188,31 @@ UrlClassifierFeatureBase::HasHostInPreferences(
     nsACString& aPrefTableName, bool* aResult) {
   NS_ENSURE_ARG_POINTER(aResult);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucfb_valid_list_type(
+          static_cast<uint32_t>(aListType),
+          static_cast<uint32_t>(nsIUrlClassifierFeature::blocklist),
+          static_cast<uint32_t>(nsIUrlClassifierFeature::entitylist)) == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   if (aListType != nsIUrlClassifierFeature::blocklist &&
       aListType != nsIUrlClassifierFeature::entitylist) {
     return NS_ERROR_INVALID_ARG;
   }
+#endif
 
   MutexAutoLock lock(mDataMutex);
   *aResult = mHosts[aListType].Contains(aHost);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucfb_should_copy_table_name(*aResult ? 1u : 0u) != 0) {
+    aPrefTableName = mPrefTableNames[aListType];
+  }
+#else
   if (*aResult) {
     aPrefTableName = mPrefTableNames[aListType];
   }
+#endif
   return NS_OK;
 }
 
@@ -186,10 +230,18 @@ UrlClassifierFeatureBase::GetExceptionList(
 NS_IMETHODIMP
 UrlClassifierFeatureAntiTrackingBase::GetExceptionList(
     nsIUrlClassifierExceptionList** aList) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucfb_clear_exc_list(
+          StaticPrefs::privacy_antitracking_enableWebcompat() ? 1u : 0u) != 0) {
+    *aList = nullptr;
+    return NS_OK;
+  }
+#else
   if (!StaticPrefs::privacy_antitracking_enableWebcompat()) {
     *aList = nullptr;
     return NS_OK;
   }
+#endif
 
   return UrlClassifierFeatureBase::GetExceptionList(aList);
 }

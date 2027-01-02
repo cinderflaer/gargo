@@ -23871,6 +23871,161 @@ int32_t fb_net_ntwp_host_bad(
 int32_t fb_net_ntwp_is_not_file(
     uint32_t is_file_scheme);
 
+/* ---------- GARGO Wave 85: UrlClassifierExceptionListEntry, UrlClassifierFeatureBase, UrlClassifierFeature{Email,Social,Fingerprinting,Cryptomining}Protection, UrlClassifierFeature{ConsentManager,AntiFraud}Annotation, nsResProtocolHandler, NeckoChild ---------- */
+
+int32_t fb_net_ucele_valid_category(
+    uint32_t cat,
+    uint32_t c_int,
+    uint32_t c_base,
+    uint32_t c_conv);
+
+int32_t fb_net_ucele_category_allowed(
+    uint32_t cat,
+    uint32_t c_int,
+    uint32_t c_base,
+    uint32_t c_conv,
+    uint32_t baseline_on,
+    uint32_t conv_on);
+
+int32_t fb_net_ucele_skip_private(
+    uint32_t is_private,
+    uint32_t pb_only);
+
+int32_t fb_net_ucele_should_check_pref(
+    uint32_t rv_ok,
+    uint32_t is_empty);
+
+int32_t fb_net_ucele_top_mismatch(
+    uint32_t has_matcher,
+    uint32_t has_top_uri,
+    uint32_t top_matches);
+
+int32_t fb_net_ucele_needs_comma(
+    uint32_t is_empty);
+
+int32_t fb_net_ucfb_valid_list_type(
+    uint32_t list_type,
+    uint32_t blocklist,
+    uint32_t entitylist);
+
+int32_t fb_net_ucfb_should_copy_table_name(
+    uint32_t found);
+
+int32_t fb_net_ucfb_clear_exc_list(
+    uint32_t webcompat_on);
+
+int32_t fb_net_ucfb_pref_non_empty(
+    uint32_t is_empty);
+
+int32_t fb_net_ucetp_skip_first_party(
+    uint32_t is_third_party);
+
+int32_t fb_net_ucetp_continue_allow(
+    uint32_t is_allow_listed);
+
+int32_t fb_net_ucetp_continue_proc(
+    uint32_t should_process);
+
+int32_t fb_net_ucetp_continue_decision(
+    uint32_t is_blocked);
+
+int32_t fb_net_ucstp_skip_first_party(
+    uint32_t is_third_party);
+
+int32_t fb_net_ucstp_continue_allow(
+    uint32_t is_allow_listed);
+
+int32_t fb_net_ucstp_continue_proc(
+    uint32_t should_process);
+
+int32_t fb_net_ucstp_continue_decision(
+    uint32_t is_blocked);
+
+int32_t fb_net_ucfpp_skip_first_party(
+    uint32_t is_third_party);
+
+int32_t fb_net_ucfpp_skip_passive(
+    uint32_t is_passive);
+
+int32_t fb_net_ucfpp_continue_allow(
+    uint32_t is_allow_listed);
+
+int32_t fb_net_ucfpp_continue_proc(
+    uint32_t should_process);
+
+int32_t fb_net_ucfpp_continue_decision(
+    uint32_t is_blocked);
+
+int32_t fb_net_uccma_skip_create(
+    uint32_t pref_on,
+    uint32_t tp_on);
+
+int32_t fb_net_uccma_skip_first_party(
+    uint32_t is_third_party);
+
+int32_t fb_net_uccma_is_blocklist(
+    uint32_t list_type,
+    uint32_t blocklist_type);
+
+int32_t fb_net_uccma_has_singleton(
+    uint32_t has_ptr);
+
+int32_t fb_net_uccmp_skip_first_party(
+    uint32_t is_third_party);
+
+int32_t fb_net_uccmp_continue_allow(
+    uint32_t is_allow_listed);
+
+int32_t fb_net_uccmp_continue_proc(
+    uint32_t should_process);
+
+int32_t fb_net_uccmp_continue_decision(
+    uint32_t is_blocked);
+
+int32_t fb_net_ucafa_skip_create(
+    uint32_t af_on,
+    uint32_t fp_on);
+
+int32_t fb_net_ucafa_skip_first_party(
+    uint32_t is_third_party);
+
+int32_t fb_net_ucafa_is_blocklist(
+    uint32_t list_type,
+    uint32_t blocklist_type);
+
+int32_t fb_net_ucafa_has_singleton(
+    uint32_t has_ptr);
+
+int32_t fb_net_resph_allow_content(
+    uint32_t flags,
+    uint32_t allow_mask);
+
+int32_t fb_net_resph_special_host(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_net_resph_has_app_uri(
+    uint64_t app_len);
+
+uint64_t fb_net_resph_trim_len(
+    uint64_t len);
+
+int32_t fb_net_resph_has_singleton(
+    uint32_t has_ptr);
+
+int32_t fb_net_neckoc_need_init(
+    uint32_t has_global,
+    uint32_t cpc_shutting_down);
+
+int32_t fb_net_neckoc_has_obs(
+    uint32_t has_ptr);
+
+int32_t fb_net_neckoc_has_dns(
+    uint32_t has_ptr);
+
+int32_t fb_net_neckoc_is_child(
+    uint32_t is_child);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

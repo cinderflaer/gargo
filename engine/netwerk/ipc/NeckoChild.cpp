@@ -26,6 +26,9 @@
 #include "nsIOService.h"
 #include "nsNetUtil.h"
 #include "nsQueryObject.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::dom::TCPSocketChild;
 
@@ -42,18 +45,32 @@ NeckoChild::~NeckoChild() {
 }
 
 void NeckoChild::InitNeckoChild() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_neckoc_is_child(IsNeckoChild() ? 1u : 0u) == 0) {
+    MOZ_ASSERT(false, "InitNeckoChild called by non-child!");
+    return;
+  }
+#else
   if (!IsNeckoChild()) {
     MOZ_ASSERT(false, "InitNeckoChild called by non-child!");
     return;
   }
+#endif
 
   if (!gNeckoChild) {
     mozilla::dom::ContentChild* cpc =
         mozilla::dom::ContentChild::GetSingleton();
     NS_ASSERTION(cpc, "Content Protocol is NULL!");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_neckoc_need_init(gNeckoChild ? 1u : 0u,
+                                cpc->IsShuttingDown() ? 1u : 0u) == 0) {
+      return;
+    }
+#else
     if (NS_WARN_IF(cpc->IsShuttingDown())) {
       return;
     }
+#endif
     RefPtr<NeckoChild> child = new NeckoChild();
     gNeckoChild = cpc->SendPNeckoConstructor(child);
     NS_ASSERTION(gNeckoChild, "PNecko Protocol init failed!");
@@ -166,7 +183,11 @@ bool NeckoChild::DeallocPTransportProviderChild(
 
 mozilla::ipc::IPCResult NeckoChild::RecvSpeculativeConnectRequest() {
   nsCOMPtr<nsIObserverService> obsService = services::GetObserverService();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_neckoc_has_obs(obsService ? 1u : 0u) != 0) {
+#else
   if (obsService) {
+#endif
     obsService->NotifyObservers(nullptr, "speculative-connect-request",
                                 nullptr);
   }
@@ -176,7 +197,11 @@ mozilla::ipc::IPCResult NeckoChild::RecvSpeculativeConnectRequest() {
 mozilla::ipc::IPCResult NeckoChild::RecvNetworkChangeNotification(
     nsCString const& type) {
   nsCOMPtr<nsIObserverService> obsService = services::GetObserverService();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_neckoc_has_obs(obsService ? 1u : 0u) != 0) {
+#else
   if (obsService) {
+#endif
     obsService->NotifyObservers(nullptr, NS_NETWORK_LINK_TOPIC,
                                 NS_ConvertUTF8toUTF16(type).get());
   }
@@ -186,7 +211,11 @@ mozilla::ipc::IPCResult NeckoChild::RecvNetworkChangeNotification(
 mozilla::ipc::IPCResult NeckoChild::RecvSetTRRDomain(const nsCString& domain) {
   RefPtr<net::ChildDNSService> dnsServiceChild =
       dont_AddRef(net::ChildDNSService::GetSingleton());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_neckoc_has_dns(dnsServiceChild ? 1u : 0u) != 0) {
+#else
   if (dnsServiceChild) {
+#endif
     dnsServiceChild->SetTRRDomain(domain);
   }
   return IPC_OK();
