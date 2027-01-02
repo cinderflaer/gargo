@@ -175,7 +175,11 @@ nsresult nsConsoleService::MaybeForwardScriptError(nsIConsoleMessage* aMessage,
   *sent = false;
 
   nsCOMPtr<nsIScriptError> scriptError = do_QueryInterface(aMessage);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_con2_has_script_err(scriptError ? 1u : 0u) == 0u) {
+#else
   if (!scriptError) {
+#endif
     // Not an nsIScriptError
     return NS_OK;
   }
@@ -195,14 +199,22 @@ nsresult nsConsoleService::MaybeForwardScriptError(nsIConsoleMessage* aMessage,
 
   RefPtr<mozilla::dom::WindowGlobalParent> windowGlobalParent =
       mozilla::dom::WindowGlobalParent::GetByInnerWindowId(windowID);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_con2_has_wgp(windowGlobalParent ? 1u : 0u) == 0u) {
+#else
   if (!windowGlobalParent) {
+#endif
     // Could not find parent window by id
     return NS_OK;
   }
 
   RefPtr<mozilla::dom::BrowserParent> browserParent =
       windowGlobalParent->GetBrowserParent();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_con2_has_bp(browserParent ? 1u : 0u) == 0u) {
+#else
   if (!browserParent) {
+#endif
     return NS_OK;
   }
 
@@ -289,7 +301,11 @@ nsConsoleService::LogMessage(nsIConsoleMessage* aMessage) {
 // This can be called off the main thread.
 nsresult nsConsoleService::LogMessageWithMode(
     nsIConsoleMessage* aMessage, nsIConsoleService::OutputMode aOutputMode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_con2_has_msg(aMessage ? 1u : 0u) == 0u) {
+#else
   if (!aMessage) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -297,7 +313,12 @@ nsresult nsConsoleService::LogMessageWithMode(
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_con2_is_reentrant(NS_IsMainThread() ? 1u : 0u,
+                                 mDeliveringMessage ? 1u : 0u) != 0u) {
+#else
   if (NS_IsMainThread() && mDeliveringMessage) {
+#endif
     nsCString msg;
     aMessage->ToString(msg);
     NS_WARNING(
@@ -395,7 +416,12 @@ nsresult nsConsoleService::LogMessageWithMode(
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_con2_has_listeners(static_cast<int32_t>(mListeners.Count())) !=
+        0u) {
+#else
     if (mListeners.Count() > 0) {
+#endif
       r = new LogMessageRunnable(aMessage, this);
     }
 
@@ -433,7 +459,11 @@ nsresult nsConsoleService::LogMessageWithMode(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_con2_has_retired(retiredMessage ? 1u : 0u) != 0u) {
+#else
   if (retiredMessage) {
+#endif
     // Release |retiredMessage| on the main thread in case it is an instance of
     // a mainthread-only class like nsScriptErrorWithStack and we're off the
     // main thread.
@@ -441,7 +471,11 @@ nsresult nsConsoleService::LogMessageWithMode(
                            retiredMessage.forget());
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_con2_has_runnable(r ? 1u : 0u) != 0u) {
+#else
   if (r) {
+#endif
     // avoid failing in XPCShell tests
     nsCOMPtr<nsIThread> mainThread = do_GetMainThread();
     if (mainThread) {
@@ -480,7 +514,11 @@ nsConsoleService::GetMessageArray(
 
   MutexAutoLock lock(mLock);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_con2_is_empty_msgs(mMessages.isEmpty() ? 1u : 0u) != 0u) {
+#else
   if (mMessages.isEmpty()) {
+#endif
     return NS_OK;
   }
 
@@ -507,7 +545,11 @@ nsConsoleService::RegisterListener(nsIConsoleListener* aListener) {
 
   MutexAutoLock lock(mLock);
   return mListeners.WithEntryHandle(canonical, [&](auto&& entry) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_con2_has_entry(entry ? 1u : 0u) != 0u) {
+#else
     if (entry) {
+#endif
       // Reregistering a listener isn't good
       return NS_ERROR_FAILURE;
     }

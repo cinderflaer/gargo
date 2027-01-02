@@ -62,7 +62,11 @@ NS_IMPL_QUERY_INTERFACE_INHERITED(EmptyEnumeratorImpl, nsSimpleEnumerator,
 // nsISimpleEnumerator interface
 NS_IMETHODIMP
 EmptyEnumeratorImpl::HasMoreElements(bool* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aResult = fb_xpcom_enu2_empty_has_more() != 0u;
+#else
   *aResult = false;
+#endif
   return NS_OK;
 }
 
@@ -125,7 +129,11 @@ nsSingletonEnumerator::~nsSingletonEnumerator() = default;
 NS_IMETHODIMP
 nsSingletonEnumerator::HasMoreElements(bool* aResult) {
   MOZ_ASSERT(aResult != nullptr, "null ptr");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_enu2_has_out(aResult ? 1u : 0u) == 0u) {
+#else
   if (!aResult) {
+#endif
     return NS_ERROR_NULL_POINTER;
   }
 
@@ -140,7 +148,11 @@ nsSingletonEnumerator::HasMoreElements(bool* aResult) {
 NS_IMETHODIMP
 nsSingletonEnumerator::GetNext(nsISupports** aResult) {
   MOZ_ASSERT(aResult != nullptr, "null ptr");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_enu2_getnext_has_out(aResult ? 1u : 0u) == 0u) {
+#else
   if (!aResult) {
+#endif
     return NS_ERROR_NULL_POINTER;
   }
 
@@ -190,21 +202,34 @@ nsUnionEnumerator::nsUnionEnumerator(nsISimpleEnumerator* aFirstEnumerator,
                                      nsISimpleEnumerator* aSecondEnumerator)
     : mFirstEnumerator(aFirstEnumerator),
       mSecondEnumerator(aSecondEnumerator),
+#ifdef MOZ_FIREBLOOD_GECKO
+      mConsumed(fb_xpcom_enu2_init_flag() != 0u),
+      mAtSecond(fb_xpcom_enu2_init_flag() != 0u) {}
+#else
       mConsumed(false),
       mAtSecond(false) {}
+#endif
 
 nsUnionEnumerator::~nsUnionEnumerator() = default;
 
 NS_IMETHODIMP
 nsUnionEnumerator::HasMoreElements(bool* aResult) {
   MOZ_ASSERT(aResult != nullptr, "null ptr");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_enu2_union_has_out(aResult ? 1u : 0u) == 0u) {
+#else
   if (!aResult) {
+#endif
     return NS_ERROR_NULL_POINTER;
   }
 
   nsresult rv;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_enu2_union_consumed(mConsumed ? 1u : 0u) != 0u) {
+#else
   if (mConsumed) {
+#endif
     *aResult = false;
     return NS_OK;
   }
@@ -243,11 +268,19 @@ nsUnionEnumerator::HasMoreElements(bool* aResult) {
 NS_IMETHODIMP
 nsUnionEnumerator::GetNext(nsISupports** aResult) {
   MOZ_ASSERT(aResult != nullptr, "null ptr");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_enu2_union_getnext_has_out(aResult ? 1u : 0u) == 0u) {
+#else
   if (!aResult) {
+#endif
     return NS_ERROR_NULL_POINTER;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_enu2_union_next_consumed(mConsumed ? 1u : 0u) != 0u) {
+#else
   if (mConsumed) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -265,9 +298,9 @@ nsresult NS_NewUnionEnumerator(nsISimpleEnumerator** aResult,
 #ifdef MOZ_FIREBLOOD_GECKO
   uint8_t pick = fb_xpcom_enum_union_pick(aFirstEnumerator ? 1u : 0u,
                                           aSecondEnumerator ? 1u : 0u);
-  if (pick == 2u) {
+  if (fb_xpcom_enu2_union_pick_is_second(pick) != 0u) {
     *aResult = aSecondEnumerator;
-  } else if (pick == 1u) {
+  } else if (fb_xpcom_enu2_union_pick_is_first(pick) != 0u) {
     *aResult = aFirstEnumerator;
   } else {
     auto* enumer = new nsUnionEnumerator(aFirstEnumerator, aSecondEnumerator);

@@ -152,8 +152,13 @@ void nsScanner::RewindToMark(void) {
  *  @return
  */
 int32_t nsScanner::Mark() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t distance = fb_xpcom_scn2_zero_dist();
+  if (fb_xpcom_scn2_mark_has_buf(mSlidingBuffer ? 1u : 0u) != 0u) {
+#else
   int32_t distance = 0;
   if (mSlidingBuffer) {
+#endif
     nsScannerIterator oldStart;
     mSlidingBuffer->BeginReading(oldStart);
 
@@ -175,7 +180,11 @@ int32_t nsScanner::Mark() {
  * @return  error code
  */
 bool nsScanner::UngetReadable(const nsAString& aBuffer) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_scn2_unget_has_buf(mSlidingBuffer ? 1u : 0u) == 0u) {
+#else
   if (!mSlidingBuffer) {
+#endif
     return false;
   }
 
@@ -195,7 +204,12 @@ bool nsScanner::UngetReadable(const nsAString& aBuffer) {
  * @return  error code
  */
 nsresult nsScanner::Append(const nsAString& aBuffer) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_scn2_append_ok(AppendToBuffer(aBuffer) ? 1u : 0u) == 0u)
+    return NS_ERROR_OUT_OF_MEMORY;
+#else
   if (!AppendToBuffer(aBuffer)) return NS_ERROR_OUT_OF_MEMORY;
+#endif
   return NS_OK;
 }
 
@@ -225,7 +239,11 @@ nsresult nsScanner::Append(const char* aBuffer, uint32_t aLen) {
     mozilla::CheckedInt<uint32_t> allocLen(
         1);  // null terminator due to legacy sadness
     allocLen += needed.value();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_scn2_has_alloc_ok(allocLen.isValid() ? 1u : 0u) == 0u) {
+#else
     if (!allocLen.isValid()) {
+#endif
       return NS_ERROR_OUT_OF_MEMORY;
     }
     nsScannerString::Buffer* buffer =
@@ -282,7 +300,13 @@ nsresult nsScanner::Append(const char* aBuffer, uint32_t aLen) {
  *  @return  error code reflecting read status
  */
 nsresult nsScanner::GetChar(char16_t& aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_scn2_is_eof(
+          mSlidingBuffer ? 1u : 0u,
+          (mCurrentPosition == mEndPosition) ? 1u : 0u) != 0u) {
+#else
   if (!mSlidingBuffer || mCurrentPosition == mEndPosition) {
+#endif
     aChar = 0;
     return NS_ERROR_HTMLPARSER_EOF;
   }
@@ -307,9 +331,17 @@ void nsScanner::EndReading(nsScannerIterator& aPosition) {
 }
 
 void nsScanner::SetPosition(nsScannerIterator& aPosition, bool aTerminate) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_scn2_setpos_has_buf(mSlidingBuffer ? 1u : 0u) != 0u) {
+    mCurrentPosition = aPosition;
+    if (fb_xpcom_scn2_should_discard(
+            aTerminate ? 1u : 0u,
+            (mCurrentPosition == mEndPosition) ? 1u : 0u) != 0u) {
+#else
   if (mSlidingBuffer) {
     mCurrentPosition = aPosition;
     if (aTerminate && (mCurrentPosition == mEndPosition)) {
+#endif
       mMarkPosition = mCurrentPosition;
       mSlidingBuffer->DiscardPrefix(mCurrentPosition);
     }
@@ -317,7 +349,11 @@ void nsScanner::SetPosition(nsScannerIterator& aPosition, bool aTerminate) {
 }
 
 void nsScanner::AppendToBuffer(nsScannerString::Buffer* aBuf) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_scn2_append_has_buf(mSlidingBuffer ? 1u : 0u) == 0u) {
+#else
   if (!mSlidingBuffer) {
+#endif
     mSlidingBuffer = std::make_unique<nsScannerString>(aBuf);
     mSlidingBuffer->BeginReading(mCurrentPosition);
     mMarkPosition = mCurrentPosition;
@@ -339,7 +375,11 @@ void nsScanner::AppendToBuffer(nsScannerString::Buffer* aBuf) {
  *  @return  true if OK or false on OOM
  */
 bool nsScanner::CopyUnusedData(nsString& aCopyBuffer) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_scn2_copy_has_buf(mSlidingBuffer ? 1u : 0u) == 0u) {
+#else
   if (!mSlidingBuffer) {
+#endif
     aCopyBuffer.Truncate();
     return true;
   }

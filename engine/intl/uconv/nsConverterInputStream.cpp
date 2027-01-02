@@ -31,14 +31,22 @@ nsConverterInputStream::Init(nsIInputStream* aStream, const char* aCharset,
   mUnicharDataLength = 0;
 
   nsAutoCString label;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ucv2_has_charset(aCharset ? 1u : 0u) == 0u) {
+#else
   if (!aCharset) {
+#endif
     label.AssignLiteral("UTF-8");
   } else {
     label = aCharset;
   }
 
   auto encoding = Encoding::ForLabelNoReplacement(label);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ucv2_has_enc(encoding ? 1u : 0u) == 0u) {
+#else
   if (!encoding) {
+#endif
     return NS_ERROR_UCONV_NOCONV;
   }
   // Previously, the implementation auto-switched only
@@ -47,7 +55,11 @@ nsConverterInputStream::Init(nsIInputStream* aStream, const char* aCharset,
   mConverter = encoding->NewDecoder();
 
   size_t outputBufferSize;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ucv2_buf_nonpos(aBufferSize) != 0u) {
+#else
   if (aBufferSize <= 0) {
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
     aBufferSize = static_cast<int32_t>(
         fb_xpcom_uconv_init_buf_size(aBufferSize, CONVERTER_BUFFER_SIZE));
@@ -211,13 +223,21 @@ nsConverterInputStream::ReadString(uint32_t aCount, nsAString& aString,
 }
 
 uint32_t nsConverterInputStream::Fill(nsresult* aErrorCode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ucv2_has_input(mInput ? 1u : 0u) == 0u) {
+#else
   if (!mInput) {
+#endif
     // We already closed the stream!
     *aErrorCode = NS_BASE_STREAM_CLOSED;
     return 0;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ucv2_last_failed(NS_FAILED(mLastErrorCode) ? 1u : 0u) != 0u) {
+#else
   if (NS_FAILED(mLastErrorCode)) {
+#endif
     // We failed to completely convert last time, and error-recovery
     // is disabled.  We will fare no better this time, so...
     *aErrorCode = mLastErrorCode;
@@ -236,7 +256,12 @@ uint32_t nsConverterInputStream::Fill(nsresult* aErrorCode) {
   //
   // If the converter has been cleared, we've fully consumed the stream, and
   // want to report EOF.
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_xpcom_ucv2_fill_cont(mUnicharDataLength, mConverter ? 1u : 0u) !=
+         0u) {
+#else
   while (mUnicharDataLength == 0 && mConverter) {
+#endif
     // We assume a many to one conversion and are using equal sizes for
     // the two buffers.  However if an error happens at the very start
     // of a byte buffer we may end up in a situation where n bytes lead
@@ -254,7 +279,11 @@ uint32_t nsConverterInputStream::Fill(nsresult* aErrorCode) {
 
     // If `NS_FillArray` failed to read any new bytes, this is the last read,
     // and we're at the end of the stream.
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool last = fb_xpcom_ucv2_is_last_read(nb) != 0u;
+#else
     bool last = (nb == 0);
+#endif
 
     // Now convert as much of the byte buffer to unicode as possible
     auto src = AsBytes(Span(mByteData));
@@ -272,7 +301,13 @@ uint32_t nsConverterInputStream::Fill(nsresult* aErrorCode) {
       std::tie(result, read, written, std::ignore) =
           mConverter->DecodeToUTF16(src, dst, last);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    mLeftOverBytes = static_cast<uint32_t>(fb_xpcom_ucv2_sub_leftover(
+        static_cast<uint64_t>(mByteData.Length()),
+        static_cast<uint64_t>(read)));
+#else
     mLeftOverBytes = mByteData.Length() - read;
+#endif
     mUnicharDataLength = written;
     // Clear `mConverter` if we reached the end of the stream, as we can't
     // call methods on it anymore. This will also signal EOF to the caller
@@ -283,7 +318,11 @@ uint32_t nsConverterInputStream::Fill(nsresult* aErrorCode) {
       mConverter = nullptr;
     }
     // If we got a decode error, we're done.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ucv2_is_decode_err(result, kInputEmpty, kOutputFull) != 0u) {
+#else
     if (result != kInputEmpty && result != kOutputFull) {
+#endif
       MOZ_ASSERT(mErrorsAreFatal, "How come DecodeToUTF16() reported error?");
       *aErrorCode = NS_ERROR_UDEC_ILLEGALINPUT;
       return 0;
@@ -295,7 +334,11 @@ uint32_t nsConverterInputStream::Fill(nsresult* aErrorCode) {
 
 NS_IMETHODIMP
 nsConverterInputStream::ReadLine(nsAString& aLine, bool* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ucv2_has_line_buf(mLineBuffer ? 1u : 0u) == 0u) {
+#else
   if (!mLineBuffer) {
+#endif
     mLineBuffer = std::make_unique<nsLineBuffer<char16_t>>();
   }
   return NS_ReadLine(this, mLineBuffer.get(), aLine, aResult);

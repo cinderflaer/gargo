@@ -27703,6 +27703,48 @@ int32_t fb_media_nh_recent_overflow(uint32_t count, uint32_t max_len);
 int32_t fb_media_nh_can_add_uri(int32_t disabled, int32_t can_store);
 int64_t fb_media_nh_norm_time_offset(int64_t ref_time, int64_t offset);
 
+/* GARGO Wave 41 (xpcom/base, xpcom/ds, parser, intl/uconv): */
+uint8_t fb_xpcom_con2_has_msg(uint8_t has);
+uint8_t fb_xpcom_con2_is_reentrant(uint8_t is_main, uint8_t deliv);
+uint8_t fb_xpcom_con2_has_listeners(int32_t count);
+uint8_t fb_xpcom_con2_has_retired(uint8_t has);
+uint8_t fb_xpcom_con2_has_runnable(uint8_t has);
+uint8_t fb_xpcom_con2_is_empty_msgs(uint8_t empty);
+uint8_t fb_xpcom_con2_has_entry(uint8_t has);
+uint8_t fb_xpcom_con2_has_script_err(uint8_t has);
+uint8_t fb_xpcom_con2_has_wgp(uint8_t has);
+uint8_t fb_xpcom_con2_has_bp(uint8_t has);
+uint8_t fb_xpcom_enu2_empty_has_more(void);
+uint8_t fb_xpcom_enu2_has_out(uint8_t has);
+uint8_t fb_xpcom_enu2_getnext_has_out(uint8_t has);
+uint8_t fb_xpcom_enu2_union_consumed(uint8_t consumed);
+uint8_t fb_xpcom_enu2_union_has_out(uint8_t has);
+uint8_t fb_xpcom_enu2_union_getnext_has_out(uint8_t has);
+uint8_t fb_xpcom_enu2_union_next_consumed(uint8_t consumed);
+uint8_t fb_xpcom_enu2_union_pick_is_second(uint8_t pick);
+uint8_t fb_xpcom_enu2_union_pick_is_first(uint8_t pick);
+uint8_t fb_xpcom_enu2_init_flag(void);
+uint8_t fb_xpcom_scn2_has_alloc_ok(uint8_t valid);
+uint8_t fb_xpcom_scn2_is_eof(uint8_t has_buf, uint8_t at_end);
+uint8_t fb_xpcom_scn2_unget_has_buf(uint8_t has);
+uint8_t fb_xpcom_scn2_mark_has_buf(uint8_t has);
+uint8_t fb_xpcom_scn2_setpos_has_buf(uint8_t has);
+uint8_t fb_xpcom_scn2_should_discard(uint8_t term, uint8_t at_end);
+uint8_t fb_xpcom_scn2_append_has_buf(uint8_t has);
+uint8_t fb_xpcom_scn2_copy_has_buf(uint8_t has);
+uint8_t fb_xpcom_scn2_append_ok(uint8_t ok);
+int32_t fb_xpcom_scn2_zero_dist(void);
+uint8_t fb_xpcom_ucv2_has_charset(uint8_t has);
+uint8_t fb_xpcom_ucv2_has_enc(uint8_t has);
+uint8_t fb_xpcom_ucv2_buf_nonpos(int32_t sz);
+uint8_t fb_xpcom_ucv2_has_input(uint8_t has);
+uint8_t fb_xpcom_ucv2_last_failed(uint8_t failed);
+uint8_t fb_xpcom_ucv2_fill_cont(uint32_t len, uint8_t has_conv);
+uint8_t fb_xpcom_ucv2_is_last_read(uint32_t nb);
+uint8_t fb_xpcom_ucv2_is_decode_err(uint32_t rv, uint32_t empty, uint32_t full);
+uint8_t fb_xpcom_ucv2_has_line_buf(uint8_t has);
+uint64_t fb_xpcom_ucv2_sub_leftover(uint64_t blen, uint64_t read);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
