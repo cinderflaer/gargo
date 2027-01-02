@@ -4,6 +4,10 @@
 
 #include "AnnexB.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "BufferReader.h"
 #include "ByteWriter.h"
 #include "H264.h"
@@ -266,6 +270,7 @@ Result<mozilla::Ok, nsresult> AnnexB::ConvertSPSOrPPS(
   return Ok();
 }
 
+#ifndef MOZ_FIREBLOOD_GECKO
 static Result<Ok, nsresult> FindStartCodeInternal(BufferReader& aBr) {
   size_t offset = aBr.Offset();
 
@@ -314,9 +319,28 @@ static Result<Ok, nsresult> FindStartCodeInternal(BufferReader& aBr) {
   (void)aBr.Seek(offset);
   return Err(NS_ERROR_FAILURE);
 }
+#endif
 
 static Result<Ok, nsresult> FindStartCode(BufferReader& aBr,
                                           size_t& aStartSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aBr.Remaining() < 3) {
+    aStartSize = 0;
+    return Err(NS_ERROR_FAILURE);
+  }
+  const uint8_t* p = aBr.Peek(3);
+  const uint32_t prevZero = (aBr.Offset() > 0 && p[-1] == 0) ? 1u : 0u;
+  uint64_t fbStartSize = 0;
+  const int64_t fbEnd = fb_dom_annexb_find_start_code(
+      p, static_cast<uint64_t>(aBr.Remaining()), prevZero, &fbStartSize);
+  if (fbEnd < 0) {
+    aStartSize = 0;
+    return Err(NS_ERROR_FAILURE);
+  }
+  (void)aBr.Read(static_cast<size_t>(fbEnd));
+  aStartSize = static_cast<size_t>(fbStartSize);
+  return Ok();
+#else
   if (FindStartCodeInternal(aBr).isErr()) {
     aStartSize = 0;
     return Err(NS_ERROR_FAILURE);
@@ -333,6 +357,7 @@ static Result<Ok, nsresult> FindStartCode(BufferReader& aBr,
   }
   (void)aBr.Read(3);
   return Ok();
+#endif
 }
 
 /* static */
@@ -593,6 +618,13 @@ bool AnnexB::IsHVCC(const mozilla::MediaRawData* aSample) {
 
 /* static */
 bool AnnexB::IsAnnexB(const Span<const uint8_t>& aSpan) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbRc = fb_dom_annexb_is_annexb(
+      aSpan.Elements(), static_cast<uint64_t>(aSpan.Length()));
+  if (fbRc == 0 || fbRc == 1) {
+    return fbRc == 1;
+  }
+#endif
   if (aSpan.Length() < 4) {
     return false;
   }

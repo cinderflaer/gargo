@@ -4,6 +4,10 @@
 
 #include "WebGLValidateStrings.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <regex>
 
 #include "WebGLTypes.h"
@@ -150,9 +154,16 @@ std::string CrushGlslToAscii(const std::string& u8) {
   static_assert(!IsValidForPreprocOrGlsl(INVALID_GLSL_CHAR));
   auto ascii = u8;
   for (auto& c : ascii) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_webgl_is_valid_preproc_or_glsl(static_cast<uint8_t>(c)) != 1)
+        [[unlikely]] {
+      c = INVALID_GLSL_CHAR;
+    }
+#else
     if (!IsValidForPreprocOrGlsl(c)) [[unlikely]] {
       c = INVALID_GLSL_CHAR;
     }
+#endif
   }
   return ascii;
 }
@@ -171,7 +182,11 @@ Maybe<webgl::ErrorInfo> CheckGLSLVariableName(const bool webgl2,
   }
 
   for (const auto cur : name) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_webgl_is_valid_glsl_char(static_cast<uint8_t>(cur)) != 1) {
+#else
     if (!IsValidGLSLChar(cur)) {
+#endif
       const auto info =
           nsPrintfCString("String contains the illegal character 0x%x'.", cur);
       return Some(webgl::ErrorInfo{LOCAL_GL_INVALID_VALUE, info.get()});

@@ -26,6 +26,7 @@ UNIFIED_SOURCES += [
 
 LOCAL_INCLUDES += [
     "../../../mp4/",
+    "/third_party/fireblood_gecko/include",
 ]
 
 FINAL_LIBRARY = "xul"

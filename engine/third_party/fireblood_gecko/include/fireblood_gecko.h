@@ -13027,6 +13027,54 @@ int32_t fb_xpcom_lwbrk_strictness_to_int(
 int32_t fb_xpcom_lwbrk_word_option_to_int(
     uint8_t rule);
 
+/* Wave 6: dom/media/platforms/agnostic/bytestreams/{Adts,AnnexB,H264},
+ *         dom/media/mp4/{Box,MP4Decoder}, dom/canvas/WebGLValidateStrings */
+int32_t fb_dom_adts_get_freq_index(
+    uint32_t sample_rate);
+
+int32_t fb_dom_adts_matches_sync(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_dom_adts_header_size(
+    uint32_t have_crc);
+
+int32_t fb_dom_adts_parse_frame_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_fields);
+
+int32_t fb_dom_annexb_is_annexb(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int64_t fb_dom_annexb_find_start_code(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t prev_zero,
+    uint64_t *out_start_size);
+
+uint32_t fb_dom_h264_sps_colorspace(
+    int32_t primaries,
+    int32_t transfer,
+    int32_t matrix);
+
+uint32_t fb_dom_h264_sps_color_depth(
+    uint32_t bit_depth_luma_minus8);
+
+uint32_t fb_dom_mp4_box_offset(
+    uint32_t atom_type);
+
+int32_t fb_dom_mp4_is_type_valid_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_webgl_is_valid_glsl_char(
+    uint8_t c);
+
+int32_t fb_dom_webgl_is_valid_preproc_or_glsl(
+    uint8_t c);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

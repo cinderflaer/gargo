@@ -162,6 +162,7 @@ SOURCES["MurmurHash3.cpp"].flags += ["-Wno-implicit-fallthrough"]
 
 LOCAL_INCLUDES += [
     "/js/xpconnect/wrappers",
+    "/third_party/fireblood_gecko/include",
 ]
 
 include("/ipc/chromium/chromium-config.mozbuild")

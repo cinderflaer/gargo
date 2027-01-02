@@ -4,6 +4,10 @@
 
 #include "H264.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <limits>
 
 #include "AnnexB.h"
@@ -131,6 +135,7 @@ bool SPSData::operator!=(const SPSData& aOther) const {
   return !(operator==(aOther));
 }
 
+#ifndef MOZ_FIREBLOOD_GECKO
 static PrimaryID GetPrimaryID(int aPrimary) {
   if (aPrimary < 1 || aPrimary > 22 || aPrimary == 3) {
     return PrimaryID::INVALID;
@@ -154,8 +159,20 @@ static MatrixID GetMatrixID(int aMatrix) {
   }
   return static_cast<MatrixID>(aMatrix);
 }
+#endif
 
 gfx::YUVColorSpace SPSData::ColorSpace() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_dom_h264_sps_colorspace(colour_primaries, transfer_characteristics,
+                                     matrix_coefficients)) {
+    case 1:
+      return gfx::YUVColorSpace::BT601;
+    case 4:
+      return gfx::YUVColorSpace::BT2020;
+    default:
+      return gfx::YUVColorSpace::BT709;
+  }
+#else
   // Bitfield, note that guesses with higher values take precedence over
   // guesses with lower values.
   enum Guess {
@@ -258,9 +275,14 @@ gfx::YUVColorSpace SPSData::ColorSpace() const {
     default:
       MOZ_CRASH("not possible to get here but makes compiler happy");
   }
+#endif
 }
 
 gfx::ColorDepth SPSData::ColorDepth() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return gfx::ColorDepthForBitDepth(
+      fb_dom_h264_sps_color_depth(bit_depth_luma_minus8));
+#else
   if (bit_depth_luma_minus8 != 0 && bit_depth_luma_minus8 != 2 &&
       bit_depth_luma_minus8 != 4) {
     // We don't know what that is, just assume 8 bits to prevent decoding
@@ -268,6 +290,7 @@ gfx::ColorDepth SPSData::ColorDepth() const {
     return gfx::ColorDepth::COLOR_8;
   }
   return gfx::ColorDepthForBitDepth(bit_depth_luma_minus8 + 8);
+#endif
 }
 
 // SPSNAL and SPSNALIterator do not own their data.

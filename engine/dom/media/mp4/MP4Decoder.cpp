@@ -24,6 +24,17 @@
 namespace mozilla {
 
 static bool IsTypeValid(const MediaContainerType& aType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const auto& s = aType.Type().AsString();
+    const int32_t fbRc = fb_dom_mp4_is_type_valid_u8(
+        reinterpret_cast<const uint8_t*>(s.BeginReading()),
+        static_cast<uint64_t>(s.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   // Whitelist MP4 types, so they explicitly match what we encounter on
   // the web, as opposed to what we use internally (i.e. what our demuxers
   // etc output).

@@ -4,6 +4,10 @@
 
 #include "Adts.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "ADTSDemuxer.h"
 #include "BitWriter.h"
 #include "MediaData.h"
@@ -30,6 +34,13 @@ constexpr std::array FREQ_LOOKUP{96000, 88200, 64000, 48000, 44100,
                                  11025, 8000,  7350,  0};
 
 Result<uint8_t, bool> GetFrequencyIndex(uint32_t aSamplesPerSecond) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbIdx = fb_dom_adts_get_freq_index(aSamplesPerSecond);
+  if (fbIdx < 0) {
+    return Err(false);
+  }
+  return static_cast<uint8_t>(fbIdx);
+#else
   auto found =
       std::find(FREQ_LOOKUP.begin(), FREQ_LOOKUP.end(), aSamplesPerSecond);
 
@@ -38,6 +49,7 @@ Result<uint8_t, bool> GetFrequencyIndex(uint32_t aSamplesPerSecond) {
   }
 
   return std::distance(FREQ_LOOKUP.begin(), found);
+#endif
 }
 
 bool ConvertSample(uint16_t aChannelCount, uint8_t aFrequencyIndex,
@@ -143,13 +155,26 @@ bool RevertSample(MediaRawData* aSample) {
 }
 
 bool FrameHeader::MatchesSync(const Span<const uint8_t>& aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbRc = fb_dom_adts_matches_sync(
+      aData.Elements(), static_cast<uint64_t>(aData.Length()));
+  if (fbRc == 0 || fbRc == 1) {
+    return fbRc == 1;
+  }
+#endif
   return aData.Length() >= 2 && aData[0] == 0xFF && (aData[1] & 0xF6) == 0xF0;
 }
 
 FrameHeader::FrameHeader() { Reset(); }
 
 // Header size
-uint64_t FrameHeader::HeaderSize() const { return (mHaveCrc) ? 9 : 7; }
+uint64_t FrameHeader::HeaderSize() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_adts_header_size(mHaveCrc ? 1u : 0u);
+#else
+  return (mHaveCrc) ? 9 : 7;
+#endif
+}
 
 bool FrameHeader::IsValid() const { return mFrameLength > 0; }
 
@@ -158,6 +183,34 @@ void FrameHeader::Reset() { PodZero(this); }
 
 // Returns whether the byte creates a valid sequence up to this point.
 bool FrameHeader::Parse(const Span<const uint8_t>& aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aData.Length() >= 7) {
+    uint32_t fbOut[8] = {};
+    const int32_t fbRc = fb_dom_adts_parse_frame_header(
+        aData.Elements(), static_cast<uint64_t>(aData.Length()), fbOut);
+    if (fbRc == 0) {
+      return false;
+    }
+    if (fbRc == 1 || fbRc == -1) {
+      mSamples = 1024;
+      mHaveCrc = fbOut[0] != 0;
+      mObjectType = static_cast<uint8_t>(fbOut[1]);
+      mSamplingIndex = static_cast<uint8_t>(fbOut[2]);
+      mChannelConfig = static_cast<uint8_t>(fbOut[4]);
+      mNumAACFrames = static_cast<uint8_t>(fbOut[7]);
+      if (fbRc == -1) {
+        LOG(("ADTS: Init() failure: invalid sample-rate index value: {}.",
+             mSamplingIndex));
+        mFrameLength = 0;
+        return false;
+      }
+      mSampleRate = fbOut[3];
+      mChannels = fbOut[5];
+      mFrameLength = fbOut[6];
+      return true;
+    }
+  }
+#endif
   if (!MatchesSync(aData)) {
     return false;
   }

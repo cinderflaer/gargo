@@ -4,6 +4,10 @@
 
 #include "Box.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <algorithm>
 
 #include "ByteStream.h"
@@ -15,6 +19,7 @@ namespace mozilla {
 // static
 const uint64_t Box::kMAX_BOX_READ = 32 * 1024 * 1024;
 
+#ifndef MOZ_FIREBLOOD_GECKO
 // Returns the offset from the start of the body of a box of type |aType|
 // to the start of its first child.
 static uint32_t BoxOffset(AtomType aType) {
@@ -35,6 +40,7 @@ static uint32_t BoxOffset(AtomType aType) {
 
   return 0;
 }
+#endif
 
 Box::Box(BoxContext* aContext, uint64_t aOffset, const Box* aParent)
     : mContext(aContext), mParent(aParent) {
@@ -120,8 +126,14 @@ Box::Box(BoxContext* aContext, uint64_t aOffset, const Box* aParent)
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t boxType = BigEndian::readUint32(&header[4]);
+  mType = boxType;
+  mChildOffset = mBodyOffset + fb_dom_mp4_box_offset(boxType);
+#else
   mType = BigEndian::readUint32(&header[4]);
   mChildOffset = mBodyOffset + BoxOffset(mType);
+#endif
 
   MediaByteRange boxRange(aOffset, end);
   if (mChildOffset > boxRange.mEnd ||
