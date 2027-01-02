@@ -16,6 +16,9 @@
 #include "mozilla/dom/Promise.h"
 #include "mozilla/gfx/GPUChild.h"
 #include "mozilla/gfx/GPUParent.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/gfx/GPUProcessManager.h"
 #include "mozilla/glean/bindings/jog/JOG.h"
 #include "mozilla/glean/GleanMetrics.h"
@@ -154,8 +157,14 @@ void RecordThreadCpuUse(const nsACString& aThreadName, uint64_t aCpuTimeMs,
   // Glean now (de)registers its threads, which results in trying to record CPU
   // usage. We can't do that from the dispatcher or when Glean itself is
   // shutting down.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_glean_is_internal_thread(
+          reinterpret_cast<const uint8_t*>(aThreadName.BeginReading()),
+          static_cast<uint64_t>(aThreadName.Length()))) {
+#else
   if (aThreadName.EqualsLiteral("glean.dispatcher") ||
       aThreadName.EqualsLiteral("glean.shutdown")) {
+#endif
     return;
   }
 

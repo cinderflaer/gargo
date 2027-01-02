@@ -16,6 +16,9 @@
 #include "nsIToolkitProfile.h"
 #include "nsIWebBrowserChrome.h"
 #include "nsIWindowMediator.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsIXULRuntime.h"
 #include "nsIAppWindow.h"
 #include "nsNativeCharsetUtils.h"
@@ -1269,8 +1272,15 @@ nsAppStartup::LaunchNewInstance(const nsTArray<nsString>& aArgs) {
     appBundle = std::move(parent);
   }
   nsAutoString bundleName;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (appBundle && NS_SUCCEEDED(appBundle->GetLeafName(bundleName)) &&
+      fb_media_startup_ends_with_app_u16(
+          reinterpret_cast<const uint16_t*>(bundleName.BeginReading()),
+          static_cast<uint64_t>(bundleName.Length()))) {
+#else
   if (appBundle && NS_SUCCEEDED(appBundle->GetLeafName(bundleName)) &&
       StringEndsWith(bundleName, u".app"_ns)) {
+#endif
     nsCOMPtr<nsIMacDockSupport> dockSupport =
         do_GetService("@mozilla.org/widget/macdocksupport;1", &rv);
     if (NS_WARN_IF(NS_FAILED(rv))) {

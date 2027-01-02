@@ -15,6 +15,9 @@
 #include "nsXULAppAPI.h"
 #include "mozilla/dom/ContentChild.h"
 #include "mozilla/dom/RemoteType.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::glean {
 
@@ -181,7 +184,13 @@ nsCString GetProcessTypeForTelemetry() {
   nsCString processType(XRE_GetProcessTypeString());
 
   // For content processes, check the specific remote type
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_glean_is_tab_process(
+          reinterpret_cast<const uint8_t*>(processType.BeginReading()),
+          static_cast<uint64_t>(processType.Length()))) {
+#else
   if (processType.EqualsLiteral("tab")) {
+#endif
     auto* cc = mozilla::dom::ContentChild::GetSingleton();
     if (cc) {
       const auto& remoteType = cc->GetRemoteType();

@@ -16,6 +16,9 @@
 #include "nsITransportSecurityInfo.h"
 
 #include "mozilla/AddonManagerWebAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/ClearOnShutdown.h"
 #include "mozilla/Components.h"
 #include "mozilla/ErrorNames.h"
@@ -375,8 +378,15 @@ HeaderVisitor::VisitHeader(const nsACString& aHeader,
   }
   dict->mName = aHeader;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!mContentTypeHdr.IsVoid() &&
+      fb_media_ext_is_content_type_header(
+          reinterpret_cast<const uint8_t*>(aHeader.BeginReading()),
+          static_cast<uint64_t>(aHeader.Length()))) {
+#else
   if (!mContentTypeHdr.IsVoid() &&
       aHeader.LowerCaseEqualsLiteral("content-type")) {
+#endif
     dict->mValue = mContentTypeHdr;
   } else {
     dict->mValue = aValue;
@@ -437,7 +447,13 @@ void ChannelWrapper::SetResponseHeader(const nsCString& aHeader,
                                        ErrorResult& aRv) {
   nsresult rv = NS_ERROR_UNEXPECTED;
   if (nsCOMPtr<nsIHttpChannel> chan = MaybeHttpChannel()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_ext_is_content_type_header(
+            reinterpret_cast<const uint8_t*>(aHeader.BeginReading()),
+            static_cast<uint64_t>(aHeader.Length()))) {
+#else
     if (aHeader.LowerCaseEqualsLiteral("content-type")) {
+#endif
       rv = chan->SetContentType(aValue);
       if (NS_SUCCEEDED(rv)) {
         mContentTypeHdr = aValue;

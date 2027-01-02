@@ -1385,9 +1385,17 @@ bool nsRFPService::GetSpoofedCode(const dom::Document* aDoc,
 
   // We need to change the 'Left' with 'Right' if the location indicates
   // it's a right key.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aKeyboardEvent->mLocation ==
+          dom::KeyboardEvent_Binding::DOM_KEY_LOCATION_RIGHT &&
+      fb_media_rfp_ends_with_left_u16(
+          reinterpret_cast<const uint16_t*>(aOut.BeginReading()),
+          static_cast<uint64_t>(aOut.Length()))) {
+#else
   if (aKeyboardEvent->mLocation ==
           dom::KeyboardEvent_Binding::DOM_KEY_LOCATION_RIGHT &&
       StringEndsWith(aOut, u"Left"_ns)) {
+#endif
     aOut.ReplaceLiteral(aOut.Length() - 4, 4, u"Right");
   }
 

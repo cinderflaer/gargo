@@ -16601,6 +16601,64 @@ int32_t fb_dom_doc_is_insert_br_u16(
     const uint16_t *src_ptr,
     uint64_t src_len);
 
+/* ---------- GARGO Media Wave 14: webrequest / ss / startup / glean / places / rfp / ext ---------- */
+
+int32_t fb_media_ext_is_content_type_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_ss_is_about_reader_prefix(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_startup_ends_with_app_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_glean_is_internal_thread(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_glean_is_value_key(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_glean_is_tab_process(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+uint64_t fb_media_places_strip_scheme_prefix_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_places_is_www_prefix_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_places_store_table_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_places_is_chrome_prefix(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_rfp_ends_with_left_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_ext_starts_with_double_slash_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_ext_is_single_slash(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_wep_is_about_blank_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

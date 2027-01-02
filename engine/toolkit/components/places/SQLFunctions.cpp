@@ -1290,6 +1290,21 @@ FixupURLFunction::OnFunctionCall(mozIStorageValueArray* aArguments,
 
   RefPtr<nsVariant> result = new nsVariant();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint64_t fbStrip = fb_media_places_strip_scheme_prefix_u16(
+      reinterpret_cast<const uint16_t*>(src.BeginReading()),
+      static_cast<uint64_t>(src.Length()));
+  if (fbStrip > 0) {
+    src.Cut(0, static_cast<uint32_t>(fbStrip));
+  }
+
+  // Remove common URL hostname prefixes
+  if (fb_media_places_is_www_prefix_u16(
+          reinterpret_cast<const uint16_t*>(src.BeginReading()),
+          static_cast<uint64_t>(src.Length()))) {
+    src.Cut(0, 4);
+  }
+#else
   if (StringBeginsWith(src, u"http://"_ns)) {
     src.Cut(0, 7);
   } else if (StringBeginsWith(src, u"https://"_ns)) {
@@ -1302,6 +1317,7 @@ FixupURLFunction::OnFunctionCall(mozIStorageValueArray* aArguments,
   if (StringBeginsWith(src, u"www."_ns)) {
     src.Cut(0, 4);
   }
+#endif
 
   result->SetAsAString(src);
   result.forget(_result);
@@ -1343,6 +1359,18 @@ StoreLastInsertedIdFunction::OnFunctionCall(mozIStorageValueArray* aArgs,
              table.EqualsLiteral("moz_bookmarks") ||
              table.EqualsLiteral("moz_icons"));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbTableKind = fb_media_places_store_table_kind(
+      reinterpret_cast<const uint8_t*>(table.BeginReading()),
+      static_cast<uint64_t>(table.Length()));
+  if (fbTableKind == 1) {
+    nsNavBookmarks::StoreLastInsertedId(table, lastInsertedId);
+  } else if (fbTableKind == 2) {
+    nsFaviconService::StoreLastInsertedId(table, lastInsertedId);
+  } else {
+    nsNavHistory::StoreLastInsertedId(table, lastInsertedId);
+  }
+#else
   if (table.EqualsLiteral("moz_bookmarks")) {
     nsNavBookmarks::StoreLastInsertedId(table, lastInsertedId);
   } else if (table.EqualsLiteral("moz_icons")) {
@@ -1350,6 +1378,7 @@ StoreLastInsertedIdFunction::OnFunctionCall(mozIStorageValueArray* aArgs,
   } else {
     nsNavHistory::StoreLastInsertedId(table, lastInsertedId);
   }
+#endif
 
   RefPtr<nsVariant> result = new nsVariant();
   rv = result->SetAsInt64(lastInsertedId);

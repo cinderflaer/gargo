@@ -397,7 +397,13 @@ nsFaviconService::SetFaviconForPage(nsIURI* aPageURI, nsIURI* aFaviconURI,
   NS_ENSURE_SUCCESS(rv, rv);
   // URIs can arguably lack a host.
   (void)faviconURI->GetHost(icon.host);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_places_is_www_prefix(
+          reinterpret_cast<const uint8_t*>(icon.host.BeginReading()),
+          static_cast<uint64_t>(icon.host.Length()))) {
+#else
   if (StringBeginsWith(icon.host, "www."_ns)) {
+#endif
     icon.host.Cut(0, 4);
   }
 
@@ -417,7 +423,13 @@ nsFaviconService::SetFaviconForPage(nsIURI* aPageURI, nsIURI* aFaviconURI,
   NS_ENSURE_SUCCESS(rv, rv);
   // URIs can arguably lack a host.
   (void)pageURI->GetHost(page.host);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_places_is_www_prefix(
+          reinterpret_cast<const uint8_t*>(page.host.BeginReading()),
+          static_cast<uint64_t>(page.host.Length()))) {
+#else
   if (StringBeginsWith(page.host, "www."_ns)) {
+#endif
     page.host.Cut(0, 4);
   }
 
@@ -701,7 +713,13 @@ nsresult nsFaviconService::GetFaviconLinkForIconString(const nsCString& aSpec,
     return GetDefaultFavicon(aOutput);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_places_is_chrome_prefix(
+          reinterpret_cast<const uint8_t*>(aSpec.BeginReading()),
+          static_cast<uint64_t>(aSpec.Length()))) {
+#else
   if (StringBeginsWith(aSpec, "chrome:"_ns)) {
+#endif
     // pass through for chrome URLs, since they can be referenced without
     // this service
     return NS_NewURI(aOutput, aSpec);

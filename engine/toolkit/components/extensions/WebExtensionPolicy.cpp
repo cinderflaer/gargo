@@ -1411,6 +1411,18 @@ bool DocInfo::IsTopLevelOpaqueAboutBlank() const {
           return false;
         }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        bool isFinalAboutBlankDoc =
+            mThis.URL().Scheme() == nsGkAtoms::about &&
+            fb_media_wep_is_about_blank_u16(
+                reinterpret_cast<const uint16_t*>(
+                    mThis.URL().Spec().BeginReading()),
+                static_cast<uint64_t>(mThis.URL().Spec().Length())) &&
+            // Exclude uncommitted initial about:blank to avoid matching
+            // about:blank of pending non-blank loads in the parent process,
+            // see bug 1901894.
+            !aWin->GetDoc()->IsUncommittedInitialDocument();
+#else
         bool isFinalAboutBlankDoc =
             mThis.URL().Scheme() == nsGkAtoms::about &&
             mThis.URL().Spec().EqualsLiteral("about:blank") &&
@@ -1418,6 +1430,7 @@ bool DocInfo::IsTopLevelOpaqueAboutBlank() const {
             // about:blank of pending non-blank loads in the parent process,
             // see bug 1901894.
             !aWin->GetDoc()->IsUncommittedInitialDocument();
+#endif
 
         // Principal() is expected to never be nullptr given a Window.
         MOZ_ASSERT(mThis.Principal());

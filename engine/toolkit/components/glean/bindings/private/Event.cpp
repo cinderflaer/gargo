@@ -9,6 +9,9 @@
 #include "mozilla/dom/GleanMetricsBinding.h"
 #include "mozilla/dom/ToJSValue.h"
 #include "mozilla/glean/bindings/Common.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "jsapi.h"
 #include "js/PropertyAndElement.h"  // JS_DefineElement, JS_DefineProperty, JS_Enumerate, JS_GetProperty, JS_GetPropertyById
 
@@ -43,7 +46,13 @@ void GleanEvent::Record(
     extraKeys.AppendElement(entry.mKey);
     extraValues.AppendElement(entry.mValue);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_glean_is_value_key(
+            reinterpret_cast<const uint8_t*>(entry.mKey.BeginReading()),
+            static_cast<uint64_t>(entry.mKey.Length()))) {
+#else
     if (entry.mKey.EqualsLiteral("value")) {
+#endif
       telValue = entry.mValue;
     } else {
       telExtras.EmplaceBack(

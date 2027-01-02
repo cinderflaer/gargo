@@ -15,6 +15,9 @@
 #include "nsReadableUtils.h"
 #include "nsThreadUtils.h"
 #include "RestoreTabContentObserver.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 
@@ -86,9 +89,20 @@ RestoreTabContentObserver::Observe(nsISupports* aSubject, const char* aTopic,
 
   // We'll handle loading about:reader with "AboutReader:Ready"
   // rather than "content-document-loaded".
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (uri->SchemeIs("about") &&
+      [&]() {
+        const nsCString& spec = uri->GetSpecOrDefault();
+        return fb_media_ss_is_about_reader_prefix(
+                   reinterpret_cast<const uint8_t*>(spec.BeginReading()),
+                   static_cast<uint64_t>(spec.Length())) != 0;
+      }() &&
+      strcmp(aTopic, kAboutReaderTopic) != 0) {
+#else
   if (uri->SchemeIs("about") &&
       StringBeginsWith(uri->GetSpecOrDefault(), "about:reader"_ns) &&
       strcmp(aTopic, kAboutReaderTopic) != 0) {
+#endif
     return NS_OK;
   }
 

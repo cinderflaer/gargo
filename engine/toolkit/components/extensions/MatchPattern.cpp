@@ -357,7 +357,13 @@ MatchPatternCore::MatchPatternCore(const nsAString& aPattern, bool aIgnorePath,
     // And so, ignorePath doesn't make sense for these matchers.
     aIgnorePath = false;
   } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_media_ext_starts_with_double_slash_u16(
+            reinterpret_cast<const uint16_t*>(tail.BeginReading()),
+            static_cast<uint64_t>(tail.Length()))) {
+#else
     if (!StringHead(tail, 2).EqualsLiteral("//")) {
+#endif
       aRv.Throw(NS_ERROR_INVALID_ARG);
       return;
     }
@@ -875,7 +881,14 @@ MatchGlobCore::MatchGlobCore(const nsACString& aGlob, bool aAllowQuestion,
   }
   if (kind == 1) {
     mPathLiteral = StringHead(mGlob, static_cast<uint32_t>(prefixLen));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (aIsPathGlob &&
+        fb_media_ext_is_single_slash(
+            reinterpret_cast<const uint8_t*>(mPathLiteral.BeginReading()),
+            static_cast<uint64_t>(mPathLiteral.Length()))) {
+#else
     if (aIsPathGlob && mPathLiteral.EqualsLiteral("/")) {
+#endif
       mPathLiteral.Truncate();
     }
     mIsPrefix = true;
