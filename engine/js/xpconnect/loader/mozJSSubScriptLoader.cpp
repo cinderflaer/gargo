@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozJSSubScriptLoader.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/ContentPrincipal.h"
 #include "mozilla/dom/ScriptLoader.h"
@@ -389,8 +392,14 @@ nsresult mozJSSubScriptLoader::DoLoadSubScriptWithOptions(
   }
 
   NS_LossyConvertUTF16toASCII asciiUrl(url);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const nsDependentCSubstring profilerUrl = Substring(
+      asciiUrl, 0,
+      fb_mod_xpc_profiler_url_len(static_cast<uint64_t>(asciiUrl.Length())));
+#else
   const nsDependentCSubstring profilerUrl =
       Substring(asciiUrl, 0, std::min(size_t(128), asciiUrl.Length()));
+#endif
   AUTO_PROFILER_LABEL_DYNAMIC_NSCSTRING_NONSENSITIVE(
       "mozJSSubScriptLoader::DoLoadSubScriptWithOptions", OTHER, profilerUrl);
   AUTO_PROFILER_MARKER_TEXT("SubScript", JS,
@@ -426,6 +435,20 @@ nsresult mozJSSubScriptLoader::DoLoadSubScriptWithOptions(
 
     // We want to enable caching for scripts with Activity Stream's
     // codebase URLs.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpc_is_about_scheme(
+            reinterpret_cast<const uint8_t*>(scheme.BeginReading()),
+            static_cast<uint64_t>(scheme.Length())) != 0) {
+      nsAutoCString filePath;
+      principal->GetFilePath(filePath);
+
+      useCompilationScope =
+          fb_mod_xpc_is_activity_stream_path(
+              reinterpret_cast<const uint8_t*>(filePath.BeginReading()),
+              static_cast<uint64_t>(filePath.Length())) != 0;
+      isSystem = true;
+    }
+#else
     if (scheme.EqualsLiteral("about")) {
       nsAutoCString filePath;
       principal->GetFilePath(filePath);
@@ -435,6 +458,7 @@ nsresult mozJSSubScriptLoader::DoLoadSubScriptWithOptions(
                             filePath.EqualsLiteral("welcome");
       isSystem = true;
     }
+#endif
   }
   bool ignoreCache = options.ignoreCache || !isSystem;
 

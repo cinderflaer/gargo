@@ -27,6 +27,7 @@ LOCAL_INCLUDES += [
     "../../../dom/base",
     "../src",
     "/caps",
+    "/third_party/fireblood_gecko/include",
 ]
 
 SOURCE_HEADERS += [

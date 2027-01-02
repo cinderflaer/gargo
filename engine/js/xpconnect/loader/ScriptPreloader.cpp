@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/ScriptPreloader.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/AlreadyAddRefed.h"
 #include "mozilla/Components.h"
@@ -361,14 +364,26 @@ nsresult ScriptPreloader::Observe(nsISupports* subject, const char* topic,
   AssertIsOnMainThread();
 
   nsCOMPtr<nsIObserverService> obs = services::GetObserverService();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fb_pt = topic ? fb_mod_xpc_preloader_topic(
+                                    reinterpret_cast<const uint8_t*>(topic),
+                                    static_cast<uint64_t>(::strlen(topic)))
+                              : 0;
+  if (fb_pt == 1) {
+#else
   if (!strcmp(topic, STARTUP_COMPLETE_TOPIC)) {
+#endif
     obs->RemoveObserver(this, STARTUP_COMPLETE_TOPIC);
 
     MOZ_ASSERT(XRE_IsParentProcess());
 
     mStartupFinished = true;
     URLPreloader::GetSingleton().SetStartupFinished();
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_pt == 2) {
+#else
   } else if (!strcmp(topic, CACHE_WRITE_TOPIC)) {
+#endif
     obs->RemoveObserver(this, CACHE_WRITE_TOPIC);
 
     MOZ_ASSERT(mStartupFinished);
@@ -400,14 +415,26 @@ nsresult ScriptPreloader::Observe(nsISupports* subject, const char* topic,
       }
     }
     FinishContentStartup();
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_pt == 3) {
+#else
   } else if (!strcmp(topic, "timer-callback")) {
+#endif
     FinishContentStartup();
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_pt == 4) {
+#else
   } else if (!strcmp(topic, XPCOM_SHUTDOWN_TOPIC)) {
+#endif
     // Wait for any pending parses to finish at this point, to avoid creating
     // new stencils during destroying the JS runtime.
     MonitorAutoLock mal(mMonitor);
     FinishPendingParses(mal);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_pt == 5) {
+#else
   } else if (!strcmp(topic, CACHE_INVALIDATE_TOPIC)) {
+#endif
     InvalidateCache();
   }
 
@@ -595,7 +622,12 @@ Result<Ok, nsresult> ScriptPreloader::InitCacheInternal(
 
   uint32_t headerSize;
   uint32_t crc;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpc_cache_header_ok(static_cast<uint64_t>(size),
+                                 static_cast<uint64_t>(sizeof(MAGIC))) == 0) {
+#else
   if (size < sizeof(MAGIC) + sizeof(headerSize) + sizeof(crc)) {
+#endif
     return Err(NS_ERROR_UNEXPECTED);
   }
 
@@ -604,7 +636,12 @@ Result<Ok, nsresult> ScriptPreloader::InitCacheInternal(
 
   auto end = data + size;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpc_is_xdr_magic(reinterpret_cast<const uint8_t*>(data.get()),
+                              static_cast<uint64_t>(sizeof(MAGIC))) == 0) {
+#else
   if (memcmp(MAGIC, data.get(), sizeof(MAGIC))) {
+#endif
     return Err(NS_ERROR_UNEXPECTED);
   }
   data += sizeof(MAGIC);

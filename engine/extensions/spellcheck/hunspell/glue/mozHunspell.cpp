@@ -58,6 +58,9 @@
  ******* END LICENSE BLOCK *******/
 
 #include "mozHunspell.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "nsReadableUtils.h"
 #include "nsString.h"
 #include "nsIObserverService.h"
@@ -335,7 +338,15 @@ mozHunspell::LoadDictionariesFromDir(nsIFile* aDir) {
   while (NS_SUCCEEDED(files->GetNextFile(getter_AddRefs(file))) && file) {
     nsAutoString leafName;
     file->GetLeafName(leafName);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_spell_ends_with_dic_u16(
+            reinterpret_cast<const uint16_t*>(leafName.BeginReading()),
+            static_cast<uint64_t>(leafName.Length())) == 0) {
+      continue;
+    }
+#else
     if (!StringEndsWith(leafName, u".dic"_ns)) continue;
+#endif
 
     nsAutoString dict(leafName);
     dict.SetLength(dict.Length() - 4);  // magic length of ".dic"

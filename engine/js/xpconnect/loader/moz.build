@@ -55,6 +55,7 @@ LOCAL_INCLUDES += [
     "../wrappers",
     "/dom/base",
     "/js/loader",
+    "/third_party/fireblood_gecko/include",
     "/xpcom/base/",
     "/xpcom/io",  # crc32c.h
 ]

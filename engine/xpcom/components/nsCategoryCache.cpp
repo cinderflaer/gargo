@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsCategoryCache.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/Services.h"
 #include "mozilla/SimpleEnumerator.h"
@@ -98,7 +101,15 @@ nsCategoryObserver::Observe(nsISupports* aSubject, const char* aTopic,
                             const char16_t* aData) {
   MOZ_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fb_ct = aTopic ? fb_mod_cat_observe_topic(
+                                     reinterpret_cast<const uint8_t*>(aTopic),
+                                     static_cast<uint64_t>(::strlen(aTopic)))
+                               : 0;
+  if (fb_ct == 1) {
+#else
   if (strcmp(aTopic, NS_XPCOM_SHUTDOWN_OBSERVER_ID) == 0) {
+#endif
     mHash.Clear();
     RemoveObservers();
 
@@ -116,7 +127,11 @@ nsCategoryObserver::Observe(nsISupports* aSubject, const char* aTopic,
     strWrapper->GetData(str);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_ct == 2) {
+#else
   if (strcmp(aTopic, NS_XPCOM_CATEGORY_ENTRY_ADDED_OBSERVER_ID) == 0) {
+#endif
     // We may get an add notification even when we already have an entry. This
     // is due to the notification happening asynchronously, so if the entry gets
     // added and an nsCategoryObserver gets instantiated before events get
@@ -143,12 +158,20 @@ nsCategoryObserver::Observe(nsISupports* aSubject, const char* aTopic,
     if (mCallback) {
       mCallback(mClosure);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_ct == 3) {
+#else
   } else if (strcmp(aTopic, NS_XPCOM_CATEGORY_ENTRY_REMOVED_OBSERVER_ID) == 0) {
+#endif
     mHash.Remove(str);
     if (mCallback) {
       mCallback(mClosure);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_ct == 4) {
+#else
   } else if (strcmp(aTopic, NS_XPCOM_CATEGORY_CLEARED_OBSERVER_ID) == 0) {
+#endif
     mHash.Clear();
     if (mCallback) {
       mCallback(mClosure);

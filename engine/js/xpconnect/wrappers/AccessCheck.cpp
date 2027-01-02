@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "AccessCheck.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/BasePrincipal.h"
 #include "mozilla/dom/BindingUtils.h"
@@ -80,8 +83,15 @@ bool IsCrossOriginAccessibleObject(JSObject* obj) {
   obj = js::UncheckedUnwrap(obj, /* stopAtWindowProxy = */ false);
   const JSClass* clasp = JS::GetClass(obj);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return clasp->name &&
+         fb_mod_xpc_is_cross_origin_class(
+             reinterpret_cast<const uint8_t*>(clasp->name),
+             static_cast<uint64_t>(::strlen(clasp->name))) != 0;
+#else
   return (clasp->name[0] == 'L' && !strcmp(clasp->name, "Location")) ||
          (clasp->name[0] == 'W' && !strcmp(clasp->name, "Window"));
+#endif
 }
 
 bool AccessCheck::checkPassToPrivilegedCode(JSContext* cx, HandleObject wrapper,

@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozPersonalDictionary.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <utility>
 
@@ -422,13 +425,25 @@ NS_IMETHODIMP mozPersonalDictionary::EndSession() {
 NS_IMETHODIMP mozPersonalDictionary::Observe(nsISupports* /*aSubject*/,
                                              const char* aTopic,
                                              const char16_t* /*aData*/) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fb_sp = aTopic ? fb_mod_spell_profile_topic(
+                                     reinterpret_cast<const uint8_t*>(aTopic),
+                                     static_cast<uint64_t>(::strlen(aTopic)))
+                               : 0;
+  if (fb_sp == 1) {
+#else
   if (!nsCRT::strcmp(aTopic, "profile-do-change")) {
+#endif
     // The observer is registered in Init() which calls Load and in turn
     // LoadInternal(); i.e. Observe() can't be called before Load().
     WaitForLoad();
     mIsLoaded = false;
     Load();  // load automatically clears out the existing dictionary table
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_sp == 2) {
+#else
   } else if (!nsCRT::strcmp(aTopic, "profile-before-change")) {
+#endif
     WaitForSave();
   }
 

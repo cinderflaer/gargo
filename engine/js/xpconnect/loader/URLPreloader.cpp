@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/URLPreloader.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/ClearOnShutdown.h"
 #include "mozilla/Components.h"
@@ -271,14 +274,25 @@ Result<Ok, nsresult> URLPreloader::ReadCache(
 
   uint32_t headerSize;
   uint32_t crc;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpc_cache_header_ok(
+          static_cast<uint64_t>(size),
+          static_cast<uint64_t>(sizeof(URL_MAGIC))) == 0) {
+#else
   if (size < sizeof(URL_MAGIC) + sizeof(headerSize) + sizeof(crc)) {
+#endif
     return Err(NS_ERROR_UNEXPECTED);
   }
 
   auto data = cache.get<uint8_t>();
   auto end = data + size;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpc_is_url_magic(reinterpret_cast<const uint8_t*>(data.get()),
+                              static_cast<uint64_t>(sizeof(URL_MAGIC))) == 0) {
+#else
   if (memcmp(URL_MAGIC, data.get(), sizeof(URL_MAGIC))) {
+#endif
     return Err(NS_ERROR_UNEXPECTED);
   }
   data += sizeof(URL_MAGIC);
@@ -574,10 +588,21 @@ Result<URLPreloader::CacheKey, nsresult> URLPreloader::ResolveURI(nsIURI* uri) {
 
   // If the URI is a resource: or chrome: URI, first resolve it to the
   // underlying URI that it wraps.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fb_us = fb_mod_xpc_url_scheme_kind(
+      reinterpret_cast<const uint8_t*>(scheme.BeginReading()),
+      static_cast<uint64_t>(scheme.Length()));
+  if (fb_us == 1) {
+#else
   if (scheme.EqualsLiteral("resource")) {
+#endif
     MOZ_TRY(mResProto->ResolveURI(uri, spec));
     MOZ_TRY(NS_NewURI(getter_AddRefs(resolved), spec));
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_us == 2) {
+#else
   } else if (scheme.EqualsLiteral("chrome")) {
+#endif
     MOZ_TRY(mChromeReg->ConvertChromeURL(uri, getter_AddRefs(resolved)));
     MOZ_TRY(resolved->GetSpec(spec));
   } else {
@@ -595,7 +620,13 @@ Result<URLPreloader::CacheKey, nsresult> URLPreloader::ResolveURI(nsIURI* uri) {
   }
 
   // Try for a file URI.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpc_url_scheme_kind(
+          reinterpret_cast<const uint8_t*>(scheme.BeginReading()),
+          static_cast<uint64_t>(scheme.Length())) == 3) {
+#else
   if (scheme.EqualsLiteral("file")) {
+#endif
     nsCOMPtr<nsIFileURL> fileURL = do_QueryInterface(resolved);
     MOZ_ASSERT(fileURL);
 

@@ -12953,6 +12953,58 @@ int32_t fb_mod_xpc_is_window_class(
     const uint8_t *ptr,
     uint64_t len);
 
+/* Wave 63: extensions/{auth,spellcheck}, js/xpconnect/{loader,wrappers}, xpcom/components */
+int32_t fb_mod_auth_module_kind(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_xpc_preloader_topic(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_xpc_is_xdr_magic(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_xpc_is_url_magic(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_xpc_cache_header_ok(
+    uint64_t size,
+    uint64_t magic_size);
+
+int32_t fb_mod_xpc_url_scheme_kind(
+    const uint8_t *ptr,
+    uint64_t len);
+
+uint64_t fb_mod_xpc_profiler_url_len(
+    uint64_t len);
+
+int32_t fb_mod_xpc_is_about_scheme(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_xpc_is_activity_stream_path(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_cat_observe_topic(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_spell_ends_with_dic_u16(
+    const uint16_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_spell_profile_topic(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_xpc_is_cross_origin_class(
+    const uint8_t *ptr,
+    uint64_t len);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0
