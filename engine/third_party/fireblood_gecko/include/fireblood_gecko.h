@@ -14526,6 +14526,58 @@ int32_t fb_mod_pbe4_has_sample_num(uint64_t num);
 int32_t fb_mod_pbe4_time_non_mono(uint64_t idx, double cur_t, double prev_t);
 int32_t fb_mod_pbe4_has_source_id(uint64_t src_id);
 
+/* Milestone Wave 92: +50 O(1) helpers across 6 mega core xul files (1301 fb_mod_*) */
+int32_t fb_mod_prof5_is_slow_json_test(int32_t eq);
+int32_t fb_mod_prof5_dur2_faster(int32_t is_lt);
+int32_t fb_mod_prof5_no_sampler_thr(int32_t has_inst, int32_t has_thr);
+int32_t fb_mod_prof5_cpu_speed_same(int32_t eq);
+int32_t fb_mod_prof5_nothing_to_prof(int32_t cpu_util, int32_t stack_samp);
+int32_t fb_mod_prof5_should_sleep_us(uint32_t sleep_us, uint32_t min_us);
+int32_t fb_mod_prof5_was_spied(uint64_t idx, uint64_t no_idx);
+int32_t fb_mod_prof5_not_spied_yet(uint64_t idx, uint64_t no_idx);
+int32_t fb_mod_prof5_cpu_time_changed(int64_t diff_ns);
+int32_t fb_mod_prof5_is_thr_profiled(uint32_t feat, uint32_t not_prof);
+int32_t fb_mod_prof5_is_comma(int32_t ch);
+int32_t fb_mod_prof5_is_nul(int32_t ch);
+int32_t fb_mod_prof5_nonempty_elem(uint64_t start, uint64_t end);
+int32_t fb_mod_perm8_hash_unknown(uint32_t perm, uint32_t unk);
+int32_t fb_mod_perm8_user_perm_id(int64_t id, int64_t def_id);
+int32_t fb_mod_perm8_user_perm_unknown(uint32_t perm, uint32_t unk);
+int32_t fb_mod_perm8_type_idx_neg(int32_t type_idx);
+int32_t fb_mod_perm8_exp_is_default(int64_t id, int64_t def_id);
+int32_t fb_mod_perm8_exp_not_never(uint32_t exp_type, uint32_t never_type);
+int32_t fb_mod_perm8_skip_interact(int32_t has_ptr, int64_t last_t, int64_t cutoff);
+int32_t fb_mod_perm8_can_cleanup_db(int32_t st, int32_t closed_st, int32_t has_conn);
+int32_t fb_mod_perm8_same_browser_id(uint64_t src, uint64_t dest);
+int32_t fb_mod_perm8_perm_expired(int64_t exp_time, int64_t now);
+int64_t fb_mod_perm8_calc_remaining(int64_t exp_time, int64_t now);
+int32_t fb_mod_perm8_has_remaining(int64_t rem);
+int32_t fb_mod_ssvc2_unreg_err(int32_t rc, int32_t ok_val);
+int32_t fb_mod_ssvc2_same_conn(int32_t eq);
+int32_t fb_mod_ssvc2_init_err(int32_t rc, int32_t ok_val);
+int32_t fb_mod_ssvc2_base_vfs_err(int32_t rc, int32_t ok_val);
+int32_t fb_mod_ssvc2_excl_vfs_err(int32_t rc, int32_t ok_val);
+int32_t fb_mod_ssvc2_quota_vfs_err(int32_t rc, int32_t ok_val);
+int32_t fb_mod_ssvc2_obfs_vfs_err(int32_t rc, int32_t ok_val);
+int32_t fb_mod_ssvc2_ronl_vfs_err(int32_t rc, int32_t ok_val);
+int32_t fb_mod_ssvc2_has_growth_inc(int32_t inc);
+int32_t fb_mod_stor7_cache_size_err(int32_t srv, int32_t ok_val);
+int32_t fb_mod_stor7_temp_store_err(int32_t srv, int32_t ok_val);
+int32_t fb_mod_stor7_wait_unlock_err2(int32_t srv, int32_t ok_val);
+int32_t fb_mod_stor7_is_enc_clone(int32_t st, int32_t enc_st);
+int32_t fb_mod_stor7_is_enc_attach(int32_t st, int32_t enc_st);
+int32_t fb_mod_stor7_file_ptr_err(int32_t srv, int32_t ok_val);
+int32_t fb_mod_stor7_vfs_ptr_err(int32_t srv, int32_t ok_val);
+int32_t fb_mod_stor7_jnl_ptr_err(int32_t srv, int32_t ok_val);
+int32_t fb_mod_pbuf2_is_first_samp(double first_us);
+double fb_mod_pbuf2_sum_overhead(double locking, double cleaning, double counters, double threads);
+uint32_t fb_mod_pbuf2_entry_count(uint64_t byte_len);
+int32_t fb_mod_pbuf2_empty_label(int32_t first_ch);
+int32_t fb_mod_xpcrt7_has_sund_malloc2(uint64_t bytes);
+int32_t fb_mod_xpcrt7_has_sund_nonheap2(uint64_t bytes);
+int32_t fb_mod_xpcrt7_not_proto_clasp(int32_t eq);
+int32_t fb_mod_xpcrt7_not_tearoff_clasp(int32_t eq);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

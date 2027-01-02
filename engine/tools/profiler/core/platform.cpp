@@ -4166,7 +4166,12 @@ locked_profiler_stream_json_for_this_process(
   PRIntervalTime slowWithSleeps = 0;
   if (!XRE_IsParentProcess()) {
     for (const auto& filter : ActivePS::Filters(aLock)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_prof5_is_slow_json_test(
+              filter == "test-debug-child-slow-json" ? 1 : 0) != 0) {
+#else
       if (filter == "test-debug-child-slow-json") {
+#endif
         LOG("test-debug-child-slow-json");
         // There are 10 slow-downs below, each will sleep 250ms, for a total of
         // 2.5s, which should trigger the first progress request after 1s, and
@@ -4797,7 +4802,11 @@ RunningTimes GetRunningTimesWithTightTimestamp(
     aGetCPURunningTimesFunction(runningTimes2);
     TimeStamp after2 = TimeStamp::Now();
     const TimeDuration duration2 = after2 - after;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof5_dur2_faster(duration2 < duration ? 1 : 0) != 0) {
+#else
     if (duration2 < duration) {
+#endif
       // We did it faster, use the new results. (But it could still be slower
       // than expected, see note below for why it's acceptable.)
       // This must stay *after* the CPU measurements.
@@ -5002,7 +5011,13 @@ struct CPUSpeedMarker : public BaseMarkerType<CPUSpeedMarker> {
 // [[nodiscard]] static
 bool ActivePS::AppendPostSamplingCallback(PSLockRef aLock,
                                           PostSamplingCallback&& aCallback) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_prof5_no_sampler_thr(
+          sInstance ? 1 : 0,
+          sInstance ? (sInstance->mSamplerThread ? 1 : 0) : 0) != 0) {
+#else
   if (!sInstance || !sInstance->mSamplerThread) {
+#endif
     return false;
   }
   sInstance->mSamplerThread->AppendPostSamplingCallback(aLock,
@@ -5226,7 +5241,12 @@ void SamplerThread::Run() {
           }
           TimeStamp now = TimeStamp::Now();
           for (size_t i = 0; i < CPUSpeeds.length(); ++i) {
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_prof5_cpu_speed_same(newSpeed[i] == CPUSpeeds[i] ? 1 : 0) !=
+                0) {
+#else
             if (newSpeed[i] == CPUSpeeds[i]) {
+#endif
               continue;
             }
 
@@ -5311,7 +5331,13 @@ void SamplerThread::Run() {
                 stackSampling &&
                 DoFeaturesIntersect(whatToProfile,
                                     ThreadProfilingFeatures::Sampling);
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_prof5_nothing_to_prof(
+                    threadCPUUtilization ? 1 : 0,
+                    threadStackSampling ? 1 : 0) != 0) {
+#else
             if (!threadCPUUtilization && !threadStackSampling) {
+#endif
               // Nothing to profile on this thread, continue with the next one.
               continue;
             }
@@ -5764,7 +5790,12 @@ void SamplerThread::Run() {
       // There is still time before the next scheduled sample time.
       const uint32_t sleepTimeUs = static_cast<uint32_t>(
           (scheduledSampleStart - beforeSleep).ToMicroseconds());
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_prof5_should_sleep_us(sleepTimeUs, minimumIntervalSleepUs) !=
+          0) {
+#else
       if (sleepTimeUs >= minimumIntervalSleepUs) {
+#endif
         SleepMicro(sleepTimeUs);
       } else {
         // If we're too close to that time, sleep the minimum amount of time.
@@ -5997,7 +6028,13 @@ void SamplerThread::SpyOnUnregisteredThreads() {
     size_t spiedThreadIndex = mSpiedThreads.IndexOf(threadInfo.tid);
     if (IsThreadIdRegistered(ProfilerThreadId::FromNumber(threadInfo.tid))) {
       // This thread id is already officially registered.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_prof5_was_spied(
+              static_cast<uint64_t>(spiedThreadIndex),
+              static_cast<uint64_t>(SpiedThreads::NoIndex)) != 0) {
+#else
       if (spiedThreadIndex != SpiedThreads::NoIndex) {
+#endif
         // This now-registered thread was previously being spied.
         SpiedThread& spiedThread = mSpiedThreads[spiedThreadIndex];
         PROFILER_MARKER(
@@ -6018,7 +6055,13 @@ void SamplerThread::SpyOnUnregisteredThreads() {
       }
     } else {
       // This thread id is not registered.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_prof5_not_spied_yet(
+              static_cast<uint64_t>(spiedThreadIndex),
+              static_cast<uint64_t>(SpiedThreads::NoIndex)) != 0) {
+#else
       if (spiedThreadIndex == SpiedThreads::NoIndex) {
+#endif
         // This unregistered thread has not been spied yet, store it now.
         NS_ConvertUTF16toUTF8 name(threadInfo.name);
         mSpiedThreads.EmplaceBack(threadInfo.tid, name, threadInfo.cpuTime);
@@ -6043,7 +6086,11 @@ void SamplerThread::SpyOnUnregisteredThreads() {
         int64_t diffCPUTimeNs =
             int64_t(threadInfo.cpuTime) - int64_t(spiedThread.mCPUTimeNs);
         spiedThread.mCPUTimeNs = threadInfo.cpuTime;
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_prof5_cpu_time_changed(diffCPUTimeNs) != 0) {
+#else
         if (diffCPUTimeNs != 0) {
+#endif
           PROFILER_MARKER(
               MakeThreadInfoMarkerName(threadInfo.tid, spiedThread.mName),
               PROFILER,
@@ -6181,7 +6228,13 @@ static ProfilingStack* locked_register_thread(
     ThreadProfilingFeatures threadProfilingFeatures =
         ActivePS::ProfilingFeaturesForThread(
             aLock, aOffThreadRef.UnlockedConstReaderCRef().Info());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof5_is_thr_profiled(
+            static_cast<uint32_t>(threadProfilingFeatures),
+            static_cast<uint32_t>(ThreadProfilingFeatures::NotProfiled)) != 0) {
+#else
     if (threadProfilingFeatures != ThreadProfilingFeatures::NotProfiled) {
+#endif
       ThreadRegistry::OffThreadRef::RWFromAnyThreadWithLock
           lockedRWFromAnyThread = aOffThreadRef.GetLockedRWFromAnyThread();
 
@@ -6290,13 +6343,30 @@ static Vector<const char*> SplitAtCommas(const char* aString,
   Vector<const char*> array;
   size_t currentElementStart = 0;
   for (size_t i = 0; i <= len; i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof5_is_comma(
+            static_cast<int32_t>(static_cast<unsigned char>(aStorage[i]))) !=
+        0) {
+#else
     if (aStorage[i] == ',') {
+#endif
       aStorage[i] = '\0';
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_prof5_is_nul(
+            static_cast<int32_t>(static_cast<unsigned char>(aStorage[i]))) !=
+        0) {
+#else
     if (aStorage[i] == '\0') {
+#endif
       // Only add non-empty elements, otherwise ParseFeatures would later
       // complain about unrecognized features.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_prof5_nonempty_elem(static_cast<uint64_t>(currentElementStart),
+                                     static_cast<uint64_t>(i)) != 0) {
+#else
       if (currentElementStart != i) {
+#endif
         MOZ_RELEASE_ASSERT(array.append(&aStorage[currentElementStart]));
       }
       currentElementStart = i + 1;

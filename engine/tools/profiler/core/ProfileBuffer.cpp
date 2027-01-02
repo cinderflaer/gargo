@@ -145,7 +145,11 @@ void ProfileBuffer::CollectOverheadStats(double aSamplingTimeMs,
                                          TimeDuration aCounters,
                                          TimeDuration aThreads) {
   double timeUs = aSamplingTimeMs * 1000.0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pbuf2_is_first_samp(mFirstSamplingTimeUs) != 0) {
+#else
   if (mFirstSamplingTimeUs == 0.0) {
+#endif
     mFirstSamplingTimeUs = timeUs;
   } else {
     // Note that we'll have 1 fewer interval than other numbers (because
@@ -160,7 +164,12 @@ void ProfileBuffer::CollectOverheadStats(double aSamplingTimeMs,
   double counters = aCounters.ToMilliseconds() * 1000.0;
   double threads = aThreads.ToMilliseconds() * 1000.0;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mOverheadsUs.Count(
+      fb_mod_pbuf2_sum_overhead(locking, cleaning, counters, threads));
+#else
   mOverheadsUs.Count(locking + cleaning + counters + threads);
+#endif
   mLockingsUs.Count(locking);
   mCleaningsUs.Count(cleaning);
   mCountersUs.Count(counters);
@@ -182,8 +191,13 @@ void ProfileBuffer::CollectOverheadStats(double aSamplingTimeMs,
 ProfilerBufferInfo ProfileBuffer::GetProfilerBufferInfo() const {
   return {BufferRangeStart(),
           BufferRangeEnd(),
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_mod_pbuf2_entry_count(
+              static_cast<uint64_t>(*mEntries.BufferLength())),
+#else
           static_cast<uint32_t>(*mEntries.BufferLength() /
                                 8),  // 8 bytes per entry.
+#endif
           mIntervalsUs,
           mOverheadsUs,
           mLockingsUs,
@@ -231,7 +245,12 @@ void ProfileBufferCollector::CollectProfilingStackFrame(
     //
     // The line number is only interesting in the first case.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pbuf2_empty_label(
+            static_cast<int32_t>(static_cast<unsigned char>(label[0]))) != 0) {
+#else
     if (label[0] == '\0') {
+#endif
       MOZ_ASSERT(dynamicString);
 
       // We call aFrame.script() repeatedly -- rather than storing the result in

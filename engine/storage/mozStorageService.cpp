@@ -206,7 +206,11 @@ int Service::AutoVFSRegistration::Init(UniquePtr<sqlite3_vfs> aVFS,
 Service::AutoVFSRegistration::~AutoVFSRegistration() {
   if (mVFS) {
     int rc = sqlite3_vfs_unregister(mVFS.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ssvc2_unreg_err(rc, SQLITE_OK) != 0) {
+#else
     if (rc != SQLITE_OK) {
+#endif
       NS_WARNING("Failed to unregister sqlite vfs wrapper.");
     }
   }
@@ -238,7 +242,11 @@ void Service::unregisterConnection(Connection* aConnection) {
     MutexAutoLock mutex(mRegistrationMutex);
 
     for (uint32_t i = 0; i < mConnections.Length(); ++i) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_ssvc2_same_conn(mConnections[i] == aConnection ? 1 : 0) != 0) {
+#else
       if (mConnections[i] == aConnection) {
+#endif
         // Because dropping the final reference can potentially result in
         // spinning a nested event loop if the connection was not properly
         // shutdown, we want to do that outside this loop so that we can finish
@@ -329,7 +337,11 @@ nsresult Service::initialize() {
 #endif  // NIGHTLY_BUILD
 
   int rc = AutoSQLiteLifetime::getInitResult();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssvc2_init_err(rc, SQLITE_OK) != 0) {
+#else
   if (rc != SQLITE_OK) {
+#endif
     return convertResultCode(rc);
   }
 
@@ -354,18 +366,30 @@ nsresult Service::initialize() {
    */
 
   rc = mBaseSqliteVFS.Init(basevfs::ConstructVFS(false));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssvc2_base_vfs_err(rc, SQLITE_OK) != 0) {
+#else
   if (rc != SQLITE_OK) {
+#endif
     return convertResultCode(rc);
   }
 
   rc = mBaseExclSqliteVFS.Init(basevfs::ConstructVFS(true));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssvc2_excl_vfs_err(rc, SQLITE_OK) != 0) {
+#else
   if (rc != SQLITE_OK) {
+#endif
     return convertResultCode(rc);
   }
 
   rc = mQuotaSqliteVFS.Init(quotavfs::ConstructVFS(basevfs::GetVFSName(
       StaticPrefs::storage_sqlite_exclusiveLock_enabled())));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssvc2_quota_vfs_err(rc, SQLITE_OK) != 0) {
+#else
   if (rc != SQLITE_OK) {
+#endif
     return convertResultCode(rc);
   }
 
@@ -384,12 +408,20 @@ nsresult Service::initialize() {
       obfsvfs::ConstructVFS(quotavfs::GetVFSName()),
       /* aMakeDefault = */
       StaticPrefs::security_storage_encryption_sqlite_enabled());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssvc2_obfs_vfs_err(rc, SQLITE_OK) != 0) {
+#else
   if (rc != SQLITE_OK) {
+#endif
     return convertResultCode(rc);
   }
 
   rc = mReadOnlyNoLockSqliteVFS.Init(ConstructReadOnlyNoLockVFS());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssvc2_ronl_vfs_err(rc, SQLITE_OK) != 0) {
+#else
   if (rc != SQLITE_OK) {
+#endif
     return convertResultCode(rc);
   }
 
@@ -480,7 +512,11 @@ class AsyncInitDatabase final : public Runnable {
       return DispatchResult(rv, nullptr);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ssvc2_has_growth_inc(mGrowthIncrement) != 0) {
+#else
     if (mGrowthIncrement >= 0) {
+#endif
       // Ignore errors. In the future, we might wish to log them.
       (void)mConnection->SetGrowthIncrement(mGrowthIncrement, ""_ns);
     }

@@ -1667,7 +1667,11 @@ nsresult Connection::initializeInternal() {
                                "PRAGMA cache_size = ");
   cacheSizeQuery.AppendInt(-MAX_CACHE_SIZE_KIBIBYTES);
   srv = executeSql(mDBConn, cacheSizeQuery.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stor7_cache_size_err(srv, SQLITE_OK) != 0) {
+#else
   if (srv != SQLITE_OK) {
+#endif
     return convertResultCode(srv);
   }
 
@@ -1681,7 +1685,11 @@ nsresult Connection::initializeInternal() {
   if (mDatabaseEncrypted) {
     srv = executeSql(mDBConn,
                      MOZ_STORAGE_UNIQUIFY_QUERY_STR "PRAGMA temp_store = 2;");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_stor7_temp_store_err(srv, SQLITE_OK) != 0) {
+#else
     if (srv != SQLITE_OK) {
+#endif
       return convertResultCode(srv);
     }
   }
@@ -2176,7 +2184,11 @@ int Connection::prepareStatement(sqlite3* aNativeConnection,
     }
 
     srv = WaitForUnlockNotify(aNativeConnection);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_stor7_wait_unlock_err2(srv, SQLITE_OK) != 0) {
+#else
     if (srv != SQLITE_OK) {
+#endif
       break;
     }
   }
@@ -2551,7 +2563,13 @@ nsresult Connection::initializeClone(Connection* aClone, bool aReadOnly) {
 
             // An out-of-profile attached DB stays unencrypted (path left as
             // is). In-profile attached DBs always pre-exist, so load the DEK.
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_mod_stor7_is_enc_clone(
+                    static_cast<int32_t>(encStatus),
+                    static_cast<int32_t>(EncryptionStatus::Encrypted)) != 0) {
+#else
             if (encStatus == EncryptionStatus::Encrypted) {
+#endif
               rv = GetEncryptionKey(dbPath, OpenIntent::LoadExisting, dbKey);
               NS_ENSURE_SUCCESS(rv, rv);
 
@@ -3249,7 +3267,13 @@ Connection::AttachDatabase(const char* aPath, const char* aName,
     rv = GetDatabaseEncryptionStatus(path, encStatus);
     NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_stor7_is_enc_attach(
+            static_cast<int32_t>(encStatus),
+            static_cast<int32_t>(EncryptionStatus::Encrypted)) != 0) {
+#else
     if (encStatus == EncryptionStatus::Encrypted) {
+#endif
       // Attach targets always pre-exist, so load the DEK (never create one).
       rv = GetEncryptionKey(path, OpenIntent::LoadExisting, dbKey);
       NS_ENSURE_SUCCESS(rv, rv);
@@ -3641,14 +3665,22 @@ Connection::GetQuotaObjects(QuotaObject** aDatabaseQuotaObject,
   sqlite3_file* file;
   int srv = ::sqlite3_file_control(mDBConn, nullptr, SQLITE_FCNTL_FILE_POINTER,
                                    &file);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stor7_file_ptr_err(srv, SQLITE_OK) != 0) {
+#else
   if (srv != SQLITE_OK) {
+#endif
     return convertResultCode(srv);
   }
 
   sqlite3_vfs* vfs;
   srv =
       ::sqlite3_file_control(mDBConn, nullptr, SQLITE_FCNTL_VFS_POINTER, &vfs);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stor7_vfs_ptr_err(srv, SQLITE_OK) != 0) {
+#else
   if (srv != SQLITE_OK) {
+#endif
     return convertResultCode(srv);
   }
 
@@ -3673,7 +3705,11 @@ Connection::GetQuotaObjects(QuotaObject** aDatabaseQuotaObject,
 
   srv = ::sqlite3_file_control(mDBConn, nullptr, SQLITE_FCNTL_JOURNAL_POINTER,
                                &file);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stor7_jnl_ptr_err(srv, SQLITE_OK) != 0) {
+#else
   if (srv != SQLITE_OK) {
+#endif
     return convertResultCode(srv);
   }
 

@@ -3758,7 +3758,12 @@ nsresult PermissionManager::GetStripPermsForPrincipal(
       continue;
     }
     PermissionEntry perm = hashKey->GetPermission(index);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_perm8_hash_unknown(
+            perm.mPermission, nsIPermissionManager::UNKNOWN_ACTION) != 0) {
+#else
     if (perm.mPermission == nsIPermissionManager::UNKNOWN_ACTION) {
+#endif
       continue;
     }
     aResult.AppendElement(perm);
@@ -4891,8 +4896,16 @@ void PermissionManager::RemoveDefaultsForUserContext(uint32_t aUserContextId) {
     // - Permissions set by the user. They are removed by the clear data
     //   service.
     for (const PermissionEntry& permEntry : entry->GetPermissions()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_perm8_user_perm_id(permEntry.mID, cIDPermissionIsDefault) !=
+          0) {
+        if (fb_mod_perm8_user_perm_unknown(
+                permEntry.mPermission, nsIPermissionManager::UNKNOWN_ACTION) !=
+            0) {
+#else
       if (permEntry.mID != cIDPermissionIsDefault) {
         if (permEntry.mPermission == nsIPermissionManager::UNKNOWN_ACTION) {
+#endif
           UpdateDB(eOperationRemoving, permEntry.mID, ""_ns, ""_ns, 0,
                    nsIPermissionManager::EXPIRE_NEVER, 0, 0);
         }
@@ -5041,7 +5054,11 @@ PermissionManager::CommonPrepareToTestPermission(
   }
 
   // If type == -1, the type isn't known, just signal that we are done.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm8_type_idx_neg(typeIndex) != 0) {
+#else
   if (typeIndex == -1) {
+#endif
     return AsVariant(NS_OK);
   }
 
@@ -5689,11 +5706,19 @@ void PermissionManager::UpdateLastInteractionInternal(
 bool PermissionManager::ShouldExpirePermission(
     const PermissionEntry& aEntry,
     const nsTArray<nsCString>& aExpirableTypes) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm8_exp_is_default(aEntry.mID, cIDPermissionIsDefault) != 0) {
+#else
   if (aEntry.mID == cIDPermissionIsDefault) {
+#endif
     return false;
   }
   // Only expire persistent unused permissions.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm8_exp_not_never(aEntry.mExpireType, EXPIRE_NEVER) != 0) {
+#else
   if (aEntry.mExpireType != EXPIRE_NEVER) {
+#endif
     return false;
   }
   return IsExpirablePermission(mTypeArray[aEntry.mType], aExpirableTypes);
@@ -5829,7 +5854,13 @@ void PermissionManager::ExpireUnusedPermissions() {
         lastInteraction = interactionTimes.Lookup(origin).DataPtrOrNull();
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_perm8_skip_interact(
+              lastInteraction ? 1 : 0, lastInteraction ? *lastInteraction : 0LL,
+              cutoff) != 0) {
+#else
       if (!lastInteraction || *lastInteraction >= cutoff) {
+#endif
         continue;
       }
 
@@ -6136,7 +6167,13 @@ RefPtr<GenericPromise> PermissionManager::CleanupOrphanedInteractionRecords() {
       thread, "PermissionManager::CleanupOrphanedInteractionRecords", [self]() {
         auto data = self->mThreadBoundData.Access();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_perm8_can_cleanup_db(static_cast<int32_t>(self->mState),
+                                        static_cast<int32_t>(eClosed),
+                                        data->mDBConn ? 1 : 0) != 0) {
+#else
         if (self->mState != eClosed && data->mDBConn) {
+#endif
           // Delete interaction records whose base origin (scheme+host+port,
           // without OA suffix) has no corresponding permission in moz_perms.
           // Both sides are stripped to base origin so that interaction records
@@ -6166,7 +6203,11 @@ PermissionManager::CopyBrowserPermissions(uint64_t aSrcBrowserId,
   MOZ_ASSERT(NS_IsMainThread());
   ENSURE_NOT_CHILD_PROCESS;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_perm8_same_browser_id(aSrcBrowserId, aDestBrowserId) != 0) {
+#else
   if (aSrcBrowserId == aDestBrowserId) {
+#endif
     return NS_OK;
   }
   NS_ENSURE_TRUE(aSrcBrowserId, NS_ERROR_INVALID_ARG);
@@ -6197,11 +6238,19 @@ PermissionManager::CopyBrowserPermissions(uint64_t aSrcBrowserId,
     const nsACString& key = iter.Key();
     BrowserPermissionEntry& srcPerm = iter.Data();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_perm8_perm_expired(srcPerm.mExpireTime, now) != 0) {
+#else
     if (srcPerm.mExpireTime != 0 && srcPerm.mExpireTime <= now) {
+#endif
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    int64_t remaining = fb_mod_perm8_calc_remaining(srcPerm.mExpireTime, now);
+#else
     int64_t remaining = srcPerm.mExpireTime > 0 ? srcPerm.mExpireTime - now : 0;
+#endif
 
     BrowserPermissionEntry destPerm;
     destPerm.mPermission = srcPerm.mPermission;
@@ -6209,7 +6258,11 @@ PermissionManager::CopyBrowserPermissions(uint64_t aSrcBrowserId,
     destPerm.mTypeIndex = srcPerm.mTypeIndex;
     destPerm.mSiteScoped = srcPerm.mSiteScoped;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_perm8_has_remaining(remaining) != 0) {
+#else
     if (remaining > 0) {
+#endif
       // Extract origin and type from composite key to reconstruct a principal
       // for the expiry notification.
 #ifdef MOZ_FIREBLOOD_GECKO

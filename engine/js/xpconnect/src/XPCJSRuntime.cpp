@@ -2136,7 +2136,12 @@ static void ReportRealmStats(const JS::RealmStats& realmStats,
         "worth showing individually.");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt7_has_sund_malloc2(
+          static_cast<uint64_t>(sundriesMallocHeap)) != 0) {
+#else
   if (sundriesMallocHeap > 0) {
+#endif
     // We deliberately don't use ZRREPORT_BYTES here.
     REPORT_BYTES(
         realmJSPathPrefix + "sundries/malloc-heap"_ns, KIND_HEAP,
@@ -2145,7 +2150,12 @@ static void ReportRealmStats(const JS::RealmStats& realmStats,
         "be worth showing individually.");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt7_has_sund_nonheap2(
+          static_cast<uint64_t>(sundriesNonHeap)) != 0) {
+#else
   if (sundriesNonHeap > 0) {
+#endif
     // We deliberately don't use ZRREPORT_NONHEAP_BYTES here.
     REPORT_BYTES(
         realmJSPathPrefix + "sundries/other-heap"_ns, KIND_NONHEAP,
@@ -3672,7 +3682,12 @@ bool XPCJSRuntime::InitializeStrings(JSContext* cx) {
 
 bool XPCJSRuntime::DescribeCustomObjects(JSObject* obj, const JSClass* clasp,
                                          char (&name)[512]) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt7_not_proto_clasp(clasp == &XPC_WN_Proto_JSClass ? 1 : 0) !=
+      0) {
+#else
   if (clasp != &XPC_WN_Proto_JSClass) {
+#endif
     return false;
   }
 
@@ -3699,7 +3714,12 @@ bool XPCJSRuntime::DescribeCustomObjects(JSObject* obj, const JSClass* clasp,
 bool XPCJSRuntime::NoteCustomGCThingXPCOMChildren(
     const JSClass* clasp, JSObject* obj,
     nsCycleCollectionTraversalCallback& cb) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcrt7_not_tearoff_clasp(
+          clasp == &XPC_WN_Tearoff_JSClass ? 1 : 0) != 0) {
+#else
   if (clasp != &XPC_WN_Tearoff_JSClass) {
+#endif
     return false;
   }
 
