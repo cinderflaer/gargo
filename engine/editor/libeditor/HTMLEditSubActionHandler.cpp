@@ -549,9 +549,18 @@ nsresult HTMLEditor::OnEndHandlingTopLevelEditSubActionInternal() {
     // XXX We should make HandleDeleteSelection() store expected container
     //     for handling this here since we cannot trust current selection is
     //     collapsed at deleted point.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa_need_pad_br_on_del(
+            static_cast<int32_t>(GetTopLevelEditSubAction()),
+            static_cast<int32_t>(EditSubAction::eDeleteSelectedContent),
+            TopLevelEditSubActionDataRef().mDidDeleteNonCollapsedRange ? 1 : 0,
+            TopLevelEditSubActionDataRef().mDidDeleteEmptyParentBlocks ? 1
+                                                                       : 0)) {
+#else
     if (GetTopLevelEditSubAction() == EditSubAction::eDeleteSelectedContent &&
         TopLevelEditSubActionDataRef().mDidDeleteNonCollapsedRange &&
         !TopLevelEditSubActionDataRef().mDidDeleteEmptyParentBlocks) {
+#endif
       const auto newCaretPosition =
           GetFirstSelectionStartPoint<EditorDOMPoint>();
       if (!newCaretPosition.IsSet()) {
@@ -589,7 +598,13 @@ nsresult HTMLEditor::OnEndHandlingTopLevelEditSubActionInternal() {
     nsresult rv = InsertBRElementToEmptyListItemsAndTableCellsInRange(
         TopLevelEditSubActionDataRef().mChangedRange->StartRef().AsRaw(),
         TopLevelEditSubActionDataRef().mChangedRange->EndRef().AsRaw());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_hesa_insert_br_is_destroyed(
+            static_cast<int32_t>(rv),
+            static_cast<int32_t>(NS_ERROR_EDITOR_DESTROYED)))) {
+#else
     if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+#endif
       return NS_ERROR_EDITOR_DESTROYED;
     }
     NS_WARNING_ASSERTION(
@@ -618,7 +633,13 @@ nsresult HTMLEditor::OnEndHandlingTopLevelEditSubActionInternal() {
 
     // Clean up any empty nodes in the changed range unless they are inserted
     // intentionally.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa_clean_empty_nodes_needed(
+            TopLevelEditSubActionDataRef().mNeedsToCleanUpEmptyElements ? 1
+                                                                        : 0)) {
+#else
     if (TopLevelEditSubActionDataRef().mNeedsToCleanUpEmptyElements) {
+#endif
       nsresult rv = RemoveEmptyNodesIn(
           EditorDOMRange(*TopLevelEditSubActionDataRef().mChangedRange));
       if (NS_FAILED(rv)) {
@@ -631,8 +652,14 @@ nsresult HTMLEditor::OnEndHandlingTopLevelEditSubActionInternal() {
     // we haven't removed new empty blocks.  Note that if empty block parents
     // are removed, Selection should've been adjusted by the method which
     // did it.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa_adjust_caret_after_edit(
+            TopLevelEditSubActionDataRef().mDidDeleteEmptyParentBlocks ? 1 : 0,
+            SelectionRef().IsCollapsed() ? 1 : 0)) {
+#else
     if (!TopLevelEditSubActionDataRef().mDidDeleteEmptyParentBlocks &&
         SelectionRef().IsCollapsed()) {
+#endif
       switch (GetTopLevelEditSubAction()) {
         case EditSubAction::eInsertText:
         case EditSubAction::eInsertTextComingFromIME:
@@ -659,6 +686,15 @@ nsresult HTMLEditor::OnEndHandlingTopLevelEditSubActionInternal() {
     }
 
     // check for any styles which were removed inappropriately
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool reapplyCachedStyle = fb_widget_hesa_reapply_style_for_action(
+        static_cast<int32_t>(GetTopLevelEditSubAction()),
+        static_cast<int32_t>(EditSubAction::eInsertText),
+        static_cast<int32_t>(EditSubAction::eInsertTextComingFromIME),
+        static_cast<int32_t>(EditSubAction::eDeleteSelectedContent),
+        IsPendingStyleCachePreservingSubAction(GetTopLevelEditSubAction()) ? 1
+                                                                           : 0);
+#else
     bool reapplyCachedStyle;
     switch (GetTopLevelEditSubAction()) {
       case EditSubAction::eInsertText:
@@ -671,20 +707,41 @@ nsresult HTMLEditor::OnEndHandlingTopLevelEditSubActionInternal() {
             IsPendingStyleCachePreservingSubAction(GetTopLevelEditSubAction());
         break;
     }
+#endif
 
     // If the selection is in empty inline HTML elements, we should delete
     // them unless it's inserted intentionally.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa_empty_inline_cand_ok(
+            mPlaceholderBatch ? 1 : 0,
+            TopLevelEditSubActionDataRef().mNeedsToCleanUpEmptyElements ? 1
+                                                                        : 0,
+            SelectionRef().IsCollapsed() ? 1 : 0,
+            SelectionRef().GetFocusNode() ? 1 : 0)) {
+#else
     if (mPlaceholderBatch &&
         TopLevelEditSubActionDataRef().mNeedsToCleanUpEmptyElements &&
         SelectionRef().IsCollapsed() && SelectionRef().GetFocusNode()) {
+#endif
       RefPtr<Element> mostDistantEmptyInlineAncestor = nullptr;
       for (Element* ancestor :
            SelectionRef().GetFocusNode()->InclusiveAncestorsOfType<Element>()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_hesa_empty_inline_stop(
+                ancestor->IsHTMLElement() ? 1 : 0,
+                HTMLEditUtils::IsRemovableFromParentNode(*ancestor) ? 1 : 0,
+                HTMLEditUtils::IsEmptyInlineContainer(
+                    *ancestor, {EmptyCheckOption::TreatSingleBRElementAsVisible},
+                    BlockInlineCheck::UseComputedDisplayStyle)
+                    ? 1
+                    : 0)) {
+#else
         if (!ancestor->IsHTMLElement() ||
             !HTMLEditUtils::IsRemovableFromParentNode(*ancestor) ||
             !HTMLEditUtils::IsEmptyInlineContainer(
                 *ancestor, {EmptyCheckOption::TreatSingleBRElementAsVisible},
                 BlockInlineCheck::UseComputedDisplayStyle)) {
+#endif
           break;
         }
         mostDistantEmptyInlineAncestor = ancestor;
@@ -718,7 +775,11 @@ nsresult HTMLEditor::OnEndHandlingTopLevelEditSubActionInternal() {
 
   // For EditContext, the DOM is not directly updated by libeditor, so
   // don't run spellcheck here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa_run_spellcheck(GetEditActionEditContext() ? 1 : 0)) {
+#else
   if (!GetEditActionEditContext()) {
+#endif
     rv = HandleInlineSpellCheck(
         TopLevelEditSubActionDataRef().mSelectedRange->StartPoint(),
         TopLevelEditSubActionDataRef().mChangedRange);
@@ -740,8 +801,14 @@ nsresult HTMLEditor::OnEndHandlingTopLevelEditSubActionInternal() {
   }
 
   // adjust selection HINT if needed
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa_set_interline_hint(
+          TopLevelEditSubActionDataRef().mDidExplicitlySetInterLine ? 1 : 0,
+          SelectionRef().IsCollapsed() ? 1 : 0)) {
+#else
   if (!TopLevelEditSubActionDataRef().mDidExplicitlySetInterLine &&
       SelectionRef().IsCollapsed()) {
+#endif
     SetSelectionInterlinePosition();
   }
 
@@ -770,7 +837,13 @@ Result<EditActionResult, nsresult> HTMLEditor::CanHandleHTMLEditSubAction(
 
   const dom::Range* range = SelectionRef().GetRangeAt(0);
   nsINode* selStartNode = range->GetStartContainer();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hesa_can_handle_node_bad(
+          selStartNode ? 1 : 0,
+          (selStartNode && selStartNode->IsContent()) ? 1 : 0))) {
+#else
   if (NS_WARN_IF(!selStartNode) || NS_WARN_IF(!selStartNode->IsContent())) {
+#endif
     return Err(NS_ERROR_FAILURE);
   }
 
@@ -786,16 +859,46 @@ Result<EditActionResult, nsresult> HTMLEditor::CanHandleHTMLEditSubAction(
   using ReplaceOrVoidElementOption = HTMLEditUtils::ReplaceOrVoidElementOption;
 
   if (selStartNode == selEndNode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa_can_handle_same_node_cancel(
+            aCheckSelectionInReplacedElement ==
+                    CheckSelectionInReplacedElement::Yes
+                ? 1
+                : 0,
+            HTMLEditUtils::GetInclusiveAncestorReplacedOrVoidElement(
+                *selStartNode->AsContent(),
+                ReplaceOrVoidElementOption::LookForOnlyNonVoidReplacedElement)
+                ? 1
+                : 0)) {
+#else
     if (aCheckSelectionInReplacedElement ==
             CheckSelectionInReplacedElement::Yes &&
         HTMLEditUtils::GetInclusiveAncestorReplacedOrVoidElement(
             *selStartNode->AsContent(),
             ReplaceOrVoidElementOption::LookForOnlyNonVoidReplacedElement)) {
+#endif
       return EditActionResult::CanceledResult();
     }
     return EditActionResult::IgnoredResult();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa_can_handle_diff_node_cancel(
+          aCheckSelectionInReplacedElement !=
+                  CheckSelectionInReplacedElement::No
+              ? 1
+              : 0,
+          HTMLEditUtils::GetInclusiveAncestorReplacedOrVoidElement(
+              *selStartNode->AsContent(),
+              ReplaceOrVoidElementOption::LookForOnlyNonVoidReplacedElement)
+              ? 1
+              : 0,
+          HTMLEditUtils::GetInclusiveAncestorReplacedOrVoidElement(
+              *selEndNode->AsContent(),
+              ReplaceOrVoidElementOption::LookForOnlyNonVoidReplacedElement)
+              ? 1
+              : 0)) {
+#else
   if (aCheckSelectionInReplacedElement != CheckSelectionInReplacedElement::No &&
       (HTMLEditUtils::GetInclusiveAncestorReplacedOrVoidElement(
            *selStartNode->AsContent(),
@@ -803,6 +906,7 @@ Result<EditActionResult, nsresult> HTMLEditor::CanHandleHTMLEditSubAction(
        HTMLEditUtils::GetInclusiveAncestorReplacedOrVoidElement(
            *selEndNode->AsContent(),
            ReplaceOrVoidElementOption::LookForOnlyNonVoidReplacedElement))) {
+#endif
     return EditActionResult::CanceledResult();
   }
 
@@ -815,9 +919,18 @@ Result<EditActionResult, nsresult> HTMLEditor::CanHandleHTMLEditSubAction(
   // XXX HTMLEditor typically uses first range instead of anchor/focus range.
   //     Therefore, referring first range here is more reasonable than
   //     anchor/focus range of Selection.
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsIContent* const selAnchorContent =
+      fb_widget_hesa_can_handle_anchor_is_start(
+          static_cast<int32_t>(SelectionRef().GetDirection()),
+          static_cast<int32_t>(eDirNext))
+          ? nsIContent::FromNode(selStartNode)
+          : nsIContent::FromNode(selEndNode);
+#else
   nsIContent* const selAnchorContent = SelectionRef().GetDirection() == eDirNext
                                            ? nsIContent::FromNode(selStartNode)
                                            : nsIContent::FromNode(selEndNode);
+#endif
   if (selAnchorContent &&
       HTMLEditUtils::ContentIsInert(*selAnchorContent->AsContent())) {
     return EditActionResult::CanceledResult();
@@ -888,11 +1001,21 @@ nsresult HTMLEditor::EnsureCaretNotAfterInvisibleBRElement(
       [[unlikely]] {
     return NS_OK;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa_ensure_caret_skip_unnec_lb(
+          unnecessaryLineBreak.IsPreformattedLineBreak() ? 1 : 0,
+          HTMLEditUtils::IsSimplyEditableNode(
+              unnecessaryLineBreak.ContentRef())
+              ? 1
+              : 0,
+          unnecessaryLineBreak.IsPreformattedLineBreakAtStartOfText() ? 1 : 0)) {
+#else
   if (unnecessaryLineBreak.IsPreformattedLineBreak() &&
       NS_WARN_IF(
           !HTMLEditUtils::IsSimplyEditableNode(
               unnecessaryLineBreak.ContentRef()) &&
           !unnecessaryLineBreak.IsPreformattedLineBreakAtStartOfText())) {
+#endif
     // If the preceding unnecessary preformatted line break is a part of a
     // non-editable visible Text, we cannot put caret into it. Then, typing
     // something will cause a new line because the unnecessary line break
@@ -970,10 +1093,21 @@ nsresult HTMLEditor::MaybeCreatePaddingBRElementForEmptyEditor() {
       EditorUtils::IsEditableContent(*bodyOrDocumentElement, editorType);
   for (nsIContent* child = bodyOrDocumentElement->GetFirstChild(); child;
        child = child->GetNextSibling()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa_maybe_pad_br_skip_child(
+            EditorUtils::IsPaddingBRElementForEmptyEditor(*child) ? 1 : 0,
+            isRootEditable ? 1 : 0,
+            EditorUtils::IsEditableContent(*child, editorType) ? 1 : 0,
+            HTMLEditUtils::IsBlockElement(
+                *child, BlockInlineCheck::UseComputedDisplayStyle)
+                ? 1
+                : 0)) {
+#else
     if (EditorUtils::IsPaddingBRElementForEmptyEditor(*child) ||
         !isRootEditable || EditorUtils::IsEditableContent(*child, editorType) ||
         HTMLEditUtils::IsBlockElement(
             *child, BlockInlineCheck::UseComputedDisplayStyle)) {
+#endif
       return NS_OK;
     }
   }
@@ -1061,6 +1195,20 @@ nsresult HTMLEditor::PrepareInlineStylesForCaret() {
   // XXX This method works with the top level edit sub-action, but this
   //     must be wrong if we are handling nested edit action.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa_prep_inline_reapply(
+          TopLevelEditSubActionDataRef().mDidDeleteSelection ? 1 : 0,
+          static_cast<int32_t>(GetTopLevelEditSubAction()),
+          static_cast<int32_t>(EditSubAction::eInsertText),
+          static_cast<int32_t>(EditSubAction::eInsertTextComingFromIME),
+          static_cast<int32_t>(EditSubAction::eDeleteSelectedContent))) {
+    nsresult rv = ReapplyCachedStyles();
+    if (NS_FAILED(rv)) {
+      NS_WARNING("HTMLEditor::ReapplyCachedStyles() failed");
+      return rv;
+    }
+  }
+#else
   if (TopLevelEditSubActionDataRef().mDidDeleteSelection) {
     switch (GetTopLevelEditSubAction()) {
       case EditSubAction::eInsertText:
@@ -1077,6 +1225,7 @@ nsresult HTMLEditor::PrepareInlineStylesForCaret() {
         break;
     }
   }
+#endif
   // For most actions we want to clear the cached styles, but there are
   // exceptions
   if (!IsPendingStyleCachePreservingSubAction(GetTopLevelEditSubAction())) {
@@ -1136,8 +1285,15 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleInsertText(
     // inserted text when inserting LTR into RTL, for example.
     // However, we don't do this if the web app changed the text next to the
     // caret, since in that case this may not be a simple insertion.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa_ins_txt_set_hint_before(
+            frameSelection ? 1 : 0,
+            editContext->WasTextNextToCaretChangedByTextUpdateHandler() ? 1
+                                                                        : 0)) {
+#else
     if (frameSelection &&
         !editContext->WasTextNextToCaretChangedByTextUpdateHandler()) {
+#endif
       frameSelection->SetHint(CaretAssociationHint::Before);
     }
     return EditActionResult::HandledResult();
@@ -1175,8 +1331,14 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleInsertText(
 
   // If the selection isn't collapsed, delete it.  Don't delete existing inline
   // tags, because we're hopefully going to insert text (bug 787432).
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa_ins_txt_del_sel(
+          SelectionRef().IsCollapsed() ? 1 : 0,
+          InsertingTextForExtantComposition(aPurpose) ? 1 : 0)) {
+#else
   if (!SelectionRef().IsCollapsed() &&
       !InsertingTextForExtantComposition(aPurpose)) {
+#endif
     nsresult rv =
         DeleteSelectionAsSubAction(nsIEditor::eNone, nsIEditor::eNoStrip);
     if (NS_FAILED(rv)) {
@@ -1198,9 +1360,20 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleInsertText(
                        "EditorBase::EnsureNoPaddingBRElementForEmptyEditor() "
                        "failed, but ignored");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa_ins_txt_need_ensure_caret(
+          NS_SUCCEEDED(rv) ? 1 : 0, SelectionRef().IsCollapsed() ? 1 : 0)) {
+#else
   if (NS_SUCCEEDED(rv) && SelectionRef().IsCollapsed()) {
+#endif
     nsresult rv = EnsureCaretNotAfterInvisibleBRElement(*editingHost);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_hesa_insert_br_is_destroyed(
+            static_cast<int32_t>(rv),
+            static_cast<int32_t>(NS_ERROR_EDITOR_DESTROYED)))) {
+#else
     if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+#endif
       return Err(NS_ERROR_EDITOR_DESTROYED);
     }
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
@@ -1208,7 +1381,13 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleInsertText(
                          "failed, but ignored");
     if (NS_SUCCEEDED(rv)) {
       nsresult rv = PrepareInlineStylesForCaret();
-      if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_hesa_insert_br_is_destroyed(
+            static_cast<int32_t>(rv),
+            static_cast<int32_t>(NS_ERROR_EDITOR_DESTROYED)))) {
+#else
+    if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+#endif
         return Err(NS_ERROR_EDITOR_DESTROYED);
       }
       NS_WARNING_ASSERTION(
@@ -1250,8 +1429,14 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleInsertText(
     pointToInsert = setStyleResult.unwrap();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hesa_ins_txt_point_bad(
+          pointToInsert.IsSetAndValid() ? 1 : 0,
+          pointToInsert.IsInContentNode() ? 1 : 0))) {
+#else
   if (NS_WARN_IF(!pointToInsert.IsSetAndValid()) ||
       NS_WARN_IF(!pointToInsert.IsInContentNode())) {
+#endif
     return Err(NS_ERROR_FAILURE);
   }
   MOZ_ASSERT(pointToInsert.IsSetAndValid());
@@ -1288,7 +1473,12 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleInsertText(
       insertEmptyTextResult.IgnoreCaretPointSuggestion();
       // Don't delete extant unnecessary line break because it may be inserted
       // by the web app as a private marker.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hesa_ins_txt_preserve_ub_empty(
+              preservingUnnecessaryLineBreak.isSome() ? 1 : 0)) [[likely]] {
+#else
       if (preservingUnnecessaryLineBreak.isNothing()) [[likely]] {
+#endif
         {
           AutoTrackDOMPoint trackEndOfInsertedText(RangeUpdaterRef(),
                                                    &endOfInsertedText);
@@ -1310,8 +1500,14 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleInsertText(
           return Err(NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE);
         }
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hesa_ins_txt_norm_ws_after_empty(
+              endOfInsertedText.IsInTextNode() ? 1 : 0,
+              endOfInsertedText.IsStartOfContainer() ? 1 : 0)) {
+#else
       if (endOfInsertedText.IsInTextNode() &&
           !endOfInsertedText.IsStartOfContainer()) {
+#endif
         nsresult rv = WhiteSpaceVisibilityKeeper::
             NormalizeVisibleWhiteSpacesWithoutDeletingInvisibleWhiteSpaces(
                 *this, endOfInsertedText.AsInText().PreviousPoint());
@@ -1344,7 +1540,13 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleInsertText(
       // whether the removed composition string was.
       if (AllowsTransactionsToChangeSelection()) {
         nsresult rv = CollapseSelectionTo(endOfInsertedText);
-        if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_hesa_insert_br_is_destroyed(
+            static_cast<int32_t>(rv),
+            static_cast<int32_t>(NS_ERROR_EDITOR_DESTROYED)))) {
+#else
+    if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+#endif
           return Err(rv);
         }
         NS_WARNING_ASSERTION(
@@ -1401,8 +1603,14 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleInsertText(
           GetFirstIMESelectionStartPoint<EditorDOMPoint>();
       const auto newCompositionEndPoint =
           GetLastIMESelectionEndPoint<EditorDOMPoint>();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_WARN_IF(fb_widget_hesa_ins_txt_comp_nodes_bad(
+              newCompositionStartPoint.IsSet() ? 1 : 0,
+              newCompositionEndPoint.IsSet() ? 1 : 0))) {
+#else
       if (NS_WARN_IF(!newCompositionStartPoint.IsSet()) ||
           NS_WARN_IF(!newCompositionEndPoint.IsSet())) {
+#endif
         // Mutation event listener has changed the DOM tree...
         return EditActionResult::HandledResult();
       }
@@ -1415,8 +1623,14 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleInsertText(
         return Err(rv);
       }
     } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_WARN_IF(fb_widget_hesa_ins_txt_commit_pts_bad(
+              endOfInsertedText.IsSetAndValidInComposedDoc() ? 1 : 0,
+              pointToInsert.IsSetAndValidInComposedDoc() ? 1 : 0))) {
+#else
       if (NS_WARN_IF(!endOfInsertedText.IsSetAndValidInComposedDoc()) ||
           NS_WARN_IF(!pointToInsert.IsSetAndValidInComposedDoc())) {
+#endif
         return EditActionResult::HandledResult();
       }
       nsresult rv =
@@ -1482,7 +1696,13 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleInsertText(
     // for efficiency, break out the pre case separately.  This is because
     // its a lot cheaper to search the input string for only newlines than
     // it is to search for both tabs and newlines.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa_ins_txt_use_pre_path(
+            isWhiteSpaceCollapsible ? 1 : 0,
+            IsPlaintextMailComposer() ? 1 : 0)) {
+#else
     if (!isWhiteSpaceCollapsible || IsPlaintextMailComposer()) {
+#endif
       if (!aInsertionString.IsEmpty()) [[likely]] {
         // If the inserting string is not empty, we need to delete padding
         // line break after the insertion point first because X (Twitter)
@@ -1494,6 +1714,18 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleInsertText(
                     LineBreakFor::PaddingForEmptyBlock,
                     LineBreakFor::EmptyLineBeforeBlockBoundary},
                 *editingHost);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_hesa_ins_txt_skip_del_unnec_lb(
+                nextThing.MaybeIgnoredLineBreak().isSome() ? 1 : 0,
+                nextThing.MaybeIgnoredLineBreak() ==
+                        preservingUnnecessaryLineBreak
+                    ? 1
+                    : 0,
+                IsPlaintextMailComposer() ? 1 : 0,
+                nextThing.IgnoredLineBreakIsRequiredInPlaintextMailComposer()
+                    ? 1
+                    : 0)) {
+#else
         if (nextThing.MaybeIgnoredLineBreak().isSome() &&
             // Don't delete extant unnecessary line break because it may be
             // inserted by the web app as a private marker.
@@ -1501,6 +1733,7 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleInsertText(
                 preservingUnnecessaryLineBreak &&
             !(IsPlaintextMailComposer() &&
               nextThing.IgnoredLineBreakIsRequiredInPlaintextMailComposer())) {
+#endif
           const EditorLineBreak& lineBreak =
               nextThing.MaybeIgnoredLineBreak().ref();
           const RefPtr<Element> ancestorLimiterToDeleteEmptyInlines =
@@ -1558,11 +1791,20 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleInsertText(
           const uint32_t lineStartOffset = nextOffset;
           const int32_t inclusiveNextLinefeedOffset = aInsertionString.FindChar(
               HTMLEditUtils::kNewLine, lineStartOffset);
+#ifdef MOZ_FIREBLOOD_GECKO
+          const uint32_t lineLength = fb_widget_hesa_ins_txt_line_len(
+              inclusiveNextLinefeedOffset != -1 ? 1 : 0,
+              inclusiveNextLinefeedOffset != -1
+                  ? static_cast<uint32_t>(inclusiveNextLinefeedOffset)
+                  : 0u,
+              lineStartOffset, aInsertionString.Length());
+#else
           const uint32_t lineLength =
               inclusiveNextLinefeedOffset != -1
                   ? static_cast<uint32_t>(inclusiveNextLinefeedOffset) -
                         lineStartOffset
                   : aInsertionString.Length() - lineStartOffset;
+#endif
           if (lineLength) {
             // lineText does not include the preformatted line break.
             const nsDependentSubstring lineText(aInsertionString,
@@ -1610,12 +1852,26 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleInsertText(
           insertLineBreakResult.IgnoreCaretPointSuggestion();
           MOZ_ASSERT(!AllowsTransactionsToChangeSelection());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+          nextOffset = fb_widget_hesa_ins_txt_next_line_off(
+              inclusiveNextLinefeedOffset >= 0 ? 1 : 0,
+              inclusiveNextLinefeedOffset >= 0
+                  ? static_cast<uint32_t>(inclusiveNextLinefeedOffset)
+                  : 0u);
+#else
           nextOffset = inclusiveNextLinefeedOffset + 1;
+#endif
           pointToInsert =
               insertLineBreakResult.AfterLineBreak<EditorDOMPoint>();
           currentPoint.SetAfter(&insertLineBreakResult.LineBreakContentRef());
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (NS_WARN_IF(fb_widget_hesa_ins_txt_end_points_bad(
+                  pointToInsert.IsSetAndValidInComposedDoc() ? 1 : 0,
+                  currentPoint.IsSetAndValidInComposedDoc() ? 1 : 0))) {
+#else
           if (NS_WARN_IF(!pointToInsert.IsSetAndValidInComposedDoc()) ||
               NS_WARN_IF(!currentPoint.IsSetAndValidInComposedDoc())) {
+#endif
             return Err(NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE);
           }
         }
@@ -1716,15 +1972,32 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleInsertText(
     // keep it visible even if it becomes immediately before a block boundary.
     // For referring the node from our mutation observer, we need to store the
     // text node temporarily.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa_ins_txt_store_last_cws(
+            currentPoint.IsInTextNode() ? 1 : 0,
+            currentPoint.IsStartOfContainer() ? 1 : 0,
+            currentPoint.IsEndOfContainer() ? 1 : 0,
+            currentPoint.IsPreviousCharCollapsibleASCIISpace() ? 1 : 0)) {
+#else
     if (currentPoint.IsInTextNode() &&
         MOZ_LIKELY(!currentPoint.IsStartOfContainer()) &&
         currentPoint.IsEndOfContainer() &&
         currentPoint.IsPreviousCharCollapsibleASCIISpace()) {
+#endif
       mLastCollapsibleWhiteSpaceAppendedTextNode =
           currentPoint.ContainerAs<Text>();
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa_ins_txt_last_is_nl(
+            aInsertionString.IsEmpty() ? 1 : 0,
+            aInsertionString.IsEmpty() ? static_cast<uint16_t>(0)
+                                       : static_cast<uint16_t>(
+                                             aInsertionString.Last()),
+            static_cast<uint16_t>(HTMLEditUtils::kNewLine))) {
+#else
     if (!aInsertionString.IsEmpty() &&
         aInsertionString.Last() == HTMLEditUtils::kNewLine) {
+#endif
       Result<CreateLineBreakResult, nsresult> insertPaddingLineBreakResult =
           InsertPaddingBRElementToMakeEmptyLineVisibleIfNeeded(currentPoint,
                                                                *editingHost);
@@ -1740,7 +2013,13 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleInsertText(
     }
     currentPoint.SetInterlinePosition(InterlinePosition::EndOfLine);
     rv = CollapseSelectionTo(currentPoint);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_hesa_insert_br_is_destroyed(
+            static_cast<int32_t>(rv),
+            static_cast<int32_t>(NS_ERROR_EDITOR_DESTROYED)))) {
+#else
     if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+#endif
       return Err(NS_ERROR_EDITOR_DESTROYED);
     }
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
@@ -1901,33 +2180,65 @@ void HTMLEditor::ReplaceStringWithNormalizedWhiteSpaceSequence(
     // an ASCII white-space between visible characters.
     // XXX This means that this does not allow to put an NBSP in HTML editor
     //     without preformatted style.  However, Chrome has same issue too.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa_norm_ws_one_visible_pair(
+            static_cast<int32_t>(aPreviousCharPointData.Type()),
+            static_cast<int32_t>(aNextCharPointData.Type()),
+            static_cast<int32_t>(CharPointType::VisibleChar))) {
+#else
     if (aPreviousCharPointData.Type() == CharPointType::VisibleChar &&
         aNextCharPointData.Type() == CharPointType::VisibleChar) {
+#endif
       aResult.SetCharAt(HTMLEditUtils::kSpace, aOffset);
       return;
     }
     // If it's start or end of text, put an NBSP.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa_norm_ws_one_text_end(
+            static_cast<int32_t>(aPreviousCharPointData.Type()),
+            static_cast<int32_t>(aNextCharPointData.Type()),
+            static_cast<int32_t>(CharPointType::TextEnd))) {
+#else
     if (aPreviousCharPointData.Type() == CharPointType::TextEnd ||
         aNextCharPointData.Type() == CharPointType::TextEnd) {
+#endif
       aResult.SetCharAt(HTMLEditUtils::kNBSP, aOffset);
       return;
     }
     // If the character is next to a preformatted linefeed, we need to put
     // an NBSP for avoiding collapsed into the linefeed.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa_norm_ws_one_pre_lb(
+            static_cast<int32_t>(aPreviousCharPointData.Type()),
+            static_cast<int32_t>(aNextCharPointData.Type()),
+            static_cast<int32_t>(CharPointType::PreformattedLineBreak))) {
+#else
     if (aPreviousCharPointData.Type() == CharPointType::PreformattedLineBreak ||
         aNextCharPointData.Type() == CharPointType::PreformattedLineBreak) {
+#endif
       aResult.SetCharAt(HTMLEditUtils::kNBSP, aOffset);
       return;
     }
     // Now, the white-space will be inserted to a white-space sequence, but not
     // end of text.  We can put an ASCII white-space only when both sides are
     // not ASCII white-spaces.
+#ifdef MOZ_FIREBLOOD_GECKO
+    aResult.SetCharAt(
+        fb_widget_hesa_norm_ws_one_use_nbsp(
+            static_cast<int32_t>(aPreviousCharPointData.Type()),
+            static_cast<int32_t>(aNextCharPointData.Type()),
+            static_cast<int32_t>(CharPointType::ASCIIWhiteSpace))
+            ? HTMLEditUtils::kNBSP
+            : HTMLEditUtils::kSpace,
+        aOffset);
+#else
     aResult.SetCharAt(
         aPreviousCharPointData.Type() == CharPointType::ASCIIWhiteSpace ||
                 aNextCharPointData.Type() == CharPointType::ASCIIWhiteSpace
             ? HTMLEditUtils::kNBSP
             : HTMLEditUtils::kSpace,
         aOffset);
+#endif
     return;
   }
 
@@ -1948,12 +2259,23 @@ void HTMLEditor::ReplaceStringWithNormalizedWhiteSpaceSequence(
 
   // If next char point is end of text node, an ASCII white-space or
   // preformatted linefeed, we need to put an NBSP.
+#ifdef MOZ_FIREBLOOD_GECKO
+  *lastChar =
+      fb_widget_hesa_norm_ws_last_use_nbsp(
+          aNextCharPointData.AcrossTextNodeBoundary() ? 1 : 0,
+          static_cast<int32_t>(aNextCharPointData.Type()),
+          static_cast<int32_t>(CharPointType::ASCIIWhiteSpace),
+          static_cast<int32_t>(CharPointType::PreformattedLineBreak))
+          ? HTMLEditUtils::kNBSP
+          : HTMLEditUtils::kSpace;
+#else
   *lastChar =
       aNextCharPointData.AcrossTextNodeBoundary() ||
               aNextCharPointData.Type() == CharPointType::ASCIIWhiteSpace ||
               aNextCharPointData.Type() == CharPointType::PreformattedLineBreak
           ? HTMLEditUtils::kNBSP
           : HTMLEditUtils::kSpace;
+#endif
 }
 
 HTMLEditor::NormalizedStringToInsertText
@@ -2018,8 +2340,13 @@ HTMLEditor::NormalizeWhiteSpacesToInsertText(
                 precedingWhiteSpaceLength)
           : 0u;
   MOZ_ASSERT(precedingWhiteSpaceLength >= precedingInvisibleWhiteSpaceCount);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t newPrecedingWhiteSpaceLength = fb_widget_hesa_norm_ws_non_ws_len(
+      precedingWhiteSpaceLength, precedingInvisibleWhiteSpaceCount);
+#else
   const uint32_t newPrecedingWhiteSpaceLength =
       precedingWhiteSpaceLength - precedingInvisibleWhiteSpaceCount;
+#endif
   const uint32_t followingInvisibleSpaceCount =
       textNode
           ? HTMLEditUtils::GetInvisibleWhiteSpaceCount(
@@ -2143,8 +2470,13 @@ HTMLEditor::ReplaceWhiteSpacesData HTMLEditor::GetNormalizedStringAt(
           textNode, aPoint.Offset() - precedingWhiteSpaceLength,
           precedingWhiteSpaceLength);
   MOZ_ASSERT(precedingWhiteSpaceLength >= precedingInvisibleWhiteSpaceCount);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t newPrecedingWhiteSpaceLength = fb_widget_hesa_norm_ws_non_ws_len(
+      precedingWhiteSpaceLength, precedingInvisibleWhiteSpaceCount);
+#else
   const uint32_t newPrecedingWhiteSpaceLength =
       precedingWhiteSpaceLength - precedingInvisibleWhiteSpaceCount;
+#endif
   const uint32_t followingInvisibleSpaceCount =
       HTMLEditUtils::GetInvisibleWhiteSpaceCount(textNode, aPoint.Offset(),
                                                  followingWhiteSpaceLength);
@@ -2230,9 +2562,15 @@ HTMLEditor::GetFollowingNormalizedStringToSplitAt(
            aPointToSplit.Offset();
   }();
   MOZ_ASSERT(followingWhiteSpaceLength);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hesa_norm_ws_split_skip_single_nbsp(
+          followingWhiteSpaceLength, static_cast<uint16_t>(followingChar),
+          static_cast<uint16_t>(HTMLEditUtils::kNBSP)))) {
+#else
   if (NS_WARN_IF(!followingWhiteSpaceLength) ||
       (followingWhiteSpaceLength == 1u &&
        followingChar == HTMLEditUtils::kNBSP)) {
+#endif
     return ReplaceWhiteSpacesData();
   }
 
@@ -2318,8 +2656,13 @@ HTMLEditor::GetPrecedingNormalizedStringToSplitAt(
           aPointToSplit.Offset() - precedingWhiteSpaceLength,
           precedingWhiteSpaceLength);
   MOZ_ASSERT(precedingWhiteSpaceLength >= precedingInvisibleWhiteSpaceCount);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t newPrecedingWhiteSpaceLength = fb_widget_hesa_norm_ws_non_ws_len(
+      precedingWhiteSpaceLength, precedingInvisibleWhiteSpaceCount);
+#else
   const uint32_t newPrecedingWhiteSpaceLength =
       precedingWhiteSpaceLength - precedingInvisibleWhiteSpaceCount;
+#endif
   nsAutoString precedingWhiteSpaces;
   if (newPrecedingWhiteSpaceLength) {
     precedingWhiteSpaces.SetLength(newPrecedingWhiteSpaceLength);
@@ -2356,8 +2699,14 @@ HTMLEditor::GetSurroundingNormalizedStringToDelete(const Text& aTextNode,
   MOZ_ASSERT(aOffset <= aTextNode.TextDataLength());
   MOZ_ASSERT(aOffset + aLength <= aTextNode.TextDataLength());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa_norm_ws_del_skip_trivial(
+          EditorUtils::IsWhiteSpacePreformatted(aTextNode) ? 1 : 0, aLength,
+          aOffset, aTextNode.TextDataLength())) {
+#else
   if (EditorUtils::IsWhiteSpacePreformatted(aTextNode) || !aLength ||
       (!aOffset && aLength >= aTextNode.TextDataLength())) {
+#endif
     return ReplaceWhiteSpacesData();
   }
   const bool isNewLineCollapsible =
@@ -2429,15 +2778,32 @@ HTMLEditor::GetSurroundingNormalizedStringToDelete(const Text& aTextNode,
     // If there is only one ASCII space and it'll be followed by a
     // non-collapsible character except preformatted linebreak after deletion,
     // we don't need to normalize the preceding white-space.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa_norm_ws_del_prev_ascii_ok(
+            precedingWhiteSpaceLength, precedingInvisibleWhiteSpaceCount,
+            followingWhiteSpaceLength, static_cast<uint16_t>(precedingChar),
+            static_cast<uint16_t>(HTMLEditUtils::kSpace),
+            static_cast<uint16_t>(followingChar),
+            IsPreformattedLineBreak(followingChar) ? 1 : 0)) {
+#else
     if (precedingChar == HTMLEditUtils::kSpace && followingChar &&
         !IsPreformattedLineBreak(followingChar)) {
+#endif
       return ReplaceWhiteSpacesData();
     }
     // If there is only one NBSP and it'll be the last character or will be
     // followed by a collapsible white-space, we don't need to normalize the
     // preceding white-space.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa_norm_ws_del_prev_nbsp_ok(
+            static_cast<uint16_t>(precedingChar),
+            static_cast<uint16_t>(HTMLEditUtils::kNBSP),
+            static_cast<uint16_t>(followingChar),
+            IsPreformattedLineBreak(followingChar) ? 1 : 0)) {
+#else
     if (precedingChar == HTMLEditUtils::kNBSP &&
         (!followingChar || IsPreformattedLineBreak(followingChar))) {
+#endif
       return ReplaceWhiteSpacesData();
     }
   }
@@ -2459,8 +2825,13 @@ HTMLEditor::GetSurroundingNormalizedStringToDelete(const Text& aTextNode,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t newPrecedingWhiteSpaceLength = fb_widget_hesa_norm_ws_non_ws_len(
+      precedingWhiteSpaceLength, precedingInvisibleWhiteSpaceCount);
+#else
   const uint32_t newPrecedingWhiteSpaceLength =
       precedingWhiteSpaceLength - precedingInvisibleWhiteSpaceCount;
+#endif
   const uint32_t newFollowingWhiteSpaceLength =
       followingWhiteSpaceLength - followingInvisibleSpaceCount;
   nsAutoString surroundingWhiteSpaces;
@@ -2523,9 +2894,42 @@ void HTMLEditor::ExtendRangeToDeleteWithNormalizingWhiteSpaces(
   //               If removing last character of first node and there are
   //               following text nodes, white-spaces in following text node are
   //               normalized instead.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool removingLastCharOfStartNode =
+      fb_widget_hesa_ext_del_removing_last(
+          aStartToDelete.ContainerAs<Text>() ==
+                  aEndToDelete.ContainerAs<Text>()
+              ? 1
+              : 0,
+          aEndToDelete.IsEndOfContainer() ? 1 : 0,
+          followingCharPoint.IsSet() ? 1 : 0);
+#else
   const bool removingLastCharOfStartNode =
       aStartToDelete.ContainerAs<Text>() != aEndToDelete.ContainerAs<Text>() ||
       (aEndToDelete.IsEndOfContainer() && followingCharPoint.IsSet());
+#endif
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool maybeNormalizePrecedingWhiteSpaces =
+      fb_widget_hesa_ext_del_maybe_norm_prev(
+          removingLastCharOfStartNode ? 1 : 0,
+          precedingCharPoint.IsSet() ? 1 : 0,
+          precedingCharPoint.IsEndOfContainer() ? 1 : 0,
+          precedingCharPoint.ContainerAs<Text>() ==
+                  aStartToDelete.ContainerAs<Text>()
+              ? 1
+              : 0,
+          precedingCharPoint.IsCharCollapsibleASCIISpaceOrNBSP() ? 1 : 0);
+  const bool maybeNormalizeFollowingWhiteSpaces =
+      fb_widget_hesa_ext_del_maybe_norm_follow(
+          followingCharPoint.IsSet() ? 1 : 0,
+          followingCharPoint.IsEndOfContainer() ? 1 : 0,
+          followingCharPoint.ContainerAs<Text>() ==
+                  aEndToDelete.ContainerAs<Text>()
+              ? 1
+              : 0,
+          removingLastCharOfStartNode ? 1 : 0,
+          followingCharPoint.IsCharCollapsibleASCIISpaceOrNBSP() ? 1 : 0);
+#else
   const bool maybeNormalizePrecedingWhiteSpaces =
       !removingLastCharOfStartNode && precedingCharPoint.IsSet() &&
       !precedingCharPoint.IsEndOfContainer() &&
@@ -2538,6 +2942,7 @@ void HTMLEditor::ExtendRangeToDeleteWithNormalizingWhiteSpaces(
            aEndToDelete.ContainerAs<Text>() ||
        removingLastCharOfStartNode) &&
       followingCharPoint.IsCharCollapsibleASCIISpaceOrNBSP();
+#endif
 
   if (!maybeNormalizePrecedingWhiteSpaces &&
       !maybeNormalizeFollowingWhiteSpaces) {
@@ -2670,7 +3075,11 @@ HTMLEditor::DeleteTextAndNormalizeSurroundingWhiteSpaces(
   // If extended range is still collapsed, i.e., the caller just wants to
   // normalize white-space sequence, but there is no white-spaces which need to
   // be replaced, we need to do nothing here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa_del_norm_skip_all(startToDelete == endToDelete ? 1 : 0)) {
+#else
   if (startToDelete == endToDelete) {
+#endif
     return CaretPoint(aStartToDelete.To<EditorDOMPoint>());
   }
 
@@ -2697,12 +3106,23 @@ HTMLEditor::DeleteTextAndNormalizeSurroundingWhiteSpaces(
       {
         AutoTrackDOMPoint trackEndToDelete(RangeUpdaterRef(),
                                            &trackingEndToDelete);
+#ifdef MOZ_FIREBLOOD_GECKO
+        uint32_t lengthToReplaceInFirstTextNode =
+            fb_widget_hesa_del_norm_first_len(
+                startToDelete.ContainerAs<Text>() ==
+                        trackingEndToDelete.ContainerAs<Text>()
+                    ? 1
+                    : 0,
+                trackingEndToDelete.Offset(), startToDelete.Offset(),
+                startToDelete.ContainerAs<Text>()->TextLength());
+#else
         uint32_t lengthToReplaceInFirstTextNode =
             startToDelete.ContainerAs<Text>() ==
                     trackingEndToDelete.ContainerAs<Text>()
                 ? trackingEndToDelete.Offset() - startToDelete.Offset()
                 : startToDelete.ContainerAs<Text>()->TextLength() -
                       startToDelete.Offset();
+#endif
         Result<InsertTextResult, nsresult> replaceTextResult =
             ReplaceTextWithTransaction(
                 MOZ_KnownLive(*startToDelete.ContainerAs<Text>()),
@@ -2873,7 +3293,13 @@ HTMLEditor::DeleteTextAndNormalizeSurroundingWhiteSpaces(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa_del_norm_pad_br_needed(
+          static_cast<int32_t>(GetTopLevelEditSubAction()),
+          static_cast<int32_t>(EditSubAction::eDeleteSelectedContent))) {
+#else
   if (GetTopLevelEditSubAction() == EditSubAction::eDeleteSelectedContent) {
+#endif
     AutoTrackDOMPoint trackingNewCaretPosition(RangeUpdaterRef(),
                                                &newCaretPosition);
     Result<CreateLineBreakResult, nsresult> insertPaddingBRElementOrError =
@@ -2928,8 +3354,15 @@ HTMLEditor::JoinTextNodesWithNormalizeWhiteSpaces(Text& aLeftText,
   if (IsCollapsibleCharOrNBSP(firstRightChar)) {
     // If the right Text starts only with a collapsible white-space and it'll
     // follow a non-collapsible char, we should make it an ASCII white-space.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa_join_txt_replace_right_ws(
+            secondRightChar ? 1 : 0,
+            IsCollapsibleCharOrNBSP(secondRightChar) ? 1 : 0,
+            lastLeftChar ? 1 : 0, IsCollapsibleChar(lastLeftChar) ? 1 : 0)) {
+#else
     if (secondRightChar && !IsCollapsibleCharOrNBSP(secondRightChar) &&
         lastLeftChar && !IsCollapsibleChar(lastLeftChar)) {
+#endif
       if (firstRightChar != HTMLEditUtils::kSpace) {
         Result<InsertTextResult, nsresult> replaceWhiteSpaceResultOrError =
             ReplaceTextWithTransaction(aRightText, 0u, 1u, u" "_ns,
@@ -3055,8 +3488,14 @@ HTMLEditor::InsertPaddingBRElementToMakeEmptyLineVisibleIfNeeded(
           // We should treat the inline editing host boundary as a block
           // boundary.
           &aEditingHost);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa_pad_br_empty_line_skip(
+          nextThing.ReachedBlockBoundary() ? 1 : 0,
+          nextThing.ReachedInlineEditingHostBoundary() ? 1 : 0)) {
+#else
   if (!nextThing.ReachedBlockBoundary() &&
       !nextThing.ReachedInlineEditingHostBoundary()) {
+#endif
     return CreateLineBreakResult::NotHandled();
   }
 
@@ -3184,10 +3623,18 @@ HTMLEditor::MakeOrChangeListAndListItemAsSubAction(
   IgnoredErrorResult error;
   AutoEditSubActionNotifier startToHandleEditSubAction(
       *this,
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_widget_hesa_list_is_def_item(
+          &aListElementOrListItemElementTagName == nsGkAtoms::dd ? 1 : 0,
+          &aListElementOrListItemElementTagName == nsGkAtoms::dt ? 1 : 0)
+          ? EditSubAction::eCreateOrChangeDefinitionListItem
+          : EditSubAction::eCreateOrChangeList,
+#else
       &aListElementOrListItemElementTagName == nsGkAtoms::dd ||
               &aListElementOrListItemElementTagName == nsGkAtoms::dt
           ? EditSubAction::eCreateOrChangeDefinitionListItem
           : EditSubAction::eCreateOrChangeList,
+#endif
       nsIEditor::eNext, error);
   if (NS_WARN_IF(error.ErrorCodeIs(NS_ERROR_EDITOR_DESTROYED))) {
     return Err(error.StealNSResult());
@@ -3204,9 +3651,20 @@ HTMLEditor::MakeOrChangeListAndListItemAsSubAction(
                        "EditorBase::EnsureNoPaddingBRElementForEmptyEditor() "
                        "failed, but ignored");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa_ins_txt_need_ensure_caret(
+          NS_SUCCEEDED(rv) ? 1 : 0, SelectionRef().IsCollapsed() ? 1 : 0)) {
+#else
   if (NS_SUCCEEDED(rv) && SelectionRef().IsCollapsed()) {
+#endif
     nsresult rv = EnsureCaretNotAfterInvisibleBRElement(aEditingHost);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_hesa_insert_br_is_destroyed(
+            static_cast<int32_t>(rv),
+            static_cast<int32_t>(NS_ERROR_EDITOR_DESTROYED)))) {
+#else
     if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+#endif
       return Err(NS_ERROR_EDITOR_DESTROYED);
     }
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
@@ -3214,7 +3672,13 @@ HTMLEditor::MakeOrChangeListAndListItemAsSubAction(
                          "failed, but ignored");
     if (NS_SUCCEEDED(rv)) {
       nsresult rv = PrepareInlineStylesForCaret();
-      if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_hesa_insert_br_is_destroyed(
+            static_cast<int32_t>(rv),
+            static_cast<int32_t>(NS_ERROR_EDITOR_DESTROYED)))) {
+#else
+    if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+#endif
         return Err(NS_ERROR_EDITOR_DESTROYED);
       }
       NS_WARNING_ASSERTION(
@@ -4856,9 +5320,20 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleIndentAtSelection(
                        "EditorBase::EnsureNoPaddingBRElementForEmptyEditor() "
                        "failed, but ignored");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa_ins_txt_need_ensure_caret(
+          NS_SUCCEEDED(rv) ? 1 : 0, SelectionRef().IsCollapsed() ? 1 : 0)) {
+#else
   if (NS_SUCCEEDED(rv) && SelectionRef().IsCollapsed()) {
+#endif
     nsresult rv = EnsureCaretNotAfterInvisibleBRElement(aEditingHost);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_hesa_insert_br_is_destroyed(
+            static_cast<int32_t>(rv),
+            static_cast<int32_t>(NS_ERROR_EDITOR_DESTROYED)))) {
+#else
     if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+#endif
       return Err(NS_ERROR_EDITOR_DESTROYED);
     }
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
@@ -4866,7 +5341,13 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleIndentAtSelection(
                          "failed, but ignored");
     if (NS_SUCCEEDED(rv)) {
       nsresult rv = PrepareInlineStylesForCaret();
-      if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_hesa_insert_br_is_destroyed(
+            static_cast<int32_t>(rv),
+            static_cast<int32_t>(NS_ERROR_EDITOR_DESTROYED)))) {
+#else
+    if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+#endif
         return Err(NS_ERROR_EDITOR_DESTROYED);
       }
       NS_WARNING_ASSERTION(
@@ -5801,7 +6282,13 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleOutdentAtSelection(
           afterRememberedLeftBQ.IsSet(),
           "Failed to set after remembered left blockquote element");
       nsresult rv = CollapseSelectionTo(afterRememberedLeftBQ);
-      if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_hesa_insert_br_is_destroyed(
+            static_cast<int32_t>(rv),
+            static_cast<int32_t>(NS_ERROR_EDITOR_DESTROYED)))) {
+#else
+    if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+#endif
         return Err(NS_ERROR_EDITOR_DESTROYED);
       }
       NS_WARNING_ASSERTION(
@@ -5829,7 +6316,13 @@ Result<EditActionResult, nsresult> HTMLEditor::HandleOutdentAtSelection(
       EditorRawDOMPoint atRememberedRightBQ(
           unwrappedOutdentResult.GetRightContent());
       nsresult rv = CollapseSelectionTo(atRememberedRightBQ);
-      if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_hesa_insert_br_is_destroyed(
+            static_cast<int32_t>(rv),
+            static_cast<int32_t>(NS_ERROR_EDITOR_DESTROYED)))) {
+#else
+    if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+#endif
         return Err(NS_ERROR_EDITOR_DESTROYED);
       }
       NS_WARNING_ASSERTION(
@@ -6796,9 +7289,20 @@ Result<EditActionResult, nsresult> HTMLEditor::AlignAsSubAction(
     return Err(NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa_ins_txt_need_ensure_caret(
+          NS_SUCCEEDED(rv) ? 1 : 0, SelectionRef().IsCollapsed() ? 1 : 0)) {
+#else
   if (NS_SUCCEEDED(rv) && SelectionRef().IsCollapsed()) {
+#endif
     nsresult rv = EnsureCaretNotAfterInvisibleBRElement(aEditingHost);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_hesa_insert_br_is_destroyed(
+            static_cast<int32_t>(rv),
+            static_cast<int32_t>(NS_ERROR_EDITOR_DESTROYED)))) {
+#else
     if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+#endif
       return Err(NS_ERROR_EDITOR_DESTROYED);
     }
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
@@ -6806,7 +7310,13 @@ Result<EditActionResult, nsresult> HTMLEditor::AlignAsSubAction(
                          "failed, but ignored");
     if (NS_SUCCEEDED(rv)) {
       nsresult rv = PrepareInlineStylesForCaret();
-      if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_hesa_insert_br_is_destroyed(
+            static_cast<int32_t>(rv),
+            static_cast<int32_t>(NS_ERROR_EDITOR_DESTROYED)))) {
+#else
+    if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+#endif
         return Err(NS_ERROR_EDITOR_DESTROYED);
       }
       NS_WARNING_ASSERTION(
@@ -10517,9 +11027,20 @@ HTMLEditor::SetSelectionToAbsoluteAsSubAction(const Element& aEditingHost) {
                        "EditorBase::EnsureNoPaddingBRElementForEmptyEditor() "
                        "failed, but ignored");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa_ins_txt_need_ensure_caret(
+          NS_SUCCEEDED(rv) ? 1 : 0, SelectionRef().IsCollapsed() ? 1 : 0)) {
+#else
   if (NS_SUCCEEDED(rv) && SelectionRef().IsCollapsed()) {
+#endif
     nsresult rv = EnsureCaretNotAfterInvisibleBRElement(aEditingHost);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_hesa_insert_br_is_destroyed(
+            static_cast<int32_t>(rv),
+            static_cast<int32_t>(NS_ERROR_EDITOR_DESTROYED)))) {
+#else
     if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+#endif
       return Err(NS_ERROR_EDITOR_DESTROYED);
     }
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
@@ -10527,7 +11048,13 @@ HTMLEditor::SetSelectionToAbsoluteAsSubAction(const Element& aEditingHost) {
                          "failed, but ignored");
     if (NS_SUCCEEDED(rv)) {
       nsresult rv = PrepareInlineStylesForCaret();
-      if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_hesa_insert_br_is_destroyed(
+            static_cast<int32_t>(rv),
+            static_cast<int32_t>(NS_ERROR_EDITOR_DESTROYED)))) {
+#else
+    if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+#endif
         return Err(NS_ERROR_EDITOR_DESTROYED);
       }
       NS_WARNING_ASSERTION(
@@ -11144,9 +11671,20 @@ HTMLEditor::SetSelectionToStaticAsSubAction() {
                        "EditorBase::EnsureNoPaddingBRElementForEmptyEditor() "
                        "failed, but ignored");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa_ins_txt_need_ensure_caret(
+          NS_SUCCEEDED(rv) ? 1 : 0, SelectionRef().IsCollapsed() ? 1 : 0)) {
+#else
   if (NS_SUCCEEDED(rv) && SelectionRef().IsCollapsed()) {
+#endif
     nsresult rv = EnsureCaretNotAfterInvisibleBRElement(*editingHost);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_hesa_insert_br_is_destroyed(
+            static_cast<int32_t>(rv),
+            static_cast<int32_t>(NS_ERROR_EDITOR_DESTROYED)))) {
+#else
     if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+#endif
       return Err(NS_ERROR_EDITOR_DESTROYED);
     }
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
@@ -11154,7 +11692,13 @@ HTMLEditor::SetSelectionToStaticAsSubAction() {
                          "failed, but ignored");
     if (NS_SUCCEEDED(rv)) {
       nsresult rv = PrepareInlineStylesForCaret();
-      if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_hesa_insert_br_is_destroyed(
+            static_cast<int32_t>(rv),
+            static_cast<int32_t>(NS_ERROR_EDITOR_DESTROYED)))) {
+#else
+    if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+#endif
         return Err(NS_ERROR_EDITOR_DESTROYED);
       }
       NS_WARNING_ASSERTION(
@@ -11239,9 +11783,20 @@ Result<EditActionResult, nsresult> HTMLEditor::AddZIndexAsSubAction(
                        "EditorBase::EnsureNoPaddingBRElementForEmptyEditor() "
                        "failed, but ignored");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa_ins_txt_need_ensure_caret(
+          NS_SUCCEEDED(rv) ? 1 : 0, SelectionRef().IsCollapsed() ? 1 : 0)) {
+#else
   if (NS_SUCCEEDED(rv) && SelectionRef().IsCollapsed()) {
+#endif
     nsresult rv = EnsureCaretNotAfterInvisibleBRElement(*editingHost);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_hesa_insert_br_is_destroyed(
+            static_cast<int32_t>(rv),
+            static_cast<int32_t>(NS_ERROR_EDITOR_DESTROYED)))) {
+#else
     if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+#endif
       return Err(NS_ERROR_EDITOR_DESTROYED);
     }
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
@@ -11249,7 +11804,13 @@ Result<EditActionResult, nsresult> HTMLEditor::AddZIndexAsSubAction(
                          "failed, but ignored");
     if (NS_SUCCEEDED(rv)) {
       nsresult rv = PrepareInlineStylesForCaret();
-      if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_hesa_insert_br_is_destroyed(
+            static_cast<int32_t>(rv),
+            static_cast<int32_t>(NS_ERROR_EDITOR_DESTROYED)))) {
+#else
+    if (NS_WARN_IF(rv == NS_ERROR_EDITOR_DESTROYED)) {
+#endif
         return Err(NS_ERROR_EDITOR_DESTROYED);
       }
       NS_WARNING_ASSERTION(
