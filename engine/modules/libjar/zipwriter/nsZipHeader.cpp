@@ -106,9 +106,15 @@ NS_IMETHODIMP nsZipHeader::GetLastModifiedTime(PRTime* aLastModifiedTime) {
   time.tm_usec = 0;
 
 #ifdef MOZ_FIREBLOOD_GECKO
-  fb_mod_zip_dos_to_ymd_hms(mDate, mTime, &time.tm_year, &time.tm_month,
-                            &time.tm_mday, &time.tm_hour, &time.tm_min,
-                            &time.tm_sec);
+  int32_t fb_yr = 0, fb_mo = 0, fb_md = 0, fb_hr = 0, fb_mn = 0, fb_sc = 0;
+  fb_mod_zip_dos_to_ymd_hms(mDate, mTime, &fb_yr, &fb_mo, &fb_md, &fb_hr,
+                            &fb_mn, &fb_sc);
+  time.tm_year = static_cast<PRInt16>(fb_yr);
+  time.tm_month = static_cast<PRInt32>(fb_mo);
+  time.tm_mday = static_cast<PRInt32>(fb_md);
+  time.tm_hour = static_cast<PRInt32>(fb_hr);
+  time.tm_min = static_cast<PRInt32>(fb_mn);
+  time.tm_sec = static_cast<PRInt32>(fb_sc);
 #else
   time.tm_hour = (mTime >> 11) & 0x1F;
   time.tm_min = (mTime >> 5) & 0x3F;

@@ -1187,9 +1187,15 @@ static PRTime GetModTime(uint16_t aDate, uint16_t aTime) {
   time.tm_usec = 0;
 
 #ifdef MOZ_FIREBLOOD_GECKO
-  fb_mod_zip_dos_to_ymd_hms(aDate, aTime, &time.tm_year, &time.tm_month,
-                            &time.tm_mday, &time.tm_hour, &time.tm_min,
-                            &time.tm_sec);
+  int32_t fb_yr = 0, fb_mo = 0, fb_md = 0, fb_hr = 0, fb_mn = 0, fb_sc = 0;
+  fb_mod_zip_dos_to_ymd_hms(aDate, aTime, &fb_yr, &fb_mo, &fb_md, &fb_hr,
+                            &fb_mn, &fb_sc);
+  time.tm_year = static_cast<PRInt16>(fb_yr);
+  time.tm_month = static_cast<PRInt32>(fb_mo);
+  time.tm_mday = static_cast<PRInt32>(fb_md);
+  time.tm_hour = static_cast<PRInt32>(fb_hr);
+  time.tm_min = static_cast<PRInt32>(fb_mn);
+  time.tm_sec = static_cast<PRInt32>(fb_sc);
 #else
   time.tm_hour = (aTime >> 11) & 0x1F;
   time.tm_min = (aTime >> 5) & 0x3F;

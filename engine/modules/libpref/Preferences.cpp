@@ -1147,7 +1147,7 @@ class Pref {
 #ifdef MOZ_FIREBLOOD_GECKO
     int32_t fb_t = 0, fb_lck = -1, fb_san = -1;
     const uint64_t fb_hlen = static_cast<uint64_t>(::strnlen(p, 4));
-    int32_t fb_ok = fb_mod_pref_decode_header(
+    [[maybe_unused]] int32_t fb_ok = fb_mod_pref_decode_header(
         reinterpret_cast<const uint8_t*>(p), fb_hlen, &fb_t, &fb_lck, &fb_san);
     PrefType type = PrefType::None;
     switch (fb_t) {
@@ -3679,8 +3679,10 @@ nsresult nsPrefBranch::ClearBranch(const char* aStartingAt,
   }
 #endif
 
+#ifndef MOZ_FIREBLOOD_GECKO
   const nsACString& branchNameNoDot =
       Substring(branchName, 0, branchName.Length() - 1);
+#endif
 
   // Collect the list of prefs to remove
   AutoTArray<const char*, 32> prefNames;
