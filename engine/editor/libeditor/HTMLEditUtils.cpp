@@ -359,13 +359,33 @@ bool HTMLEditUtils::ElementIsEditableRoot(const Element& aElement) {
       NS_WARN_IF(!aElement.IsInComposedDoc())) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_heu_editable_root(
+      aElement.GetParent() ? 1 : 0,
+      (aElement.GetParent() && aElement.GetParent()->IsEditable()) ? 1 : 0,
+      aElement.OwnerDoc()->GetBody() == &aElement ? 1 : 0);
+#else
   return !aElement.GetParent() ||                      // root element
          !aElement.GetParent()->IsEditable() ||        // editing host
          aElement.OwnerDoc()->GetBody() == &aElement;  // the <body>
+#endif
 }
 
 bool HTMLEditUtils::CanContentsBeJoined(const nsIContent& aLeftContent,
                                         const nsIContent& aRightContent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t sameAction = fb_widget_heu_can_join_same_name(
+      aLeftContent.NodeInfo()->NameAtom() == aRightContent.NodeInfo()->NameAtom()
+          ? 1
+          : 0,
+      aLeftContent.IsElement() ? 1 : 0);
+  if (sameAction == 1) {
+    return false;
+  }
+  if (sameAction == 2) {
+    return true;
+  }
+#else
   if (aLeftContent.NodeInfo()->NameAtom() !=
       aRightContent.NodeInfo()->NameAtom()) {
     return false;
@@ -374,6 +394,7 @@ bool HTMLEditUtils::CanContentsBeJoined(const nsIContent& aLeftContent,
   if (!aLeftContent.IsElement()) {
     return true;  // can join text nodes, etc
   }
+#endif
   MOZ_ASSERT(aRightContent.IsElement());
 
   if (aLeftContent.NodeInfo()->NameAtom() == nsGkAtoms::font) {
@@ -381,7 +402,13 @@ bool HTMLEditUtils::CanContentsBeJoined(const nsIContent& aLeftContent,
         aLeftContent.AsElement()->GetParsedAttr(nsGkAtoms::size);
     const nsAttrValue* const rightSize =
         aRightContent.AsElement()->GetParsedAttr(nsGkAtoms::size);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_heu_join_attr_mismatch(
+            leftSize ? 1 : 0, rightSize ? 1 : 0,
+            (leftSize && rightSize && leftSize->Equals(*rightSize)) ? 1 : 0)) {
+#else
     if (!leftSize ^ !rightSize || (leftSize && !leftSize->Equals(*rightSize))) {
+#endif
       return false;
     }
 
@@ -389,8 +416,15 @@ bool HTMLEditUtils::CanContentsBeJoined(const nsIContent& aLeftContent,
         aLeftContent.AsElement()->GetParsedAttr(nsGkAtoms::color);
     const nsAttrValue* const rightColor =
         aRightContent.AsElement()->GetParsedAttr(nsGkAtoms::color);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_heu_join_attr_mismatch(
+            leftColor ? 1 : 0, rightColor ? 1 : 0,
+            (leftColor && rightColor && leftColor->Equals(*rightColor)) ? 1
+                                                                        : 0)) {
+#else
     if (!leftColor ^ !rightColor ||
         (leftColor && !leftColor->Equals(*rightColor))) {
+#endif
       return false;
     }
 
@@ -398,7 +432,13 @@ bool HTMLEditUtils::CanContentsBeJoined(const nsIContent& aLeftContent,
         aLeftContent.AsElement()->GetParsedAttr(nsGkAtoms::face);
     const nsAttrValue* const rightFace =
         aRightContent.AsElement()->GetParsedAttr(nsGkAtoms::face);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_heu_join_attr_mismatch(
+            leftFace ? 1 : 0, rightFace ? 1 : 0,
+            (leftFace && rightFace && leftFace->Equals(*rightFace)) ? 1 : 0)) {
+#else
     if (!leftFace ^ !rightFace || (leftFace && !leftFace->Equals(*rightFace))) {
+#endif
       return false;
     }
   }
@@ -417,6 +457,20 @@ bool HTMLEditUtils::CanContentsBeJoined(const nsIContent& aLeftContent,
 }
 
 static bool IsHTMLBlockElementByDefault(const nsIContent& aContent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isHtml = aContent.IsHTMLElement();
+  const bool isBr = isHtml && aContent.IsHTMLElement(nsGkAtoms::br);
+  const bool isForceBlock =
+      isHtml && aContent.IsAnyOfHTMLElements(
+                    nsGkAtoms::body, nsGkAtoms::head, nsGkAtoms::tbody,
+                    nsGkAtoms::thead, nsGkAtoms::tfoot, nsGkAtoms::tr,
+                    nsGkAtoms::th, nsGkAtoms::td, nsGkAtoms::dt, nsGkAtoms::dd);
+  const bool tagIsBlock =
+      isHtml && nsHTMLElement::IsBlock(
+                    aContent.NodeInfo()->HTMLTag().valueOr(eHTMLTag_userdefined));
+  return fb_widget_heu_is_block_by_default(
+      isHtml ? 1 : 0, isBr ? 1 : 0, isForceBlock ? 1 : 0, tagIsBlock ? 1 : 0);
+#else
   if (!aContent.IsHTMLElement()) {
     return false;
   }
@@ -436,6 +490,7 @@ static bool IsHTMLBlockElementByDefault(const nsIContent& aContent) {
 
   return nsHTMLElement::IsBlock(
       aContent.NodeInfo()->HTMLTag().valueOr(eHTMLTag_userdefined));
+#endif
 }
 
 bool HTMLEditUtils::IsBlockElement(const nsIContent& aContent,
@@ -443,6 +498,25 @@ bool HTMLEditUtils::IsBlockElement(const nsIContent& aContent,
   MOZ_ASSERT(aBlockInlineCheck != BlockInlineCheck::Unused);
   MOZ_ASSERT(aBlockInlineCheck != BlockInlineCheck::Auto);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t fbBlock = fb_widget_heu_is_block_fallback(
+      aContent.IsElement() ? 1 : 0, aContent.IsHTMLElement(nsGkAtoms::br) ? 1 : 0,
+      aBlockInlineCheck == BlockInlineCheck::UseHTMLDefaultStyle ? 1 : 0,
+      (aContent.OwnerDoc()->GetDocumentElement() == &aContent ||
+       (aContent.IsHTMLElement(nsGkAtoms::body) &&
+        aContent.OwnerDoc()->GetBodyElement() == &aContent))
+          ? 1
+          : 0);
+  if (fbBlock == 1) {
+    return false;
+  }
+  if (fbBlock == 3) {
+    return IsHTMLBlockElementByDefault(aContent);
+  }
+  if (fbBlock == 2) {
+    return true;
+  }
+#else
   if (MOZ_UNLIKELY(!aContent.IsElement())) {
     // FIXME: If aContent is a visible `Text` and a flex/grid item, we should
     // treat it as block.
@@ -464,6 +538,7 @@ bool HTMLEditUtils::IsBlockElement(const nsIContent& aContent,
        aContent.OwnerDoc()->GetBodyElement() == &aContent)) {
     return true;
   }
+#endif
   RefPtr<const ComputedStyle> elementStyle =
       nsComputedDOMStyle::GetComputedStyleNoFlush(aContent.AsElement());
   if (MOZ_UNLIKELY(!elementStyle)) {  // If aContent is not in the composed tree
@@ -486,11 +561,18 @@ bool HTMLEditUtils::IsBlockElement(const nsIContent& aContent,
     return true;
   }
   // If we're checking display-inside, inline-block, etc should be a block too.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_heu_is_block_flow_root(
+      aBlockInlineCheck == BlockInlineCheck::UseComputedDisplayStyle ? 1 : 0,
+      styleDisplay->DisplayInside() == StyleDisplayInside::FlowRoot ? 1 : 0,
+      styleDisplay->EffectiveAppearance() == StyleAppearance::None ? 1 : 0);
+#else
   return aBlockInlineCheck == BlockInlineCheck::UseComputedDisplayStyle &&
          styleDisplay->DisplayInside() == StyleDisplayInside::FlowRoot &&
          // Treat widgets as inline since they won't hide collapsible
          // white-spaces around them.
          styleDisplay->EffectiveAppearance() == StyleAppearance::None;
+#endif
 }
 
 bool HTMLEditUtils::IsInlineContent(const nsIContent& aContent,
@@ -498,6 +580,24 @@ bool HTMLEditUtils::IsInlineContent(const nsIContent& aContent,
   MOZ_ASSERT(aBlockInlineCheck != BlockInlineCheck::Unused);
   MOZ_ASSERT(aBlockInlineCheck != BlockInlineCheck::Auto);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t fbInl = fb_widget_heu_is_inline_early(
+      aContent.IsElement() ? 1 : 0, aContent.IsHTMLElement(nsGkAtoms::br) ? 1 : 0,
+      (aContent.OwnerDoc()->GetDocumentElement() == &aContent ||
+       (aContent.IsHTMLElement(nsGkAtoms::body) &&
+        aContent.OwnerDoc()->GetBodyElement() == &aContent))
+          ? 1
+          : 0);
+  if (fbInl == 1) {
+    return true;
+  }
+  if (fbInl == 2) {
+    return false;
+  }
+  if (aBlockInlineCheck == BlockInlineCheck::UseHTMLDefaultStyle) {
+    return !IsHTMLBlockElementByDefault(aContent);
+  }
+#else
   if (!aContent.IsElement()) {
     // FIXME: If aContent is a visible `Text` and a flex/grid item, we should
     // treat it as block.
@@ -519,6 +619,7 @@ bool HTMLEditUtils::IsInlineContent(const nsIContent& aContent,
        aContent.OwnerDoc()->GetBodyElement() == &aContent)) {
     return false;
   }
+#endif
   RefPtr<const ComputedStyle> elementStyle =
       nsComputedDOMStyle::GetComputedStyleNoFlush(aContent.AsElement());
   if (MOZ_UNLIKELY(!elementStyle)) {  // If aContent is not in the composed tree
@@ -586,8 +687,14 @@ bool HTMLEditUtils::ParentElementIsGridOrFlexContainer(
   }
   const auto parentDisplayInside =
       parentElementStyle->StyleDisplay()->DisplayInside();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_heu_parent_flex_or_grid(
+      parentDisplayInside == StyleDisplayInside::Flex ? 1 : 0,
+      parentDisplayInside == StyleDisplayInside::Grid ? 1 : 0);
+#else
   return parentDisplayInside == StyleDisplayInside::Flex ||
          parentDisplayInside == StyleDisplayInside::Grid;
+#endif
 }
 
 bool HTMLEditUtils::IsFlexOrGridItem(const nsIContent& aContent) {
@@ -649,9 +756,21 @@ bool HTMLEditUtils::IsVisibleElementEvenIfLeafNode(const nsIContent& aContent) {
     return true;
   }
   if (const auto* inputElement = HTMLInputElement::FromNode(aContent)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_heu_is_input_visible(
+        inputElement->ControlType() == FormControlType::InputHidden ? 1 : 0);
+#else
     return inputElement->ControlType() != FormControlType::InputHidden;
+#endif
   }
   if (nsIFrame* const primaryFrame = aContent.GetPrimaryFrame()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_heu_is_visible_frame(
+        primaryFrame->IsSubtreeDirty() ? 1 : 0,
+        primaryFrame->IsInlineFrame() ? 1 : 0,
+        primaryFrame->GetSize().IsEmpty() ? 1 : 0,
+        primaryFrame->IsSelfEmpty() ? 1 : 0);
+#else
     // If the frame is not dirty or non-inline container frame, we can trust
     // whether the frame is empty or not.
     if (!primaryFrame->IsSubtreeDirty() || !primaryFrame->IsInlineFrame()) {
@@ -660,6 +779,7 @@ bool HTMLEditUtils::IsVisibleElementEvenIfLeafNode(const nsIContent& aContent) {
     // Otherwise, the inner content may have been changed by the editor or JS.
     // Let's treat it's visible only when it has non-zero border or padding.
     return !primaryFrame->IsSelfEmpty();
+#endif
   }
   // If aContent does not have a primary frame, it may be inserted to the
   // document and has not been flushed the pending notifications.  Then, we
@@ -837,7 +957,12 @@ bool HTMLEditUtils::IsReplacedElement(const Element& aElement) {
     if (MOZ_LIKELY(objectLoadingContent)) {
       objectLoadingContent->GetDisplayedType(&displayedType);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_heu_is_obj_displayed(
+        displayedType, nsIObjectLoadingContent::TYPE_FALLBACK);
+#else
     return displayedType != nsIObjectLoadingContent::TYPE_FALLBACK;
+#endif
   }
   return aElement.IsAnyOfHTMLElements(
       nsGkAtoms::audio,
@@ -873,8 +998,16 @@ bool HTMLEditUtils::IsVisibleTextNode(
           EditorDOMPointInText(&aText, 0));
   if (visibleCharOffset.isSome()) {
     atPreformattedLineBreak.Set(&aText, *visibleCharOffset);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_heu_is_vis_text_lb(
+            aTreatInvisibleLineBreakAs == TreatInvisibleLineBreakAs::Visible
+                ? 1
+                : 0,
+            atPreformattedLineBreak.IsCharNewLine() ? 1 : 0)) {
+#else
     if (aTreatInvisibleLineBreakAs == TreatInvisibleLineBreakAs::Visible ||
         !atPreformattedLineBreak.IsCharNewLine()) {
+#endif
       return true;
     }
     // If aText has a visible character other than the first preformatted
@@ -916,13 +1049,25 @@ bool HTMLEditUtils::IsVisibleTextNode(
   // it follows a visible thing.
   // FIXME: We should stop doing this after fixing bug 1951041 even if we'd
   // break the backward compatibility.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_heu_is_vis_text_ws_br(
+          followingThing.ReachedBRElement() ? 1 : 0,
+          precedingThing.ReachedLineBoundary() ? 1 : 0)) {
+#else
   if (followingThing.ReachedBRElement() &&
       !precedingThing.ReachedLineBoundary()) {
+#endif
     return true;
   }
   // If aText is between line breaks or block boundaries, it's invisible.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_heu_is_vis_text_ws_between_lb(
+          followingThing.ReachedLineBoundary() ? 1 : 0,
+          precedingThing.ReachedLineBoundary() ? 1 : 0)) {
+#else
   if (followingThing.ReachedLineBoundary() &&
       precedingThing.ReachedLineBoundary()) {
+#endif
     return false;
   }
   // Otherwise, the white-spaces should be collapsed to a visible white-space.
@@ -987,6 +1132,25 @@ bool HTMLEditUtils::IsPreformattedLineBreakFollowedByBlockBoundary(
   if (aFollowingBlockBoundaryElement) {
     *aFollowingBlockBoundaryElement = nullptr;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_heu_pre_lb_invalid_point(
+          aPoint.IsInTextNode() ? 1 : 0, aPoint.IsEndOfContainer() ? 1 : 0,
+          (aPoint.IsInTextNode() && !aPoint.IsEndOfContainer() &&
+           aPoint.IsCharNewLine())
+              ? 1
+              : 0)) {
+    return false;
+  }
+  if (fb_widget_heu_pre_lb_skip_style_fail(
+          aSkipWhiteSpaceStyleCheck == SkipWhiteSpaceStyleCheck::Yes ? 1 : 0,
+          (aSkipWhiteSpaceStyleCheck == SkipWhiteSpaceStyleCheck::No &&
+           EditorUtils::IsNewLinePreformatted(
+               *aPoint.template ContainerAs<Text>()))
+              ? 1
+              : 0)) {
+    return false;
+  }
+#else
   if (!aPoint.IsInTextNode() || aPoint.IsEndOfContainer() ||
       !aPoint.IsCharNewLine()) {
     return false;
@@ -996,6 +1160,7 @@ bool HTMLEditUtils::IsPreformattedLineBreakFollowedByBlockBoundary(
           *aPoint.template ContainerAs<Text>())) {
     return false;
   }
+#endif
   const WSScanResult followingThing =
       WSRunScanner::ScanInclusiveNextVisibleNodeOrBlockBoundary(
           // If there is a visible thing including empty inline elements,
@@ -1068,6 +1233,25 @@ bool HTMLEditUtils::IsPreformattedLineBreakFollowedByCurrentBlockBoundary(
   if (aFollowingBlockBoundaryElement) {
     *aFollowingBlockBoundaryElement = nullptr;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_heu_pre_lb_invalid_point(
+          aPoint.IsInTextNode() ? 1 : 0, aPoint.IsEndOfContainer() ? 1 : 0,
+          (aPoint.IsInTextNode() && !aPoint.IsEndOfContainer() &&
+           aPoint.IsCharNewLine())
+              ? 1
+              : 0)) {
+    return false;
+  }
+  if (fb_widget_heu_pre_lb_skip_style_fail(
+          aSkipWhiteSpaceStyleCheck == SkipWhiteSpaceStyleCheck::Yes ? 1 : 0,
+          (aSkipWhiteSpaceStyleCheck == SkipWhiteSpaceStyleCheck::No &&
+           EditorUtils::IsNewLinePreformatted(
+               *aPoint.template ContainerAs<Text>()))
+              ? 1
+              : 0)) {
+    return false;
+  }
+#else
   if (!aPoint.IsInTextNode() || aPoint.IsEndOfContainer() ||
       !aPoint.IsCharNewLine()) {
     return false;
@@ -1077,6 +1261,7 @@ bool HTMLEditUtils::IsPreformattedLineBreakFollowedByCurrentBlockBoundary(
           *aPoint.template ContainerAs<Text>())) {
     return false;
   }
+#endif
   const WSScanResult followingThing =
       WSRunScanner::ScanInclusiveNextVisibleNodeOrBlockBoundary(
           // If there is a visible thing including empty inline elements,
@@ -1103,6 +1288,25 @@ bool HTMLEditUtils::IsPreformattedLineBreakFollowedByOtherBlockBoundary(
   if (aFollowingBlockBoundaryElement) {
     *aFollowingBlockBoundaryElement = nullptr;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_heu_pre_lb_invalid_point(
+          aPoint.IsInTextNode() ? 1 : 0, aPoint.IsEndOfContainer() ? 1 : 0,
+          (aPoint.IsInTextNode() && !aPoint.IsEndOfContainer() &&
+           aPoint.IsCharNewLine())
+              ? 1
+              : 0)) {
+    return false;
+  }
+  if (fb_widget_heu_pre_lb_skip_style_fail(
+          aSkipWhiteSpaceStyleCheck == SkipWhiteSpaceStyleCheck::Yes ? 1 : 0,
+          (aSkipWhiteSpaceStyleCheck == SkipWhiteSpaceStyleCheck::No &&
+           EditorUtils::IsNewLinePreformatted(
+               *aPoint.template ContainerAs<Text>()))
+              ? 1
+              : 0)) {
+    return false;
+  }
+#else
   if (!aPoint.IsInTextNode() || aPoint.IsEndOfContainer() ||
       !aPoint.IsCharNewLine()) {
     return false;
@@ -1112,6 +1316,7 @@ bool HTMLEditUtils::IsPreformattedLineBreakFollowedByOtherBlockBoundary(
           *aPoint.template ContainerAs<Text>())) {
     return false;
   }
+#endif
   const WSScanResult followingThing =
       WSRunScanner::ScanInclusiveNextVisibleNodeOrBlockBoundary(
           // If there is a visible thing including empty inline elements,
@@ -1185,6 +1390,25 @@ bool HTMLEditUtils::IsPreformattedLineBreakFollowingCurrentBlockBoundary(
   if (aPrecedingBlockBoundaryElement) {
     *aPrecedingBlockBoundaryElement = nullptr;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_heu_pre_lb_invalid_point(
+          aPoint.IsInTextNode() ? 1 : 0, aPoint.IsEndOfContainer() ? 1 : 0,
+          (aPoint.IsInTextNode() && !aPoint.IsEndOfContainer() &&
+           aPoint.IsCharNewLine())
+              ? 1
+              : 0)) {
+    return false;
+  }
+  if (fb_widget_heu_pre_lb_skip_style_fail(
+          aSkipWhiteSpaceStyleCheck == SkipWhiteSpaceStyleCheck::Yes ? 1 : 0,
+          (aSkipWhiteSpaceStyleCheck == SkipWhiteSpaceStyleCheck::No &&
+           EditorUtils::IsNewLinePreformatted(
+               *aPoint.template ContainerAs<Text>()))
+              ? 1
+              : 0)) {
+    return false;
+  }
+#else
   if (!aPoint.IsInTextNode() || aPoint.IsEndOfContainer() ||
       !aPoint.IsCharNewLine()) {
     return false;
@@ -1194,6 +1418,7 @@ bool HTMLEditUtils::IsPreformattedLineBreakFollowingCurrentBlockBoundary(
           *aPoint.template ContainerAs<Text>())) {
     return false;
   }
+#endif
   const WSScanResult precedingThing =
       WSRunScanner::ScanPreviousVisibleNodeOrBlockBoundary(
           // Even if there is a visible empty inline elements, we can ignore
@@ -1231,6 +1456,25 @@ bool HTMLEditUtils::IsPreformattedLineBreakFollowedByLineBoundary(
   if (aFollowingBlockBoundaryElement) {
     *aFollowingBlockBoundaryElement = nullptr;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_heu_pre_lb_invalid_point(
+          aPoint.IsInTextNode() ? 1 : 0, aPoint.IsEndOfContainer() ? 1 : 0,
+          (aPoint.IsInTextNode() && !aPoint.IsEndOfContainer() &&
+           aPoint.IsCharNewLine())
+              ? 1
+              : 0)) {
+    return false;
+  }
+  if (fb_widget_heu_pre_lb_skip_style_fail(
+          aSkipWhiteSpaceStyleCheck == SkipWhiteSpaceStyleCheck::Yes ? 1 : 0,
+          (aSkipWhiteSpaceStyleCheck == SkipWhiteSpaceStyleCheck::No &&
+           EditorUtils::IsNewLinePreformatted(
+               *aPoint.template ContainerAs<Text>()))
+              ? 1
+              : 0)) {
+    return false;
+  }
+#else
   if (!aPoint.IsInTextNode() || aPoint.IsEndOfContainer() ||
       !aPoint.IsCharNewLine()) {
     return false;
@@ -1240,6 +1484,7 @@ bool HTMLEditUtils::IsPreformattedLineBreakFollowedByLineBoundary(
           *aPoint.template ContainerAs<Text>())) {
     return false;
   }
+#endif
   const WSScanResult followingThing =
       WSRunScanner::ScanInclusiveNextVisibleNodeOrBlockBoundary(
           // If there is a visible thing including empty inline elements,
@@ -1286,6 +1531,25 @@ bool HTMLEditUtils::IsPreformattedLineBreakFollowingLineBoundary(
         aSkipWhiteSpaceStyleCheck /* = SkipWhiteSpaceStyleCheck::No */,
     const Element* aAncestorLimiter /* = nullptr */,
     Element** aPrecedingBlockBoundaryElement /* = nullptr */) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_heu_pre_lb_invalid_point(
+          aPoint.IsInTextNode() ? 1 : 0, aPoint.IsEndOfContainer() ? 1 : 0,
+          (aPoint.IsInTextNode() && !aPoint.IsEndOfContainer() &&
+           aPoint.IsCharNewLine())
+              ? 1
+              : 0)) {
+    return false;
+  }
+  if (fb_widget_heu_pre_lb_skip_style_fail(
+          aSkipWhiteSpaceStyleCheck == SkipWhiteSpaceStyleCheck::Yes ? 1 : 0,
+          (aSkipWhiteSpaceStyleCheck == SkipWhiteSpaceStyleCheck::No &&
+           EditorUtils::IsNewLinePreformatted(
+               *aPoint.template ContainerAs<Text>()))
+              ? 1
+              : 0)) {
+    return false;
+  }
+#else
   if (!aPoint.IsInTextNode() || aPoint.IsEndOfContainer() ||
       !aPoint.IsCharNewLine()) {
     return false;
@@ -1295,6 +1559,7 @@ bool HTMLEditUtils::IsPreformattedLineBreakFollowingLineBoundary(
           *aPoint.template ContainerAs<Text>())) {
     return false;
   }
+#endif
   const WSScanResult precedingThing =
       WSRunScanner::ScanPreviousVisibleNodeOrBlockBoundary(
           // Even if there is a visible empty inline elements, we can ignore
@@ -1318,6 +1583,25 @@ bool HTMLEditUtils::IsPreformattedLineBreakFollowingLineBreak(
     SkipWhiteSpaceStyleCheck
         aSkipWhiteSpaceStyleCheck /* = SkipWhiteSpaceStyleCheck::No */,
     const Element* aAncestorLimiter /* = nullptr */) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_heu_pre_lb_invalid_point(
+          aPoint.IsInTextNode() ? 1 : 0, aPoint.IsEndOfContainer() ? 1 : 0,
+          (aPoint.IsInTextNode() && !aPoint.IsEndOfContainer() &&
+           aPoint.IsCharNewLine())
+              ? 1
+              : 0)) {
+    return false;
+  }
+  if (fb_widget_heu_pre_lb_skip_style_fail(
+          aSkipWhiteSpaceStyleCheck == SkipWhiteSpaceStyleCheck::Yes ? 1 : 0,
+          (aSkipWhiteSpaceStyleCheck == SkipWhiteSpaceStyleCheck::No &&
+           EditorUtils::IsNewLinePreformatted(
+               *aPoint.template ContainerAs<Text>()))
+              ? 1
+              : 0)) {
+    return false;
+  }
+#else
   if (!aPoint.IsInTextNode() || aPoint.IsEndOfContainer() ||
       !aPoint.IsCharNewLine()) {
     return false;
@@ -1327,6 +1611,7 @@ bool HTMLEditUtils::IsPreformattedLineBreakFollowingLineBreak(
           *aPoint.template ContainerAs<Text>())) {
     return false;
   }
+#endif
   const WSScanResult precedingThing =
       WSRunScanner::ScanPreviousVisibleNodeOrBlockBoundary(
           // Even if there is a visible empty inline elements, we can ignore
@@ -1358,6 +1643,20 @@ bool HTMLEditUtils::IsUnnecessaryBRElement(
   Element* precedingBlockBoundaryElement = nullptr;
   if (HTMLEditUtils::IsBRElementFollowingLineBoundary(
           aBRElement, aAncestorLimiter, &precedingBlockBoundaryElement)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (followingBlockBoundaryElement == precedingBlockBoundaryElement) {
+      return fb_widget_heu_unnec_br_empty_block(
+          aTreatAsUnnecessaryLineBreak.contains(
+              LineBreakFor::PaddingForEmptyBlock)
+              ? 1
+              : 0);
+    }
+    return fb_widget_heu_unnec_br_empty_line(
+        aTreatAsUnnecessaryLineBreak.contains(
+            LineBreakFor::EmptyLineBeforeBlockBoundary)
+            ? 1
+            : 0);
+#else
     if (followingBlockBoundaryElement == precedingBlockBoundaryElement) {
       // <br> in an empty block and the caller wants to treat it as unnecessary.
       return aTreatAsUnnecessaryLineBreak.contains(
@@ -1368,6 +1667,7 @@ bool HTMLEditUtils::IsUnnecessaryBRElement(
     // following block boundary.
     return aTreatAsUnnecessaryLineBreak.contains(
         LineBreakFor::EmptyLineBeforeBlockBoundary);
+#endif
   }
   return true;
 }
@@ -1434,6 +1734,25 @@ bool HTMLEditUtils::IsSignificantPreformattedLineBreak(
   if (aFollowingBlockBoundaryElement) {
     *aFollowingBlockBoundaryElement = nullptr;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_heu_pre_lb_invalid_point(
+          aPoint.IsInTextNode() ? 1 : 0, aPoint.IsEndOfContainer() ? 1 : 0,
+          (aPoint.IsInTextNode() && !aPoint.IsEndOfContainer() &&
+           aPoint.IsCharNewLine())
+              ? 1
+              : 0)) {
+    return false;
+  }
+  if (fb_widget_heu_pre_lb_skip_style_fail(
+          aSkipWhiteSpaceStyleCheck == SkipWhiteSpaceStyleCheck::Yes ? 1 : 0,
+          (aSkipWhiteSpaceStyleCheck == SkipWhiteSpaceStyleCheck::No &&
+           EditorUtils::IsNewLinePreformatted(
+               *aPoint.template ContainerAs<Text>()))
+              ? 1
+              : 0)) {
+    return false;
+  }
+#else
   if (!aPoint.IsInTextNode() || aPoint.IsEndOfContainer() ||
       !aPoint.IsCharNewLine()) {
     return false;
@@ -1443,6 +1762,7 @@ bool HTMLEditUtils::IsSignificantPreformattedLineBreak(
           *aPoint.template ContainerAs<Text>())) {
     return false;
   }
+#endif
   // If the linefeed is not followed by a block boundary, it causes a line
   // break.
   const WSScanResult followingThing =
@@ -1472,17 +1792,33 @@ bool HTMLEditUtils::IsSignificantPreformattedLineBreak(
           {}, aPoint, aAncestorLimiter);
   if (followingThing.ReachedCurrentBlockBoundary() &&
       precedingThing.ReachedCurrentBlockBoundary()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_heu_sig_pre_lb_empty_block(
+        aTreatAsUnnecessaryLineBreak.contains(
+            LineBreakFor::PaddingForEmptyBlock)
+            ? 1
+            : 0);
+#else
     // Preformatted linefeed in an empty block and the caller wants to treat it
     // as unnecessary.
     return !aTreatAsUnnecessaryLineBreak.contains(
         LineBreakFor::PaddingForEmptyBlock);
+#endif
   }
   if (precedingThing.ReachedLineBoundary()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_heu_sig_pre_lb_empty_line(
+        aTreatAsUnnecessaryLineBreak.contains(
+            LineBreakFor::EmptyLineBeforeBlockBoundary)
+            ? 1
+            : 0);
+#else
     // Preformatted linefeed between a block boundary or a line break and a
     // block boundary. That's significant by default because of making an empty
     // line before the following block boundary.
     return !aTreatAsUnnecessaryLineBreak.contains(
         LineBreakFor::EmptyLineBeforeBlockBoundary);
+#endif
   }
   return false;
 }
@@ -1526,6 +1862,24 @@ HTMLEditUtils::ScanInclusiveNextThingWithIgnoringUnnecessaryLineBreak(
           {}, nextThing.PointAtReachedContent<EditorRawDOMPoint>(),
           aAncestorLimiter);
   if (previousThingOfLineBreak.ReachedLineBoundary()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool lineBreakForPaddingForEmptyBlock =
+        fb_widget_heu_scan_lb_pad_empty_block(
+            previousThingOfLineBreak.ReachedCurrentBlockBoundary() ? 1 : 0,
+            nextThingOfLineBreak.ReachedCurrentBlockBoundary() ? 1 : 0);
+    if (!fb_widget_heu_scan_lb_skip(
+            lineBreakForPaddingForEmptyBlock ? 1 : 0,
+            aTreatAsUnnecessaryLineBreaks.contains(
+                LineBreakFor::PaddingForEmptyBlock)
+                ? 1
+                : 0,
+            aTreatAsUnnecessaryLineBreaks.contains(
+                LineBreakFor::EmptyLineBeforeBlockBoundary)
+                ? 1
+                : 0)) {
+      return nextThing;
+    }
+#else
     const bool lineBreakForPaddingForEmptyBlock =
         previousThingOfLineBreak.ReachedCurrentBlockBoundary() &&
         nextThingOfLineBreak.ReachedCurrentBlockBoundary();
@@ -1543,6 +1897,7 @@ HTMLEditUtils::ScanInclusiveNextThingWithIgnoringUnnecessaryLineBreak(
                  LineBreakFor::EmptyLineBeforeBlockBoundary)) {
       return nextThing;
     }
+#endif
   }
   EditorLineBreak unnecessaryLineBreak =
       nextThing.CreateEditorLineBreak<EditorLineBreak>();
@@ -1601,8 +1956,14 @@ EditorDOMPoint HTMLEditUtils::LineRequiresPaddingLineBreakToBeVisible(
   // If the point is in a Text, check the next character in it to skip the
   // expensive check below.
   if (point.IsInTextNode() && !point.IsContainerEmpty()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_heu_pad_lb_text_prev_vis(
+            point.IsStartOfContainer() ? 1 : 0,
+            point.IsPreviousCharCollapsibleASCIISpace() ? 1 : 0)) {
+#else
     if (!point.IsStartOfContainer() &&
         !point.IsPreviousCharCollapsibleASCIISpace()) {
+#endif
       return EditorDOMPoint();  // following a visible character.
     }
     if (!point.IsEndOfContainer()) {
@@ -1622,7 +1983,13 @@ EditorDOMPoint HTMLEditUtils::LineRequiresPaddingLineBreakToBeVisible(
                                       WhitespaceOption::NewLineIsSignificant}
                   : WhitespaceOptions{WhitespaceOption::FormFeedIsSignificant},
               point.Offset());
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_heu_pad_lb_text_next_vis(
+              inclusiveNextVisibleCharOffset,
+              CharacterDataBuffer::kNotFound)) {
+#else
       if (inclusiveNextVisibleCharOffset != CharacterDataBuffer::kNotFound) {
+#endif
         return EditorDOMPoint();  // followed by a visible character.
       }
       // Followed by only collapsible white-spaces, let's check the next visible
@@ -1642,10 +2009,20 @@ EditorDOMPoint HTMLEditUtils::LineRequiresPaddingLineBreakToBeVisible(
                 *aPointToInsertLineBreak.GetContainer(), *nsGkAtoms::br) ||
             !HTMLEditUtils::NodeIsEditableOrNotInComposedDoc(
                 *aPointToInsertLineBreak.GetContainer()))) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (MOZ_UNLIKELY(fb_widget_heu_pad_lb_adjust_stop(
+                  aPointToInsertLineBreak.GetContainer() == aParentBlockElement
+                      ? 1
+                      : 0,
+                  aPointToInsertLineBreak.GetContainer() == &aEditingHost
+                      ? 1
+                      : 0))) {
+#else
           if (MOZ_UNLIKELY(aPointToInsertLineBreak.GetContainer() ==
                                aParentBlockElement ||
                            aPointToInsertLineBreak.GetContainer() ==
                                &aEditingHost)) {
+#endif
             aPointToInsertLineBreak.Clear();
             return;
           }
@@ -1682,6 +2059,19 @@ EditorDOMPoint HTMLEditUtils::LineRequiresPaddingLineBreakToBeVisible(
 
   EditorDOMPoint preferredPaddingLineBreakPoint;
   const bool followedByBlockBoundary = [&]() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_heu_pad_lb_at_block_end(
+            point.GetContainer() == maybeNonEditableBlock ? 1 : 0,
+            point.IsEndOfContainer() ? 1 : 0)) {
+      preferredPaddingLineBreakPoint = point.To<EditorDOMPoint>();
+      return true;
+    }
+    if (fb_widget_heu_pad_lb_at_host_end(
+            point.GetContainer() == &aEditingHost ? 1 : 0,
+            point.IsEndOfContainer() ? 1 : 0)) {
+      return false;
+    }
+#else
     if (point.GetContainer() == maybeNonEditableBlock &&
         point.IsEndOfContainer()) {
       preferredPaddingLineBreakPoint = point.To<EditorDOMPoint>();
@@ -1690,6 +2080,7 @@ EditorDOMPoint HTMLEditUtils::LineRequiresPaddingLineBreakToBeVisible(
     if (point.GetContainer() == &aEditingHost && point.IsEndOfContainer()) {
       return false;
     }
+#endif
     const WSScanResult nextThing =
         WSRunScanner::ScanInclusiveNextVisibleNodeOrBlockBoundary({}, point);
     if (nextThing.ReachedBlockBoundary()) {
@@ -1711,8 +2102,14 @@ EditorDOMPoint HTMLEditUtils::LineRequiresPaddingLineBreakToBeVisible(
     return EditorDOMPoint();
   }
   const bool isFollowingBlockBoundary = [&]() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_heu_pad_lb_at_block_start(
+            point.GetContainer() == maybeNonEditableBlock ? 1 : 0,
+            point.IsStartOfContainer() ? 1 : 0)) {
+#else
     if (point.GetContainer() == maybeNonEditableBlock &&
         point.IsStartOfContainer()) {
+#endif
       return true;
     }
     // We need to scan previous `Text` which may ends with invisible white-space
@@ -1753,6 +2150,18 @@ bool HTMLEditUtils::PointIsImmediatelyBeforeCurrentBlockBoundary(
   const WSScanResult nextThing =
       WSRunScanner::ScanInclusiveNextVisibleNodeOrBlockBoundary(
           {WSRunScanner::Option::OnlyEditableNodes}, aPoint);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t bbAct = fb_widget_heu_point_before_bb(
+      nextThing.ReachedCurrentBlockBoundary() ? 1 : 0,
+      aIgnoreInvisibleLineBreak == IgnoreInvisibleLineBreak::No ? 0 : 1,
+      nextThing.ReachedLineBreak() ? 1 : 0);
+  if (bbAct == 1) {
+    return true;
+  }
+  if (bbAct == 0) {
+    return false;
+  }
+#else
   if (nextThing.ReachedCurrentBlockBoundary()) {
     return true;
   }
@@ -1760,6 +2169,7 @@ bool HTMLEditUtils::PointIsImmediatelyBeforeCurrentBlockBoundary(
       !nextThing.ReachedLineBreak()) {
     return false;
   }
+#endif
   const EditorRawLineBreak lineBreak =
       nextThing.CreateEditorLineBreak<EditorRawLineBreak>();
   return lineBreak.IsFollowedByCurrentBlockBoundary();
@@ -1770,12 +2180,25 @@ HTMLEditUtils::LeafNodeType HTMLEditUtils::GetLeafNodeType(
     const nsIContent& aContent, const LeafNodeOptions& aOptions,
     BlockInlineCheck aBlockInlineCheck, IgnoreChildren aIgnoreChildren) {
   if (!HTMLEditUtils::IsSimplyEditableNode(aContent)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t neAct = fb_widget_heu_leaf_non_editable(
+        aOptions.contains(LeafNodeOption::TreatNonEditableNodeAsLeafNode) ? 1
+                                                                          : 0,
+        aOptions.contains(LeafNodeOption::IgnoreNonEditableNode) ? 1 : 0);
+    if (neAct == 1) {
+      return LeafNodeType::Leaf;
+    }
+    if (neAct == 2) {
+      return LeafNodeType::Ignore;
+    }
+#else
     if (aOptions.contains(LeafNodeOption::TreatNonEditableNodeAsLeafNode)) {
       return LeafNodeType::Leaf;
     }
     if (aOptions.contains(LeafNodeOption::IgnoreNonEditableNode)) {
       return LeafNodeType::Ignore;
     }
+#endif
   }
   if (const Element* const element = Element::FromNode(&aContent)) {
     // If the element is a replaced element, it should be treated as a leaf.
@@ -1800,6 +2223,19 @@ HTMLEditUtils::LeafNodeType HTMLEditUtils::GetLeafNodeType(
     }
     // Let's handle invisible void elements even if it has some children.
     if (!HTMLEditUtils::IsContainerNode(*element)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      const bool ignoreVoid =
+          aOptions.contains(LeafNodeOption::IgnoreInvisibleInlineVoidElements);
+      const bool vis =
+          ignoreVoid && HTMLEditUtils::IsVisibleElementEvenIfLeafNode(*element);
+      const bool dispNone =
+          ignoreVoid && vis &&
+          HTMLEditUtils::IsInclusiveAncestorCSSDisplayNone(*element);
+      return fb_widget_heu_leaf_void_action(ignoreVoid ? 1 : 0, vis ? 1 : 0,
+                                            dispNone ? 1 : 0) == 2
+                 ? LeafNodeType::Ignore
+                 : LeafNodeType::Leaf;
+#else
       return aOptions.contains(
                  LeafNodeOption::IgnoreInvisibleInlineVoidElements) &&
                      (!HTMLEditUtils::IsVisibleElementEvenIfLeafNode(
@@ -1808,6 +2244,7 @@ HTMLEditUtils::LeafNodeType HTMLEditUtils::GetLeafNodeType(
                           *element))
                  ? LeafNodeType::Ignore
                  : LeafNodeType::Leaf;
+#endif
     }
     if (aIgnoreChildren == IgnoreChildren::No && aContent.HasChildNodes()) {
       return LeafNodeType::NonEmptyContainer;
@@ -1820,6 +2257,23 @@ HTMLEditUtils::LeafNodeType HTMLEditUtils::GetLeafNodeType(
       return LeafNodeType::Leaf;
     }
     // Now the element is an empty inline container like <span></span>.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool ignoreAny =
+        aOptions.contains(LeafNodeOption::IgnoreAnyEmptyInlineContainers);
+    const bool ignoreInv =
+        !ignoreAny &&
+        aOptions.contains(LeafNodeOption::IgnoreInvisibleEmptyInlineContainers);
+    const bool eVis =
+        ignoreInv && HTMLEditUtils::IsVisibleElementEvenIfLeafNode(*element);
+    const bool eDispNone =
+        ignoreInv && eVis &&
+        HTMLEditUtils::IsInclusiveAncestorCSSDisplayNone(*element);
+    return fb_widget_heu_leaf_empty_inline_action(
+               ignoreAny ? 1 : 0, ignoreInv ? 1 : 0, eVis ? 1 : 0,
+               eDispNone ? 1 : 0) == 2
+               ? LeafNodeType::Ignore
+               : LeafNodeType::Leaf;
+#else
     if (aOptions.contains(LeafNodeOption::IgnoreAnyEmptyInlineContainers)) {
       return LeafNodeType::Ignore;
     }
@@ -1830,25 +2284,59 @@ HTMLEditUtils::LeafNodeType HTMLEditUtils::GetLeafNodeType(
       return LeafNodeType::Ignore;
     }
     return LeafNodeType::Leaf;
+#endif
   }
   if (const Text* const text = Text::FromNode(aContent)) {
     if (!text->TextDataLength()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_widget_heu_leaf_empty_text_action(
+                 aOptions.contains(LeafNodeOption::IgnoreEmptyText) ? 1 : 0,
+                 aOptions.contains(LeafNodeOption::IgnoreInvisibleText) ? 1 : 0) ==
+                     2
+                 ? LeafNodeType::Ignore
+                 : LeafNodeType::Leaf;
+#else
       return aOptions.contains(LeafNodeOption::IgnoreEmptyText) ||
                      aOptions.contains(LeafNodeOption::IgnoreInvisibleText)
                  ? LeafNodeType::Ignore
                  : LeafNodeType::Leaf;
+#endif
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool ignoreInvText =
+        aOptions.contains(LeafNodeOption::IgnoreInvisibleText);
+    const bool tVis =
+        ignoreInvText && HTMLEditUtils::IsVisibleTextNode(
+                             *text, TreatInvisibleLineBreakAs::Visible);
+    const bool tDispNone =
+        ignoreInvText && tVis &&
+        HTMLEditUtils::IsInclusiveAncestorCSSDisplayNone(*text);
+    return fb_widget_heu_leaf_nonempty_text_action(
+               ignoreInvText ? 1 : 0, tVis ? 1 : 0, tDispNone ? 1 : 0) == 1
+               ? LeafNodeType::Leaf
+               : LeafNodeType::Ignore;
+#else
     return !aOptions.contains(LeafNodeOption::IgnoreInvisibleText) ||
                    (HTMLEditUtils::IsVisibleTextNode(
                         *text, TreatInvisibleLineBreakAs::Visible) &&
                     !HTMLEditUtils::IsInclusiveAncestorCSSDisplayNone(*text))
                ? LeafNodeType::Leaf
                : LeafNodeType::Ignore;
+#endif
   }
   if (aContent.IsComment()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_heu_leaf_comment_action(
+               aOptions.contains(LeafNodeOption::TreatCommentAsLeafNode) ? 1
+                                                                         : 0) ==
+                   1
+               ? LeafNodeType::Leaf
+               : LeafNodeType::Ignore;
+#else
     return aOptions.contains(LeafNodeOption::TreatCommentAsLeafNode)
                ? LeafNodeType::Leaf
                : LeafNodeType::Ignore;
+#endif
   }
   return LeafNodeType::Ignore;
 }
@@ -2001,11 +2489,23 @@ nsIContent* HTMLEditUtils::GetNextLeafContentOrNextBlockElementImpl(
       }
       for (Element* const parentElement :
            container->InclusiveAncestorsOfType<Element>()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_heu_can_climb_stop(
+                parentElement == aAncestorLimiter ? 1 : 0,
+                static_cast<bool>(aStopAtBlockSibling) ? 1 : 0,
+                (static_cast<bool>(aStopAtBlockSibling) &&
+                 HTMLEditUtils::IsBlockElement(
+                     *parentElement,
+                     UseComputedDisplayStyleIfAuto(aBlockInlineCheck)))
+                    ? 1
+                    : 0)) {
+#else
         if (parentElement == aAncestorLimiter ||
             (static_cast<bool>(aStopAtBlockSibling) &&
              HTMLEditUtils::IsBlockElement(
                  *parentElement,
                  UseComputedDisplayStyleIfAuto(aBlockInlineCheck)))) {
+#endif
           return nullptr;
         }
         if (aOptions.contains(LeafNodeOption::TreatNonEditableNodeAsLeafNode) &&
@@ -2169,11 +2669,23 @@ nsIContent* HTMLEditUtils::GetPreviousLeafContentOrPreviousBlockElementImpl(
       }
       for (Element* parentElement :
            container->InclusiveAncestorsOfType<Element>()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_heu_can_climb_stop(
+                parentElement == aAncestorLimiter ? 1 : 0,
+                static_cast<bool>(aStopAtBlockSibling) ? 1 : 0,
+                (static_cast<bool>(aStopAtBlockSibling) &&
+                 HTMLEditUtils::IsBlockElement(
+                     *parentElement,
+                     UseComputedDisplayStyleIfAuto(aBlockInlineCheck)))
+                    ? 1
+                    : 0)) {
+#else
         if (parentElement == aAncestorLimiter ||
             (static_cast<bool>(aStopAtBlockSibling) &&
              HTMLEditUtils::IsBlockElement(
                  *parentElement,
                  UseComputedDisplayStyleIfAuto(aBlockInlineCheck)))) {
+#endif
           return nullptr;
         }
         if (aOptions.contains(LeafNodeOption::TreatNonEditableNodeAsLeafNode) &&

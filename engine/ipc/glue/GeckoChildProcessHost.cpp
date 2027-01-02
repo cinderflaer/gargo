@@ -428,9 +428,19 @@ GeckoChildProcessHost::GeckoChildProcessHost(GeckoProcessType aProcessType,
 #endif
 {
   MOZ_COUNT_CTOR(GeckoChildProcessHost);
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_RELEASE_ASSERT(fb_widget_gcph_child_id_valid(mChildID),
+                     "gChildCounter overflowed");
+#else
   MOZ_RELEASE_ASSERT(mChildID > 0, "gChildCounter overflowed");
+#endif
 #if defined(MOZ_SANDBOX) && defined(XP_LINUX)
+#  ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gcph_is_rdd_proc(static_cast<int32_t>(aProcessType),
+                                 static_cast<int32_t>(GeckoProcessType_RDD))) {
+#  else
   if (aProcessType == GeckoProcessType_RDD) {
+#  endif
     // The RDD process makes limited use of EGL.  If Mesa's shader
     // cache is enabled and the directory isn't explicitly set, then
     // it will try to getpwuid() the user which can cause problems
@@ -722,7 +732,12 @@ mozilla::BinPathType BaseProcessLauncher::GetPathToBinary(
   exePath = {};
   BinPathType pathType = XRE_GetChildProcBinPathType(processType);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gcph_is_self_bin_path(static_cast<int32_t>(pathType),
+                                      static_cast<int32_t>(BinPathType::Self))) {
+#else
   if (pathType == BinPathType::Self) {
+#endif
 #if defined(XP_WIN)
     wchar_t exePathBuf[MAXPATHLEN];
     if (!::GetModuleFileNameW(nullptr, exePathBuf, MAXPATHLEN)) {
@@ -980,10 +995,21 @@ bool GeckoChildProcessHost::AsyncLaunch(
                       TimeStamp::Now() - startTimeStamp);
 
                   MonitorAutoLock lock(mMonitor);
+#ifdef MOZ_FIREBLOOD_GECKO
+                  MOZ_ASSERT(
+                      mProcessState ==
+                      fb_widget_gcph_expected_state_before_create(
+                          fb_widget_gcph_is_fork_server(
+                              static_cast<int32_t>(mProcessType),
+                              static_cast<int32_t>(GeckoProcessType_ForkServer)),
+                          static_cast<int32_t>(CREATING_CHANNEL),
+                          static_cast<int32_t>(CHANNEL_INITIALIZED)));
+#else
                   MOZ_ASSERT(mProcessState ==
                              (mProcessType == GeckoProcessType_ForkServer
                                   ? CREATING_CHANNEL
                                   : CHANNEL_INITIALIZED));
+#endif
                   mProcessState = PROCESS_CREATED;
                   lock.Notify();
                 }
@@ -1012,7 +1038,12 @@ bool GeckoChildProcessHost::AsyncLaunch(
                     XRE_GeckoProcessTypeToString(mProcessType));
                 // Max telemetry key is 72 chars
                 // https://searchfox.org/mozilla-central/rev/c244b16815d1fc827d141472b9faac5610f250e7/toolkit/components/telemetry/core/TelemetryScalar.cpp#105
+#ifdef MOZ_FIREBLOOD_GECKO
+                if (fb_widget_gcph_telemetry_key_too_long(telemetryKey.Length(),
+                                                          72u)) {
+#else
                 if (telemetryKey.Length() > 72) {
+#endif
                   NS_WARNING(nsPrintfCString("Truncating telemetry key: %s",
                                              telemetryKey.get())
                                  .get());
@@ -1038,9 +1069,15 @@ bool GeckoChildProcessHost::WaitForProcessHandle(int32_t aTimeoutMs) {
 
   // NB: this uses a different mechanism than the chromium parent
   // class.
+#ifdef MOZ_FIREBLOOD_GECKO
+  TimeDuration timeout = fb_widget_gcph_timeout_forever(aTimeoutMs)
+                             ? TimeDuration::Forever()
+                             : TimeDuration::FromMilliseconds(aTimeoutMs);
+#else
   TimeDuration timeout = (aTimeoutMs > 0)
                              ? TimeDuration::FromMilliseconds(aTimeoutMs)
                              : TimeDuration::Forever();
+#endif
 
   MonitorAutoLock lock(mMonitor);
   TimeStamp waitStart = TimeStamp::Now();
@@ -1048,7 +1085,12 @@ bool GeckoChildProcessHost::WaitForProcessHandle(int32_t aTimeoutMs) {
 
   // We'll receive several notifications, we need to exit when we
   // have either successfully launched or have timed out.
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (!fb_widget_gcph_wait_done(static_cast<int32_t>(mProcessState),
+                                   static_cast<int32_t>(PROCESS_CREATED))) {
+#else
   while (mProcessState < PROCESS_CREATED) {
+#endif
     CVStatus status = lock.Wait(timeout);
     if (status == CVStatus::Timeout) {
       break;
@@ -1062,7 +1104,12 @@ bool GeckoChildProcessHost::WaitForProcessHandle(int32_t aTimeoutMs) {
   }
   MOZ_ASSERT(mProcessState != PROCESS_CREATED || GetChildProcessHandle());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_gcph_proc_created(static_cast<int32_t>(mProcessState),
+                                     static_cast<int32_t>(PROCESS_CREATED));
+#else
   return mProcessState == PROCESS_CREATED;
+#endif
 }
 
 bool GeckoChildProcessHost::LaunchAndWaitForProcessHandle(
@@ -1126,9 +1173,18 @@ void BaseProcessLauncher::GetChildLogName(const char* origLogName,
   // Remove .moz_log extension to avoid its duplication, it will be added
   // automatically by the logging backend
   static constexpr auto kMozLogExt = nsLiteralCString{MOZ_LOG_FILE_EXTENSION};
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t newLen = fb_widget_gcph_log_name_strip_ext(
+      StringEndsWith(buffer, kMozLogExt) ? 1 : 0, buffer.Length(),
+      kMozLogExt.Length());
+  if (newLen < buffer.Length()) {
+    buffer.Truncate(newLen);
+  }
+#else
   if (StringEndsWith(buffer, kMozLogExt)) {
     buffer.Truncate(buffer.Length() - kMozLogExt.Length());
   }
+#endif
 
   // Append child-specific postfix to name
   buffer.AppendLiteral(".child-");
@@ -1296,8 +1352,16 @@ Result<Ok, LaunchError> BaseProcessLauncher::DoSetup() {
   geckoargs::sParentPid.Put(static_cast<uint64_t>(base::GetCurrentProcId()),
                             mChildArgs);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gcph_should_register_crash_ipc(
+          CrashReporter::IsDummy() ? 1 : 0, CrashReporter::GetEnabled() ? 1 : 0,
+          fb_widget_gcph_is_fork_server(
+              static_cast<int32_t>(mProcessType),
+              static_cast<int32_t>(GeckoProcessType_ForkServer)))) {
+#else
   if (!CrashReporter::IsDummy() && CrashReporter::GetEnabled() &&
       mProcessType != GeckoProcessType_ForkServer) {
+#endif
     if (!CrashReporter::RegisterChildIPCChannel(mChildArgs, mChildID)) {
       NS_WARNING("Could not create an IPC channel to the crash helper");
     }
@@ -1338,7 +1402,13 @@ Result<Ok, LaunchError> LinuxProcessLauncher::DoSetup() {
     return aError;
   }
 
+#  ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gcph_is_content_proc(
+          static_cast<int32_t>(mProcessType),
+          static_cast<int32_t>(GeckoProcessType_Content))) {
+#  else
   if (mProcessType == GeckoProcessType_Content) {
+#  endif
     // disable IM module to avoid sandbox violation
     mLaunchOptions->env_map["GTK_IM_MODULE"] = "gtk-im-context-simple";
 
@@ -1372,7 +1442,13 @@ Result<Ok, LaunchError> PosixProcessLauncher::DoSetup() {
     const char* ld_library_path = PR_GetEnv("LD_LIBRARY_PATH");
     nsCString new_ld_lib_path(path.get());
 
+#  ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_gcph_has_env_value(
+            ld_library_path ? 1 : 0,
+            ld_library_path ? static_cast<uint8_t>(*ld_library_path) : 0u)) {
+#  else
     if (ld_library_path && *ld_library_path) {
+#  endif
       new_ld_lib_path.Append(':');
       new_ld_lib_path.Append(ld_library_path);
     }
@@ -1415,7 +1491,12 @@ Result<Ok, LaunchError> PosixProcessLauncher::DoSetup() {
 
   // Make sure the executable path is present at the start of our argument list.
   // If we're using BinPathType::Self, also add the `-contentproc` argument.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gcph_is_self_bin_path(static_cast<int32_t>(pathType),
+                                      static_cast<int32_t>(BinPathType::Self))) {
+#else
   if (pathType == BinPathType::Self) {
+#endif
     std::string args[]{exePath.value(), "-contentproc"};
     mChildArgs.mArgs.insert(mChildArgs.mArgs.begin(), std::begin(args),
                             std::end(args));
@@ -1423,9 +1504,20 @@ Result<Ok, LaunchError> PosixProcessLauncher::DoSetup() {
     mChildArgs.mArgs.insert(mChildArgs.mArgs.begin(), exePath.value());
   }
 
+#  ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gcph_should_put_omnijar(
+          fb_widget_gcph_is_content_proc(
+              static_cast<int32_t>(mProcessType),
+              static_cast<int32_t>(GeckoProcessType_Content)),
+          fb_widget_gcph_is_fork_server(
+              static_cast<int32_t>(mProcessType),
+              static_cast<int32_t>(GeckoProcessType_ForkServer)),
+          Omnijar::IsInitialized() ? 1 : 0)) {
+#  else
   if ((mProcessType == GeckoProcessType_Content ||
        mProcessType == GeckoProcessType_ForkServer) &&
       Omnijar::IsInitialized()) {
+#  endif
     // Make sure that child processes can find the omnijar, if they
     // use full XPCOM.  See Omnijar::ChildProcessInit and its callers.
     nsAutoCString path;
@@ -1439,7 +1531,13 @@ Result<Ok, LaunchError> PosixProcessLauncher::DoSetup() {
     }
   }
 
+#  ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_gcph_is_gmplugin(
+          static_cast<int32_t>(mProcessType),
+          static_cast<int32_t>(GeckoProcessType_GMPlugin))) {
+#  else
   if (mProcessType != GeckoProcessType_GMPlugin) {
+#  endif
     // Add the application directory path (-appdir path)
 #  ifdef XP_MACOSX
     AddAppDirToCommandLine(mChildArgs, mAppDir, mProfileDir);
@@ -1751,7 +1849,12 @@ Result<Ok, LaunchError> WindowsProcessLauncher::DoSetup() {
 
   mCmdLine.emplace(exePath.ToWStringHack());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gcph_is_self_bin_path(static_cast<int32_t>(pathType),
+                                      static_cast<int32_t>(BinPathType::Self))) {
+#else
   if (pathType == BinPathType::Self) {
+#endif
     mCmdLine->AppendLooseValue(UTF8ToWide("-contentproc"));
   }
 
@@ -2081,7 +2184,13 @@ RefPtr<ProcessLaunchPromise> BaseProcessLauncher::Launch(
 
   // The ForkServer doesn't use IPC::Channel for communication, so we can skip
   // initializing it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_gcph_need_ipc_channel(fb_widget_gcph_is_fork_server(
+          static_cast<int32_t>(mProcessType),
+          static_cast<int32_t>(GeckoProcessType_ForkServer)))) {
+#else
   if (mProcessType != GeckoProcessType_ForkServer) {
+#endif
     IPC::Channel::ChannelHandle clientHandle;
     if (!aHost->InitializeChannel(&clientHandle)) {
       return ProcessLaunchPromise::CreateAndReject(
