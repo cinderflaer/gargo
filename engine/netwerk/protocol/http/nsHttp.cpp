@@ -291,6 +291,29 @@ bool ParseInt64(const char* input, const char** next, int64_t* r) {
   MOZ_ASSERT(input);
   MOZ_ASSERT(r);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const size_t boundedLen = strnlen(input, 128);
+    if (boundedLen < 128) {
+      int64_t fbVal = 0;
+      uint64_t fbConsumed = 0;
+      const int32_t fbRc = fb_http_parse_int64(
+          reinterpret_cast<const uint8_t*>(input),
+          static_cast<uint64_t>(boundedLen), &fbVal, &fbConsumed);
+      if (fbRc == 1) {
+        if (next) {
+          *next = input + fbConsumed;
+        }
+        *r = fbVal;
+        return true;
+      }
+      if (fbRc == 0) {
+        return false;
+      }
+    }
+  }
+#endif
+
   char* end = nullptr;
   errno = 0;  // Clear errno to make sure its value is set by strtoll
   int64_t value = strtoll(input, &end, /* base */ 10);

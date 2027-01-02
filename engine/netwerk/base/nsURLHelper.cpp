@@ -665,6 +665,18 @@ static uint32_t net_FindStringEnd(const nsCString& flatStr,
 
 static uint32_t net_FindMediaDelimiter(const nsCString& flatStr,
                                        uint32_t searchStart, char delimiter) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t fbPos = 0;
+    if (fb_url_find_media_delimiter(
+            reinterpret_cast<const uint8_t*>(flatStr.BeginReading()),
+            static_cast<uint64_t>(flatStr.Length()),
+            static_cast<uint64_t>(searchStart), static_cast<uint8_t>(delimiter),
+            &fbPos) == 1) {
+      return static_cast<uint32_t>(fbPos);
+    }
+  }
+#endif
   do {
     // searchStart points to the spot from which we should start looking
     // for the delimiter.

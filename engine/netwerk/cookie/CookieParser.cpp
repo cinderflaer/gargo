@@ -16,6 +16,9 @@
 #include "nsIURI.h"
 #include "nsIURL.h"
 #include "prprf.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 constexpr char ATTRIBUTE_PATH[] = "path";
 constexpr uint64_t ATTRIBUTE_MAX_LENGTH = 1024;
@@ -389,6 +392,21 @@ void CookieParser::ParseAttributes(nsCString& aCookieHeader,
       mCookieData.isHttpOnly() = true;
 
     } else if (tokenString.LowerCaseEqualsLiteral(kSameSite)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      const int32_t fbSs = fb_cookie_parse_samesite(
+          reinterpret_cast<const uint8_t*>(tokenValue.BeginReading()),
+          static_cast<uint64_t>(tokenValue.Length()));
+      if (fbSs == 1) {
+        mCookieData.sameSite() = nsICookie::SAMESITE_LAX;
+      } else if (fbSs == 2) {
+        mCookieData.sameSite() = nsICookie::SAMESITE_STRICT;
+      } else if (fbSs == 3) {
+        mCookieData.sameSite() = nsICookie::SAMESITE_NONE;
+      } else {
+        mCookieData.sameSite() = nsICookie::SAMESITE_UNSET;
+        mWarnings.mInvalidSameSiteAttribute = true;
+      }
+#else
       if (tokenValue.LowerCaseEqualsLiteral(kSameSiteLax)) {
         mCookieData.sameSite() = nsICookie::SAMESITE_LAX;
       } else if (tokenValue.LowerCaseEqualsLiteral(kSameSiteStrict)) {
@@ -400,6 +418,7 @@ void CookieParser::ParseAttributes(nsCString& aCookieHeader,
         mCookieData.sameSite() = nsICookie::SAMESITE_UNSET;
         mWarnings.mInvalidSameSiteAttribute = true;
       }
+#endif
     }
   }
 
@@ -458,6 +477,26 @@ bool CookieParser::ParseMaxAgeAttribute(const nsACString& aMaxage,
   if (aMaxage.IsEmpty()) {
     return false;
   }
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    int64_t fbVal = 0;
+    const int32_t fbRc = fb_cookie_parse_max_age(
+        reinterpret_cast<const uint8_t*>(aMaxage.BeginReading()),
+        static_cast<uint64_t>(aMaxage.Length()), &fbVal);
+    if (fbRc == 1) {
+      *aValue = fbVal;
+      return true;
+    }
+    if (fbRc == -2) {
+      mWarnings.mInvalidMaxAgeAttribute = true;
+      return false;
+    }
+    if (fbRc == 0) {
+      return false;
+    }
+  }
+#endif
 
   nsACString::const_char_iterator iter;
   aMaxage.BeginReading(iter);

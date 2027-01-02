@@ -1206,6 +1206,13 @@ int32_t fb_url_is_valid_dns_host(
     const uint8_t *src_ptr,
     uint64_t src_len);
 
+int32_t fb_url_find_media_delimiter(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t start,
+    uint8_t delim,
+    uint64_t *out_pos);
+
 /* ---------- 33. Mozilla miniz_oxide RFC 1950/1951 DEFLATE/zlib (Pure Blood) ---------- */
 
 int32_t fb_miniz_inflate_zlib(
@@ -1872,6 +1879,27 @@ int32_t fb_cookie_is_scheme_supported(
     uint64_t s_len,
     uint8_t allow_file);
 
+int32_t fb_cookie_parse_max_age(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    int64_t *out_val);
+
+int32_t fb_cookie_parse_samesite(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_cookie_validate_name(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t block_unicode,
+    uint8_t block_valueless);
+
+int32_t fb_cookie_validate_value(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t block_unicode,
+    uint8_t block_equal);
+
 int32_t fb_zstd_decompress_with_limit(
     const uint8_t *src_ptr,
     uint64_t src_len,
@@ -2078,6 +2106,12 @@ int32_t fb_http_split_header_line(
     uint64_t *out_name_len,
     uint64_t *out_val_off,
     uint64_t *out_val_len);
+
+int32_t fb_http_parse_int64(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    int64_t *out_val,
+    uint64_t *out_consumed);
 
 int32_t fb_srtp_parse_rtp_header(
     const uint8_t *src_ptr,

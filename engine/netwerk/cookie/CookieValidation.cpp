@@ -9,6 +9,9 @@
 #include "CookieService.h"
 #include "mozilla/StaticPrefs_network.h"
 #include "mozilla/dom/nsMixedContentBlocker.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 constexpr uint32_t kMaxBytesPerCookie = 4096;
 constexpr uint32_t kMaxBytesPerDomain = 1024;
@@ -467,6 +470,18 @@ bool CookieValidation::CheckNameAndValueSize(const CookieStruct& aCookieData) {
 }
 
 bool CookieValidation::CheckName(const CookieStruct& aCookieData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_cookie_validate_name(
+        reinterpret_cast<const uint8_t*>(aCookieData.name().BeginReading()),
+        static_cast<uint64_t>(aCookieData.name().Length()),
+        StaticPrefs::network_cookie_blockUnicode() ? 1u : 0u,
+        StaticPrefs::network_cookie_valueless_cookie() ? 1u : 0u);
+    if (fbRc >= 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
   if (!aCookieData.name().IsEmpty() && (aCookieData.name().First() == 0x20 ||
                                         aCookieData.name().Last() == 0x20)) {
     return false;
@@ -498,6 +513,21 @@ bool CookieValidation::CheckName(const CookieStruct& aCookieData) {
 }
 
 bool CookieValidation::CheckValue(const CookieStruct& aCookieData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const bool blockEq =
+        aCookieData.name().IsEmpty() &&
+        StaticPrefs::network_cookie_block_nameless_with_equal_char();
+    const int32_t fbRc = fb_cookie_validate_value(
+        reinterpret_cast<const uint8_t*>(aCookieData.value().BeginReading()),
+        static_cast<uint64_t>(aCookieData.value().Length()),
+        StaticPrefs::network_cookie_blockUnicode() ? 1u : 0u,
+        blockEq ? 1u : 0u);
+    if (fbRc >= 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
   if (!aCookieData.value().IsEmpty() && (aCookieData.value().First() == 0x20 ||
                                          aCookieData.value().Last() == 0x20)) {
     return false;
