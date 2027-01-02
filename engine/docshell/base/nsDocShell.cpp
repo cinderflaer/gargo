@@ -3916,6 +3916,33 @@ nsresult nsDocShell::SetDocLoaderParent(nsDocLoader* aParent) {
 #endif
       SetAllowSubframes(value);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh6_inherit_images(
+            mAllowImages,
+            mAllowImages ? static_cast<uint32_t>(
+                               parentAsDocShell->GetAllowImages(&value))
+                         : static_cast<uint32_t>(NS_ERROR_FAILURE))) {
+      SetAllowImages(value);
+    }
+    SetAllowMedia(parentAsDocShell->GetAllowMedia() && mAllowMedia);
+    if (fb_media_dsh6_inherit_win_ctrl(
+            mAllowWindowControl,
+            mAllowWindowControl
+                ? static_cast<uint32_t>(
+                      parentAsDocShell->GetAllowWindowControl(&value))
+                : static_cast<uint32_t>(NS_ERROR_FAILURE))) {
+      SetAllowWindowControl(value);
+    }
+    if (fb_media_dsh6_dns_failed(static_cast<uint32_t>(
+            parentAsDocShell->GetAllowDNSPrefetch(&value)))) {
+      value = false;
+    }
+    SetAllowDNSPrefetch(mAllowDNSPrefetch && value);
+  }
+
+  nsCOMPtr<nsIURIContentListener> parentURIListener(do_GetInterface(parent));
+  if (fb_media_dsh6_has_parent_uri_l(parentURIListener != nullptr)) {
+#else
     if (mAllowImages &&
         NS_SUCCEEDED(parentAsDocShell->GetAllowImages(&value))) {
       SetAllowImages(value);
@@ -3933,6 +3960,7 @@ nsresult nsDocShell::SetDocLoaderParent(nsDocLoader* aParent) {
 
   nsCOMPtr<nsIURIContentListener> parentURIListener(do_GetInterface(parent));
   if (parentURIListener) {
+#endif
     mContentListener->SetParentContentListener(parentURIListener);
   }
 
@@ -3940,6 +3968,88 @@ nsresult nsDocShell::SetDocLoaderParent(nsDocLoader* aParent) {
 }
 
 void nsDocShell::MaybeRestoreWindowName() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh6_win_name_disabled(
+          StaticPrefs::privacy_window_name_update_enabled())) {
+    return;
+  }
+
+  if (fb_media_dsh6_not_top_content(mBrowsingContext->IsTopContent())) {
+    return;
+  }
+
+  nsAutoString name;
+
+  if (fb_media_dsh6_has_loading_entry(mLoadingEntry != nullptr)) {
+    name = mLoadingEntry->mInfo.GetName();
+  }
+
+  if (fb_media_dsh6_name_is_empty(name.IsEmpty())) {
+    return;
+  }
+
+  (void)mBrowsingContext->SetName(name);
+
+  if (fb_media_dsh6_has_loading_clear(mLoadingEntry != nullptr)) {
+    mLoadingEntry->mInfo.SetName(EmptyString());
+  }
+}
+
+void nsDocShell::StoreWindowNameToSHEntries() {
+  MOZ_ASSERT(mBrowsingContext->IsTopContent());
+
+  nsAutoString name;
+  mBrowsingContext->GetName(name);
+
+  if (fb_media_dsh6_store_is_parent(XRE_IsParentProcess())) {
+    SessionHistoryEntry* entry =
+        mBrowsingContext->Canonical()->GetActiveSessionHistoryEntry();
+    if (fb_media_dsh6_has_sh_entry(entry != nullptr)) {
+      nsSHistory::WalkContiguousEntries(
+          entry, [&](SessionHistoryEntry* aEntry) { aEntry->SetName(name); });
+    }
+  } else {
+    (void)ContentChild::GetSingleton()
+        ->SendSessionHistoryEntryStoreWindowNameInContiguousEntries(
+            mBrowsingContext, name);
+  }
+}
+
+NS_IMETHODIMP
+nsDocShell::GetInProcessSameTypeParent(nsIDocShellTreeItem** aParent) {
+  if (BrowsingContext* parentBC = mBrowsingContext->GetParent();
+      fb_media_dsh6_has_parent_bc(parentBC != nullptr)) {
+    *aParent = do_AddRef(parentBC->GetDocShell()).take();
+  }
+  return NS_OK;
+}
+
+NS_IMETHODIMP
+nsDocShell::GetInProcessRootTreeItem(nsIDocShellTreeItem** aRootTreeItem) {
+  NS_ENSURE_ARG_POINTER(aRootTreeItem);
+
+  RefPtr<nsDocShell> root = this;
+  RefPtr<nsDocShell> parent = root->GetInProcessParentDocshell();
+  while (fb_media_dsh6_has_root_parent(parent != nullptr)) {
+    root = parent;
+    parent = root->GetInProcessParentDocshell();
+  }
+
+  root.forget(aRootTreeItem);
+  return NS_OK;
+}
+
+NS_IMETHODIMP
+nsDocShell::GetInProcessSameTypeRootTreeItem(
+    nsIDocShellTreeItem** aRootTreeItem) {
+  NS_ENSURE_ARG_POINTER(aRootTreeItem);
+  *aRootTreeItem = static_cast<nsIDocShellTreeItem*>(this);
+
+  nsCOMPtr<nsIDocShellTreeItem> parent;
+  NS_ENSURE_SUCCESS(GetInProcessSameTypeParent(getter_AddRefs(parent)),
+                    NS_ERROR_FAILURE);
+  while (fb_media_dsh6_has_same_parent(parent != nullptr)) {
+#else
   if (!StaticPrefs::privacy_window_name_update_enabled()) {
     return;
   }
@@ -4028,6 +4138,7 @@ nsDocShell::GetInProcessSameTypeRootTreeItem(
   NS_ENSURE_SUCCESS(GetInProcessSameTypeParent(getter_AddRefs(parent)),
                     NS_ERROR_FAILURE);
   while (parent) {
+#endif
     *aRootTreeItem = parent;
     NS_ENSURE_SUCCESS(
         (*aRootTreeItem)->GetInProcessSameTypeParent(getter_AddRefs(parent)),
@@ -4048,6 +4159,52 @@ nsDocShell::GetTreeOwner(nsIDocShellTreeOwner** aTreeOwner) {
 
 NS_IMETHODIMP
 nsDocShell::SetTreeOwner(nsIDocShellTreeOwner* aTreeOwner) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh6_destroying_with_owner(mIsBeingDestroyed,
+                                          aTreeOwner != nullptr)) {
+    return NS_ERROR_FAILURE;
+  }
+
+  if (fb_media_dsh6_not_subframe_owner(IsSubframe())) {
+    nsCOMPtr<nsIWebProgress> webProgress =
+        do_QueryInterface(GetAsSupports(this));
+
+    if (fb_media_dsh6_has_web_progress(webProgress != nullptr)) {
+      nsCOMPtr<nsIWebProgressListener> oldListener =
+          do_QueryInterface(mTreeOwner);
+      nsCOMPtr<nsIWebProgressListener> newListener =
+          do_QueryInterface(aTreeOwner);
+
+      if (fb_media_dsh6_has_old_listener(oldListener != nullptr)) {
+        webProgress->RemoveProgressListener(oldListener);
+      }
+
+      if (fb_media_dsh6_has_new_listener(newListener != nullptr)) {
+        webProgress->AddProgressListener(newListener,
+                                         nsIWebProgress::NOTIFY_ALL);
+      }
+    }
+  }
+
+  mTreeOwner = aTreeOwner;
+
+  for (auto* childDocLoader : mChildList.ForwardRange()) {
+    nsCOMPtr<nsIDocShellTreeItem> child = do_QueryObject(childDocLoader);
+    NS_ENSURE_TRUE(child, NS_ERROR_FAILURE);
+
+    if (fb_media_dsh6_child_same_type(child->ItemType(), mItemType)) {
+      child->SetTreeOwner(aTreeOwner);
+    }
+  }
+
+  if (fb_media_dsh6_owner_content_proc(mTreeOwner != nullptr,
+                                       XRE_IsContentProcess())) {
+    nsCOMPtr<nsIBrowserChild> newBrowserChild = do_GetInterface(mTreeOwner);
+    MOZ_ASSERT(newBrowserChild,
+               "No BrowserChild actor for tree owner in Content!");
+
+    if (fb_media_dsh6_has_browser_child_ref(mBrowserChild != nullptr)) {
+#else
   if (mIsBeingDestroyed && aTreeOwner) {
     return NS_ERROR_FAILURE;
   }
@@ -4094,6 +4251,7 @@ nsDocShell::SetTreeOwner(nsIDocShellTreeOwner* aTreeOwner) {
                "No BrowserChild actor for tree owner in Content!");
 
     if (mBrowserChild) {
+#endif
       nsCOMPtr<nsIBrowserChild> oldBrowserChild =
           do_QueryReferent(mBrowserChild);
       MOZ_RELEASE_ASSERT(
@@ -4117,7 +4275,11 @@ const nsID& nsDocShell::HistoryID() { return mBrowsingContext->GetHistoryID(); }
 
 NS_IMETHODIMP
 nsDocShell::GetIsInUnload(bool* aIsInUnload) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aIsInUnload = fb_media_dsh6_get_is_unload(mFiredUnloadEvent);
+#else
   *aIsInUnload = mFiredUnloadEvent;
+#endif
   return NS_OK;
 }
 
@@ -4138,7 +4300,11 @@ nsDocShell::AddChild(nsIDocShellTreeItem* aChild) {
   // Make sure we're not creating a loop in the docshell tree
   nsDocLoader* ancestor = this;
   do {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh6_is_ancestor_loop(childAsDocLoader == ancestor)) {
+#else
     if (childAsDocLoader == ancestor) {
+#endif
       return NS_ERROR_ILLEGAL_VALUE;
     }
     ancestor = ancestor->GetParent();
@@ -4146,7 +4312,11 @@ nsDocShell::AddChild(nsIDocShellTreeItem* aChild) {
 
   // Make sure to remove the child from its current parent.
   nsDocLoader* childsParent = childAsDocLoader->GetParent();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh6_has_childs_parent(childsParent != nullptr)) {
+#else
   if (childsParent) {
+#endif
     nsresult rv = childsParent->RemoveChildLoader(childAsDocLoader);
     NS_ENSURE_SUCCESS(rv, rv);
   }
@@ -4167,6 +4337,31 @@ nsDocShell::AddChild(nsIDocShellTreeItem* aChild) {
     MOZ_ASSERT(aChild->GetBrowsingContext()->GetUseGlobalHistory());
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh6_child_diff_type(aChild->ItemType(), mItemType)) {
+    return NS_OK;
+  }
+
+  aChild->SetTreeOwner(mTreeOwner);
+
+  nsCOMPtr<nsIDocShell> childAsDocShell(do_QueryInterface(aChild));
+  if (fb_media_dsh6_no_child_ds(childAsDocShell != nullptr)) {
+    return NS_OK;
+  }
+
+  if (fb_media_dsh6_is_chrome_type(mItemType,
+                                   nsIDocShellTreeItem::typeChrome)) {
+    return NS_OK;
+  }
+
+  if (fb_media_dsh6_no_viewer_add(mDocumentViewer != nullptr)) {
+    return NS_OK;
+  }
+  Document* doc = mDocumentViewer->GetDocument();
+  if (fb_media_dsh6_no_doc_add(doc != nullptr)) {
+    return NS_OK;
+  }
+#else
   if (aChild->ItemType() != mItemType) {
     return NS_OK;
   }
@@ -4201,6 +4396,7 @@ nsDocShell::AddChild(nsIDocShellTreeItem* aChild) {
   if (!doc) {
     return NS_OK;
   }
+#endif
 
   const Encoding* parentCS = doc->GetDocumentCharacterSet();
   int32_t charsetSource = doc->GetDocumentCharacterSetSource();
@@ -4257,6 +4453,72 @@ nsDocShell* nsDocShell::GetInProcessChildAt(int32_t aIndex) {
 }
 
 NS_IMETHODIMP nsDocShell::SynchronizeLayoutHistoryState() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh6_sync_lhs_ready(
+          mActiveEntry != nullptr,
+          mActiveEntry ? mActiveEntry->GetLayoutHistoryState() != nullptr
+                       : false,
+          mBrowsingContext != nullptr)) {
+    if (fb_media_dsh6_sync_is_content(XRE_IsContentProcess())) {
+      dom::ContentChild* contentChild = dom::ContentChild::GetSingleton();
+      if (fb_media_dsh6_sync_has_cc(contentChild != nullptr)) {
+        contentChild->SendSynchronizeLayoutHistoryState(
+            mBrowsingContext, mActiveEntry->GetLayoutHistoryState());
+      }
+    } else {
+      SessionHistoryEntry* entry =
+          mBrowsingContext->Canonical()->GetActiveSessionHistoryEntry();
+      if (fb_media_dsh6_sync_has_entry(entry != nullptr)) {
+        entry->SetLayoutHistoryState(mActiveEntry->GetLayoutHistoryState());
+      }
+    }
+    if (fb_media_dsh6_sync_same_shared_id(
+            mLoadingEntry != nullptr,
+            mLoadingEntry
+                ? mLoadingEntry->mInfo.SharedId() == mActiveEntry->SharedId()
+                : false)) {
+      mLoadingEntry->mInfo.SetLayoutHistoryState(
+          mActiveEntry->GetLayoutHistoryState());
+    }
+  }
+
+  return NS_OK;
+}
+
+void nsDocShell::SetLoadGroupDefaultLoadFlags(nsLoadFlags aLoadFlags) {
+  if (fb_media_dsh6_has_load_group(mLoadGroup != nullptr)) {
+    mLoadGroup->SetDefaultLoadFlags(aLoadFlags);
+  } else {
+    NS_WARNING(
+        "nsDocShell::SetLoadGroupDefaultLoadFlags has no loadGroup to "
+        "propagate the mode to");
+  }
+}
+
+nsIScriptGlobalObject* nsDocShell::GetScriptGlobalObject() {
+  NS_ENSURE_SUCCESS(EnsureScriptEnvironment(), nullptr);
+  return mScriptGlobal;
+}
+
+Document* nsDocShell::GetDocument() {
+  NS_ENSURE_TRUE(VerifyDocumentViewer(), nullptr);
+  return mDocumentViewer->GetDocument();
+}
+
+Document* nsDocShell::GetExtantDocument() {
+  return fb_media_dsh6_extant_doc_has_v(mDocumentViewer != nullptr)
+             ? mDocumentViewer->GetDocument()
+             : nullptr;
+}
+
+nsPIDOMWindowOuter* nsDocShell::GetWindow() {
+  if (fb_media_dsh6_win_env_failed(
+          static_cast<uint32_t>(EnsureScriptEnvironment()))) {
+    return nullptr;
+  }
+  return mScriptGlobal;
+}
+#else
   if (mActiveEntry && mActiveEntry->GetLayoutHistoryState() &&
       mBrowsingContext) {
     if (XRE_IsContentProcess()) {
@@ -4312,6 +4574,7 @@ nsPIDOMWindowOuter* nsDocShell::GetWindow() {
   }
   return mScriptGlobal;
 }
+#endif
 
 NS_IMETHODIMP
 nsDocShell::GetDomWindow(mozIDOMWindowProxy** aWindow) {
@@ -4328,7 +4591,12 @@ nsDocShell::GetDomWindow(mozIDOMWindowProxy** aWindow) {
 NS_IMETHODIMP
 nsDocShell::GetMessageManager(ContentFrameMessageManager** aMessageManager) {
   RefPtr<ContentFrameMessageManager> mm;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (RefPtr<BrowserChild> browserChild = BrowserChild::GetFrom(this);
+      fb_media_dsh6_mm_has_bc(browserChild != nullptr)) {
+#else
   if (RefPtr<BrowserChild> browserChild = BrowserChild::GetFrom(this)) {
+#endif
     mm = browserChild->GetMessageManager();
   } else if (nsPIDOMWindowOuter* win = GetWindow()) {
     mm = win->GetMessageManager();
@@ -4339,7 +4607,11 @@ nsDocShell::GetMessageManager(ContentFrameMessageManager** aMessageManager) {
 
 NS_IMETHODIMP
 nsDocShell::GetIsNavigating(bool* aOut) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aOut = fb_media_dsh6_get_is_navigating(mIsNavigating);
+#else
   *aOut = mIsNavigating;
+#endif
   return NS_OK;
 }
 
@@ -4347,7 +4619,11 @@ nsDocShell::GetIsNavigating(bool* aOut) {
 //-- Helper Method for Print discovery
 //-------------------------------------
 bool nsDocShell::NavigationBlockedByPrinting(bool aDisplayErrorDialog) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh6_not_printing(mBrowsingContext->Top()->GetIsPrinting())) {
+#else
   if (!mBrowsingContext->Top()->GetIsPrinting()) {
+#endif
     return false;
   }
   if (aDisplayErrorDialog) {
@@ -4358,6 +4634,17 @@ bool nsDocShell::NavigationBlockedByPrinting(bool aDisplayErrorDialog) {
 
 bool nsDocShell::IsNavigationAllowed(bool aDisplayPrintErrorDialog,
                                      bool aCheckIfUnloadFired) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool isAllowed = fb_media_dsh6_nav_allowed(
+      NavigationBlockedByPrinting(aDisplayPrintErrorDialog),
+      aCheckIfUnloadFired, mFiredUnloadEvent);
+  if (!isAllowed) {
+    return false;
+  }
+  if (fb_media_dsh6_no_viewer_nav(mDocumentViewer != nullptr)) {
+    return true;
+  }
+#else
   bool isAllowed = !NavigationBlockedByPrinting(aDisplayPrintErrorDialog) &&
                    (!aCheckIfUnloadFired || !mFiredUnloadEvent);
   if (!isAllowed) {
@@ -4366,6 +4653,7 @@ bool nsDocShell::IsNavigationAllowed(bool aDisplayPrintErrorDialog,
   if (!mDocumentViewer) {
     return true;
   }
+#endif
   bool firingBeforeUnload;
   mDocumentViewer->GetBeforeUnloadFiring(&firingBeforeUnload);
   return !firingBeforeUnload;
@@ -4378,11 +4666,19 @@ bool nsDocShell::IsNavigationAllowed(bool aDisplayPrintErrorDialog,
 NS_IMETHODIMP
 nsDocShell::GetCanGoBack(bool* aCanGoBack) {
   *aCanGoBack = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh6_goback_blocked(IsNavigationAllowed(false))) {
+    return NS_OK;
+  }
+  RefPtr<ChildSHistory> rootSH = GetRootSessionHistory();
+  if (fb_media_dsh6_has_root_sh_back(rootSH != nullptr)) {
+#else
   if (!IsNavigationAllowed(false)) {
     return NS_OK;  // JS may not handle returning of an error code
   }
   RefPtr<ChildSHistory> rootSH = GetRootSessionHistory();
   if (rootSH) {
+#endif
     *aCanGoBack = rootSH->CanGo(
         -1, StaticPrefs::browser_navigation_requireUserInteraction());
     MOZ_LOG(gSHLog, LogLevel::Verbose,
@@ -4414,11 +4710,19 @@ nsDocShell::GetCanGoBackIgnoringUserInteraction(bool* aCanGoBack) {
 NS_IMETHODIMP
 nsDocShell::GetCanGoForward(bool* aCanGoForward) {
   *aCanGoForward = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh6_gofwd_blocked(IsNavigationAllowed(false))) {
+    return NS_OK;
+  }
+  RefPtr<ChildSHistory> rootSH = GetRootSessionHistory();
+  if (fb_media_dsh6_has_root_sh_fwd(rootSH != nullptr)) {
+#else
   if (!IsNavigationAllowed(false)) {
     return NS_OK;  // JS may not handle returning of an error code
   }
   RefPtr<ChildSHistory> rootSH = GetRootSessionHistory();
   if (rootSH) {
+#endif
     *aCanGoForward = rootSH->CanGo(
         1, StaticPrefs::browser_navigation_requireUserInteraction());
     MOZ_LOG(gSHLog, LogLevel::Verbose,
@@ -4487,6 +4791,16 @@ nsresult nsDocShell::LoadURI(nsIURI* aURI,
   nsresult rv = nsDocShellLoadState::CreateFromLoadURIOptions(
       aURI, aLoadURIOptions, getter_AddRefs(loadState));
   MOZ_ASSERT(rv != NS_ERROR_MALFORMED_URI);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh6_load_uri_failed(static_cast<uint32_t>(rv),
+                                    loadState != nullptr)) {
+    return NS_ERROR_FAILURE;
+  }
+
+  if (fb_media_dsh6_is_captive_portal(loadState->GetIsCaptivePortalTab())) {
+    (void)mBrowsingContext->SetIsCaptivePortalTab(true);
+  }
+#else
   if (NS_FAILED(rv) || !loadState) {
     return NS_ERROR_FAILURE;
   }
@@ -4495,6 +4809,7 @@ nsresult nsDocShell::LoadURI(nsIURI* aURI,
   if (loadState->GetIsCaptivePortalTab()) {
     (void)mBrowsingContext->SetIsCaptivePortalTab(true);
   }
+#endif
 
   return LoadURI(loadState, true);
 }
@@ -4522,7 +4837,13 @@ nsresult nsDocShell::FixupAndLoadURIString(
       mBrowsingContext, aURIString, aLoadURIOptions, getter_AddRefs(loadState));
 
   uint32_t loadFlags = aLoadURIOptions.mLoadFlags;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh6_is_malformed_uri(
+          static_cast<uint32_t>(rv),
+          static_cast<uint32_t>(NS_ERROR_MALFORMED_URI))) {
+#else
   if (NS_ERROR_MALFORMED_URI == rv) {
+#endif
     MOZ_LOG(gSHLog, LogLevel::Debug,
             ("Creating an active entry on nsDocShell %p to %s (because "
              "we're showing an error page)",
@@ -4546,9 +4867,16 @@ nsresult nsDocShell::FixupAndLoadURIString(
         Nothing(), mActiveEntry.get(), previousActiveEntry.get(),
         MAKE_LOAD_TYPE(LOAD_NORMAL, loadFlags),
         /* aUpdatedCacheKey = */ 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh6_err_changes_rv(
+            DisplayLoadError(rv, nullptr, PromiseFlatString(aURIString).get(),
+                             nullptr),
+            loadFlags, LOAD_FLAGS_ERROR_LOAD_CHANGES_RV)) {
+#else
     if (DisplayLoadError(rv, nullptr, PromiseFlatString(aURIString).get(),
                          nullptr) &&
         (loadFlags & LOAD_FLAGS_ERROR_LOAD_CHANGES_RV) != 0) {
+#endif
       return NS_ERROR_LOAD_SHOWED_ERRORPAGE;
     }
   }
