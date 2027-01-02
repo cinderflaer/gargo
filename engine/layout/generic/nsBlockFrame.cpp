@@ -1124,15 +1124,28 @@ static nsBlockFrame* GetAsLineClampDescendant(nsIFrame* aFrame) {
 }
 
 static uint32_t GetLineClampMaxLines(const StyleLineClamp& aLineClamp) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isSome = aLineClamp.max_lines.lines.IsSome();
+  return fb_gfx_blkf_line_clamp_max_lines(
+      isSome ? 1 : 0,
+      isSome ? static_cast<uint32_t>(aLineClamp.max_lines.lines.AsSome()) : 0);
+#else
   if (aLineClamp.max_lines.lines.IsSome()) {
     return static_cast<uint32_t>(aLineClamp.max_lines.lines.AsSome());
   }
   return 0;
+#endif
 }
 
 inline bool HasLineClampAuto(const StyleLineClamp& aLineClamp) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_blkf_has_line_clamp_auto(
+             aLineClamp.max_lines.kw == mozilla::StyleMaxLinesKeyword::Auto ? 1 : 0,
+             aLineClamp.webkit_legacy ? 1 : 0) != 0;
+#else
   return aLineClamp.max_lines.kw == mozilla::StyleMaxLinesKeyword::Auto &&
          !aLineClamp.webkit_legacy;
+#endif
 }
 
 enum class SetsLineClamp {
@@ -1185,8 +1198,14 @@ static bool IsLineClampStyleAndFrame(const nsBlockFrame* aFrame) {
 }
 
 static bool IsLineClampRoot(const nsBlockFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isBfc = aFrame->HasAnyStateBits(NS_BLOCK_BFC);
+  const bool isLc = isBfc && IsLineClampStyleAndFrame(aFrame);
+  return fb_gfx_blkf_is_line_clamp_root(isBfc ? 1 : 0, isLc ? 1 : 0) != 0;
+#else
   return aFrame->HasAnyStateBits(NS_BLOCK_BFC) &&
          IsLineClampStyleAndFrame(aFrame);
+#endif
 }
 
 const mozilla::StyleBlockEllipsis* nsBlockFrame::GetLineClampBlockEllipsis()
@@ -1214,11 +1233,22 @@ nsBlockFrame* nsBlockFrame::GetLineClampRoot() const {
 }
 
 bool nsBlockFrame::HasAnyFloats() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_blkf_has_any_floats(HasFloats() ? 1 : 0,
+                                    HasPushedFloats() ? 1 : 0,
+                                    HasOverflowFloats() ? 1 : 0) != 0;
+#else
   return HasFloats() || HasPushedFloats() || HasOverflowFloats();
+#endif
 }
 
 static bool LineClampIsAuto(const StyleLineClamp& aLineClamp) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_blkf_line_clamp_is_auto(
+             aLineClamp.max_lines.kw == StyleMaxLinesKeyword::Auto ? 1 : 0) != 0;
+#else
   return aLineClamp.max_lines.kw == StyleMaxLinesKeyword::Auto;
+#endif
 }
 
 static bool HasNonAutoBSizeForLineClamp(const nsBlockFrame* aFrame,
@@ -1231,9 +1261,18 @@ static bool HasNonAutoBSizeForLineClamp(const nsBlockFrame* aFrame,
 static bool IsBEndMarginRoot(const nsBlockFrame* frame) {
   bool unused, isMarginRoot;
   frame->IsMarginRoot(&unused, &isMarginRoot);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const nscoord bendBp =
+      isMarginRoot
+          ? 0
+          : frame->GetLogicalUsedBorderAndPadding(frame->GetWritingMode())
+                .BEnd(frame->GetWritingMode());
+  return fb_gfx_blkf_is_bend_margin_root(isMarginRoot ? 1 : 0, bendBp) != 0;
+#else
   return isMarginRoot ||
          frame->GetLogicalUsedBorderAndPadding(frame->GetWritingMode())
              .BEnd(frame->GetWritingMode());
+#endif
 }
 
 /**
@@ -2921,8 +2960,15 @@ static bool HasBlockChildren(const nsBlockFrame* aFrame) {
 static bool ShouldClamp(bool aShouldClamp, const nsBlockFrame* aThisFrame) {
   // We can safely apply line-clamp on the first reflow if this block has no
   // descendants whose margins must be computed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isRoot = !aShouldClamp && IsLineClampRoot(aThisFrame);
+  const bool hasKids = isRoot && HasBlockChildren(aThisFrame);
+  return fb_gfx_blkf_should_clamp(aShouldClamp ? 1 : 0, isRoot ? 1 : 0,
+                                  hasKids ? 1 : 0) != 0;
+#else
   return aShouldClamp ||
          (IsLineClampRoot(aThisFrame) && !HasBlockChildren(aThisFrame));
+#endif
 }
 
 nscoord nsBlockFrame::ComputeFinalSize(const ReflowInput& aReflowInput,
@@ -3782,16 +3828,38 @@ void nsBlockFrame::PropagateFloatDamage(BlockReflowState& aState,
 
 // Call only for a line reflowed or slid during the current block reflow.
 static bool LineStopsBStartMarginCollapsing(nsLineBox& aLine) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool cachedEmpty = aLine.CachedIsEmpty();
+  const bool hasClr = cachedEmpty && aLine.HasClearance();
+  return fb_gfx_blkf_stops_bstart_collapse(cachedEmpty ? 1 : 0, hasClr ? 1 : 0) !=
+         0;
+#else
   return !aLine.CachedIsEmpty() || aLine.HasClearance();
+#endif
 }
 
 static bool LineHasClear(nsLineBox* aLine) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isBlk = aLine->IsBlock();
+  const bool clrBefore = isBlk && aLine->HasFloatClearTypeBefore();
+  const bool hasClrKids =
+      isBlk && !clrBefore &&
+      aLine->mFirstChild->HasAnyStateBits(NS_BLOCK_HAS_CLEAR_CHILDREN);
+  const bool canIntersect =
+      isBlk && !clrBefore && !hasClrKids &&
+      nsBlockFrame::BlockCanIntersectFloats(aLine->mFirstChild);
+  const bool clrAfter = !isBlk && aLine->HasFloatClearTypeAfter();
+  return fb_gfx_blkf_line_has_clear(isBlk ? 1 : 0, clrBefore ? 1 : 0,
+                                    hasClrKids ? 1 : 0, canIntersect ? 1 : 0,
+                                    clrAfter ? 1 : 0) != 0;
+#else
   return aLine->IsBlock()
              ? (aLine->HasFloatClearTypeBefore() ||
                 aLine->mFirstChild->HasAnyStateBits(
                     NS_BLOCK_HAS_CLEAR_CHILDREN) ||
                 !nsBlockFrame::BlockCanIntersectFloats(aLine->mFirstChild))
              : aLine->HasFloatClearTypeAfter();
+#endif
 }
 
 /**
@@ -4958,10 +5026,16 @@ bool nsBlockFrame::CachedIsEmpty() {
 }
 
 bool nsBlockFrame::IsEmpty() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool selfEmpty = IsSelfEmpty();
+  const bool linesEmpty = selfEmpty && LinesAreEmpty();
+  return fb_gfx_blkf_is_empty(selfEmpty ? 1 : 0, linesEmpty ? 1 : 0) != 0;
+#else
   if (!IsSelfEmpty()) {
     return false;
   }
   return LinesAreEmpty();
+#endif
 }
 
 bool nsBlockFrame::ShouldApplyBStartMargin(BlockReflowState& aState,
@@ -6480,8 +6554,14 @@ bool nsBlockFrame::IsLastFormattedLine(LineIterator aLine) {
 }
 
 bool nsBlockFrame::IsLineAdjacentToBStart(BlockReflowState& aState) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool curAdj = aState.mFlags.mIsCurrentLineAdjacentToBStart;
+  const bool stAdj = curAdj && aState.IsAdjacentWithBStart();
+  return fb_gfx_blkf_line_adj_bstart(curAdj ? 1 : 0, stAdj ? 1 : 0) != 0;
+#else
   return aState.mFlags.mIsCurrentLineAdjacentToBStart &&
          aState.IsAdjacentWithBStart();
+#endif
 }
 
 bool nsBlockFrame::IsLineAdjacentToBEnd(LineIterator aLine) {
@@ -8053,7 +8133,13 @@ nsBlockFrame::LineIterator nsBlockInFlowLineIterator::End() {
 
 bool nsBlockInFlowLineIterator::IsLastLineInList() {
   LineIterator end = End();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool notEnd = mLine != end;
+  const bool nextEnd = notEnd && mLine.next() == end;
+  return fb_gfx_blkf_is_last_line(notEnd ? 1 : 0, nextEnd ? 1 : 0) != 0;
+#else
   return mLine != end && mLine.next() == end;
+#endif
 }
 
 bool nsBlockInFlowLineIterator::Next() {
@@ -9522,7 +9608,13 @@ bool nsBlockFrame::MarkerIsEmpty(const nsIFrame* aMarker) const {
 }
 
 bool nsBlockFrame::HasOutsideMarker() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasMk = HasMarker();
+  const bool hasProp = hasMk && HasProperty(OutsideMarkerProperty());
+  return fb_gfx_blkf_has_outside_marker(hasMk ? 1 : 0, hasProp ? 1 : 0) != 0;
+#else
   return HasMarker() && HasProperty(OutsideMarkerProperty());
+#endif
 }
 
 void nsBlockFrame::ReflowOutsideMarker(nsIFrame* aMarkerFrame,
@@ -9729,16 +9821,32 @@ bool nsBlockFrame::BlockNeedsFloatManager(nsIFrame* aBlock) {
   NS_ASSERTION(aBlock->IsBlockFrameOrSubclass(), "aBlock must be a block");
 
   nsIFrame* parent = aBlock->GetParent();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isBfc = aBlock->HasAnyStateBits(NS_BLOCK_BFC);
+  const bool hasP = !isBfc && parent != nullptr;
+  const bool pFloatCb = hasP && parent->IsFloatContainingBlock();
+  return fb_gfx_blkf_needs_float_mgr(isBfc ? 1 : 0, hasP ? 1 : 0,
+                                     pFloatCb ? 1 : 0) != 0;
+#else
   return aBlock->HasAnyStateBits(NS_BLOCK_BFC) ||
          (parent && !parent->IsFloatContainingBlock());
+#endif
 }
 
 /* static */
 bool nsBlockFrame::BlockCanIntersectFloats(nsIFrame* aFrame) {
   // NS_BLOCK_BFC is block specific bit, check first as an optimization, it's
   // okay because we also check that it is a block frame.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isBfc = aFrame->HasAnyStateBits(NS_BLOCK_BFC);
+  const bool isRepl = !isBfc && aFrame->IsReplaced();
+  const bool isBlk = !isBfc && !isRepl && aFrame->IsBlockFrameOrSubclass();
+  return fb_gfx_blkf_can_intersect_floats(isBfc ? 1 : 0, isRepl ? 1 : 0,
+                                          isBlk ? 1 : 0) != 0;
+#else
   return !aFrame->HasAnyStateBits(NS_BLOCK_BFC) && !aFrame->IsReplaced() &&
          aFrame->IsBlockFrameOrSubclass();
+#endif
 }
 
 // Note that this width can vary based on the vertical position.

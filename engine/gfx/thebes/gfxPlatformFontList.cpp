@@ -48,6 +48,9 @@
 #endif
 
 #include <numeric>
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using mozilla::intl::Locale;
@@ -2573,6 +2576,16 @@ eFontPrefLang gfxPlatformFontList::GetFontPrefLangFor(uint32_t aCh) {
 }
 
 bool gfxPlatformFontList::IsLangCJK(eFontPrefLang aLang) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gpfl_is_lang_cjk(
+             static_cast<int32_t>(aLang),
+             static_cast<int32_t>(eFontPrefLang_Japanese),
+             static_cast<int32_t>(eFontPrefLang_ChineseTW),
+             static_cast<int32_t>(eFontPrefLang_ChineseCN),
+             static_cast<int32_t>(eFontPrefLang_ChineseHK),
+             static_cast<int32_t>(eFontPrefLang_Korean),
+             static_cast<int32_t>(eFontPrefLang_CJKSet)) != 0;
+#else
   switch (aLang) {
     case eFontPrefLang_Japanese:
     case eFontPrefLang_ChineseTW:
@@ -2584,6 +2597,7 @@ bool gfxPlatformFontList::IsLangCJK(eFontPrefLang aLang) {
     default:
       return false;
   }
+#endif
 }
 
 void gfxPlatformFontList::GetLangPrefs(eFontPrefLang aPrefLangs[],

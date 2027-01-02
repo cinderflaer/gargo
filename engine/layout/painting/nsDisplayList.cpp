@@ -153,12 +153,28 @@ void AssertUniqueItem(nsDisplayItem* aItem) {
 #endif
 
 bool ShouldBuildItemForEvents(const DisplayItemType aType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isHit = aType == DisplayItemType::TYPE_COMPOSITOR_HITTEST_INFO;
+  const bool isRem = !isHit && aType == DisplayItemType::TYPE_REMOTE;
+  const bool isCont =
+      !isHit && !isRem &&
+      (GetDisplayItemFlagsForType(aType) & TYPE_IS_CONTAINER) != 0;
+  return fb_gfx_dspl_build_for_events(isHit ? 1 : 0, isRem ? 1 : 0,
+                                      isCont ? 1 : 0) != 0;
+#else
   return aType == DisplayItemType::TYPE_COMPOSITOR_HITTEST_INFO ||
          aType == DisplayItemType::TYPE_REMOTE ||
          (GetDisplayItemFlagsForType(aType) & TYPE_IS_CONTAINER);
+#endif
 }
 
 static bool ItemTypeSupportsHitTesting(const DisplayItemType aType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dspl_type_supports_hittest(
+             aType == DisplayItemType::TYPE_BACKGROUND ? 1 : 0,
+             aType == DisplayItemType::TYPE_BACKGROUND_COLOR ? 1 : 0,
+             aType == DisplayItemType::TYPE_THEMED_BACKGROUND ? 1 : 0) != 0;
+#else
   switch (aType) {
     case DisplayItemType::TYPE_BACKGROUND:
     case DisplayItemType::TYPE_BACKGROUND_COLOR:
@@ -167,6 +183,7 @@ static bool ItemTypeSupportsHitTesting(const DisplayItemType aType) {
     default:
       return false;
   }
+#endif
 }
 
 void InitializeHitTestInfo(nsDisplayListBuilder* aBuilder,
@@ -1227,6 +1244,13 @@ nsDisplayListBuilder::~nsDisplayListBuilder() {
 }
 
 uint32_t nsDisplayListBuilder::GetBackgroundPaintFlags() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dspl_bg_paint_flags(
+      mSyncDecodeImages ? 1 : 0, nsCSSRendering::PAINTBG_SYNC_DECODE_IMAGES,
+      mIsPaintingToWindow ? 1 : 0, nsCSSRendering::PAINTBG_TO_WINDOW,
+      mUseHighQualityScaling ? 1 : 0,
+      nsCSSRendering::PAINTBG_HIGH_QUALITY_SCALING);
+#else
   uint32_t flags = 0;
   if (mSyncDecodeImages) {
     flags |= nsCSSRendering::PAINTBG_SYNC_DECODE_IMAGES;
@@ -1238,10 +1262,18 @@ uint32_t nsDisplayListBuilder::GetBackgroundPaintFlags() {
     flags |= nsCSSRendering::PAINTBG_HIGH_QUALITY_SCALING;
   }
   return flags;
+#endif
 }
 
 // TODO(emilio): Maybe unify BackgroundPaintFlags and IamgeRendererFlags.
 uint32_t nsDisplayListBuilder::GetImageRendererFlags() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dspl_img_renderer_flags(
+      mSyncDecodeImages ? 1 : 0, nsImageRenderer::FLAG_SYNC_DECODE_IMAGES,
+      mIsPaintingToWindow ? 1 : 0, nsImageRenderer::FLAG_PAINTING_TO_WINDOW,
+      mUseHighQualityScaling ? 1 : 0,
+      nsImageRenderer::FLAG_HIGH_QUALITY_SCALING);
+#else
   uint32_t flags = 0;
   if (mSyncDecodeImages) {
     flags |= nsImageRenderer::FLAG_SYNC_DECODE_IMAGES;
@@ -1253,9 +1285,17 @@ uint32_t nsDisplayListBuilder::GetImageRendererFlags() const {
     flags |= nsImageRenderer::FLAG_HIGH_QUALITY_SCALING;
   }
   return flags;
+#endif
 }
 
 uint32_t nsDisplayListBuilder::GetImageDecodeFlags() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dspl_img_decode_flags(
+      imgIContainer::FLAG_ASYNC_NOTIFY, mSyncDecodeImages ? 1 : 0,
+      imgIContainer::FLAG_SYNC_DECODE, imgIContainer::FLAG_SYNC_DECODE_IF_FAST,
+      mIsPaintingToWindow ? 1 : 0, mUseHighQualityScaling ? 1 : 0,
+      imgIContainer::FLAG_HIGH_QUALITY_SCALING);
+#else
   uint32_t flags = imgIContainer::FLAG_ASYNC_NOTIFY;
   if (mSyncDecodeImages) {
     flags |= imgIContainer::FLAG_SYNC_DECODE;
@@ -1266,6 +1306,7 @@ uint32_t nsDisplayListBuilder::GetImageDecodeFlags() const {
     flags |= imgIContainer::FLAG_HIGH_QUALITY_SCALING;
   }
   return flags;
+#endif
 }
 
 nsCaret* nsDisplayListBuilder::GetCaret() {
@@ -2449,7 +2490,14 @@ void nsDisplayList::DeleteAll(nsDisplayListBuilder* aBuilder) {
 }
 
 static bool IsFrameReceivingPointerEvents(nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dspl_recv_pointer_events(
+             aFrame->Style()->PointerEvents() == StylePointerEvents::None ? 1
+                                                                          : 0) !=
+         0;
+#else
   return aFrame->Style()->PointerEvents() != StylePointerEvents::None;
+#endif
 }
 
 // A list of frames, and their z depth. Used for sorting
@@ -2752,9 +2800,19 @@ const ActiveScrolledRoot* nsDisplayItem::GetNearestScrollASR() const {
 }
 
 bool nsDisplayItem::HasDeletedFrame() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool delFlag = mItemFlags.contains(ItemFlag::DeletedFrame);
+  const bool isRem = !delFlag && GetType() == DisplayItemType::TYPE_REMOTE;
+  const bool hasLoader =
+      isRem && static_cast<const nsDisplayRemote*>(this)->GetFrameLoader() !=
+                   nullptr;
+  bool retval = fb_gfx_dspl_has_deleted_frame(delFlag ? 1 : 0, isRem ? 1 : 0,
+                                              hasLoader ? 1 : 0) != 0;
+#else
   bool retval = mItemFlags.contains(ItemFlag::DeletedFrame) ||
                 (GetType() == DisplayItemType::TYPE_REMOTE &&
                  !static_cast<const nsDisplayRemote*>(this)->GetFrameLoader());
+#endif
   MOZ_ASSERT(retval || mFrame);
   return retval;
 }
@@ -2764,7 +2822,14 @@ bool nsDisplayItem::ForceActiveLayers() {
   return StaticPrefs::layers_force_active();
 }
 
-int32_t nsDisplayItem::ZIndex() const { return mFrame->ZIndex().valueOr(0); }
+int32_t nsDisplayItem::ZIndex() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const auto z = mFrame->ZIndex();
+  return fb_gfx_dspl_z_index(z.isSome() ? 1 : 0, z.valueOr(0));
+#else
+  return mFrame->ZIndex().valueOr(0);
+#endif
+}
 
 void nsDisplayItem::SetClipChain(const DisplayItemClipChain* aClipChain,
                                  bool aStore) {
@@ -4047,7 +4112,14 @@ WebRenderCommandsResult nsDisplayThemedBackground::CreateWebRenderCommands(
 }
 
 bool nsDisplayThemedBackground::IsWindowActive() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dspl_is_window_active(
+             mFrame->PresContext()->Document()->IsTopLevelWindowInactive() ? 1
+                                                                           : 0) !=
+         0;
+#else
   return !mFrame->PresContext()->Document()->IsTopLevelWindowInactive();
+#endif
 }
 
 void nsDisplayThemedBackground::ComputeInvalidationRegion(
@@ -4396,8 +4468,17 @@ bool nsDisplayOutline::IsInvisibleInRect(const nsRect& aRect) const {
   nsRect borderBox(ToReferenceFrame(), mFrame->GetSize());
   // aRect is entirely inside the border-rect, and the outline isn't rendered
   // inside the border-rect, so the outline is not visible.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool contains = borderBox.Contains(aRect);
+  const bool hasRad = contains && HasRadius();
+  const nscoord offset =
+      (contains && !hasRad) ? mFrame->StyleOutline()->mOutlineOffset : 0;
+  return fb_gfx_dspl_outline_invisible_in_rect(
+             contains ? 1 : 0, hasRad ? 1 : 0, offset) != 0;
+#else
   return borderBox.Contains(aRect) && !HasRadius() &&
          mFrame->StyleOutline()->mOutlineOffset >= 0;
+#endif
 }
 
 void nsDisplayEventReceiver::HitTest(nsDisplayListBuilder* aBuilder,

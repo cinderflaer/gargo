@@ -174,6 +174,9 @@ nsIFrame* NS_NewInputButtonControlFrame(PresShell*, ComputedStyle*);
 #include "nsContentCreatorFunctions.h"
 #include "nsNodeInfoManager.h"
 #include "prenv.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef DEBUG
 // Set the environment variable GECKO_FRAMECTOR_DEBUG_FLAGS to one or
@@ -273,7 +276,13 @@ static inline bool IsDisplayContents(const Element* aElement) {
 }
 
 static inline bool IsDisplayContents(const nsIContent* aContent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isElem = aContent->IsElement();
+  const bool elemDc = isElem && IsDisplayContents(aContent->AsElement());
+  return fb_gfx_csfc_is_display_contents(isElem ? 1 : 0, elemDc ? 1 : 0) != 0;
+#else
   return aContent->IsElement() && IsDisplayContents(aContent->AsElement());
+#endif
 }
 
 /**
@@ -281,14 +290,28 @@ static inline bool IsDisplayContents(const nsIContent* aContent) {
  * frame being used for SVG text.
  */
 static bool IsFrameForSVG(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isSvg = aFrame->IsSVGFrame();
+  const bool inSvgText = !isSvg && aFrame->IsInSVGTextSubtree();
+  return fb_gfx_csfc_is_frame_for_svg(isSvg ? 1 : 0, inSvgText ? 1 : 0) != 0;
+#else
   return aFrame->IsSVGFrame() || aFrame->IsInSVGTextSubtree();
+#endif
 }
 
 static bool IsLastContinuationForColumnContent(const nsIFrame* aFrame) {
   MOZ_ASSERT(aFrame);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isCol =
+      aFrame->Style()->GetPseudoType() == PseudoStyleType::MozColumnContent;
+  const bool hasNext = isCol && aFrame->GetNextContinuation() != nullptr;
+  return fb_gfx_csfc_last_cont_col_content(isCol ? 1 : 0, hasNext ? 1 : 0) !=
+         0;
+#else
   return aFrame->Style()->GetPseudoType() ==
              PseudoStyleType::MozColumnContent &&
          !aFrame->GetNextContinuation();
+#endif
 }
 
 /**
@@ -298,7 +321,14 @@ static bool IsLastContinuationForColumnContent(const nsIFrame* aFrame) {
  * lower-level descendents inside them, of course).
  */
 static bool ShouldSuppressFloatingOfDescendants(nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isFlexGrid = aFrame->IsFlexOrGridContainer();
+  const bool isMath = !isFlexGrid && aFrame->IsMathMLFrame();
+  return fb_gfx_csfc_suppress_floating_desc(isFlexGrid ? 1 : 0,
+                                            isMath ? 1 : 0) != 0;
+#else
   return aFrame->IsFlexOrGridContainer() || aFrame->IsMathMLFrame();
+#endif
 }
 
 // Return true if column-span descendants should be suppressed under aFrame's
@@ -369,7 +399,11 @@ static inline bool IsFramePartOfIBSplit(nsIFrame* aFrame) {
   MOZ_ASSERT(!result || aFrame->IsBlockFrameOrSubclass() ||
                  aFrame->IsInlineFrameOrSubclass(),
              "only block/inline frames can have NS_FRAME_PART_OF_IBSPLIT");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_csfc_is_ibsplit(result ? 1 : 0) != 0;
+#else
   return result;
+#endif
 }
 
 static nsContainerFrame* GetIBSplitSibling(nsIFrame* aFrame) {
@@ -1726,14 +1760,28 @@ void nsCSSFrameConstructor::CreateGeneratedContentFromListStyleType(
 // should be leaves.
 static bool HasUAWidget(const Element& aOriginatingElement) {
   const ShadowRoot* sr = aOriginatingElement.GetShadowRoot();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasSr = sr != nullptr;
+  const bool isUa = hasSr && sr->IsUAWidget();
+  return fb_gfx_csfc_has_ua_widget(hasSr ? 1 : 0, isUa ? 1 : 0) != 0;
+#else
   return sr && sr->IsUAWidget();
+#endif
 }
 
 static bool IsBaseAppearanceSelect(const Element& aElement) {
   if (const auto* select = HTMLSelectElement::FromNode(aElement)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_csfc_is_base_select(1, select->IsBaseSelectAppearance() ? 1 : 0) != 0;
+#else
     return select->IsBaseSelectAppearance();
+#endif
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_csfc_is_base_select(0, 0) != 0;
+#else
   return false;
+#endif
 }
 
 /*
@@ -1946,7 +1994,13 @@ static bool IsTablePseudo(nsIFrame* aFrame) {
 }
 
 static bool IsRubyPseudo(nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_csfc_is_ruby_pseudo(
+             RubyUtils::IsRubyPseudo(aFrame->Style()->GetPseudoType()) ? 1 : 0) !=
+         0;
+#else
   return RubyUtils::IsRubyPseudo(aFrame->Style()->GetPseudoType());
+#endif
 }
 
 // Note that this is (subtly) different to ParentIsWrapperAnonBox, since
@@ -1957,10 +2011,18 @@ static bool IsRubyPseudo(nsIFrame* aFrame) {
 // IsWrapperAnonBox or similar...
 static bool IsWrapperPseudo(nsIFrame* aFrame) {
   auto pseudoType = aFrame->Style()->GetPseudoType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isAnon = PseudoStyle::IsAnonBox(pseudoType);
+  const bool isWrap = isAnon && PseudoStyle::IsWrapperAnonBox(pseudoType);
+  const bool isTbl = isAnon && !isWrap && IsTablePseudo(aFrame);
+  return fb_gfx_csfc_is_wrapper_pseudo(isAnon ? 1 : 0, isWrap ? 1 : 0,
+                                       isTbl ? 1 : 0) != 0;
+#else
   if (!PseudoStyle::IsAnonBox(pseudoType)) {
     return false;
   }
   return PseudoStyle::IsWrapperAnonBox(pseudoType) || IsTablePseudo(aFrame);
+#endif
 }
 
 static bool IsInAnonymousTable(nsIFrame* aFrame) {
@@ -5938,7 +6000,15 @@ nsContainerFrame* nsCSSFrameConstructor::GetContentInsertionFrameFor(
 
 static bool IsSpecialFramesetChild(nsIContent* aContent) {
   // IMPORTANT: This must match the conditions in nsHTMLFramesetFrame::Init.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_csfc_is_special_frameset_child(
+             aContent->IsAnyOfHTMLElements(nsGkAtoms::frameset,
+                                           nsGkAtoms::frame)
+                 ? 1
+                 : 0) != 0;
+#else
   return aContent->IsAnyOfHTMLElements(nsGkAtoms::frameset, nsGkAtoms::frame);
+#endif
 }
 
 static void InvalidateCanvasIfNeeded(PresShell* aPresShell, nsIContent* aNode);
@@ -6683,12 +6753,25 @@ void nsCSSFrameConstructor::ContentRangeInserted(
 
 static bool IsWhitespaceFrame(const nsIFrame* aFrame) {
   MOZ_ASSERT(aFrame, "invalid argument");
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isTxt = aFrame->IsTextFrame();
+  const bool onlyWs = isTxt && aFrame->GetContent()->TextIsOnlyWhitespace();
+  return fb_gfx_csfc_is_ws_frame(isTxt ? 1 : 0, onlyWs ? 1 : 0) != 0;
+#else
   return aFrame->IsTextFrame() && aFrame->GetContent()->TextIsOnlyWhitespace();
+#endif
 }
 
 static bool IsSyntheticColGroup(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isCg = aFrame->IsTableColGroupFrame();
+  const bool isSyn =
+      isCg && static_cast<const nsTableColGroupFrame*>(aFrame)->IsSynthetic();
+  return fb_gfx_csfc_is_synthetic_colgroup(isCg ? 1 : 0, isSyn ? 1 : 0) != 0;
+#else
   return aFrame->IsTableColGroupFrame() &&
          static_cast<const nsTableColGroupFrame*>(aFrame)->IsSynthetic();
+#endif
 }
 
 static bool IsOnlyNonWhitespaceFrameInList(
@@ -9557,7 +9640,14 @@ static bool NeedFirstLetterContinuation(Text* aText) {
 }
 
 static bool IsFirstLetterContent(Text* aText) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasData = aText->TextDataLength() != 0;
+  const bool onlyWs = hasData && aText->TextIsOnlyWhitespace();
+  return fb_gfx_csfc_is_first_letter_content(hasData ? 1 : 0, onlyWs ? 1 : 0) !=
+         0;
+#else
   return aText->TextDataLength() && !aText->TextIsOnlyWhitespace();
+#endif
 }
 
 /**

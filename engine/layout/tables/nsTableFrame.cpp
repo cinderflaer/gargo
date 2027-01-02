@@ -213,8 +213,16 @@ void nsTableFrame::Destroy(DestroyContext& aContext) {
 }
 
 bool nsTableFrame::IsRepeatedFrame(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isRowOrRg =
+      aFrame->IsTableRowFrame() || aFrame->IsTableRowGroupFrame();
+  const bool hasRep =
+      isRowOrRg && aFrame->HasAnyStateBits(NS_REPEATED_ROW_OR_ROWGROUP);
+  return fb_gfx_tblf_is_repeated_frame(isRowOrRg ? 1 : 0, hasRep ? 1 : 0) != 0;
+#else
   return (aFrame->IsTableRowFrame() || aFrame->IsTableRowGroupFrame()) &&
          aFrame->HasAnyStateBits(NS_REPEATED_ROW_OR_ROWGROUP);
+#endif
 }
 
 bool nsTableFrame::PageBreakAfter(nsIFrame* aSourceFrame,
@@ -1073,11 +1081,17 @@ void nsTableFrame::InsertRowGroups(const nsFrameList::Slice& aRowGroups) {
 // Child frame enumeration
 
 static inline bool FrameHasBorder(nsIFrame* f) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isVis = f->StyleVisibility()->IsVisible();
+  const bool hasBrd = isVis && f->StyleBorder()->HasBorder();
+  return fb_gfx_tblf_frame_has_border(isVis ? 1 : 0, hasBrd ? 1 : 0) != 0;
+#else
   if (!f->StyleVisibility()->IsVisible()) {
     return false;
   }
 
   return f->StyleBorder()->HasBorder();
+#endif
 }
 
 void nsTableFrame::CalcHasBCBorders() {
@@ -3093,14 +3107,26 @@ void nsTableFrame::DistributeBSizeToRows(const ReflowInput& aReflowInput,
 nscoord nsTableFrame::GetColumnISizeFromFirstInFlow(int32_t aColIndex) {
   MOZ_ASSERT(this == FirstInFlow());
   nsTableColFrame* colFrame = GetColFrame(aColIndex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_tblf_col_isize_or_zero(
+      colFrame ? 1 : 0, colFrame ? colFrame->GetFinalISize() : 0);
+#else
   return colFrame ? colFrame->GetFinalISize() : 0;
+#endif
 }
 
 nscoord nsTableFrame::GetColSpacing() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isBc = IsBorderCollapse();
+  return fb_gfx_tblf_col_spacing(
+      isBc ? 1 : 0,
+      isBc ? 0 : StyleTableBorder()->mBorderSpacing.width.ToAppUnits());
+#else
   if (IsBorderCollapse()) {
     return 0;
   }
   return StyleTableBorder()->mBorderSpacing.width.ToAppUnits();
+#endif
 }
 
 // XXX: could cache this.  But be sure to check style changes if you do!
@@ -3127,10 +3153,17 @@ nscoord nsTableFrame::GetColSpacing(int32_t aStartColIndex,
 }
 
 nscoord nsTableFrame::GetRowSpacing() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isBc = IsBorderCollapse();
+  return fb_gfx_tblf_row_spacing(
+      isBc ? 1 : 0,
+      isBc ? 0 : StyleTableBorder()->mBorderSpacing.height.ToAppUnits());
+#else
   if (IsBorderCollapse()) {
     return 0;
   }
   return StyleTableBorder()->mBorderSpacing.height.ToAppUnits();
+#endif
 }
 
 // XXX: could cache this. But be sure to check style changes if you do!
@@ -3223,10 +3256,17 @@ nsTableFrame* nsTableFrame::GetTableFrame(nsIFrame* aFrame) {
 bool nsTableFrame::IsAutoBSize(WritingMode aWM) {
   const auto bsize =
       StylePosition()->BSize(aWM, AnchorPosResolutionParams::From(this));
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isAuto = bsize->IsAuto();
+  const bool convPct = !isAuto && bsize->ConvertsToPercentage();
+  const float pct = convPct ? bsize->ToPercentage() : 0.0f;
+  return fb_gfx_tblf_is_auto_bsize(isAuto ? 1 : 0, convPct ? 1 : 0, pct) != 0;
+#else
   if (bsize->IsAuto()) {
     return true;
   }
   return bsize->ConvertsToPercentage() && bsize->ToPercentage() <= 0.0f;
+#endif
 }
 
 nscoord nsTableFrame::CalcBorderBoxBSize(const ReflowInput& aReflowInput,
@@ -3245,6 +3285,18 @@ nscoord nsTableFrame::CalcBorderBoxBSize(const ReflowInput& aReflowInput,
 }
 
 bool nsTableFrame::IsAutoLayout() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool stratAuto =
+      StyleTable()->mLayoutStrategy == StyleTableLayout::Auto;
+  const auto iSize =
+      stratAuto ? nullptr
+                : StylePosition()->ISize(
+                      GetWritingMode(), AnchorPosResolutionParams::From(this));
+  const bool iAuto = !stratAuto && iSize->IsAuto();
+  const bool iMax = !stratAuto && !iAuto && iSize->IsMaxContent();
+  return fb_gfx_tblf_is_auto_layout(stratAuto ? 1 : 0, iAuto ? 1 : 0,
+                                    iMax ? 1 : 0) != 0;
+#else
   if (StyleTable()->mLayoutStrategy == StyleTableLayout::Auto) {
     return true;
   }
@@ -3255,6 +3307,7 @@ bool nsTableFrame::IsAutoLayout() {
   const auto iSize = StylePosition()->ISize(
       GetWritingMode(), AnchorPosResolutionParams::From(this));
   return iSize->IsAuto() || iSize->IsMaxContent();
+#endif
 }
 
 #ifdef DEBUG_FRAME_DUMP
@@ -3676,11 +3729,19 @@ void BCMapCellInfo::ResetCellInfo() {
 }
 
 inline int32_t BCMapCellInfo::GetCellEndRowIndex() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_tblf_cell_end_row(mRowIndex, mRowSpan);
+#else
   return mRowIndex + mRowSpan - 1;
+#endif
 }
 
 inline int32_t BCMapCellInfo::GetCellEndColIndex() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_tblf_cell_end_col(mColIndex, mColSpan);
+#else
   return mColIndex + mColSpan - 1;
+#endif
 }
 
 static TableBCData* GetTableBCData(nsTableFrame* aTableFrame) {

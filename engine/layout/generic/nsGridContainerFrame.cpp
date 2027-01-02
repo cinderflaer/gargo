@@ -10812,9 +10812,18 @@ void nsGridContainerFrame::TrackSize::Dump() const {
 #endif  // DEBUG
 
 bool nsGridContainerFrame::IsMasonry(LogicalAxis aAxis) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isBlk = aAxis == mozilla::LogicalAxis::Block;
+  return fb_gfx_grdf_is_masonry(
+             isBlk ? 1 : 0,
+             isBlk && HasAnyStateBits(NS_STATE_GRID_IS_ROW_MASONRY) ? 1 : 0,
+             !isBlk && HasAnyStateBits(NS_STATE_GRID_IS_COL_MASONRY) ? 1 : 0) !=
+         0;
+#else
   return HasAnyStateBits(aAxis == mozilla::LogicalAxis::Block
                              ? NS_STATE_GRID_IS_ROW_MASONRY
                              : NS_STATE_GRID_IS_COL_MASONRY);
+#endif
 }
 
 bool nsGridContainerFrame::GridItemShouldStretch(const nsIFrame* aChild,
@@ -10948,7 +10957,11 @@ void nsGridContainerFrame::MarkCachedGridMeasurementsDirty(
 bool nsGridContainerFrame::IsLineIteratorFlowRTL() { return false; }
 
 int32_t nsGridContainerFrame::GetNumLines() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_grdf_num_lines(static_cast<int32_t>(mFrames.GetLength()));
+#else
   return mFrames.GetLength();
+#endif
 }
 
 Result<nsILineIterator::LineInfo, nsresult> nsGridContainerFrame::GetLine(
