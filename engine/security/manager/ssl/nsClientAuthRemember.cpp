@@ -7,6 +7,9 @@
 
 #include "SSLTokensCache.h"
 #include "mozilla/BasePrincipal.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/RefPtr.h"
 #include "nsCRT.h"
 #include "nsIDataStorage.h"
@@ -466,6 +469,13 @@ nsresult nsClientAuthRememberService::AddEntryToList(
 
 bool nsClientAuthRememberService::IsPrivateBrowsingKey(
     const nsCString& entryKey) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint64_t prefixLen = fb_sec_client_auth_key_prefix_len(
+      reinterpret_cast<const uint8_t*>(entryKey.BeginReading()),
+      static_cast<uint64_t>(entryKey.Length()));
+  nsDependentCSubstring suffix(entryKey, 0, static_cast<size_t>(prefixLen));
+  return OriginAttributes::IsPrivateBrowsing(suffix);
+#else
   const int32_t separator = entryKey.Find(":");
   nsCString suffix;
   if (separator >= 0) {
@@ -474,4 +484,5 @@ bool nsClientAuthRememberService::IsPrivateBrowsingKey(
     suffix = entryKey;
   }
   return OriginAttributes::IsPrivateBrowsing(suffix);
+#endif
 }

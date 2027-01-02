@@ -8,6 +8,9 @@
 
 #include "NetworkMarker.h"
 #include "mozilla/Logging.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/SchedulerGroup.h"
 #include "mozilla/ScopeExit.h"
 #include "mozilla/dom/ChannelInfo.h"
@@ -193,8 +196,14 @@ void InterceptedHttpChannel::AsyncOpenInternal() {
 
 bool InterceptedHttpChannel::ShouldRedirect() const {
   // Determine if the synthetic response requires us to perform a real redirect.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_intercept_should_redirect(
+             nsHttpChannel::WillRedirect(*mResponseHead) ? 1u : 0u,
+             mLoadInfo->GetDontFollowRedirects() ? 1u : 0u) == 1;
+#else
   return nsHttpChannel::WillRedirect(*mResponseHead) &&
          !mLoadInfo->GetDontFollowRedirects();
+#endif
 }
 
 nsresult InterceptedHttpChannel::FollowSyntheticRedirect() {
@@ -1691,6 +1700,22 @@ void InterceptedHttpChannel::InterceptionTimeStamps::RecordTimeInternal(
 
 void InterceptedHttpChannel::InterceptionTimeStamps::GenKeysWithStatus(
     nsCString& aKey, nsCString& aSubresourceKey) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t buf[32];
+  uint64_t outLen = 0;
+  if (fb_http_intercept_status_key(static_cast<int32_t>(mStatus), buf,
+                                   sizeof(buf), &outLen) != 0 ||
+      outLen > sizeof(buf)) {
+    return;
+  }
+  aKey = mKey;
+  aSubresourceKey = mSubresourceKey;
+  aKey.AppendLiteral("_");
+  aSubresourceKey.AppendLiteral("_");
+  aKey.Append(reinterpret_cast<const char*>(buf), static_cast<size_t>(outLen));
+  aSubresourceKey.Append(reinterpret_cast<const char*>(buf),
+                         static_cast<size_t>(outLen));
+#else
   nsAutoCString statusString;
   switch (mStatus) {
     case Synthesized:
@@ -1723,6 +1748,7 @@ void InterceptedHttpChannel::InterceptionTimeStamps::GenKeysWithStatus(
   aSubresourceKey.AppendLiteral("_");
   aKey.Append(statusString);
   aSubresourceKey.Append(statusString);
+#endif
 }
 
 void InterceptedHttpChannel::InterceptionTimeStamps::SaveTimeStamps() {

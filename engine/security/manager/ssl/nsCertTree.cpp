@@ -5,6 +5,9 @@
 #include "nsCertTree.h"
 
 #include "ScopedNSSTypes.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/Logging.h"
 #include "mozilla/Maybe.h"
 #include "mozilla/intl/AppDateTimeFormat.h"
@@ -748,6 +751,17 @@ int32_t nsCertTree::CmpByCrit(nsIX509Cert* a, CompareCacheEntry* ace,
   nsString& str_b = bce->mCrit[level];
 
   int32_t result;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!str_a.IsVoid() && !str_b.IsVoid()) {
+    result = Compare(str_a, str_b, nsCaseInsensitiveStringComparator);
+  } else {
+    result = fb_sec_cert_cmp_void(str_a.IsVoid() ? 1u : 0u,
+                                  str_b.IsVoid() ? 1u : 0u);
+  }
+
+  return fb_sec_cert_cmp_apply_order(
+      result, (sort_IssuedDateDescending == crit) ? 1u : 0u);
+#else
   if (!str_a.IsVoid() && !str_b.IsVoid())
     result = Compare(str_a, str_b, nsCaseInsensitiveStringComparator);
   else
@@ -756,6 +770,7 @@ int32_t nsCertTree::CmpByCrit(nsIX509Cert* a, CompareCacheEntry* ace,
   if (sort_IssuedDateDescending == crit) result *= -1;  // reverse compare order
 
   return result;
+#endif
 }
 
 int32_t nsCertTree::CmpBy(CompareCache* cache, nsIX509Cert* a, nsIX509Cert* b,

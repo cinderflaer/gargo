@@ -9,6 +9,9 @@
 #include "mozilla/MemoryReporting.h"
 #include "mozilla/StaticPrefs_network.h"
 #include "mozilla/TextUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/ipc/URIUtils.h"
 #include "mozilla/net/MozURL.h"
 #include "nsCRT.h"
@@ -402,6 +405,9 @@ nsresult nsSimpleURI::SetPathQueryRefInternal() {
   // bug 2045537 for the discussion and profiling.
   const int32_t queryPos = mSpec.FindChar('?', PathStart());
   const int32_t refPos = mSpec.FindChar('#', PathStart());
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t pathEnd = fb_url_simple_min_sep(queryPos, refPos);
+#else
   int32_t pathEnd;
   if (queryPos == kNotFound) {
     pathEnd = refPos;
@@ -410,6 +416,7 @@ nsresult nsSimpleURI::SetPathQueryRefInternal() {
   } else {
     pathEnd = queryPos < refPos ? queryPos : refPos;
   }
+#endif
   if (pathEnd != kNotFound) {
     if (mSpec.CharAt(pathEnd) == '?') {
       mQuerySep = pathEnd;
@@ -435,9 +442,21 @@ nsresult nsSimpleURI::SetPathQueryRefInternal() {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const nsDependentCSubstring sch = Scheme();
+    if (fb_url_simple_is_javascript(
+            reinterpret_cast<const uint8_t*>(sch.BeginReading()),
+            static_cast<uint64_t>(sch.Length())) == 0 &&
+        !IsQueryValid() && !IsRefValid()) {
+      TrimTrailingCharactersFromPath();
+    }
+  }
+#else
   if (Scheme() != "javascript"_ns && !IsQueryValid() && !IsRefValid()) {
     TrimTrailingCharactersFromPath();
   }
+#endif
   return NS_OK;
 }
 
@@ -455,10 +474,18 @@ nsSimpleURI::GetRef(nsACString& result) {
 // NOTE: SetRef("") removes our ref, whereas SetRef("#") sets it to the empty
 // string (and will result in .spec and .path having a terminal #).
 nsresult nsSimpleURI::SetRef(const nsACString& aRef) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_url_simple_exceeds_max_len(StaticPrefs::network_url_max_length(),
+                                    static_cast<uint64_t>(aRef.Length())) ==
+      1) {
+    return NS_ERROR_MALFORMED_URI;
+  }
+#else
   if (StaticPrefs::network_url_max_length() &&
       aRef.Length() > StaticPrefs::network_url_max_length()) {
     return NS_ERROR_MALFORMED_URI;
   }
+#endif
 
   nsAutoCString filteredRef(aRef);
   filteredRef.StripTaggedASCII(ASCIIMask::MaskCRLFTab());
@@ -687,10 +714,18 @@ nsSimpleURI::GetHasQuery(bool* result) {
 }
 
 nsresult nsSimpleURI::SetQuery(const nsACString& aQuery) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_url_simple_exceeds_max_len(StaticPrefs::network_url_max_length(),
+                                    static_cast<uint64_t>(aQuery.Length())) ==
+      1) {
+    return NS_ERROR_MALFORMED_URI;
+  }
+#else
   if (StaticPrefs::network_url_max_length() &&
       aQuery.Length() > StaticPrefs::network_url_max_length()) {
     return NS_ERROR_MALFORMED_URI;
   }
+#endif
   nsAutoCString query;
   nsresult rv = NS_EscapeURL(aQuery, esc_OnlyNonASCII, query, fallible);
   if (NS_FAILED(rv)) {
@@ -703,6 +738,12 @@ nsresult nsSimpleURI::SetQuery(const nsACString& aQuery) {
 
   int32_t cutStart;
   int32_t cutLength;
+#ifdef MOZ_FIREBLOOD_GECKO
+  fb_url_simple_query_cut_params(
+      static_cast<int32_t>(mSpec.Length()), IsQueryValid() ? 1u : 0u, mQuerySep,
+      IsQueryValid() ? QueryEnd() : 0, IsRefValid() ? 1u : 0u, mRefSep,
+      &cutStart, &cutLength);
+#else
   if (IsQueryValid()) {
     cutStart = mQuerySep;
     cutLength = QueryEnd() - cutStart;
@@ -713,6 +754,7 @@ nsresult nsSimpleURI::SetQuery(const nsACString& aQuery) {
     cutStart = mSpec.Length();
     cutLength = 0;
   }
+#endif
 
   nsCString prefix;
   if (!query.IsEmpty() && query[0] != '?') {
@@ -754,6 +796,14 @@ void nsSimpleURI::TrimTrailingCharactersFromPath() {
   MOZ_ASSERT(!IsQueryValid());
   MOZ_ASSERT(!IsRefValid());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint64_t newLen = fb_url_simple_trim_c0_ws_len(
+      reinterpret_cast<const uint8_t*>(mSpec.BeginReading()),
+      static_cast<uint64_t>(mSpec.Length()));
+  if (newLen < static_cast<uint64_t>(mSpec.Length())) {
+    mSpec.Truncate(static_cast<size_t>(newLen));
+  }
+#else
   const auto* start = mSpec.BeginReading();
   const auto* end = mSpec.EndReading();
 
@@ -767,6 +817,7 @@ void nsSimpleURI::TrimTrailingCharactersFromPath() {
   if (trailCount) {
     mSpec.Truncate(mSpec.Length() - trailCount);
   }
+#endif
 }
 
 // Queries this list of interfaces. If none match, it queries mURI.

@@ -5,6 +5,9 @@
 #include "nsServerSocket.h"
 
 #include "mozilla/EndianUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/net/DNS.h"
 #include "nsError.h"
 #include "nsIFile.h"
@@ -218,6 +221,17 @@ void nsServerSocket::OnSocketDetached(PRFileDesc* fd) {
 }
 
 void nsServerSocket::IsLocal(bool* aIsLocal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t isUnixLocal = 0;
+#  if defined(XP_UNIX)
+  isUnixLocal = (mAddr.raw.family == PR_AF_LOCAL) ? 1u : 0u;
+#  endif
+  *aIsLocal = fb_net_server_is_local(
+                  isUnixLocal,
+                  (!isUnixLocal && PR_IsNetAddrType(&mAddr, PR_IpAddrLoopback))
+                      ? 1u
+                      : 0u) == 1;
+#else
 #if defined(XP_UNIX)
   // Unix-domain sockets are always local.
   if (mAddr.raw.family == PR_AF_LOCAL) {
@@ -228,6 +242,7 @@ void nsServerSocket::IsLocal(bool* aIsLocal) {
 
   // If bound to loopback, this server socket only accepts local connections.
   *aIsLocal = PR_IsNetAddrType(&mAddr, PR_IpAddrLoopback);
+#endif
 }
 
 void nsServerSocket::KeepWhenOffline(bool* aKeepWhenOffline) {

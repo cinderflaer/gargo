@@ -7,6 +7,9 @@
 
 #include "HttpLog.h"
 #include "nsISocketProvider.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsITLSSocketControl.h"
 #include "nsProxyRelease.h"
 #include "nsQueryObject.h"
@@ -466,9 +469,16 @@ bool TLSTransportLayer::Init(const char* aTLSHost, int32_t aTLSPort,
 // caller to collect the error from PR_Recv/PR_Send.
 void TLSTransportLayer::MaybeWakeWaiter(int32_t aPollResult, int16_t aOutFlags,
                                         bool aInput) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_tls_should_wake_waiter(aPollResult, mPollCalled ? 1u : 0u,
+                                     aOutFlags, PR_POLL_EXCEPT) == 0) {
+    return;
+  }
+#else
   if (aPollResult <= 0 || mPollCalled || !(aOutFlags & PR_POLL_EXCEPT)) {
     return;
   }
+#endif
 
   LOG(("TLSTransportLayer::MaybeWakeWaiter %p waking %s waiter\n", this,
        aInput ? "input" : "output"));

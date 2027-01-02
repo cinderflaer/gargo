@@ -15502,6 +15502,72 @@ int32_t fb_net_udp_offline_block(
     uint8_t disable_localhost,
     uint8_t is_loopback);
 
+/* Wave 60: nsSimpleURI, InterceptedHttpChannel, TLSTransportLayer, ClientAuth, CertTree, Pump & ServerSocket (Pure Blood) */
+uint64_t fb_url_simple_trim_c0_ws_len(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_url_simple_min_sep(
+    int32_t query_pos,
+    int32_t ref_pos);
+
+int32_t fb_url_simple_is_javascript(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_url_simple_exceeds_max_len(
+    uint32_t max_len,
+    uint64_t len);
+
+int32_t fb_url_simple_query_cut_params(
+    int32_t spec_len,
+    uint8_t has_query,
+    int32_t query_sep,
+    int32_t query_end,
+    uint8_t has_ref,
+    int32_t ref_sep,
+    int32_t *out_start,
+    int32_t *out_len);
+
+int32_t fb_http_intercept_should_redirect(
+    uint8_t will_redirect,
+    uint8_t dont_follow);
+
+int32_t fb_http_intercept_status_key(
+    int32_t status,
+    uint8_t *out_ptr,
+    uint64_t out_cap,
+    uint64_t *out_len);
+
+int32_t fb_http_tls_should_wake_waiter(
+    int32_t poll_result,
+    uint8_t poll_called,
+    int16_t out_flags,
+    int16_t poll_except);
+
+uint64_t fb_sec_client_auth_key_prefix_len(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_sec_cert_cmp_void(
+    uint8_t a_void,
+    uint8_t b_void);
+
+int32_t fb_sec_cert_cmp_apply_order(
+    int32_t result,
+    uint8_t is_issued_desc);
+
+uint32_t fb_net_pump_clamp_oda_avail(
+    uint64_t avail);
+
+int32_t fb_net_pump_is_closed_rv(
+    uint32_t rv,
+    uint32_t closed_rv);
+
+int32_t fb_net_server_is_local(
+    uint8_t is_unix_local,
+    uint8_t is_loopback);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

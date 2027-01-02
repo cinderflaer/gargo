@@ -7,6 +7,9 @@
 #include <algorithm>
 
 #include "mozilla/Logging.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/NonBlockingAsyncInputStream.h"
 #include "mozilla/ProfilerLabels.h"
 #include "mozilla/SlicedInputStream.h"
@@ -562,7 +565,13 @@ uint32_t nsInputStreamPump::OnStateTransfer() MOZ_REQUIRES(mMutex) {
   LOG(("  Available returned [stream=%p rv=%" PRIx32 " avail=%" PRIu64 "]\n",
        mAsyncStream.get(), static_cast<uint32_t>(rv), avail));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pump_is_closed_rv(static_cast<uint32_t>(rv),
+                               static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)) ==
+      1) {
+#else
   if (rv == NS_BASE_STREAM_CLOSED) {
+#endif
     rv = NS_OK;
     avail = 0;
   } else if (NS_SUCCEEDED(rv) && avail) {
@@ -588,7 +597,11 @@ uint32_t nsInputStreamPump::OnStateTransfer() MOZ_REQUIRES(mMutex) {
       offsetBefore = 0;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t odaAvail = fb_net_pump_clamp_oda_avail(avail);
+#else
     uint32_t odaAvail = avail > UINT32_MAX ? UINT32_MAX : uint32_t(avail);
+#endif
 
     LOG(("  calling OnDataAvailable [offset=%" PRIu64 " count=%" PRIu64
          "(%u)]\n",
