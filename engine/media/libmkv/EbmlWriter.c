@@ -13,6 +13,9 @@
 #include <string.h>
 #include <limits.h>
 #include "EbmlBufferWriter.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #if defined(_MSC_VER)
 #define LITERALU64(n) n
 #else
@@ -20,6 +23,14 @@
 #endif
 
 void Ebml_WriteLen(EbmlGlobal *glob, int64_t val) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t size = 0;
+  uint64_t encoded = 0;
+  if (fb_media_ebml_encode_len(val, &size, &encoded) == 0) {
+    Ebml_Serialize(glob, (void *)&encoded, sizeof(encoded), size);
+    return;
+  }
+#endif
   /* TODO check and make sure we are not > than 0x0100000000000000LLU */
   unsigned char size = 8; /* size in bytes to output */
 
@@ -61,6 +72,9 @@ void Ebml_WriteUTF8(EbmlGlobal *glob, const wchar_t *wstr) {
 }
 
 void Ebml_WriteID(EbmlGlobal *glob, unsigned long class_id) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int len = (int)fb_media_ebml_id_len((uint64_t)class_id);
+#else
   int len;
 
   if (class_id >= 0x01000000)
@@ -71,6 +85,7 @@ void Ebml_WriteID(EbmlGlobal *glob, unsigned long class_id) {
     len = 2;
   else
     len = 1;
+#endif
 
   Ebml_Serialize(glob, (void *)&class_id, sizeof(class_id), len);
 }
@@ -92,9 +107,14 @@ void Ebml_SerializeUnsigned64(EbmlGlobal *glob, unsigned long class_id, uint64_t
 void Ebml_SerializeUnsigned(EbmlGlobal *glob, unsigned long class_id, unsigned long ui) {
   unsigned char size = 8; /* size in bytes to output */
   unsigned char sizeSerialized = 0;
+#ifndef MOZ_FIREBLOOD_GECKO
   unsigned long minVal;
+#endif
 
   Ebml_WriteID(glob, class_id);
+#ifdef MOZ_FIREBLOOD_GECKO
+  size = (unsigned char)fb_media_ebml_encode_uint_size((uint64_t)ui);
+#else
   minVal = 0x7fLU; /* mask to compare for byte size */
 
   for (size = 1; size < 4; size ++) {
@@ -104,6 +124,7 @@ void Ebml_SerializeUnsigned(EbmlGlobal *glob, unsigned long class_id, unsigned l
 
     minVal <<= 7;
   }
+#endif
 
   sizeSerialized = 0x80 | size;
   Ebml_Serialize(glob, &sizeSerialized, sizeof(sizeSerialized), 1);

@@ -189,6 +189,21 @@ void GetReversedHostname(const nsString& aForward, nsString& aRevHost) {
 }
 
 void ReverseString(const nsString& aInput, nsString& aReversed) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t len = aInput.Length();
+  if (len == 0) {
+    aReversed.Truncate(0);
+    return;
+  }
+  aReversed.SetLength(len);
+  if (fb_media_places_reverse_u16(
+          reinterpret_cast<const uint16_t*>(aInput.BeginReading()),
+          static_cast<uint64_t>(len),
+          reinterpret_cast<uint16_t*>(aReversed.BeginWriting()),
+          static_cast<uint64_t>(len)) == 0) {
+    return;
+  }
+#endif
   aReversed.Truncate(0);
   for (int32_t i = aInput.Length() - 1; i >= 0; i--) {
     aReversed.Append(aInput[i]);
@@ -252,7 +267,12 @@ void TruncateTitle(const nsACString& aTitle, nsACString& aTrimmed) {
 }
 
 PRTime RoundToMilliseconds(PRTime aTime) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<PRTime>(
+      fb_media_places_round_ms(static_cast<int64_t>(aTime)));
+#else
   return aTime - (aTime % PR_USEC_PER_MSEC);
+#endif
 }
 
 PRTime RoundedPRNow() { return RoundToMilliseconds(PR_Now()); }

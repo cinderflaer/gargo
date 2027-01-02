@@ -5,6 +5,9 @@
 #include "RiceDeltaDecoder.h"
 #include "mozilla/Logging.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include <limits>
 
@@ -71,11 +74,13 @@ class BitBuffer {
 
 }  // end of unnamed namespace
 
+#ifndef MOZ_FIREBLOOD_GECKO
 static void ReverseByte(uint8_t& b) {
   b = (b & 0xF0) >> 4 | (b & 0x0F) << 4;
   b = (b & 0xCC) >> 2 | (b & 0x33) << 2;
   b = (b & 0xAA) >> 1 | (b & 0x55) << 1;
 }
+#endif
 
 // Template for multi-precision numbers. Supports 128-bit (2 uint64_t) and
 // 256-bit (4 uint64_t)
@@ -153,9 +158,16 @@ bool RiceDeltaDecoder::Decode(uint32_t aRiceParameter, uint32_t aFirstValue,
   }
 
   // Reverse each byte before reading bits from the byte buffer.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uc_reverse_bytes(mEncodedData,
+                                static_cast<uint64_t>(mEncodedDataSize)) != 0) {
+    return false;
+  }
+#else
   for (size_t i = 0; i < mEncodedDataSize; i++) {
     ReverseByte(mEncodedData[i]);
   }
+#endif
 
   BitBuffer bitBuffer(mEncodedData, mEncodedDataSize);
 
@@ -203,9 +215,16 @@ bool RiceDeltaDecoder::Decode64(uint32_t aRiceParameter, uint64_t aFirstValue,
   }
 
   // Reverse each byte before reading bits from the byte buffer.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uc_reverse_bytes(mEncodedData,
+                                static_cast<uint64_t>(mEncodedDataSize)) != 0) {
+    return false;
+  }
+#else
   for (size_t i = 0; i < mEncodedDataSize; i++) {
     ReverseByte(mEncodedData[i]);
   }
+#endif
 
   BitBuffer bitBuffer(mEncodedData, mEncodedDataSize);
 
@@ -257,9 +276,16 @@ bool RiceDeltaDecoder::Decode128(uint32_t aRiceParameter,
   }
 
   // Reverse each byte before reading bits from the byte buffer.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uc_reverse_bytes(mEncodedData,
+                                static_cast<uint64_t>(mEncodedDataSize)) != 0) {
+    return false;
+  }
+#else
   for (size_t i = 0; i < mEncodedDataSize; i++) {
     ReverseByte(mEncodedData[i]);
   }
+#endif
 
   BitBuffer bitBuffer(mEncodedData, mEncodedDataSize);
 
@@ -324,9 +350,16 @@ bool RiceDeltaDecoder::Decode256(uint32_t aRiceParameter,
   }
 
   // Reverse each byte before reading bits from the byte buffer.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uc_reverse_bytes(mEncodedData,
+                                static_cast<uint64_t>(mEncodedDataSize)) != 0) {
+    return false;
+  }
+#else
   for (size_t i = 0; i < mEncodedDataSize; i++) {
     ReverseByte(mEncodedData[i]);
   }
+#endif
 
   BitBuffer bitBuffer(mEncodedData, mEncodedDataSize);
 

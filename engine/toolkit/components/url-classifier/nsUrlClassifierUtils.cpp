@@ -52,10 +52,12 @@ using namespace mozilla::safebrowsing;
 
 static mozilla::StaticRefPtr<nsUrlClassifierUtils> gUrlClassifierUtils;
 
+#ifndef MOZ_FIREBLOOD_GECKO
 static char int_to_hex_digit(int32_t i) {
   NS_ASSERTION((i >= 0) && (i <= 15), "int too big in int_to_hex_digit");
   return static_cast<char>(((i < 10) ? (i + '0') : ((i - 10) + 'A')));
 }
+#endif
 
 #ifndef MOZ_FIREBLOOD_GECKO
 static bool IsDecimal(const nsACString& num) {
@@ -1129,6 +1131,33 @@ void nsUrlClassifierUtils::CleanupHostname(const nsACString& hostname,
                                            nsACString& _retval) {
   _retval.Truncate();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint64_t srcLen = static_cast<uint64_t>(hostname.Length());
+  if (srcLen == 0) {
+    return;
+  }
+  uint64_t outLen = 0;
+  if (srcLen <= 512) {
+    uint8_t stackBuf[512];
+    if (fb_media_uc_cleanup_hostname(
+            reinterpret_cast<const uint8_t*>(hostname.BeginReading()), srcLen,
+            stackBuf, sizeof(stackBuf), &outLen) == 0) {
+      _retval.Assign(reinterpret_cast<const char*>(stackBuf),
+                     static_cast<uint32_t>(outLen));
+      return;
+    }
+  } else {
+    _retval.SetLength(hostname.Length());
+    if (fb_media_uc_cleanup_hostname(
+            reinterpret_cast<const uint8_t*>(hostname.BeginReading()), srcLen,
+            reinterpret_cast<uint8_t*>(_retval.BeginWriting()), srcLen,
+            &outLen) == 0) {
+      _retval.Truncate(static_cast<uint32_t>(outLen));
+      return;
+    }
+    _retval.Truncate();
+  }
+#endif
   const char* curChar = hostname.BeginReading();
   const char* end = hostname.EndReading();
   char lastChar = '\0';
@@ -1283,6 +1312,38 @@ void nsUrlClassifierUtils::CanonicalNum(const nsACString& num, uint32_t bytes,
 bool nsUrlClassifierUtils::SpecialEncode(const nsACString& url,
                                          bool foldSlashes,
                                          nsACString& _retval) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint64_t srcLen = static_cast<uint64_t>(url.Length());
+  if (srcLen == 0) {
+    return false;
+  }
+  const uint8_t fold = foldSlashes ? 1u : 0u;
+  uint64_t outLen = 0;
+  uint8_t changed = 0;
+  if (srcLen <= 512) {
+    uint8_t stackBuf[1536];
+    if (fb_media_uc_special_encode(
+            reinterpret_cast<const uint8_t*>(url.BeginReading()), srcLen, fold,
+            stackBuf, sizeof(stackBuf), &outLen, &changed) == 0) {
+      _retval.Append(reinterpret_cast<const char*>(stackBuf),
+                     static_cast<uint32_t>(outLen));
+      return changed != 0;
+    }
+  } else {
+    const uint32_t prevLen = _retval.Length();
+    const uint64_t maxOut = srcLen * 3;
+    _retval.SetLength(prevLen + static_cast<uint32_t>(maxOut));
+    if (fb_media_uc_special_encode(
+            reinterpret_cast<const uint8_t*>(url.BeginReading()), srcLen, fold,
+            reinterpret_cast<uint8_t*>(_retval.BeginWriting()) + prevLen,
+            maxOut, &outLen, &changed) == 0) {
+      _retval.Truncate(prevLen + static_cast<uint32_t>(outLen));
+      return changed != 0;
+    }
+    _retval.Truncate(prevLen);
+  }
+  return false;
+#else
   bool changed = false;
   const char* curChar = url.BeginReading();
   const char* end = url.EndReading();
@@ -1305,24 +1366,41 @@ bool nsUrlClassifierUtils::SpecialEncode(const nsACString& url,
     curChar++;
   }
   return changed;
+#endif
 }
 
 bool nsUrlClassifierUtils::ShouldURLEscape(const unsigned char c) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_uc_should_url_escape(static_cast<uint8_t>(c)) == 1;
+#else
   return c <= 32 || c == '%' || c == '#' || c >= 127;
+#endif
 }
 
 // moztest- tables are built-in created in LookupCache, they contain hardcoded
 // url entries in it. moztest tables don't support updates.
 // static
 bool nsUrlClassifierUtils::IsMozTestTable(const nsACString& aTableName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_uc_is_test_table(
+             reinterpret_cast<const uint8_t*>(aTableName.BeginReading()),
+             static_cast<uint64_t>(aTableName.Length())) == 2;
+#else
   return StringBeginsWith(aTableName, "moztest-"_ns);
+#endif
 }
 
 // test- tables are used by testcases and can add custom test entries
 // through update API.
 // static
 bool nsUrlClassifierUtils::IsTestTable(const nsACString& aTableName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_uc_is_test_table(
+             reinterpret_cast<const uint8_t*>(aTableName.BeginReading()),
+             static_cast<uint64_t>(aTableName.Length())) >= 1;
+#else
   return IsMozTestTable(aTableName) || StringBeginsWith(aTableName, "test"_ns);
+#endif
 }
 
 bool nsUrlClassifierUtils::IsInSafeMode() {

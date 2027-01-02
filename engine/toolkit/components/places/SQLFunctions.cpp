@@ -58,6 +58,14 @@ using char_type = nsACString::char_type;
 static MOZ_ALWAYS_INLINE void goToNextSearchCandidate(
     const_char_iterator& aStart, const const_char_iterator& aEnd,
     uint32_t aSearchFor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aStart < aEnd) {
+    const uint64_t adv = fb_media_places_next_search_candidate(
+        reinterpret_cast<const uint8_t*>(aStart),
+        static_cast<uint64_t>(aEnd - aStart), aSearchFor);
+    aStart += adv;
+  }
+#else
   // If the character we search for is ASCII, then we can scan until we find
   // it or its ASCII uppercase character, modulo the special cases
   // U+0130 LATIN CAPITAL LETTER I WITH DOT ABOVE and U+212A KELVIN SIGN
@@ -93,6 +101,7 @@ static MOZ_ALWAYS_INLINE void goToNextSearchCandidate(
       aStart++;
     }
   }
+#endif
 }
 
 /**
@@ -108,11 +117,16 @@ static MOZ_ALWAYS_INLINE void goToNextSearchCandidate(
  * @return true if boundary, false otherwise.
  */
 static MOZ_ALWAYS_INLINE bool isOnBoundary(const_char_iterator aPos) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_places_is_on_boundary(static_cast<uint8_t>(*(aPos - 1)),
+                                        static_cast<uint8_t>(*aPos)) == 1;
+#else
   if ('a' <= *aPos && *aPos <= 'z') {
     char prev = static_cast<char>(*(aPos - 1) | 0x20);
     return !('a' <= prev && prev <= 'z');
   }
   return true;
+#endif
 }
 
 /**
