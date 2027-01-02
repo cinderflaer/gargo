@@ -157,7 +157,11 @@ void PaymentRequest::IsValidStandardizedPMI(const nsAString& aIdentifier,
     if (*start == '-') {
       ++start;
       // the last char can not be '-'
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w85_12_paymentr_1(static_cast<int64_t>(start), static_cast<int64_t>(end)) != 0u) {
+#else
       if (start == end) {
+#endif
         nsAutoCString error;
         error.AssignLiteral("'");
         error.Append(NS_ConvertUTF16toUTF8(aIdentifier));
@@ -252,7 +256,11 @@ void PaymentRequest::IsValidPaymentMethodIdentifier(
     //     https://:@example.com             // should be considered as valid
     //     https://:password@example.com.    // should be considered as invalid
     int32_t atPos = authority.FindChar('@');
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w85_12_paymentr_2(static_cast<int64_t>(atPos), static_cast<int64_t>(0)) != 0u) {
+#else
     if (atPos >= 0) {
+#endif
       // only accept the case https://:@xxx
       if (atPos == 1 && authority.CharAt(0) == ':') {
         usernamePos = 0;
@@ -442,7 +450,11 @@ void PaymentRequest::IsValidCurrency(const nsAString& aItem,
    *  2. The currency contains any character that must be in the range "A" to
    * "Z" (U+0041 to U+005A) or the range "a" to "z" (U+0061 to U+007A)
    */
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w85_12_paymentr_3(static_cast<int64_t>(aCurrency.Length()), static_cast<int64_t>(3)) != 0u) {
+#else
   if (aCurrency.Length() != 3) {
+#endif
     nsAutoCString error;
     error.AssignLiteral("The length amount.currency of \"");
     error.Append(NS_ConvertUTF16toUTF8(aItem));

@@ -1383,7 +1383,11 @@ nsresult Selection::StyledRanges::AddRangeAndIgnoreOverlaps(
   }
 
   // a common case is that we have no ranges yet
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w85_2_selectio_1(static_cast<int64_t>(mRanges.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mRanges.Length() == 0) {
+#endif
     if (NS_WARN_IF(
             NS_FAILED(aRange->RegisterSelection(MOZ_KnownLive(mSelection))))) {
       return NS_ERROR_FAILURE;
@@ -1435,7 +1439,11 @@ nsresult Selection::StyledRanges::MaybeAddRangeAndTruncateOverlaps(
   MOZ_ASSERT(aOutIndex->isNothing());
 
   // a common case is that we have no ranges yet
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w85_2_selectio_2(static_cast<int64_t>(mRanges.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mRanges.Length() == 0) {
+#endif
     if (NS_WARN_IF(
             NS_FAILED(aRange->RegisterSelection(MOZ_KnownLive(mSelection))))) {
       return NS_ERROR_FAILURE;
@@ -1824,7 +1832,11 @@ nsresult Selection::StyledRanges::GetIndicesForInterval(
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w85_2_selectio_3(static_cast<int64_t>(mRanges.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mRanges.Length() == 0) {
+#endif
     return NS_OK;
   }
 
@@ -2238,7 +2250,11 @@ UniquePtr<SelectionDetails> Selection::LookUpSelection(
   }
 
   // it is common to have no ranges, to optimize that
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w85_2_selectio_4(static_cast<int64_t>(mStyledRanges.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mStyledRanges.Length() == 0) {
+#endif
     return aDetailsHead;
   }
 

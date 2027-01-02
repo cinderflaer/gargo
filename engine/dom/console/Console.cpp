@@ -1991,7 +1991,11 @@ static bool ProcessArguments(JSContext* aCx, const Sequence<JS::Value>& aData,
     }
 
     ++start;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w85_7_console_1(static_cast<int64_t>(start), static_cast<int64_t>(end)) != 0u) {
+#else
     if (start == end) {
+#endif
       output.Append('%');
       break;
     }
@@ -2019,7 +2023,11 @@ static bool ProcessArguments(JSContext* aCx, const Sequence<JS::Value>& aData,
       } while (*start >= '0' && *start <= '9' && start != end);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w85_7_console_2(static_cast<int64_t>(start), static_cast<int64_t>(end)) != 0u) {
+#else
     if (start == end) {
+#endif
       output.Append(tmp);
       break;
     }
@@ -2028,7 +2036,11 @@ static bool ProcessArguments(JSContext* aCx, const Sequence<JS::Value>& aData,
       tmp.Append(*start);
       ++start;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w85_7_console_3(static_cast<int64_t>(start), static_cast<int64_t>(end)) != 0u) {
+#else
       if (start == end) {
+#endif
         output.Append(tmp);
         break;
       }
@@ -2047,7 +2059,11 @@ static bool ProcessArguments(JSContext* aCx, const Sequence<JS::Value>& aData,
         ++start;
       } while (*start >= '0' && *start <= '9' && start != end);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w85_7_console_4(static_cast<int64_t>(start), static_cast<int64_t>(end)) != 0u) {
+#else
       if (start == end) {
+#endif
         output.Append(tmp);
         break;
       }

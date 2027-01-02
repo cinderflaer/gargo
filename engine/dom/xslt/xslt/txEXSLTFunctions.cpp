@@ -305,7 +305,11 @@ nsresult txEXSLTFunctionCall::evaluate(txIEvalContext* aContext,
       for (i = 0; i < len; ++i) {
         const txXPathNode& node = nodes1->get(i);
         int32_t foundPos = nodes2->indexOf(node, searchPos);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w85_13_txexsltf_1(static_cast<int64_t>(foundPos), static_cast<int64_t>(0)) != 0u) {
+#else
         if (foundPos >= 0) {
+#endif
           searchPos = foundPos + 1;
         }
 
@@ -434,7 +438,11 @@ nsresult txEXSLTFunctionCall::evaluate(txIEvalContext* aContext,
       NS_ENSURE_SUCCESS(rv, rv);
 
       nsAutoString pattern;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w85_13_txexsltf_2(static_cast<int64_t>(mParams.Length()), static_cast<int64_t>(2)) != 0u) {
+#else
       if (mParams.Length() == 2) {
+#endif
         rv = mParams[1]->evaluateToString(aContext, pattern);
         NS_ENSURE_SUCCESS(rv, rv);
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -696,7 +704,11 @@ nsresult txEXSLTRegExFunctionCall::evaluate(txIEvalContext* aContext,
   NS_ENSURE_SUCCESS(rv, rv);
 
   nsAutoString flags;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w85_13_txexsltf_3(static_cast<int64_t>(mParams.Length()), static_cast<int64_t>(3)) != 0u) {
+#else
   if (mParams.Length() >= 3) {
+#endif
     rv = mParams[2]->evaluateToString(aContext, flags);
     NS_ENSURE_SUCCESS(rv, rv);
   }

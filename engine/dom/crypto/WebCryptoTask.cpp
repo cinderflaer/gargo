@@ -550,7 +550,11 @@ class AesTask : public ReturnArrayBufferViewTask, public DeferredData {
       }
 
       ATTEMPT_BUFFER_INIT(mIv, params.mIv)
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w85_5_webcrypt_1(static_cast<int64_t>(mIv.Length()), static_cast<int64_t>(16)) != 0u) {
+#else
       if (mIv.Length() != 16) {
+#endif
         mEarlyRv = NS_ERROR_DOM_OPERATION_ERR;
         return;
       }
@@ -570,7 +574,11 @@ class AesTask : public ReturnArrayBufferViewTask, public DeferredData {
       }
 
       ATTEMPT_BUFFER_INIT(mIv, params.mCounter)
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w85_5_webcrypt_2(static_cast<int64_t>(mIv.Length()), static_cast<int64_t>(16)) != 0u) {
+#else
       if (mIv.Length() != 16) {
+#endif
         mEarlyRv = NS_ERROR_DOM_OPERATION_ERR;
         return;
       }
@@ -967,7 +975,11 @@ class HmacTask : public WebCryptoTask {
     }
 
     // Check that we got a symmetric key
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w85_5_webcrypt_3(static_cast<int64_t>(mSymKey.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
     if (mSymKey.Length() == 0) {
+#endif
       mEarlyRv = NS_ERROR_DOM_DATA_ERR;
       return;
     }
@@ -1150,7 +1162,11 @@ class AsymmetricSignVerifyTask : public WebCryptoTask {
         }
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w85_5_webcrypt_4(static_cast<int64_t>(mContext.Length()), static_cast<int64_t>(255)) != 0u) {
+#else
       if (mContext.Length() > 255) {
+#endif
         mEarlyRv = NS_ERROR_DOM_OPERATION_ERR;
         return;
       }

@@ -284,7 +284,11 @@ void WebTransport::Init(const GlobalObject& aGlobal, const nsAString& aURL,
   // match the requirements for the negotiated application protocol, or have an
   // isomorphic encoded length of 0 or exceeding 512, throw a SyntaxError.
   nsTArray<nsString> protocols;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w85_8_webtrans_1(static_cast<int64_t>(aOptions.mProtocols.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aOptions.mProtocols.Length() != 0) {
+#endif
     const auto& protocolSeq = aOptions.mProtocols;
     protocols.SetCapacity(protocolSeq.Length());
 
@@ -309,7 +313,11 @@ void WebTransport::Init(const GlobalObject& aGlobal, const nsAString& aURL,
       }
 
       // Check for maximum length (512 bytes)
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w85_8_webtrans_2(static_cast<int64_t>(protocol.Length()), static_cast<int64_t>(512)) != 0u) {
+#else
       if (protocol.Length() > 512) {
+#endif
         aError.ThrowSyntaxError("Protocol name too long (max 512 bytes)");
         return;
       }
@@ -904,7 +912,11 @@ already_AddRefed<Promise> WebTransport::ExportKeyingMaterial(
 
   // Step 2: If labelLength is more than 255, return a promise rejected with a
   // RangeError.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w85_8_webtrans_3(static_cast<int64_t>(labelData.Length()), static_cast<int64_t>(255)) != 0u) {
+#else
   if (labelData.Length() > 255) {
+#endif
     aError.ThrowRangeError("label must not exceed 255 bytes");
     return nullptr;
   }
@@ -918,7 +930,11 @@ already_AddRefed<Promise> WebTransport::ExportKeyingMaterial(
 
   // Step 5: If contextLength is more than 255, return a promise rejected with a
   // RangeError.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w85_8_webtrans_4(static_cast<int64_t>(contextData.Length()), static_cast<int64_t>(255)) != 0u) {
+#else
   if (contextData.Length() > 255) {
+#endif
     aError.ThrowRangeError("context must not exceed 255 bytes");
     return nullptr;
   }

@@ -573,7 +573,11 @@ void nsHTMLDocument::NamedGetter(JSContext* aCx, const nsAString& aName,
       if (elements.IsEmpty()) {
         return;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w85_11_nshtmldo_1(static_cast<int64_t>(elements.Length()), static_cast<int64_t>(1)) != 0u) {
+#else
       if (elements.Length() == 1) {
+#endif
         return OnlyOneElement(elements[0]);
       }
       list = &entry->CreateDocumentNameContentList(this, elements);
@@ -648,14 +652,22 @@ bool nsHTMLDocument::ResolveNameForWindow(JSContext* aCx,
     // Try to avoid creating the list if we can get away with it.
     AutoTArray<Element*, 8> elements;
     entry->GetWindowNameElements(elements);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w85_11_nshtmldo_2(static_cast<int64_t>(elements.Length()), static_cast<int64_t>(1)) != 0u) {
+#else
     if (elements.Length() > 1) {
+#endif
       list = &entry->CreateWindowNameContentList(this, elements);
     } else {
       singleElement = elements.SafeElementAt(0);
     }
   }
   if (list) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w85_11_nshtmldo_3(static_cast<int64_t>(list->Length()), static_cast<int64_t>(1)) != 0u) {
+#else
     if (list->Length() > 1) {
+#endif
       // The list contains more than one element, return the whole list.
       if (!ToJSValue(aCx, list, aRetval)) {
         aError.NoteJSContextException(aCx);

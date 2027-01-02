@@ -2366,7 +2366,11 @@ bool nsContentUtils::ParseProcessingInstructionAttributes(
     while (pos != end && nsCRT::IsAsciiSpace(*pos)) {
       ++pos;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w85_3_nsconten_1(static_cast<int64_t>(pos), static_cast<int64_t>(end)) != 0u) {
+#else
     if (pos == end) {
+#endif
       return false;
     }
     const char16_t q = *pos;
@@ -2378,7 +2382,11 @@ bool nsContentUtils::ParseProcessingInstructionAttributes(
     nsAutoString value;
     const char16_t* chunkStart = pos;
     while (true) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w85_3_nsconten_2(static_cast<int64_t>(pos), static_cast<int64_t>(end)) != 0u) {
+#else
       if (pos == end) {
+#endif
         // Unterminated quoted value.
         return false;
       }
@@ -2422,7 +2430,11 @@ bool nsContentUtils::ParseProcessingInstructionAttributes(
 
     // Pseudo-attributes must be separated by whitespace; trailing
     // whitespace is allowed.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w85_3_nsconten_3(static_cast<int64_t>(pos), static_cast<int64_t>(end)) != 0u) {
+#else
     if (pos != end) {
+#endif
       if (!nsCRT::IsAsciiSpace(*pos)) {
         return false;
       }
@@ -6824,7 +6836,11 @@ nsAtom* nsContentUtils::GetEventMessageAndAtom(
   }
 
   // If we have cached lots of user defined event names, clear some of them.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w85_3_nsconten_4(static_cast<int64_t>(sUserDefinedEvents->Length()), static_cast<int64_t>(127)) != 0u) {
+#else
   if (sUserDefinedEvents->Length() > 127) {
+#endif
     while (sUserDefinedEvents->Length() > 64) {
       nsAtom* first = sUserDefinedEvents->ElementAt(0);
       sStringEventTable->Remove(Substring(nsDependentAtomString(first), 2));

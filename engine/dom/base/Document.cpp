@@ -11209,7 +11209,11 @@ void Document::WriteCommon(const Sequence<OwningTrustedHTMLOrString>& aText,
       };
 
   // Fast path the common case
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w85_9_document_1(static_cast<int64_t>(aText.Length()), static_cast<int64_t>(1)) != 0u) {
+#else
   if (aText.Length() == 1) {
+#endif
     WriteCommon(*getAsString(aText[0]), aNewlineTerminate,
                 aText[0].IsTrustedHTML(), aSubjectPrincipal, rv);
   } else {
@@ -12473,7 +12477,11 @@ void Document::SetXMLDeclaration(const char16_t* aVersion,
 #endif
     mXMLDeclarationBits |= XML_DECLARATION_BITS_STANDALONE_EXISTS |
                            XML_DECLARATION_BITS_STANDALONE_YES;
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_w85_9_document_2(static_cast<int64_t>(aStandalone), static_cast<int64_t>(0)) != 0u) {
+#else
   } else if (aStandalone == 0) {
+#endif
     mXMLDeclarationBits |= XML_DECLARATION_BITS_STANDALONE_EXISTS;
   }
 }
@@ -22771,7 +22779,11 @@ void Document::UnregisterFromMemoryReportingForDataDocument() {
 void Document::OOPChildLoadStarted(BrowserBridgeChild* aChild) {
   MOZ_DIAGNOSTIC_ASSERT(!mOOPChildrenLoading.Contains(aChild));
   mOOPChildrenLoading.AppendElement(aChild);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w85_9_document_3(static_cast<int64_t>(mOOPChildrenLoading.Length()), static_cast<int64_t>(1)) != 0u) {
+#else
   if (mOOPChildrenLoading.Length() == 1) {
+#endif
     // Let's block unload so that we're blocked from going into the BFCache
     // until the child has actually notified us that it has done loading.
     BlockOnload();

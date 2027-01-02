@@ -51,7 +51,11 @@ template <typename char_type>
   while (pos < end && isHttpWs(*pos)) {
     ++pos;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w85_10_mimetype_1(static_cast<int64_t>(pos), static_cast<int64_t>(end)) != 0u) {
+#else
   if (pos == end) {
+#endif
     return nullptr;
   }
   while (end > pos && isHttpWs(*(end - 1))) {
@@ -72,7 +76,11 @@ template <typename char_type>
   }
 
   // Step 5
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w85_10_mimetype_2(static_cast<int64_t>(pos), static_cast<int64_t>(end)) != 0u) {
+#else
   if (pos == end) {
+#endif
     return nullptr;
   }
 
@@ -192,7 +200,11 @@ template <typename char_type>
     }
 
     // Step 11.6
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w85_10_mimetype_3(static_cast<int64_t>(pos), static_cast<int64_t>(end)) != 0u) {
+#else
     if (pos == end) {
+#endif
       break;
     }
 

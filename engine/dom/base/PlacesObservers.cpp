@@ -341,7 +341,11 @@ void PlacesObservers::NotifyListeners(
 void PlacesObservers::NotifyListeners(
     const Sequence<OwningNonNull<PlacesEvent>>& aEvents) {
   MOZ_ASSERT(aEvents.Length() > 0, "Must pass a populated array of events");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w85_15_placesob_1(static_cast<int64_t>(aEvents.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aEvents.Length() == 0) {
+#endif
     return;
   }
   EnsureCountsInitialized();
@@ -364,7 +368,11 @@ void PlacesObservers::NotifyListeners(
   // If gNotificationQueue has only the events we added now, start to notify.
   // Otherwise, as it already started the notification processing,
   // rely on the processing.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w85_15_placesob_2(static_cast<int64_t>(gNotificationQueue.Length()), static_cast<int64_t>(1)) != 0u) {
+#else
   if (gNotificationQueue.Length() == 1) {
+#endif
     NotifyNext();
   }
 }

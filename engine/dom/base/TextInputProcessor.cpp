@@ -1450,7 +1450,11 @@ TextInputProcessor::GuessCodeNameIndexOfPrintableKeyInUSEnglishLayout(
   // US keyboard layout can input only one character per key.  So, we can
   // assume that if the key value is 2 or more characters, it's a known
   // key name or not a usual key emulation.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w85_16_textinpu_1(static_cast<int64_t>(aKeyValue.Length()), static_cast<int64_t>(1)) != 0u) {
+#else
   if (aKeyValue.Length() > 1) {
+#endif
     return CODE_NAME_INDEX_UNKNOWN;
   }
   if (aLocation.isSome() &&

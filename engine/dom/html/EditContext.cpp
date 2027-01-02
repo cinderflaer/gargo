@@ -525,7 +525,11 @@ void EditContext::UpdateTextAndFireEvent(
     // Edit doesn't change anything
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w85_6_editcont_1(static_cast<int64_t>(aStart), static_cast<int64_t>(aEnd)) != 0u) {
+#else
   if (aStart > aEnd) {
+#endif
     std::swap(aStart, aEnd);
   }
 
@@ -727,7 +731,11 @@ void EditContext::FireTextFormatUpdate(const TextRangeArray* aRanges,
   eventOptions.mCancelable = true;
   if (aRanges) {
     for (const mozilla::TextRange& range : *aRanges) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w85_6_editcont_2(static_cast<int64_t>(range.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
       if (range.Length() == 0) {
+#endif
         // Empty ranges probably aren't useful?
         continue;
       }
@@ -899,7 +907,11 @@ void EditContext::FireCharacterBoundsUpdateIfNeeded(IsFromFocus aIsFromFocus) {
       end = composition->EndOffsetMaybeInFollowingTextNode();
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w85_6_editcont_3(static_cast<int64_t>(start), static_cast<int64_t>(end)) != 0u) {
+#else
   if (start == end) {
+#endif
     // Extend empty range to include one character.
     if (end < TextLength()) {
       end++;
@@ -998,7 +1010,11 @@ nsresult EditContext::GetCharacterBounds(
     Next,
   };
   CollapseDirection collapse = CollapseDirection::None;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w85_6_editcont_4(static_cast<int64_t>(aStart), static_cast<int64_t>(aEnd)) != 0u) {
+#else
   if (aStart == aEnd) {
+#endif
     // In this case, ContentEventHandler still wants a rectangle for the caret
     if (TextLength() == 0) {
       aRects.AppendElement(FallbackBounds());

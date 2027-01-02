@@ -253,7 +253,11 @@ nsresult nsLineBreaker::FlushCurrentWord() {
 #else
       if (!mWordContinuation && (ti->mFlags & BREAK_NEED_CAPITALIZATION)) {
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w85_4_nslinebr_1(static_cast<int64_t>(capitalizationState.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
         if (capitalizationState.Length() == 0) {
+#endif
           if (!capitalizationState.AppendElements(length, mozilla::fallible)) {
             return NS_ERROR_OUT_OF_MEMORY;
           }
@@ -287,7 +291,11 @@ nsresult nsLineBreaker::AppendText(nsAtom* aHyphenationLanguage,
   uint32_t offset = 0;
 
   // Continue the current word
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w85_4_nslinebr_2(static_cast<int64_t>(mCurrentWord.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mCurrentWord.Length() > 0) {
+#endif
     NS_ASSERTION(!mAfterBreakableSpace && !mBreakHere,
                  "These should not be set");
 
@@ -311,7 +319,11 @@ nsresult nsLineBreaker::AppendText(nsAtom* aHyphenationLanguage,
       mTextItems.AppendElement(TextItem(aSink, 0, offset, aFlags));
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w85_4_nslinebr_3(static_cast<int64_t>(offset), static_cast<int64_t>(aLength)) != 0u) {
+#else
     if (offset == aLength) {
+#endif
       return NS_OK;
     }
 
@@ -598,7 +610,11 @@ nsresult nsLineBreaker::AppendText(nsAtom* aHyphenationLanguage,
   uint32_t offset = 0;
 
   // Continue the current word
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w85_4_nslinebr_4(static_cast<int64_t>(mCurrentWord.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mCurrentWord.Length() > 0) {
+#endif
     NS_ASSERTION(!mAfterBreakableSpace && !mBreakHere,
                  "These should not be set");
 

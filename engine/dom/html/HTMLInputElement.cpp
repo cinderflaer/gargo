@@ -1051,7 +1051,11 @@ nsresult HTMLInputElement::InitFilePicker(FilePickerType aType) {
     // Unfortunately nsIFilePicker doesn't allow multiple files to be
     // default-selected, so only select something by default if exactly
     // one file was selected before.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w85_1_htmlinpu_1(static_cast<int64_t>(oldFiles.Length()), static_cast<int64_t>(1)) != 0u) {
+#else
     if (oldFiles.Length() == 1) {
+#endif
       nsAutoString leafName;
       GetDOMFileOrDirectoryName(oldFiles[0], leafName);
 
@@ -5684,7 +5688,11 @@ bool HTMLInputElement::ParseYear(const nsAString& aValue,
     }
   }
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w85_1_htmlinpu_2(static_cast<int64_t>(aValue.Length()), static_cast<int64_t>(4)) != 0u) {
+#else
   if (aValue.Length() < 4) {
+#endif
     return false;
   }
 
@@ -5705,7 +5713,11 @@ bool HTMLInputElement::ParseMonth(const nsAString& aValue, uint32_t* aYear,
   }
 #endif
   // Parse the year, month values out a string formatted as 'yyyy-mm'.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w85_1_htmlinpu_3(static_cast<int64_t>(aValue.Length()), static_cast<int64_t>(7)) != 0u) {
+#else
   if (aValue.Length() < 7) {
+#endif
     return false;
   }
 
@@ -5736,7 +5748,11 @@ bool HTMLInputElement::ParseWeek(const nsAString& aValue, uint32_t* aYear,
   }
 #endif
   // Parse the year, month values out a string formatted as 'yyyy-Www'.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w85_1_htmlinpu_4(static_cast<int64_t>(aValue.Length()), static_cast<int64_t>(8)) != 0u) {
+#else
   if (aValue.Length() < 8) {
+#endif
     return false;
   }
 

@@ -1872,7 +1872,11 @@ nsresult EventSourceImpl::ParseCharacter(char16_t aChr) {
         NS_ENSURE_SUCCESS(rv, rv);
 
         mStatus = PARSE_STATE_BEGIN_OF_LINE;
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_w85_14_eventsou_1(static_cast<int64_t>(aChr), static_cast<int64_t>(0)) != 0u) {
+#else
       } else if (aChr != 0) {
+#endif
         // Avoid appending the null char to the field value.
         mLastFieldValue += aChr;
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -1931,7 +1935,11 @@ nsresult EventSourceImpl::ParseCharacter(char16_t aChr) {
       } else if (aChr == COLON_CHAR) {
 #endif
         mStatus = PARSE_STATE_COMMENT;
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_dom_w85_14_eventsou_2(static_cast<int64_t>(aChr), static_cast<int64_t>(0)) != 0u) {
+#else
       } else if (aChr != 0) {
+#endif
         // Avoid appending the null char to the field name.
         mLastFieldName += aChr;
         mStatus = PARSE_STATE_FIELD_NAME;
