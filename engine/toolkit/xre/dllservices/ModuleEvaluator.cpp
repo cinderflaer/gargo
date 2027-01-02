@@ -3,6 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 #include "ModuleEvaluator.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include <algorithm>  // For std::find()
 #include <type_traits>
@@ -165,6 +168,18 @@ Maybe<ModuleTrustFlags> ModuleEvaluator::GetTrust(
           VendorInfo::Source::Signature) {
     const nsString& signedBy = aModuleRecord.mVendorInfo.ref().mVendor;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    switch (fb_media_mod_signed_by_kind_u16(
+        reinterpret_cast<const uint16_t*>(signedBy.BeginReading()),
+        static_cast<uint64_t>(signedBy.Length()))) {
+      case 1:
+        return Some(ModuleTrustFlags::MicrosoftWindowsSignature);
+      case 2:
+        return Some(ModuleTrustFlags::MozillaSignature);
+      default:
+        return Some(ModuleTrustFlags::None);
+    }
+#else
     if (signedBy.EqualsLiteral("Microsoft Windows")) {
       return Some(ModuleTrustFlags::MicrosoftWindowsSignature);
     } else if (signedBy.EqualsLiteral("Microsoft Corporation")) {
@@ -176,6 +191,7 @@ Maybe<ModuleTrustFlags> ModuleEvaluator::GetTrust(
       // automatic and immediate disqualification.
       return Some(ModuleTrustFlags::None);
     }
+#endif
   }
 
   const nsCOMPtr<nsIFile>& dllFile = aModuleRecord.mResolvedDosName;
@@ -193,7 +209,13 @@ Maybe<ModuleTrustFlags> ModuleEvaluator::GetTrust(
 
   // The JIT profiling module doesn't really have any other practical way to
   // match; hard-code it as being trusted.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_mod_is_jitpi_dll_u16(
+          reinterpret_cast<const uint16_t*>(dllLeafLower.BeginReading()),
+          static_cast<uint64_t>(dllLeafLower.Length()))) {
+#else
   if (dllLeafLower.EqualsLiteral("jitpi.dll")) {
+#endif
     if (PR_GetEnvSecure("JS_LOAD_VTUNE_LIB")) {
       return Some(ModuleTrustFlags::JitPI);
     } else {
@@ -233,7 +255,13 @@ Maybe<ModuleTrustFlags> ModuleEvaluator::GetTrust(
           VendorInfo::Source::VersionInfo) {
     const nsString& companyName = aModuleRecord.mVendorInfo.ref().mVendor;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_mod_is_ms_corp_u16(
+            reinterpret_cast<const uint16_t*>(companyName.BeginReading()),
+            static_cast<uint64_t>(companyName.Length()))) {
+#else
     if (companyName.EqualsLiteral("Microsoft Corporation")) {
+#endif
       result |= ModuleTrustFlags::MicrosoftVersion;
     }
   }

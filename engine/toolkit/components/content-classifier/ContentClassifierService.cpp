@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ContentClassifierService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include "ContentClassifierFeatureUtils.h"
 #include "ErrorList.h"
@@ -448,6 +451,12 @@ void ContentClassifierService::OnPrefChange(const char* aPref, void*) {
 
   // Feature enabled state unchanged. Handle individual pref changes.
   const nsDependentCString prefStr(aPref);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isFeatureSelectionPref =
+      fb_media_cc_is_feature_selection_pref(
+          reinterpret_cast<const uint8_t*>(prefStr.BeginReading()),
+          static_cast<uint64_t>(prefStr.Length())) != 0;
+#else
   const bool isFeatureSelectionPref =
       prefStr.EqualsLiteral(
           "privacy.trackingprotection.content.protection.engines") ||
@@ -460,6 +469,7 @@ void ContentClassifierService::OnPrefChange(const char* aPref, void*) {
       prefStr.EqualsLiteral(
           "privacy.trackingprotection.content.testing.use_test_trackers_"
           "engines");
+#endif
 
   if (isFeatureSelectionPref) {
     if (!sEnabled) {
@@ -486,6 +496,16 @@ void ContentClassifierService::OnPrefChange(const char* aPref, void*) {
   // Redownload the test_* rule lists when the prefs controlling them are
   // updated
   nsTArray<nsCString> testEnginesToUpdate;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbTestPrefKind = fb_media_cc_test_list_pref_kind(
+      reinterpret_cast<const uint8_t*>(prefStr.BeginReading()),
+      static_cast<uint64_t>(prefStr.Length()));
+  if (fbTestPrefKind == 1) {
+    testEnginesToUpdate.AppendElement("test_block"_ns);
+  } else if (fbTestPrefKind == 2) {
+    testEnginesToUpdate.AppendElement("test_annotate"_ns);
+  }
+#else
   if (prefStr.EqualsLiteral(
           "privacy.trackingprotection.content.protection.test_list_urls")) {
     testEnginesToUpdate.AppendElement("test_block"_ns);
@@ -494,6 +514,7 @@ void ContentClassifierService::OnPrefChange(const char* aPref, void*) {
           "privacy.trackingprotection.content.annotation.test_list_urls")) {
     testEnginesToUpdate.AppendElement("test_annotate"_ns);
   }
+#endif
 
   if (!testEnginesToUpdate.IsEmpty()) {
     service->ProcessListChanges(testEnginesToUpdate, {});
@@ -1009,8 +1030,15 @@ net::ChannelBlockDecision ContentClassifierService::MaybeCancelChannel(
   // standing in for trackers follows the trackers scoped pref.
   Maybe<nsIScopedPrefs::Pref> scopedPref =
       blockingFeature->mReferencedScopedPref;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cc_is_test_block_name(
+          reinterpret_cast<const uint8_t*>(blockingFeature->mName.BeginReading()),
+          static_cast<uint64_t>(blockingFeature->mName.Length())) &&
+      EnginesPrefsSnapshot::UseTestTrackersEngines()) {
+#else
   if (blockingFeature->mName.EqualsLiteral("test_block") &&
       EnginesPrefsSnapshot::UseTestTrackersEngines()) {
+#endif
     scopedPref =
         Some(nsIScopedPrefs::PRIVACY_TRACKINGPROTECTION_CONTENT_ENABLED);
   }

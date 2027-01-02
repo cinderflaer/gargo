@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "AddonManagerWebAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include "mozilla/BasePrincipal.h"
 #include "mozilla/dom/Document.h"
@@ -38,6 +41,18 @@ static bool IsValidHost(const nsACString& host) {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  ifdef MOZ_THUNDERBIRD
+  const int32_t fbIsThunderbird = 1;
+#  else
+  const int32_t fbIsThunderbird = 0;
+#  endif
+  return fb_media_amo_is_allowed_host(
+             reinterpret_cast<const uint8_t*>(host.BeginReading()),
+             static_cast<uint64_t>(host.Length()),
+             StaticPrefs::extensions_webapi_testing() ? 1 : 0,
+             fbIsThunderbird) != 0;
+#else
   if (host.EqualsLiteral(MOZ_AMO_HOSTNAME)) {
     return true;
   }
@@ -54,6 +69,7 @@ static bool IsValidHost(const nsACString& host) {
   }
 
   return false;
+#endif
 }
 
 // Checks if the given uri is secure and matches one of the hosts allowed to

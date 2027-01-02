@@ -17739,6 +17739,64 @@ uint32_t fb_dom_storage_journal_ok_u8(const uint8_t* src_ptr, uint64_t src_len, 
 int32_t fb_dom_sw_parse_bool_u8(const uint8_t* src_ptr, uint64_t src_len);
 uint32_t fb_dom_cache_is_star_u8(const uint8_t* src_ptr, uint64_t src_len);
 
+int32_t fb_media_cc_is_feature_selection_pref(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_cc_test_list_pref_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_cc_is_test_block_name(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_amo_is_allowed_host(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    int32_t allow_test,
+    int32_t is_thunderbird);
+
+int32_t fb_media_unixproxy_mode_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_unixproxy_scheme_kind(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_winproxy_is_local_override(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_winproxy_is_loopback_ip(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_profile_is_dev_edition(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_ac_is_http_scheme(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_mod_signed_by_kind_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_mod_is_jitpi_dll_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_mod_is_ms_corp_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_proxy_mask_ipv6(
+    uint8_t *addr_ptr,
+    uint16_t mask_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

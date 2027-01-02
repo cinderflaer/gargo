@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsAutoCompleteController.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsAutoCompleteSimpleResult.h"
 
 #include "nsNetCID.h"
@@ -1583,10 +1586,19 @@ nsresult nsAutoCompleteController::CompleteValue(nsString& aValue)
       // URI that isn't equivalent to what the user expected.
       const int32_t findIndex = 7;  // length of "http://"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if ((endSelect < findIndex + mSearchStringLength) ||
+          !fb_media_ac_is_http_scheme(
+              reinterpret_cast<const uint8_t*>(scheme.BeginReading()),
+              static_cast<uint64_t>(scheme.Length())) ||
+          !Substring(aValue, findIndex, mSearchStringLength)
+               .Equals(mSearchString, nsCaseInsensitiveStringComparator)) {
+#else
       if ((endSelect < findIndex + mSearchStringLength) ||
           !scheme.EqualsLiteral("http") ||
           !Substring(aValue, findIndex, mSearchStringLength)
                .Equals(mSearchString, nsCaseInsensitiveStringComparator)) {
+#endif
         return NS_OK;
       }
 

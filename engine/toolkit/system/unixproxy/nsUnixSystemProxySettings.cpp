@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsISystemProxySettings.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/Components.h"
 #include "nsIURI.h"
 #include "nsArrayUtils.h"
@@ -54,7 +57,13 @@ nsresult nsUnixSystemProxySettings::GetPACURI(nsACString& aResult) {
     nsAutoCString proxyMode;
     // Check if mode is auto
     mProxySettings.GetString("mode"_ns, proxyMode);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_unixproxy_mode_kind(
+            reinterpret_cast<const uint8_t*>(proxyMode.BeginReading()),
+            static_cast<uint64_t>(proxyMode.Length())) == 1) {
+#else
     if (proxyMode.EqualsLiteral("auto")) {
+#endif
       mProxySettings.GetString("autoconfig-url"_ns, aResult);
       return NS_OK;
     }
@@ -104,6 +113,11 @@ nsresult nsUnixSystemProxySettings::SetProxyResultFromGSettings(
 
 /* copied from nsProtocolProxyService.cpp --- we should share this! */
 static void proxy_MaskIPv6Addr(PRIPv6Addr& addr, uint16_t mask_len) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ALWAYS_TRUE(fb_media_proxy_mask_ipv6(
+                      reinterpret_cast<uint8_t*>(&addr.pr_s6_addr[0]),
+                      mask_len) == 1);
+#else
   if (mask_len == 128) return;
 
   if (mask_len > 96) {
@@ -125,6 +139,7 @@ static void proxy_MaskIPv6Addr(PRIPv6Addr& addr, uint16_t mask_len) {
     addr.pr_s6_addr32[0] =
         PR_htonl(PR_ntohl(addr.pr_s6_addr32[0]) & (~0L << (32 - mask_len)));
   }
+#endif
 }
 
 static bool ConvertToIPV6Addr(const nsACString& aName, PRIPv6Addr* aAddr,
@@ -208,7 +223,13 @@ nsresult nsUnixSystemProxySettings::GetProxyFromGSettings(
   nsCString proxyMode;
   mProxySettings.GetString("mode"_ns, proxyMode);
   // return NS_ERROR_FAILURE when no proxy is set
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_unixproxy_mode_kind(
+          reinterpret_cast<const uint8_t*>(proxyMode.BeginReading()),
+          static_cast<uint64_t>(proxyMode.Length())) != 2) {
+#else
   if (!proxyMode.EqualsLiteral("manual")) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -222,6 +243,25 @@ nsresult nsUnixSystemProxySettings::GetProxyFromGSettings(
   }
 
   nsresult rv = NS_OK;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbSchemeKind = fb_media_unixproxy_scheme_kind(
+      reinterpret_cast<const uint8_t*>(aScheme.BeginReading()),
+      static_cast<uint64_t>(aScheme.Length()));
+  if (fbSchemeKind == 1) {
+    rv = SetProxyResultFromGSettings("org.gnome.system.proxy.http"_ns, "PROXY",
+                                     aResult);
+  } else if (fbSchemeKind == 2) {
+    rv = SetProxyResultFromGSettings("org.gnome.system.proxy.https"_ns, "PROXY",
+                                     aResult);
+    /* Try to use HTTP proxy when HTTPS proxy is not explicitly defined */
+    if (rv != NS_OK) {
+      rv = SetProxyResultFromGSettings("org.gnome.system.proxy.http"_ns,
+                                       "PROXY", aResult);
+    }
+  } else {
+    rv = NS_ERROR_FAILURE;
+  }
+#else
   if (aScheme.LowerCaseEqualsLiteral("http")) {
     rv = SetProxyResultFromGSettings("org.gnome.system.proxy.http"_ns, "PROXY",
                                      aResult);
@@ -236,6 +276,7 @@ nsresult nsUnixSystemProxySettings::GetProxyFromGSettings(
   } else {
     rv = NS_ERROR_FAILURE;
   }
+#endif
   if (rv != NS_OK) {
     /* If proxy for scheme is not specified, use SOCKS proxy for all schemes */
     rv = SetProxyResultFromGSettings("org.gnome.system.proxy.socks"_ns, "SOCKS",
@@ -296,7 +337,13 @@ nsUnixSystemProxySettings::GetSystemProxyDirect(bool* aResult) {
 
   nsAutoCString proxyMode;
   mProxySettings.GetString("mode"_ns, proxyMode);
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aResult = fb_media_unixproxy_mode_kind(
+                 reinterpret_cast<const uint8_t*>(proxyMode.BeginReading()),
+                 static_cast<uint64_t>(proxyMode.Length())) == 0;
+#else
   *aResult = proxyMode.EqualsLiteral("none") || proxyMode.IsEmpty();
+#endif
   return NS_OK;
 }
 

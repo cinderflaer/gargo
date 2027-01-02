@@ -6,6 +6,9 @@
 #include <wininet.h>
 
 #include "nsISystemProxySettings.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/Components.h"
 #include "mozilla/ProfilerLabels.h"
 #include "nsPrintfCString.h"
@@ -71,7 +74,13 @@ bool nsWindowsSystemProxySettings::MatchOverride(const nsACString& aHost) {
 
     if (delimiter != start) {
       const nsAutoCString override(Substring(cbuf, start, delimiter - start));
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_winproxy_is_local_override(
+              reinterpret_cast<const uint8_t*>(override.BeginReading()),
+              static_cast<uint64_t>(override.Length()))) {
+#else
       if (override.EqualsLiteral("<local>")) {
+#endif
         PRNetAddr addr;
         bool isIpAddr = (PR_StringToNetAddr(host.get(), &addr) == PR_SUCCESS);
 
@@ -80,7 +89,13 @@ bool nsWindowsSystemProxySettings::MatchOverride(const nsACString& aHost) {
           return true;
         }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_winproxy_is_loopback_ip(
+                reinterpret_cast<const uint8_t*>(host.BeginReading()),
+                static_cast<uint64_t>(host.Length()))) {
+#else
         if (host.EqualsLiteral("127.0.0.1") || host.EqualsLiteral("::1")) {
+#endif
           return true;
         }
       } else if (PatternMatch(host, override)) {

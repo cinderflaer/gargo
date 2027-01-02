@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/ErrorResult.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/Preferences.h"
 #include "mozilla/HelperMacros.h"
 #include "mozilla/JSONWriter.h"
@@ -446,8 +449,15 @@ nsToolkitProfile::SetName(const nsACString& aName) {
 
   // Changing the name from the dev-edition default profile name makes this
   // profile no longer the dev-edition default.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_profile_is_dev_edition(
+          reinterpret_cast<const uint8_t*>(mName.BeginReading()),
+          static_cast<uint64_t>(mName.Length())) &&
+      nsToolkitProfileService::gService->mDevEditionDefault == this) {
+#else
   if (mName.EqualsLiteral(DEV_EDITION_NAME) &&
       nsToolkitProfileService::gService->mDevEditionDefault == this) {
+#endif
     nsToolkitProfileService::gService->mDevEditionDefault = nullptr;
   }
 
@@ -459,8 +469,15 @@ nsToolkitProfile::SetName(const nsACString& aName) {
 
   // Setting the name to the dev-edition default profile name will cause this
   // profile to become the dev-edition default.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_profile_is_dev_edition(
+          reinterpret_cast<const uint8_t*>(aName.BeginReading()),
+          static_cast<uint64_t>(aName.Length())) &&
+      !nsToolkitProfileService::gService->mDevEditionDefault) {
+#else
   if (aName.EqualsLiteral(DEV_EDITION_NAME) &&
       !nsToolkitProfileService::gService->mDevEditionDefault) {
+#endif
     nsToolkitProfileService::gService->mDevEditionDefault = this;
   }
 
@@ -1246,7 +1263,13 @@ nsresult nsToolkitProfileService::Init() {
       mDedicatedProfile = currentProfile;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_profile_is_dev_edition(
+            reinterpret_cast<const uint8_t*>(name.BeginReading()),
+            static_cast<uint64_t>(name.Length()))) {
+#else
     if (name.EqualsLiteral(DEV_EDITION_NAME)) {
+#endif
       mDevEditionDefault = currentProfile;
     } else {
       nonDevEditionProfiles++;

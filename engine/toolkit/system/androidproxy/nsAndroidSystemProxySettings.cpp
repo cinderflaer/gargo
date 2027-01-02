@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsISystemProxySettings.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/Components.h"
 #include "mozilla/Maybe.h"
 #include "nsPrintfCString.h"
@@ -98,8 +101,15 @@ nsresult nsAndroidSystemProxySettings::GetProxyForURI(const nsACString& aSpec,
                                                       const nsACString& aHost,
                                                       const int32_t aPort,
                                                       nsACString& aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (mSystemProxyConfig &&
+      fb_media_unixproxy_scheme_kind(
+          reinterpret_cast<const uint8_t*>(aScheme.BeginReading()),
+          static_cast<uint64_t>(aScheme.Length())) != 0) {
+#else
   if (mSystemProxyConfig && (aScheme.LowerCaseEqualsASCII("http") ||
                              aScheme.LowerCaseEqualsASCII("https"))) {
+#endif
     return mSystemProxyConfig->GetProxyForURI(aHost, aResult);
   }
 
