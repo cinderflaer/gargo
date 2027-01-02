@@ -15,6 +15,9 @@
 #include "mozilla/EndianUtils.h"
 #include "mozilla/UniquePtrExtensions.h"
 #include "mozilla/gfx/Swizzle.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -31,6 +34,9 @@ static const uint32_t BITMAPINFOSIZE = bmp::InfoHeaderLength::WIN_ICO;
 
 // Obtains the number of colors from the bits per pixel
 uint16_t nsICODecoder::GetNumColors() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ico_num_colors(mBPP);
+#else
   uint16_t numColors = 0;
   if (mBPP <= 8) {
     switch (mBPP) {
@@ -48,6 +54,7 @@ uint16_t nsICODecoder::GetNumColors() {
     }
   }
   return numColors;
+#endif
 }
 
 nsICODecoder::nsICODecoder(RasterImage* aImage)
@@ -135,7 +142,11 @@ size_t nsICODecoder::FirstResourceOffset() const {
 
   // The first resource starts right after the directory, which starts right
   // after the ICO header.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<size_t>(fb_gfx_ico_first_resource_offset(mNumIcons));
+#else
   return ICOHEADERSIZE + static_cast<size_t>(mNumIcons) * ICODIRENTRYSIZE;
+#endif
 }
 
 LexerTransition<ICOState> nsICODecoder::ReadDirEntry(const char* aData) {
@@ -297,6 +308,16 @@ LexerTransition<ICOState> nsICODecoder::FinishDirEntry() {
       // the smallest resource that is greater than or equal to the desired size
       // (i.e. we assume it's better to downscale a larger icon than to upscale
       // a smaller one).
+#ifdef MOZ_FIREBLOOD_GECKO
+      int32_t newDelta = bestDelta;
+      if (fb_gfx_ico_choose_desired(
+              mDirEntry ? 1 : 0, e.mBitCount, mDirEntry ? mDirEntry->mBitCount : 0,
+              e.mSize.width, e.mSize.height, desiredSize->width,
+              desiredSize->height, bestDelta, &newDelta)) {
+        mDirEntry = &e;
+        bestDelta = newDelta;
+      }
+#else
       int32_t delta = std::min(e.mSize.width - desiredSize->width,
                                e.mSize.height - desiredSize->height);
       if (!mDirEntry || (e.mBitCount >= mDirEntry->mBitCount &&
@@ -305,6 +326,7 @@ LexerTransition<ICOState> nsICODecoder::FinishDirEntry() {
         mDirEntry = &e;
         bestDelta = delta;
       }
+#endif
     }
   }
 
@@ -368,8 +390,14 @@ LexerTransition<ICOState> nsICODecoder::SniffResource(const char* aData) {
 
   // We use the first PNGSIGNATURESIZE bytes to determine whether this resource
   // is a PNG or a BMP.
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool isPNG =
+      fb_gfx_is_png_signature(reinterpret_cast<const uint8_t*>(aData),
+                              PNGSIGNATURESIZE) != 0;
+#else
   bool isPNG =
       !memcmp(aData, nsPNGDecoder::pngSignatureBytes, PNGSIGNATURESIZE);
+#endif
   if (isPNG) {
     if (mDirEntry->mBytesInRes <= BITMAPINFOSIZE) {
       if (!IsVerifyingResourceSizes()) {
@@ -570,7 +598,11 @@ LexerTransition<ICOState> nsICODecoder::PrepareForMask() {
   }
 
   // Compute the row size for the mask.
+#ifdef MOZ_FIREBLOOD_GECKO
+  mMaskRowSize = fb_gfx_ico_mask_row_size(mDirEntry->mSize.width);
+#else
   mMaskRowSize = ((mDirEntry->mSize.width + 31) / 32) * 4;  // + 31 to round up
+#endif
 
   // If the expected size of the AND mask is larger than its actual size, then
   // we must have a truncated (and therefore corrupt) AND mask.

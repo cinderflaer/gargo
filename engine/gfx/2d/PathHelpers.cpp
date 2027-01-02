@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "PathHelpers.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gfx {
@@ -197,6 +200,20 @@ bool SnapLineToDevicePixelsForStroking(Point& aP1, Point& aP2,
   if (mat.HasNonTranslation()) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  Point tr = mat.GetTranslation();
+  float outP1x = aP1.x, outP1y = aP1.y, outP2x = aP2.x, outP2y = aP2.y;
+  if (!fb_gfx_snap_line_for_stroking(aP1.x, aP1.y, aP2.x, aP2.y, tr.x, tr.y,
+                                     aLineWidth, &outP1x, &outP1y, &outP2x,
+                                     &outP2y)) {
+    return false;
+  }
+  aP1.x = outP1x;
+  aP1.y = outP1y;
+  aP2.x = outP2x;
+  aP2.y = outP2y;
+  return true;
+#else
   if (aP1.x != aP2.x && aP1.y != aP2.y) {
     return false;  // not a horizontal or vertical line
   }
@@ -223,6 +240,7 @@ bool SnapLineToDevicePixelsForStroking(Point& aP1, Point& aP2,
     }
   }
   return true;
+#endif
 }
 
 void StrokeSnappedEdgesOfRect(const Rect& aRect, DrawTarget& aDrawTarget,
@@ -260,6 +278,16 @@ void StrokeSnappedEdgesOfRect(const Rect& aRect, DrawTarget& aDrawTarget,
 // The logic for this comes from _cairo_stroke_style_max_distance_from_path
 Margin MaxStrokeExtents(const StrokeOptions& aStrokeOptions,
                         const Matrix& aTransform) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  float dx = 0.0f;
+  float dy = 0.0f;
+  fb_gfx_max_stroke_extents(
+      aStrokeOptions.mLineWidth, aStrokeOptions.mMiterLimit,
+      aStrokeOptions.mLineCap == CapStyle::SQUARE ? 1 : 0,
+      aStrokeOptions.mLineJoin == JoinStyle::MITER ? 1 : 0, aTransform._11,
+      aTransform._12, aTransform._21, aTransform._22, &dx, &dy);
+  return Margin(dy, dx, dy, dx);
+#else
   double styleExpansionFactor = 0.5f;
 
   if (aStrokeOptions.mLineCap == CapStyle::SQUARE) {
@@ -282,6 +310,7 @@ Margin MaxStrokeExtents(const StrokeOptions& aStrokeOptions,
   dy = ceil(dy);
 
   return Margin(dy, dx, dy, dx);
+#endif
 }
 
 }  // namespace gfx

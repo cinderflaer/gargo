@@ -13,6 +13,9 @@
 #include "gfxPlatform.h"
 #include "mozilla/StaticPrefs_image.h"
 #include "mozilla/TelemetryHistogramEnums.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -256,7 +259,21 @@ nsresult nsWebPDecoder::CreateFrame(const OrientedIntRect& aFrameRect) {
     UnorientedIntSize targetSize = GetOrientation().ToUnoriented(OutputSize());
     float minFactor =
         std::max(1.0f, StaticPrefs::image_webp_scaled_decoding_min_factor());
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t scaledW = 0;
+    int32_t scaledH = 0;
+    if (fb_gfx_webp_scaled_decode_size(fullSize.width, fullSize.height,
+                                       targetSize.width, targetSize.height,
+                                       minFactor, &scaledW, &scaledH)) {
+      const UnorientedIntSize scaledSize{scaledW, scaledH};
+      mConfig.options.use_scaling = 1;
+      mConfig.options.scaled_width = scaledSize.width;
+      mConfig.options.scaled_height = scaledSize.height;
 
+      inputSize = GetOrientation().ToOriented(scaledSize);
+      frameRect = OrientedIntRect(OrientedIntPoint(0, 0), inputSize);
+    }
+#else
     // Float so that an absurd pref value cannot overflow int32_t.
     float scaledWidth = std::ceil(float(targetSize.width) * minFactor);
     float scaledHeight = std::ceil(float(targetSize.height) * minFactor);
@@ -275,6 +292,7 @@ nsresult nsWebPDecoder::CreateFrame(const OrientedIntRect& aFrameRect) {
       inputSize = GetOrientation().ToOriented(scaledSize);
       frameRect = OrientedIntRect(OrientedIntPoint(0, 0), inputSize);
     }
+#endif
   }
 
   mDecoder = WebPIDecode(nullptr, 0, &mConfig);

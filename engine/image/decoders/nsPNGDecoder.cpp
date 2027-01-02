@@ -21,6 +21,9 @@
 #include "nsRect.h"
 #include "nspr.h"
 #include "png.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -53,7 +56,9 @@ int32_t GetNextFrameDelay(png_structp aPNG, png_infop aInfo) {
   // Delay, in seconds, is delayNum / delayDen.
   png_uint_16 delayNum = png_get_next_frame_delay_num(aPNG, aInfo);
   png_uint_16 delayDen = png_get_next_frame_delay_den(aPNG, aInfo);
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_png_apng_frame_delay_ms(delayNum, delayDen);
+#else
   if (delayNum == 0) {
     return 0;  // SetFrameTimeout() will set to a minimum.
   }
@@ -65,6 +70,7 @@ int32_t GetNextFrameDelay(png_structp aPNG, png_infop aInfo) {
   // Need to cast delay_num to float to have a proper division and
   // the result to int to avoid a compiler warning.
   return static_cast<int32_t>(static_cast<double>(delayNum) * 1000 / delayDen);
+#endif
 }
 
 nsPNGDecoder::AnimFrameInfo::AnimFrameInfo(png_structp aPNG, png_infop aInfo)

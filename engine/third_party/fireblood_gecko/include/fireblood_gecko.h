@@ -13433,6 +13433,78 @@ uint32_t fb_gfx_image_half_scale_steps(
     int32_t orig_dim,
     int32_t target_dim,
     int32_t *out_final_dim);
+
+/* Wave 11 gfx/image/layout zero-alloc Pure-Blood replacements */
+uint16_t fb_gfx_ico_num_colors(uint16_t bpp);
+
+uint64_t fb_gfx_ico_first_resource_offset(uint16_t num_icons);
+
+uint32_t fb_gfx_ico_mask_row_size(int32_t width);
+
+int32_t fb_gfx_ico_choose_desired(
+    int32_t has_cur,
+    uint16_t cand_bpp,
+    uint16_t cur_bpp,
+    int32_t cand_w,
+    int32_t cand_h,
+    int32_t desired_w,
+    int32_t desired_h,
+    int32_t best_delta,
+    int32_t *out_delta);
+
+int32_t fb_gfx_is_png_signature(const uint8_t *data, uint64_t len);
+
+uint8_t fb_gfx_gif_header_version(const uint8_t *data, uint64_t len);
+
+uint8_t fb_gfx_gif_normalize_disposal(uint8_t packed_field);
+
+int32_t fb_gfx_gif_is_netscape_app_id(const uint8_t *data, uint64_t len);
+
+uint16_t fb_gfx_gif_real_depth(uint16_t depth, uint8_t tpixel);
+
+int32_t fb_gfx_gif_loop_count(uint16_t raw_count);
+
+int32_t fb_gfx_png_apng_frame_delay_ms(uint16_t delay_num, uint16_t delay_den);
+
+int32_t fb_gfx_webp_scaled_decode_size(
+    int32_t full_w,
+    int32_t full_h,
+    int32_t target_w,
+    int32_t target_h,
+    float min_factor_in,
+    int32_t *out_w,
+    int32_t *out_h);
+
+void fb_gfx_max_stroke_extents(
+    float line_width,
+    float miter_limit,
+    int32_t is_square_cap,
+    int32_t is_miter_join,
+    float m11,
+    float m12,
+    float m21,
+    float m22,
+    float *out_dx,
+    float *out_dy);
+
+int32_t fb_gfx_snap_line_for_stroking(
+    float p1x,
+    float p1y,
+    float p2x,
+    float p2y,
+    float tx,
+    float ty,
+    float line_width,
+    float *out_p1x,
+    float *out_p1y,
+    float *out_p2x,
+    float *out_p2y);
+
+int32_t fb_gfx_block_available_space_shrunk(
+    int32_t old_istart,
+    int32_t old_isize,
+    int32_t new_istart,
+    int32_t new_isize);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

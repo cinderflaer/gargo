@@ -50,6 +50,9 @@ mailing address.
 #include "imgFrame.h"
 #include "mozilla/EndianUtils.h"
 #include "qcms.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -555,6 +558,14 @@ LexerTransition<nsGIFDecoder2::State> nsGIFDecoder2::ReadGIFHeader(
   // We retrieve the version here but because many GIF encoders set header
   // fields incorrectly, we barely use it; features which should only appear in
   // GIF89a are always accepted.
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t ver = fb_gfx_gif_header_version(
+      reinterpret_cast<const uint8_t*>(aData), GIF_HEADER_LEN);
+  if (ver == 0) {
+    return Transition::TerminateFailure();
+  }
+  mGIFStruct.version = ver;
+#else
   if (strncmp(aData, "GIF87a", GIF_HEADER_LEN) == 0) {
     mGIFStruct.version = 87;
   } else if (strncmp(aData, "GIF89a", GIF_HEADER_LEN) == 0) {
@@ -562,6 +573,7 @@ LexerTransition<nsGIFDecoder2::State> nsGIFDecoder2::ReadGIFHeader(
   } else {
     return Transition::TerminateFailure();
   }
+#endif
 
   return Transition::To(State::SCREEN_DESCRIPTOR, GIF_SCREEN_DESCRIPTOR_LEN);
 }
@@ -703,6 +715,10 @@ LexerTransition<nsGIFDecoder2::State>
 nsGIFDecoder2::ReadGraphicControlExtension(const char* aData) {
   mGIFStruct.is_transparent = aData[0] & 0x1;
   mGIFStruct.tpixel = uint8_t(aData[3]);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mGIFStruct.disposal_method =
+      fb_gfx_gif_normalize_disposal(static_cast<uint8_t>(aData[0]));
+#else
   mGIFStruct.disposal_method = (aData[0] >> 2) & 0x7;
 
   if (mGIFStruct.disposal_method == 4) {
@@ -715,6 +731,7 @@ nsGIFDecoder2::ReadGraphicControlExtension(const char* aData) {
     // Treat it as DisposalMethod::NOT_SPECIFIED.
     mGIFStruct.disposal_method = 0;
   }
+#endif
 
   DisposalMethod method = DisposalMethod(mGIFStruct.disposal_method);
   if (method == DisposalMethod::CLEAR_ALL || method == DisposalMethod::CLEAR) {
@@ -733,8 +750,13 @@ nsGIFDecoder2::ReadGraphicControlExtension(const char* aData) {
 
 LexerTransition<nsGIFDecoder2::State> nsGIFDecoder2::ReadApplicationIdentifier(
     const char* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gif_is_netscape_app_id(reinterpret_cast<const uint8_t*>(aData),
+                                    APPLICATION_EXTENSION_LEN)) {
+#else
   if ((strncmp(aData, "NETSCAPE2.0", 11) == 0) ||
       (strncmp(aData, "ANIMEXTS1.0", 11) == 0)) {
+#endif
     // This is a Netscape application extension block.
     return Transition::To(State::NETSCAPE_EXTENSION_SUB_BLOCK,
                           SUB_BLOCK_HEADER_LEN);
@@ -769,11 +791,16 @@ LexerTransition<nsGIFDecoder2::State> nsGIFDecoder2::ReadNetscapeExtensionData(
   switch (subBlockID) {
     case NETSCAPE_LOOPING_EXTENSION_SUB_BLOCK_ID:
       // This is looping extension.
+#ifdef MOZ_FIREBLOOD_GECKO
+      mGIFStruct.loop_count =
+          fb_gfx_gif_loop_count(LittleEndian::readUint16(aData + 1));
+#else
       mGIFStruct.loop_count = LittleEndian::readUint16(aData + 1);
       // Zero loop count is infinite animation loop request.
       if (mGIFStruct.loop_count == 0) {
         mGIFStruct.loop_count = -1;
       }
+#endif
 
       return Transition::To(State::NETSCAPE_EXTENSION_SUB_BLOCK,
                             SUB_BLOCK_HEADER_LEN);
@@ -884,10 +911,14 @@ LexerTransition<nsGIFDecoder2::State> nsGIFDecoder2::FinishImageDescriptor(
   // Our internal representation of the image will instead use |realDepth|,
   // which is the smallest color depth that can accommodate the existing palette
   // *and* the transparent color index.
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint16_t realDepth = fb_gfx_gif_real_depth(depth, mGIFStruct.tpixel);
+#else
   uint16_t realDepth = depth;
   while (mGIFStruct.tpixel >= (1 << realDepth) && realDepth < 8) {
     realDepth++;
   }
+#endif
 
   // Create a mask used to ensure that color values fit within the colormap.
   mColorMask = 0xFF >> (8 - realDepth);

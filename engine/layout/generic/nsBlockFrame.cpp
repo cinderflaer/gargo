@@ -23,6 +23,9 @@
 #include "mozilla/AbsoluteContainingBlock.h"
 #include "mozilla/AppUnits.h"
 #include "mozilla/Baseline.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/ComputedStyle.h"
 #include "mozilla/DebugOnly.h"
 #include "mozilla/DefineEnum.h"
@@ -1090,8 +1093,15 @@ static bool AvailableSpaceShrunk(WritingMode aWM,
         "available space should never grow");
   }
   // Have we shrunk on either side?
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_block_available_space_shrunk(
+             aOldAvailableSpace.IStart(aWM), aOldAvailableSpace.ISize(aWM),
+             aNewAvailableSpace.IStart(aWM), aNewAvailableSpace.ISize(aWM)) !=
+         0;
+#else
   return aNewAvailableSpace.IStart(aWM) > aOldAvailableSpace.IStart(aWM) ||
          aNewAvailableSpace.IEnd(aWM) < aOldAvailableSpace.IEnd(aWM);
+#endif
 }
 
 /**
