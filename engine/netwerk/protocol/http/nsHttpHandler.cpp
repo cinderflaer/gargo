@@ -221,7 +221,12 @@ static nsCString ImageAcceptHeader() {
   mimeTypes.Append("image/avif,");
 
 #ifdef MOZ_JXL
+#  ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hdl_include_jxl(mozilla::StaticPrefs::image_jxl_enabled() ? 1u
+                                                                        : 0u)) {
+#  else
   if (mozilla::StaticPrefs::image_jxl_enabled()) {
+#  endif
     mimeTypes.Append("image/jxl,");
   }
 #endif
@@ -242,11 +247,22 @@ static nsCString DocumentAcceptHeader() {
   nsCString mimeTypes("text/html,application/xhtml+xml,application/xml;q=0.9,");
 
   // we also insert all of the image formats before */* when the pref is set
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hdl_doc_include_images(
+          mozilla::StaticPrefs::network_http_accept_include_images() ? 1u
+                                                                     : 0u)) {
+#else
   if (mozilla::StaticPrefs::network_http_accept_include_images()) {
+#endif
     mimeTypes.Append("image/avif,");
 
 #ifdef MOZ_JXL
+#  ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_hdl_include_jxl(mozilla::StaticPrefs::image_jxl_enabled() ? 1u
+                                                                          : 0u)) {
+#  else
     if (mozilla::StaticPrefs::image_jxl_enabled()) {
+#  endif
       mimeTypes.Append("image/jxl,");
     }
 #endif
@@ -308,7 +324,12 @@ nsHttpHandler::~nsHttpHandler() {
 }
 
 void nsHttpHandler::Shutdown() {
-  if (mShutdownCalled.exchange(true)) {
+  const bool prevShutdown = mShutdownCalled.exchange(true);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_hdl_should_shutdown(prevShutdown ? 1u : 0u)) {
+#else
+  if (prevShutdown) {
+#endif
     return;
   }
 
@@ -342,8 +363,17 @@ nsresult nsHttpHandler::Init() {
 
   // We should not create nsHttpHandler during shutdown, but we have some
   // xpcshell tests doing this.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool inShutdown =
+      AppShutdown::IsInOrBeyond(ShutdownPhase::AppShutdown);
+  const bool hasXpcshellEnv =
+      inShutdown && (PR_GetEnv("XPCSHELL_TEST_PROFILE_DIR") != nullptr);
+  if (MOZ_UNLIKELY(!fb_http_hdl_can_init_in_shutdown(
+          inShutdown ? 1u : 0u, hasXpcshellEnv ? 1u : 0u))) {
+#else
   if (MOZ_UNLIKELY(AppShutdown::IsInOrBeyond(ShutdownPhase::AppShutdown) &&
                    !PR_GetEnv("XPCSHELL_TEST_PROFILE_DIR"))) {
+#endif
     MOZ_DIAGNOSTIC_CRASH("Try to init HttpHandler after shutdown");
     return NS_ERROR_ILLEGAL_DURING_SHUTDOWN;
   }
@@ -446,7 +476,12 @@ nsresult nsHttpHandler::Init() {
   appInfo = mozilla::components::XULRuntime::Service();
 
   mAppName.AssignLiteral(MOZ_APP_UA_NAME);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hdl_need_app_name_fallback(
+          static_cast<uint64_t>(mAppName.Length()), appInfo ? 1u : 0u)) {
+#else
   if (mAppName.Length() == 0 && appInfo) {
+#endif
     // Try to get the UA name from appInfo, falling back to the name
     appInfo->GetUAName(mAppName);
     if (mAppName.Length() == 0) {
@@ -553,7 +588,14 @@ void nsHttpHandler::UpdateParentalControlsEnabled(bool waitForCompletion) {
       sParentalControlsEnabled = localEnabled;
 
       // Cache the state of parental controls via preference
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_http_hdl_parental_should_cache(
+              AppShutdown::IsInOrBeyond(ShutdownPhase::AppShutdownConfirmed)
+                  ? 1u
+                  : 0u)) {
+#else
       if (!AppShutdown::IsInOrBeyond(ShutdownPhase::AppShutdownConfirmed)) {
+#endif
         Preferences::SetBool(
             StaticPrefs::GetPrefName_network_parental_controls_cached_state(),
             localEnabled);
@@ -601,7 +643,12 @@ void nsHttpHandler::GenerateIdempotencyKeyForPost(const uint32_t aPostId,
 }
 
 const nsCString& nsHttpHandler::Http3QlogDir() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hdl_use_qlog_dir(
+          StaticPrefs::network_http_http3_enable_qlog() ? 1u : 0u)) {
+#else
   if (StaticPrefs::network_http_http3_enable_qlog()) {
+#endif
     return mHttp3QlogDir;
   }
 
@@ -611,7 +658,12 @@ const nsCString& nsHttpHandler::Http3QlogDir() {
 void nsHttpHandler::MakeNewRequestTokenBucket() {
   LOG(("nsHttpHandler::MakeNewRequestTokenBucket this=%p child=%d\n", this,
        IsNeckoChild()));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_hdl_can_make_token_bucket(mConnMgr ? 1u : 0u,
+                                         IsNeckoChild() ? 1u : 0u)) {
+#else
   if (!mConnMgr || IsNeckoChild()) {
+#endif
     return;
   }
   RefPtr<EventTokenBucket> tokenBucket =
@@ -625,6 +677,12 @@ void nsHttpHandler::MakeNewRequestTokenBucket() {
 
 nsresult nsHttpHandler::InitConnectionMgr() {
   // Init ConnectionManager only on parent!
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_hdl_should_init_conn_mgr(IsNeckoChild() ? 1u : 0u,
+                                        mConnMgr ? 1u : 0u)) {
+    return NS_OK;
+  }
+#else
   if (IsNeckoChild()) {
     return NS_OK;
   }
@@ -632,6 +690,7 @@ nsresult nsHttpHandler::InitConnectionMgr() {
   if (mConnMgr) {
     return NS_OK;
   }
+#endif
 
   mConnMgr = new nsHttpConnectionMgr();
 

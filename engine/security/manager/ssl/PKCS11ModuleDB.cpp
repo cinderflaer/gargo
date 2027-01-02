@@ -46,7 +46,14 @@ PKCS11ModuleDB::PKCS11ModuleDB() {
   MOZ_ASSERT(NS_IsMainThread());
 
 #if !defined(MOZ_NO_SMART_CARDS)
+#  ifdef MOZ_FIREBLOOD_GECKO
+  const bool utilEnabled = UtilityProcessEnabled();
+  const bool inSafeMode = utilEnabled && GetInSafeMode();
+  if (fb_sec_pk11_should_use_utility_proc(utilEnabled ? 1u : 0u,
+                                          inSafeMode ? 1u : 0u)) {
+#  else
   if (UtilityProcessEnabled() && !GetInSafeMode()) {
+#  endif
     auto manager = ipc::UtilityProcessManager::GetSingleton();
     MOZ_ASSERT(manager);
     if (manager) {
@@ -74,10 +81,20 @@ StaticRefPtr<PKCS11ModuleDB> sPKCS11ModuleDB;
 
 already_AddRefed<PKCS11ModuleDB> PKCS11ModuleDB::GetSingleton() {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isMainThread = NS_IsMainThread();
+  const bool inShutdown =
+      isMainThread && AppShutdown::IsInOrBeyond(ShutdownPhase::XPCOMShutdown);
+  if (!fb_sec_pk11_can_get_singleton(isMainThread ? 1u : 0u,
+                                     inShutdown ? 1u : 0u)) {
+    return nullptr;
+  }
+#else
   if (!NS_IsMainThread() ||
       AppShutdown::IsInOrBeyond(ShutdownPhase::XPCOMShutdown)) {
     return nullptr;
   }
+#endif
 
   if (!sPKCS11ModuleDB) {
     sPKCS11ModuleDB = new PKCS11ModuleDB();
@@ -104,14 +121,29 @@ bool PKCS11ModuleDB::UtilityProcessEnabled() {
 nsresult DispatchToNSSTaskQueue(already_AddRefed<nsIRunnable> aRunnable) {
   nsCOMPtr<nsIRunnable> runnable(aRunnable);
   nsCOMPtr<nsINSSComponent> nss(do_GetService(PSM_COMPONENT_CONTRACTID));
+  nsCOMPtr<nsISerialEventTarget> nssTaskQueue;
+  nsresult rv = NS_OK;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (nss) {
+    rv = nss->GetNssTaskQueue(getter_AddRefs(nssTaskQueue));
+  }
+  const int32_t dispatchState = fb_sec_pk11_can_dispatch_task(
+      nss ? 1u : 0u, NS_SUCCEEDED(rv) ? 1u : 0u);
+  if (dispatchState == 0) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+  if (dispatchState == 1) {
+    return rv;
+  }
+#else
   if (!nss) {
     return NS_ERROR_NOT_AVAILABLE;
   }
-  nsCOMPtr<nsISerialEventTarget> nssTaskQueue;
-  nsresult rv = nss->GetNssTaskQueue(getter_AddRefs(nssTaskQueue));
+  rv = nss->GetNssTaskQueue(getter_AddRefs(nssTaskQueue));
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
   return nssTaskQueue->Dispatch(runnable.forget());
 }
 
@@ -136,16 +168,29 @@ static nsresult NormalizeModuleNameIn(const nsAString& moduleNameIn,
 }
 
 nsresult PKCS11ModuleDB::DoDeleteModule(const nsCString& moduleName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_pk11_nss_ready_for_op(NSS_IsInitialized() ? 1u : 0u)) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+#else
   if (!NSS_IsInitialized()) {
     return NS_ERROR_NOT_AVAILABLE;
   }
+#endif
 
   // modType is an output variable. We ignore it.
   int32_t modType;
   SECStatus srv = SECMOD_DeleteModule(moduleName.get(), &modType);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_pk11_sec_status_ok(static_cast<int32_t>(srv),
+                                 static_cast<int32_t>(SECSuccess))) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (srv != SECSuccess) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   CollectThirdPartyPKCS11ModuleTelemetry();
 
@@ -157,12 +202,23 @@ NS_IMETHODIMP
 PKCS11ModuleDB::DeleteModule(const nsAString& aModuleName, JSContext* aCx,
                              Promise** aPromise) {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t opGuard = fb_sec_pk11_module_op_guard(
+      NS_IsMainThread() ? 1u : 0u, aModuleName.IsEmpty() ? 1u : 0u);
+  if (opGuard == 1) {
+    return NS_ERROR_NOT_SAME_THREAD;
+  }
+  if (opGuard == 2) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   if (!NS_IsMainThread()) {
     return NS_ERROR_NOT_SAME_THREAD;
   }
   if (aModuleName.IsEmpty()) {
     return NS_ERROR_INVALID_ARG;
   }
+#endif
 
   nsAutoCString moduleNameNormalized;
   nsresult rv = NormalizeModuleNameIn(aModuleName, moduleNameNormalized);
@@ -201,13 +257,24 @@ PKCS11ModuleDB::DeleteModule(const nsAString& aModuleName, JSContext* aCx,
                        }
                        if (value.IsResolve()) {
                          nsresult rv = value.ResolveValue();
+#ifdef MOZ_FIREBLOOD_GECKO
+                         if (fb_sec_pk11_add_module_result(
+                                 1u, NS_SUCCEEDED(rv) ? 1u : 0u) == 2) {
+#else
                          if (NS_SUCCEEDED(rv)) {
+#endif
                            promiseHolder->get()->MaybeResolveWithUndefined();
                          } else {
                            promiseHolder->get()->MaybeReject(rv);
                          }
                        } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+                         if (fb_sec_pk11_add_module_result(0u, 0u) == 0) {
+                           promiseHolder->get()->MaybeReject(NS_ERROR_FAILURE);
+                         }
+#else
                          promiseHolder->get()->MaybeReject(NS_ERROR_FAILURE);
+#endif
                        }
                      });
         },
@@ -295,9 +362,15 @@ nsresult PKCS11ModuleDB::DoAddModule(const nsCString& moduleName,
                                      const nsCString& libraryPath,
                                      uint32_t mechanismFlags,
                                      uint32_t cipherFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_pk11_nss_ready_for_op(NSS_IsInitialized() ? 1u : 0u)) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+#else
   if (!NSS_IsInitialized()) {
     return NS_ERROR_NOT_AVAILABLE;
   }
+#endif
 
   uint32_t internalMechanismFlags =
       SECMOD_PubMechFlagstoInternal(mechanismFlags);
@@ -305,9 +378,16 @@ nsresult PKCS11ModuleDB::DoAddModule(const nsCString& moduleName,
   SECStatus srv =
       SECMOD_AddNewModule(moduleName.get(), libraryPath.get(),
                           internalMechanismFlags, internalCipherFlags);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_pk11_sec_status_ok(static_cast<int32_t>(srv),
+                                 static_cast<int32_t>(SECSuccess))) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (srv != SECSuccess) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
 #if defined(XP_MACOSX)
   CollectThirdPartyModuleSignatureType(libraryPath);
@@ -325,12 +405,23 @@ PKCS11ModuleDB::AddModule(const nsAString& aModuleName,
                           uint32_t aMechanismFlags, uint32_t aCipherFlags,
                           JSContext* aCx, Promise** aPromise) {
   MOZ_ASSERT(NS_IsMainThread());
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t opGuard = fb_sec_pk11_module_op_guard(
+      NS_IsMainThread() ? 1u : 0u, aModuleName.IsEmpty() ? 1u : 0u);
+  if (opGuard == 1) {
+    return NS_ERROR_NOT_SAME_THREAD;
+  }
+  if (opGuard == 2) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   if (!NS_IsMainThread()) {
     return NS_ERROR_NOT_SAME_THREAD;
   }
   if (aModuleName.IsEmpty()) {
     return NS_ERROR_INVALID_ARG;
   }
+#endif
 
   // "Root Certs" is the name some NSS command-line utilities will give the
   // roots module if they decide to load it when there happens to be a
@@ -391,13 +482,24 @@ PKCS11ModuleDB::AddModule(const nsAString& aModuleName,
                     }
                     if (value.IsResolve()) {
                       nsresult rv = value.ResolveValue();
+#ifdef MOZ_FIREBLOOD_GECKO
+                      if (fb_sec_pk11_add_module_result(
+                              1u, NS_SUCCEEDED(rv) ? 1u : 0u) == 2) {
+#else
                       if (NS_SUCCEEDED(rv)) {
+#endif
                         promiseHolder->get()->MaybeResolveWithUndefined();
                       } else {
                         promiseHolder->get()->MaybeReject(rv);
                       }
                     } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+                      if (fb_sec_pk11_add_module_result(0u, 0u) == 0) {
+                        promiseHolder->get()->MaybeReject(NS_ERROR_FAILURE);
+                      }
+#else
                       promiseHolder->get()->MaybeReject(NS_ERROR_FAILURE);
+#endif
                     }
                   });
         },
@@ -435,9 +537,15 @@ PKCS11ModuleDB::AddModule(const nsAString& aModuleName,
 }
 
 nsresult CollectModules(nsTArray<UniqueSECMODModule>& modules) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_pk11_nss_ready_for_op(NSS_IsInitialized() ? 1u : 0u)) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+#else
   if (!NSS_IsInitialized()) {
     return NS_ERROR_NOT_AVAILABLE;
   }
+#endif
 
   modules.Clear();
 
@@ -465,7 +573,12 @@ nsresult PKCS11ModuleDB::DoListModules(nsTArray<ModuleInfo>& modules) {
 
   for (const auto& rawModule : rawModules) {
     // Don't list the internal module loaded in the utility process.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_sec_pk11_list_skip_internal(
+            rawModule.get() == SECMOD_GetInternalModule() ? 1u : 0u)) {
+#else
     if (rawModule.get() == SECMOD_GetInternalModule()) {
+#endif
       continue;
     }
     RefPtr<PKCS11Module> module(new PKCS11Module(rawModule.get()));

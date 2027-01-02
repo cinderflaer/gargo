@@ -111,13 +111,37 @@ NS_IMPL_ISUPPORTS(nsDNSRecord, nsIDNSRecord, nsIDNSAddrRecord)
 NS_IMETHODIMP
 nsDNSRecord::GetCanonicalName(nsACString& result) {
   // this method should only be called if we have a CNAME
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_dns2_has_cname_flag(
+          static_cast<uint32_t>(mHostRecord->flags),
+          static_cast<uint32_t>(nsIDNSService::RESOLVE_CANONICAL_NAME))) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+#else
   NS_ENSURE_TRUE(mHostRecord->flags & nsIDNSService::RESOLVE_CANONICAL_NAME,
                  NS_ERROR_NOT_AVAILABLE);
+#endif
 
   MutexAutoLock lock(mHostRecord->addr_info_lock);
 
   // if the record is for an IP address literal, then the canonical
   // host name is the IP address literal.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasAddrInfo = mHostRecord->addr_info != nullptr;
+  const bool cnameEmpty =
+      hasAddrInfo && mHostRecord->addr_info->CanonicalHostname().IsEmpty();
+  const int32_t cnameSrc = fb_net_dns2_cname_source(hasAddrInfo ? 1u : 0u,
+                                                    cnameEmpty ? 1u : 0u);
+  if (cnameSrc == 0) {
+    result = mHostRecord->host;
+    return NS_OK;
+  }
+  if (cnameSrc == 1) {
+    result = mHostRecord->addr_info->Hostname();
+  } else {
+    result = mHostRecord->addr_info->CanonicalHostname();
+  }
+#else
   if (!mHostRecord->addr_info) {
     result = mHostRecord->host;
     return NS_OK;
@@ -128,39 +152,66 @@ nsDNSRecord::GetCanonicalName(nsACString& result) {
   } else {
     result = mHostRecord->addr_info->CanonicalHostname();
   }
+#endif
   return NS_OK;
 }
 
 NS_IMETHODIMP
 nsDNSRecord::IsTRR(bool* retval) {
   MutexAutoLock lock(mHostRecord->addr_info_lock);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasAddrInfo = mHostRecord->addr_info != nullptr;
+  *retval = fb_net_dns2_is_trr(
+                hasAddrInfo ? 1u : 0u,
+                (hasAddrInfo && mHostRecord->addr_info->IsTRR()) ? 1u : 0u) !=
+            0;
+#else
   if (mHostRecord->addr_info) {
     *retval = mHostRecord->addr_info->IsTRR();
   } else {
     *retval = false;
   }
+#endif
   return NS_OK;
 }
 
 NS_IMETHODIMP
 nsDNSRecord::GetTrrFetchDuration(double* aTime) {
   MutexAutoLock lock(mHostRecord->addr_info_lock);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasAddrInfo = mHostRecord->addr_info != nullptr;
+  const bool isTrr = hasAddrInfo && mHostRecord->addr_info->IsTRR();
+  const double dur =
+      isTrr ? mHostRecord->addr_info->GetTrrFetchDuration() : 0.0;
+  *aTime = fb_net_dns2_trr_duration(hasAddrInfo ? 1u : 0u, isTrr ? 1u : 0u,
+                                    dur);
+#else
   if (mHostRecord->addr_info && mHostRecord->addr_info->IsTRR()) {
     *aTime = mHostRecord->addr_info->GetTrrFetchDuration();
   } else {
     *aTime = 0;
   }
+#endif
   return NS_OK;
 }
 
 NS_IMETHODIMP
 nsDNSRecord::GetTrrFetchDurationNetworkOnly(double* aTime) {
   MutexAutoLock lock(mHostRecord->addr_info_lock);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasAddrInfo = mHostRecord->addr_info != nullptr;
+  const bool isTrr = hasAddrInfo && mHostRecord->addr_info->IsTRR();
+  const double dur =
+      isTrr ? mHostRecord->addr_info->GetTrrFetchDurationNetworkOnly() : 0.0;
+  *aTime = fb_net_dns2_trr_duration(hasAddrInfo ? 1u : 0u, isTrr ? 1u : 0u,
+                                    dur);
+#else
   if (mHostRecord->addr_info && mHostRecord->addr_info->IsTRR()) {
     *aTime = mHostRecord->addr_info->GetTrrFetchDurationNetworkOnly();
   } else {
     *aTime = 0;
   }
+#endif
   return NS_OK;
 }
 
@@ -172,7 +223,12 @@ nsDNSRecord::GetNextAddr(uint16_t port, NetAddr* addr) {
 
   mHostRecord->addr_info_lock.Lock();
   if (mHostRecord->addr_info) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_dns2_iter_gencnt_mismatch(mIterGenCnt,
+                                         mHostRecord->addr_info_gencnt)) {
+#else
     if (mIterGenCnt != mHostRecord->addr_info_gencnt) {
+#endif
       // mHostRecord->addr_info has changed, restart the iteration.
       mIter = nsTArray<NetAddr>::const_iterator();
       mIterGenCnt = mHostRecord->addr_info_gencnt;
@@ -227,11 +283,22 @@ nsDNSRecord::GetNextAddr(uint16_t port, NetAddr* addr) {
 
   // set given port
   port = htons(port);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t portFamily = fb_net_dns2_port_for_family(
+      static_cast<uint32_t>(addr->raw.family), static_cast<uint32_t>(AF_INET),
+      static_cast<uint32_t>(AF_INET6));
+  if (portFamily == 1) {
+    addr->inet.port = port;
+  } else if (portFamily == 2) {
+    addr->inet6.port = port;
+  }
+#else
   if (addr->raw.family == AF_INET) {
     addr->inet.port = port;
   } else if (addr->raw.family == AF_INET6) {
     addr->inet6.port = port;
   }
+#endif
 
   return NS_OK;
 }
@@ -339,8 +406,18 @@ nsDNSRecord::ReportUnusable(uint16_t aPort) {
   // constant address), and that the generation count is valid. Otherwise,
   // ignore the report.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasAddrInfo = mHostRecord->addr_info != nullptr;
+  const bool hasIter = hasAddrInfo &&
+                       mIterGenCnt == mHostRecord->addr_info_gencnt &&
+                       (iter() != nullptr);
+  if (fb_net_dns2_can_report_unusable(hasAddrInfo ? 1u : 0u, mIterGenCnt,
+                                      mHostRecord->addr_info_gencnt,
+                                      hasIter ? 1u : 0u)) {
+#else
   if (mHostRecord->addr_info && mIterGenCnt == mHostRecord->addr_info_gencnt &&
       iter()) {
+#endif
     mHostRecord->ReportUnusable(iter());
   }
 

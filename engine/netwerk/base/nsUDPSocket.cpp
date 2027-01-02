@@ -52,7 +52,13 @@ static const uint32_t UDP_PACKET_CHUNK_SIZE = 1400;
 using nsUDPSocketFunc = void (nsUDPSocket::*)();
 
 static nsresult PostEvent(nsUDPSocket* s, nsUDPSocketFunc func) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_udps_can_post_event(gSocketTransportService ? 1u : 0u)) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (!gSocketTransportService) return NS_ERROR_FAILURE;
+#endif
 
   return gSocketTransportService->Dispatch(
       NewRunnableMethod("net::PostEvent", s, func), NS_DISPATCH_NORMAL);
@@ -133,6 +139,19 @@ nsUDPOutputStream::nsUDPOutputStream(nsUDPSocket* aSocket,
     : mSocket(aSocket), mPrClientAddr(aPrClientAddr), mIsClosed(false) {}
 
 NS_IMETHODIMP nsUDPOutputStream::Close() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t closeState = fb_net_udps_stream_close_state(
+      mIsClosed ? 1u : 0u,
+      (!mIsClosed && mSocket->IsSocketClosed()) ? 1u : 0u);
+  if (closeState == 0) {
+    return NS_BASE_STREAM_CLOSED;
+  }
+  mIsClosed = true;
+  if (closeState == 1) {
+    return NS_BASE_STREAM_CLOSED;
+  }
+  return NS_OK;
+#else
   if (mIsClosed) return NS_BASE_STREAM_CLOSED;
 
   mIsClosed = true;
@@ -140,16 +159,43 @@ NS_IMETHODIMP nsUDPOutputStream::Close() {
     return NS_BASE_STREAM_CLOSED;
   }
   return NS_OK;
+#endif
 }
 
 NS_IMETHODIMP nsUDPOutputStream::Flush() { return NS_OK; }
 
 NS_IMETHODIMP nsUDPOutputStream::StreamStatus() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_udps_stream_status(mIsClosed ? 1u : 0u) ? NS_OK
+                                                        : NS_BASE_STREAM_CLOSED;
+#else
   return mIsClosed ? NS_BASE_STREAM_CLOSED : NS_OK;
+#endif
 }
 
 NS_IMETHODIMP nsUDPOutputStream::Write(const char* aBuf, uint32_t aCount,
                                        uint32_t* _retval) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t sockClosed =
+      (!mIsClosed && mSocket->IsSocketClosed()) ? 1u : 0u;
+  PRFileDesc* fd = nullptr;
+  if (!mIsClosed && !sockClosed) {
+    *_retval = 0;
+    fd = mSocket->GetFD();
+  }
+  const int32_t guard =
+      fb_net_udps_write_guard(mIsClosed ? 1u : 0u, sockClosed, fd ? 1u : 0u);
+  if (guard == 0) {
+    return NS_BASE_STREAM_CLOSED;
+  }
+  if (guard == 1) {
+    mIsClosed = true;
+    return NS_BASE_STREAM_CLOSED;
+  }
+  if (guard == 2) {
+    return NS_BASE_STREAM_CLOSED;
+  }
+#else
   if (mIsClosed) return NS_BASE_STREAM_CLOSED;
 
   if (mSocket->IsSocketClosed()) {
@@ -162,6 +208,7 @@ NS_IMETHODIMP nsUDPOutputStream::Write(const char* aBuf, uint32_t aCount,
   if (!fd) {
     return NS_BASE_STREAM_CLOSED;
   }
+#endif
   int32_t count =
       PR_SendTo(fd, aBuf, aCount, 0, &mPrClientAddr, PR_INTERVAL_NO_WAIT);
   if (count < 0) {
@@ -292,6 +339,17 @@ void nsUDPSocket::AddInputBytes(uint32_t aBytes) {
 void nsUDPSocket::OnMsgClose() {
   UDPSOCKET_LOG(("nsUDPSocket::OnMsgClose [this=%p]\n", this));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t closeAction = fb_net_udps_msg_close_action(
+      NS_FAILED(mCondition) ? 1u : 0u, mAttached ? 1u : 0u);
+  if (closeAction == 0) {
+    return;
+  }
+  mCondition = NS_BINDING_ABORTED;
+  if (closeAction == 1) {
+    OnSocketDetached(mFD);
+  }
+#else
   if (NS_FAILED(mCondition)) return;
 
   // tear down socket.  this signals the STS to detach our socket handler.
@@ -301,6 +359,7 @@ void nsUDPSocket::OnMsgClose() {
   // OnSocketDetached method automatically. Otherwise, we have to call it
   // (and thus close the socket) manually.
   if (!mAttached) OnSocketDetached(mFD);
+#endif
 }
 
 void nsUDPSocket::OnMsgAttach() {
@@ -432,7 +491,13 @@ void nsUDPSocket::OnSocketReady(PRFileDesc* fd, int16_t outFlags) {
   NS_ASSERTION(mFD == fd, "wrong file descriptor");
   NS_ASSERTION(outFlags != -1, "unexpected timeout condition reached");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_udps_poll_error(static_cast<uint32_t>(outFlags),
+                             static_cast<uint32_t>(PR_POLL_HUP),
+                             static_cast<uint32_t>(PR_POLL_NVAL))) {
+#else
   if (outFlags & (PR_POLL_HUP | PR_POLL_NVAL)) {
+#endif
     NS_WARNING("error polling on listening socket");
     mCondition = NS_ERROR_UNEXPECTED;
     return;
@@ -570,7 +635,11 @@ nsUDPSocket::Init(int32_t aPort, bool aLoopbackOnly, nsIPrincipal* aPrincipal,
                   bool aAddressReuse, uint8_t aOptionalArgc) {
   NetAddr addr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  aPort = fb_net_udps_init_port_clamp(aPort);
+#else
   if (aPort < 0) aPort = 0;
+#endif
 
   addr.raw.family = AF_INET;
   addr.inet.port = htons(aPort);
@@ -592,16 +661,26 @@ nsUDPSocket::Init2(const nsACString& aAddr, int32_t aPort,
     return NS_ERROR_INVALID_ARG;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  aPort = fb_net_udps_init_port_clamp(aPort);
+#else
   if (aPort < 0) {
     aPort = 0;
   }
+#endif
 
   NetAddr addr;
   if (NS_FAILED(addr.InitFromString(aAddr, uint16_t(aPort)))) {
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_udps_addr_family_valid(static_cast<uint32_t>(addr.raw.family),
+                                     static_cast<uint32_t>(PR_AF_INET),
+                                     static_cast<uint32_t>(PR_AF_INET6))) {
+#else
   if (addr.raw.family != PR_AF_INET && addr.raw.family != PR_AF_INET6) {
+#endif
     MOZ_ASSERT_UNREACHABLE("Dont accept address other than IPv4 and IPv6");
     return NS_ERROR_ILLEGAL_VALUE;
   }

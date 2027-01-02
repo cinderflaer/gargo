@@ -64,7 +64,11 @@ void AppendMemoryStorageTag(nsAutoCString& key) {
 
 CacheMemoryConsumer::CacheMemoryConsumer(uint32_t aFlags) {
   StoreFlags(aFlags);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_css_should_set_service(aFlags, DONT_REPORT)) {
+#else
   if (!(aFlags & DONT_REPORT)) {
+#endif
     mService = CacheStorageService::Self();
   }
 }
@@ -102,6 +106,13 @@ uint32_t CacheStorageService::MemoryPool::Limit() const {
   }
 
   static const uint32_t kMaxLimit = 0x3FFFFF;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_css_pool_limit_clipped(limit)) {
+    LOG(("  a memory limit (%u) is unexpectedly high, clipping to %u", limit,
+         kMaxLimit));
+  }
+  return fb_net_css_pool_limit_bytes(limit);
+#else
   if (limit > kMaxLimit) {
     LOG(("  a memory limit (%u) is unexpectedly high, clipping to %u", limit,
          kMaxLimit));
@@ -109,6 +120,7 @@ uint32_t CacheStorageService::MemoryPool::Limit() const {
   }
 
   return limit << 10;
+#endif
 }
 
 NS_IMPL_ISUPPORTS(CacheStorageService, nsICacheStorageService,
@@ -299,7 +311,11 @@ class WalkMemoryCacheRunnable : public WalkCacheRunnable {
         LOG(("  storage"));
 
         uint64_t capacity = CacheObserver::MemoryCacheCapacity();
+#ifdef MOZ_FIREBLOOD_GECKO
+        capacity = fb_net_css_walk_mem_capacity_bytes(capacity);
+#else
         capacity <<= 10;  // kilobytes to bytes
+#endif
 
         // Second, notify overall storage info
         mCallback->OnCacheStorageInfo(mEntryArray.Length(), mSize, capacity,
@@ -313,7 +329,14 @@ class WalkMemoryCacheRunnable : public WalkCacheRunnable {
              mCancel.load()));
 
         // Third, notify each entry until depleted or canceled.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_css_walk_mem_done(
+                static_cast<uint64_t>(mNextEntryIdx),
+                static_cast<uint64_t>(mEntryArray.Length()),
+                mCancel ? 1u : 0u)) {
+#else
         if (mNextEntryIdx >= mEntryArray.Length() || mCancel) {
+#endif
           mCallback->OnCacheEntryVisitCompleted();
           return NS_OK;  // done
         }
@@ -455,7 +478,11 @@ class WalkDiskCacheRunnable : public WalkCacheRunnable {
             return NS_DispatchToMainThread(this);
           }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+          mSize = fb_net_css_walk_disk_size_bytes(static_cast<uint64_t>(size));
+#else
           mSize = static_cast<uint64_t>(size) << 10;
+#endif
 
           // Invoke onCacheStorageInfo with valid information.
           NS_DispatchToMainThread(this);
@@ -478,7 +505,13 @@ class WalkDiskCacheRunnable : public WalkCacheRunnable {
             }
           }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+          while (fb_net_css_walk_disk_should_continue(
+              mCancel ? 1u : 0u,
+              (!mCancel && CacheObserver::ShuttingDown()) ? 1u : 0u)) {
+#else
           while (!mCancel && !CacheObserver::ShuttingDown()) {
+#endif
             if (CacheIOThread::YieldAndRerun()) return NS_OK;
 
             SHA1Sum::Hash hash;
@@ -581,7 +614,14 @@ bool CacheStorageService::IsOnManagementThread() {
 
   bool currentThread;
   nsresult rv = target->IsOnCurrentThread(&currentThread);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_css_is_on_mgmt_thread(NS_SUCCEEDED(rv) ? 1u : 0u,
+                                      (NS_SUCCEEDED(rv) && currentThread) ? 1u
+                                                                          : 0u) !=
+         0;
+#else
   return NS_SUCCEEDED(rv) && currentThread;
+#endif
 }
 
 already_AddRefed<nsIEventTarget> CacheStorageService::Thread() const {

@@ -26336,6 +26336,56 @@ int32_t fb_net_sks_has_pending_err(int32_t err_code);
 int32_t fb_net_itp_can_notify(uint32_t has_listener, uint32_t has_transport);
 int32_t fb_net_itp_notify_ok(uint32_t rv_succeeded);
 
+/* Wave 93: netwerk/cache2, netwerk/protocol/http, netwerk/dns, netwerk/base, security/manager/ssl */
+int32_t fb_net_cfio_can_dispatch_release(uint32_t has_io_man, uint32_t has_io_thread, uint32_t on_io_thread);
+int32_t fb_net_cfio_release_should_delete(uint32_t new_refcnt);
+int32_t fb_net_cfio_set_pinned_outcome(uint32_t pinned, uint32_t doom_when_pinned, uint32_t doom_when_non_pinned);
+int32_t fb_net_cfio_should_close_in_dtor(uint32_t is_closed, uint32_t has_io_man);
+int32_t fb_net_cfio_handle_is_usable(uint32_t has_handle, uint32_t is_doomed);
+int32_t fb_net_cfio_should_remove_entry(uint32_t entry_is_empty);
+int32_t fb_net_cfio_active_handle_include(uint32_t is_doomed);
+int32_t fb_net_cfio_wait_async(uint32_t async_running);
+int32_t fb_http_hdl_can_init_in_shutdown(uint32_t in_shutdown, uint32_t has_xpcshell_env);
+int32_t fb_http_hdl_should_shutdown(uint32_t prev_shutdown_called);
+int32_t fb_http_hdl_include_jxl(uint32_t jxl_enabled);
+int32_t fb_http_hdl_doc_include_images(uint32_t include_images);
+int32_t fb_http_hdl_need_app_name_fallback(uint64_t app_name_len, uint32_t has_app_info);
+int32_t fb_http_hdl_should_init_conn_mgr(uint32_t is_child, uint32_t has_conn_mgr);
+int32_t fb_http_hdl_can_make_token_bucket(uint32_t has_conn_mgr, uint32_t is_child);
+int32_t fb_http_hdl_use_qlog_dir(uint32_t qlog_enabled);
+int32_t fb_http_hdl_parental_should_cache(uint32_t in_shutdown_confirmed);
+uint32_t fb_net_css_pool_limit_bytes(uint32_t raw_limit);
+int32_t fb_net_css_pool_limit_clipped(uint32_t raw_limit);
+int32_t fb_net_css_should_set_service(uint32_t flags, uint32_t dont_report_flag);
+int32_t fb_net_css_walk_mem_done(uint64_t next_idx, uint64_t len, uint32_t canceled);
+uint64_t fb_net_css_walk_mem_capacity_bytes(uint64_t capacity_kb);
+uint64_t fb_net_css_walk_disk_size_bytes(uint64_t size_kb);
+int32_t fb_net_css_walk_disk_should_continue(uint32_t canceled, uint32_t shutting_down);
+int32_t fb_net_css_is_on_mgmt_thread(uint32_t rv_succeeded, uint32_t current_thread);
+int32_t fb_net_dns2_has_cname_flag(uint32_t flags, uint32_t cname_flag);
+int32_t fb_net_dns2_cname_source(uint32_t has_addr_info, uint32_t cname_empty);
+int32_t fb_net_dns2_is_trr(uint32_t has_addr_info, uint32_t info_is_trr);
+double fb_net_dns2_trr_duration(uint32_t has_addr_info, uint32_t info_is_trr, double dur);
+int32_t fb_net_dns2_port_for_family(uint32_t family, uint32_t af_inet, uint32_t af_inet6);
+int32_t fb_net_dns2_iter_gencnt_mismatch(int32_t iter_gencnt, int32_t record_gencnt);
+int32_t fb_net_dns2_can_report_unusable(uint32_t has_addr_info, int32_t iter_gencnt, int32_t record_gencnt, uint32_t has_iter);
+int32_t fb_net_udps_can_post_event(uint32_t has_sts);
+int32_t fb_net_udps_stream_close_state(uint32_t is_closed, uint32_t sock_closed);
+int32_t fb_net_udps_stream_status(uint32_t is_closed);
+int32_t fb_net_udps_write_guard(uint32_t is_closed, uint32_t sock_closed, uint32_t has_fd);
+int32_t fb_net_udps_msg_close_action(uint32_t cond_failed, uint32_t attached);
+int32_t fb_net_udps_poll_error(uint32_t out_flags, uint32_t hup_flag, uint32_t nval_flag);
+int32_t fb_net_udps_init_port_clamp(int32_t port);
+int32_t fb_net_udps_addr_family_valid(uint32_t family, uint32_t af_inet, uint32_t af_inet6);
+int32_t fb_sec_pk11_can_get_singleton(uint32_t is_main_thread, uint32_t in_xpcom_shutdown);
+int32_t fb_sec_pk11_module_op_guard(uint32_t is_main_thread, uint32_t name_empty);
+int32_t fb_sec_pk11_nss_ready_for_op(uint32_t nss_initialized);
+int32_t fb_sec_pk11_sec_status_ok(int32_t srv, int32_t sec_success);
+int32_t fb_sec_pk11_list_skip_internal(uint32_t is_internal);
+int32_t fb_sec_pk11_should_use_utility_proc(uint32_t utility_enabled, uint32_t in_safe_mode);
+int32_t fb_sec_pk11_can_dispatch_task(uint32_t has_nss, uint32_t rv_succeeded);
+int32_t fb_sec_pk11_add_module_result(uint32_t is_resolve, uint32_t rv_succeeded);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

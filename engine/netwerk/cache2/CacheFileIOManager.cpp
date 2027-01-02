@@ -78,9 +78,19 @@ const auto kPurgeExtension = ".purge.bg_rm"_ns;
 
 bool CacheFileHandle::DispatchRelease() {
   RefPtr<CacheFileIOManager> ioMan = CacheFileIOManager::GetInstance();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t hasIOMan = ioMan ? 1u : 0u;
+  const uint32_t hasIOThread = (ioMan && ioMan->mIOThread) ? 1u : 0u;
+  const uint32_t onIOThread =
+      (hasIOThread && ioMan->mIOThread->IsCurrentThread()) ? 1u : 0u;
+  if (!fb_net_cfio_can_dispatch_release(hasIOMan, hasIOThread, onIOThread)) {
+    return false;
+  }
+#else
   if (!ioMan || !ioMan->mIOThread || ioMan->mIOThread->IsCurrentThread()) {
     return false;
   }
+#endif
 
   nsCOMPtr<nsIEventTarget> ioTarget = ioMan->mIOThread->Target();
   if (!ioTarget) {
@@ -102,7 +112,11 @@ void CacheFileHandle::StartAsyncOperation() {
 
 bool CacheFileHandle::WaitForAsyncCompletion(nsIRunnable* aEvent,
                                              uint32_t aLevel) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio_wait_async(mAsyncRunning ? 1u : 0u)) {
+#else
   if (mAsyncRunning) {
+#endif
     mPendingEvents.AppendElement(PendingItem(aEvent, aLevel));
     return true;
   }
@@ -161,7 +175,11 @@ CacheFileHandle::Release() {
   count = --mRefCnt;
   NS_LOG_RELEASE(this, count, "CacheFileHandle");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio_release_should_delete(static_cast<uint32_t>(count))) {
+#else
   if (0 == count) {
+#endif
     mRefCnt = 1;
     delete (this);
     return 0;
@@ -227,7 +245,12 @@ CacheFileHandle::~CacheFileHandle() {
   MOZ_ASSERT(CacheFileIOManager::IsOnIOThreadOrCeased());
 
   RefPtr<CacheFileIOManager> ioMan = CacheFileIOManager::GetInstance();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio_should_close_in_dtor(IsClosed() ? 1u : 0u,
+                                       ioMan ? 1u : 0u)) {
+#else
   if (!IsClosed() && ioMan) {
+#endif
     ioMan->CloseHandleInternal(this);
   }
 }
@@ -295,8 +318,14 @@ bool CacheFileHandle::SetPinned(bool aPinned) {
 
   mPinning = aPinned ? PinningStatus::PINNED : PinningStatus::NON_PINNED;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_cfio_set_pinned_outcome(
+          aPinned ? 1u : 0u, mDoomWhenFoundPinned ? 1u : 0u,
+          mDoomWhenFoundNonPinned ? 1u : 0u)) {
+#else
   if ((MOZ_UNLIKELY(mDoomWhenFoundPinned) && aPinned) ||
       (MOZ_UNLIKELY(mDoomWhenFoundNonPinned) && !aPinned)) {
+#endif
     LOG(("  dooming, when: pinned=%d, non-pinned=%d, found: pinned=%d",
          bool(mDoomWhenFoundPinned), bool(mDoomWhenFoundNonPinned), aPinned));
 
@@ -428,7 +457,13 @@ nsresult CacheFileHandles::GetHandle(const SHA1Sum::Hash* aHash,
 
   // Check if the entry is doomed
   RefPtr<CacheFileHandle> handle = entry->GetNewestHandle();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t handleState = fb_net_cfio_handle_is_usable(
+      handle ? 1u : 0u, (handle && handle->IsDoomed()) ? 1u : 0u);
+  if (handleState == 0) {
+#else
   if (!handle) {
+#endif
     LOG(
         ("CacheFileHandles::GetHandle() hash=%08x%08x%08x%08x%08x "
          "no handle found %p, entry %p",
@@ -436,7 +471,11 @@ nsresult CacheFileHandles::GetHandle(const SHA1Sum::Hash* aHash,
     return NS_ERROR_NOT_AVAILABLE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (handleState == 1) {
+#else
   if (handle->IsDoomed()) {
+#endif
     LOG(
         ("CacheFileHandles::GetHandle() hash=%08x%08x%08x%08x%08x "
          "found doomed handle %p, entry %p",
@@ -523,7 +562,11 @@ void CacheFileHandles::RemoveHandle(CacheFileHandle* aHandle) {
        LOGSHA1(entry->Hash()), aHandle));
   entry->RemoveHandle(aHandle);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio_should_remove_entry(entry->IsEmpty() ? 1u : 0u)) {
+#else
   if (entry->IsEmpty()) {
+#endif
     LOG(
         ("CacheFileHandles::RemoveHandle() hash=%08x%08x%08x%08x%08x "
          "list is empty, removing entry %p",
@@ -547,7 +590,11 @@ void CacheFileHandles::GetActiveHandles(
     RefPtr<CacheFileHandle> handle = iter.Get()->GetNewestHandle();
     MOZ_ASSERT(handle);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cfio_active_handle_include(handle->IsDoomed() ? 1u : 0u)) {
+#else
     if (!handle->IsDoomed()) {
+#endif
       _retval->AppendElement(handle);
     }
   }
