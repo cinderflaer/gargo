@@ -1347,7 +1347,12 @@ void PresShell::SetAuthorStyleDisabled(bool aStyleDisabled) {
 }
 
 bool PresShell::GetAuthorStyleDisabled() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_prsh2_author_style_disabled(
+             StyleSet()->GetAuthorStyleDisabled() ? 1 : 0) != 0;
+#else
   return StyleSet()->GetAuthorStyleDisabled();
+#endif
 }
 
 void PresShell::AddUserSheet(StyleSheet* aSheet) {
@@ -1445,9 +1450,15 @@ bool PresShell::NeedsFocusFixUp() const {
 }
 
 bool PresShell::FixUpFocus() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_prsh2_fix_up_focus_gate(NeedsFocusFixUp() ? 1 : 0)) {
+    return false;
+  }
+#else
   if (!NeedsFocusFixUp()) {
     return false;
   }
+#endif
   RefPtr fm = nsFocusManager::GetFocusManager();
   nsCOMPtr<nsPIDOMWindowOuter> window = mDocument->GetWindow();
   if (NS_WARN_IF(!window)) {
@@ -5034,7 +5045,12 @@ void PresShell::NotifyCounterStylesAreDirty() {
 }
 
 bool PresShell::FrameIsAncestorOfDirtyRoot(nsIFrame* aFrame) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_prsh2_is_ancestor_of_dirty_root(
+             mDirtyRoots.FrameIsAncestorOfAnyElement(aFrame) ? 1 : 0) != 0;
+#else
   return mDirtyRoots.FrameIsAncestorOfAnyElement(aFrame);
+#endif
 }
 
 void PresShell::ReconstructFrames() {
@@ -6044,10 +6060,16 @@ nsresult PresShell::SetResolutionAndScaleTo(float aResolution,
 float PresShell::GetCumulativeResolution() const {
   float resolution = GetResolution();
   nsPresContext* parentCtx = GetPresContext()->GetParentPresContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_prsh2_cumulative_resolution(
+      resolution, parentCtx ? 1 : 0,
+      parentCtx ? parentCtx->PresShell()->GetCumulativeResolution() : 1.0f);
+#else
   if (parentCtx) {
     resolution *= parentCtx->PresShell()->GetCumulativeResolution();
   }
   return resolution;
+#endif
 }
 
 void PresShell::SetRestoreResolution(float aResolution,
@@ -11125,11 +11147,21 @@ bool PresShell::DoReflow(nsIFrame* target, bool aInterruptible,
 #define NS_LONG_REFLOW_TIME_MS 5000
 
 bool PresShell::ProcessReflowCommands(bool aInterruptible) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool dirtyEmpty = mDirtyRoots.IsEmpty();
+  const bool unsuppress = dirtyEmpty && mShouldUnsuppressPainting;
+  const bool pending = (dirtyEmpty && !unsuppress) && mPendingDidDoReflow;
+  if (fb_gfx_prsh2_process_reflow_noop(dirtyEmpty ? 1 : 0, unsuppress ? 1 : 0,
+                                       pending ? 1 : 0) != 0) {
+    return true;
+  }
+#else
   if (mDirtyRoots.IsEmpty() && !mShouldUnsuppressPainting &&
       !mPendingDidDoReflow) {
     // Nothing to do; bail out
     return true;
   }
+#endif
 
   const bool wasProcessingReflowCommands = mProcessingReflowCommands;
   auto restoreProcessingReflowCommands = MakeScopeExit(
@@ -11366,7 +11398,12 @@ PresShell::DelayedKeyEvent::DelayedKeyEvent(WidgetKeyboardEvent* aEvent) {
 }
 
 bool PresShell::DelayedKeyEvent::IsKeyPressEvent() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_prsh2_delayed_key_is_keypress(
+             mEvent->mMessage == eKeyPress ? 1 : 0) != 0;
+#else
   return mEvent->mMessage == eKeyPress;
+#endif
 }
 
 #ifdef DEBUG
@@ -11450,8 +11487,15 @@ void PresShell::SetPaintFrameCount(bool aPaintFrameCounts) {
 }
 
 bool PresShell::IsPaintingFrameCounts() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_prsh2_is_painting_frame_counts(
+             mReflowCountMgr ? 1 : 0,
+             mReflowCountMgr ? (mReflowCountMgr->IsPaintingFrameCounts() ? 1 : 0)
+                             : 0) != 0;
+#else
   if (mReflowCountMgr) return mReflowCountMgr->IsPaintingFrameCounts();
   return false;
+#endif
 }
 
 //------------------------------------------------------------------
@@ -12296,8 +12340,17 @@ MobileViewportManager* PresShell::GetMobileViewportManager() const {
 // Whether layout should be sized by the MobileViewportManager from
 // GetViewportInfo, for a meta viewport or a viewport size override.
 static bool ShouldSizeLayoutFromViewportInfo(const Document* aDocument) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool meta = nsLayoutUtils::ShouldHandleMetaViewport(aDocument);
+  return fb_gfx_prsh2_should_size_from_vp_info(
+             meta ? 1 : 0,
+             meta ? 0
+                  : (aDocument->HasViewportSizeOverrideForMiniWindow() ? 1 : 0)) !=
+         0;
+#else
   return nsLayoutUtils::ShouldHandleMetaViewport(aDocument) ||
          aDocument->HasViewportSizeOverrideForMiniWindow();
+#endif
 }
 
 Maybe<MobileViewportManager::ManagerType> UseMobileViewportManager(
@@ -12393,7 +12446,15 @@ void PresShell::MaybeRecreateMobileViewportManager(
 }
 
 bool PresShell::UsesMobileViewportSizing() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasMvm = mMobileViewportManager != nullptr;
+  return fb_gfx_prsh2_uses_mobile_vp_sizing(
+             hasMvm ? 1 : 0,
+             hasMvm ? (ShouldSizeLayoutFromViewportInfo(mDocument) ? 1 : 0)
+                    : 0) != 0;
+#else
   return mMobileViewportManager && ShouldSizeLayoutFromViewportInfo(mDocument);
+#endif
 }
 
 /*
@@ -12865,8 +12926,15 @@ static bool IsTopLevelWidget(nsIWidget* aWidget) {
   using WindowType = mozilla::widget::WindowType;
 
   auto windowType = aWidget->GetWindowType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_prsh2_is_top_level_widget(
+             windowType == WindowType::TopLevel ? 1 : 0,
+             windowType == WindowType::Dialog ? 1 : 0,
+             windowType == WindowType::Popup ? 1 : 0) != 0;
+#else
   return windowType == WindowType::TopLevel ||
          windowType == WindowType::Dialog || windowType == WindowType::Popup;
+#endif
 }
 
 PresShell::WindowSizeConstraints PresShell::GetWindowSizeConstraints() {
@@ -13291,13 +13359,28 @@ void PresShell::EndPaint() {
 }
 
 bool PresShell::GetZoomableByAPZ() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasClient = mZoomConstraintsClient != nullptr;
+  return fb_gfx_prsh2_zoomable_by_apz(
+             hasClient ? 1 : 0,
+             hasClient ? (mZoomConstraintsClient->GetAllowZoom() ? 1 : 0) : 0) !=
+         0;
+#else
   return mZoomConstraintsClient && mZoomConstraintsClient->GetAllowZoom();
+#endif
 }
 
 bool PresShell::ReflowForHiddenContentIfNeeded() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_prsh2_reflow_hidden_needed(
+          mHiddenContentInForcedLayout.IsEmpty() ? 1 : 0)) {
+    return false;
+  }
+#else
   if (mHiddenContentInForcedLayout.IsEmpty()) {
     return false;
   }
+#endif
   mDocument->FlushPendingNotifications(FlushType::Layout);
   mHiddenContentInForcedLayout.Clear();
   return true;

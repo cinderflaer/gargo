@@ -239,7 +239,12 @@ void nsPresContext::ForceReflowForFontInfoUpdate(bool aNeedsReframe) {
 }
 
 static bool IsVisualCharset(NotNull<const Encoding*> aCharset) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_prsc2_is_visual_charset(
+             aCharset == ISO_8859_8_ENCODING ? 1 : 0) != 0;
+#else
   return aCharset == ISO_8859_8_ENCODING;
+#endif
 }
 
 nsPresContext::nsPresContext(dom::Document* aDocument, nsPresContextType aType)
@@ -430,7 +435,11 @@ NS_IMPL_CYCLE_COLLECTION_UNLINK_BEGIN(nsPresContext)
 NS_IMPL_CYCLE_COLLECTION_UNLINK_END
 
 bool nsPresContext::IsChrome() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_prsc2_is_chrome(Document()->IsInChromeDocShell() ? 1 : 0) != 0;
+#else
   return Document()->IsInChromeDocShell();
+#endif
 }
 
 void nsPresContext::GetUserPreferences() {
@@ -1445,7 +1454,11 @@ void nsPresContext::SetInRDMPane(bool aInRDMPane) {
 }
 
 float nsPresContext::GetDeviceFullZoom() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_prsc2_get_device_full_zoom(mDeviceContext->GetFullZoom());
+#else
   return mDeviceContext->GetFullZoom();
+#endif
 }
 
 void nsPresContext::SetFullZoom(float aZoom) {
@@ -1667,10 +1680,19 @@ Element* nsPresContext::UpdateViewportScrollStylesOverride(
 }
 
 bool nsPresContext::ElementWouldPropagateScrollStyles(const Element& aElement) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasParent = aElement.GetParent() != nullptr;
+  const bool isBody = hasParent && aElement.IsHTMLElement(nsGkAtoms::body);
+  if (fb_gfx_prsc2_propagate_scroll_skip(hasParent ? 1 : 0, isBody ? 1 : 0) !=
+      0) {
+    return false;
+  }
+#else
   if (aElement.GetParent() && !aElement.IsHTMLElement(nsGkAtoms::body)) {
     // We certainly won't be propagating from this element.
     return false;
   }
+#endif
 
   // Go ahead and just call GetPropagatedScrollStylesForViewport, but update
   // a dummy ScrollStyles we don't care about.  It'll do a bit of extra work,
@@ -2188,9 +2210,17 @@ void nsPresContext::SetPrintSettings(nsIPrintSettings* aPrintSettings) {
 bool nsPresContext::EnsureVisible() {
   BrowsingContext* browsingContext =
       mDocument ? mDocument->GetBrowsingContext() : nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasBc = browsingContext != nullptr;
+  const bool inBfcache = hasBc && browsingContext->IsInBFCache();
+  if (!fb_gfx_prsc2_ensure_visible_gate(hasBc ? 1 : 0, inBfcache ? 1 : 0)) {
+    return false;
+  }
+#else
   if (!browsingContext || browsingContext->IsInBFCache()) {
     return false;
   }
+#endif
 
   nsCOMPtr<nsIDocShell> docShell(GetDocShell());
   if (!docShell) {
@@ -2859,14 +2889,41 @@ void nsPresContext::NotifyNonBlankPaint() {
 }
 
 bool nsPresContext::HasStoppedGeneratingLCP() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  auto* perf = GetPerformanceMainThread();
+  const bool hasPerf = perf != nullptr;
+  const bool inputEvt = hasPerf && perf->HasDispatchedInputEvent();
+  const bool scrollEvt =
+      (hasPerf && !inputEvt) && perf->HasDispatchedScrollEvent();
+  return fb_gfx_prsc2_has_stopped_lcp(hasPerf ? 1 : 0, inputEvt ? 1 : 0,
+                                      scrollEvt ? 1 : 0) != 0;
+#else
   if (auto* perf = GetPerformanceMainThread()) {
     return perf->HasDispatchedInputEvent() || perf->HasDispatchedScrollEvent();
   }
 
   return true;
+#endif
 }
 
 bool nsPresContext::ShouldNotifyContentfulPaint() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!mHadFirstContentfulPaint) {
+    return fb_gfx_prsc2_should_notify_fcp(0, 0, 0, 0, 0, 0) != 0;
+  }
+  auto* perf = GetPerformanceMainThread();
+  const bool hasPerf = perf != nullptr;
+  const bool scrollEvt = hasPerf && perf->HasDispatchedScrollEvent();
+  const bool inputEvt =
+      (hasPerf && !scrollEvt) && perf->HasDispatchedInputEvent();
+  const bool ctPref = (hasPerf && !scrollEvt && inputEvt) &&
+                      StaticPrefs::dom_enable_container_timing();
+  const bool mayHaveCt =
+      ctPref && mDocument->MayHaveContainerTimingAttributes();
+  return fb_gfx_prsc2_should_notify_fcp(1, hasPerf ? 1 : 0, scrollEvt ? 1 : 0,
+                                        inputEvt ? 1 : 0, ctPref ? 1 : 0,
+                                        mayHaveCt ? 1 : 0) != 0;
+#else
   if (!mHadFirstContentfulPaint) {
     return true;
   }
@@ -2875,6 +2932,7 @@ bool nsPresContext::ShouldNotifyContentfulPaint() const {
          (!perf->HasDispatchedInputEvent() ||
           (StaticPrefs::dom_enable_container_timing() &&
            mDocument->MayHaveContainerTimingAttributes()));
+#endif
 }
 
 void nsPresContext::NotifyContentfulPaint() {
@@ -3189,8 +3247,19 @@ ScreenIntCoord nsPresContext::GetKeyboardHeight() const {
 }
 
 bool nsPresContext::IsKeyboardVisibleOnOverlaysContent() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t kbH = GetKeyboardHeight();
+  return fb_gfx_prsc2_kb_visible_overlays(
+             kbH,
+             kbH > 0 ? (mDocument->InteractiveWidget() ==
+                                InteractiveWidget::OverlaysContent
+                            ? 1
+                            : 0)
+                     : 0) != 0;
+#else
   return GetKeyboardHeight() > 0 &&
          mDocument->InteractiveWidget() == InteractiveWidget::OverlaysContent;
+#endif
 }
 
 DynamicToolbarState nsPresContext::GetDynamicToolbarState() const {
@@ -3216,9 +3285,15 @@ static CSSToScreenScale GetMVMScale(PresShell* aPS) {
 }
 
 nscoord nsPresContext::GetDynamicToolbarMaxHeightInAppUnits() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_prsc2_toolbar_max_height_zero(mDynamicToolbarMaxHeight) != 0) {
+    return 0;
+  }
+#else
   if (mDynamicToolbarMaxHeight == 0) {
     return 0;
   }
+#endif
   return CSSPixel::ToAppUnits(
       ScreenCoord(GetDynamicToolbarMaxHeight()) /
       // For viewport units the dynamic toolbar height needs to be the height
@@ -3228,6 +3303,17 @@ nscoord nsPresContext::GetDynamicToolbarMaxHeightInAppUnits() const {
 }
 
 nscoord nsPresContext::GetBimodalDynamicToolbarHeightInAppUnits() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool collapsed =
+      mDynamicToolbarMaxHeight != 0 &&
+      GetDynamicToolbarState() == DynamicToolbarState::Collapsed;
+  if (fb_gfx_prsc2_bimodal_toolbar_zero(mDynamicToolbarMaxHeight,
+                                        collapsed ? 1 : 0) != 0) {
+    return 0;
+  }
+  return CSSPixel::ToAppUnits(ScreenCoord(GetDynamicToolbarMaxHeight()) /
+                              GetMVMScale(mPresShell));
+#else
   if (mDynamicToolbarMaxHeight == 0) {
     return 0;
   }
@@ -3235,6 +3321,7 @@ nscoord nsPresContext::GetBimodalDynamicToolbarHeightInAppUnits() const {
              ? CSSPixel::ToAppUnits(ScreenCoord(GetDynamicToolbarMaxHeight()) /
                                     GetMVMScale(mPresShell))
              : 0;
+#endif
 }
 
 nscoord nsPresContext::GetBimodalDynamicToolbarHeightForFixedPosInAppUnits()

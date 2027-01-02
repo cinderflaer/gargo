@@ -538,6 +538,17 @@ bool nsLayoutUtils::AreRetainedDisplayListsEnabled() {
 #ifdef MOZ_WIDGET_ANDROID
   return StaticPrefs::layout_display_list_retain();
 #else
+#  ifdef MOZ_FIREBLOOD_GECKO
+  const bool isContent = XRE_IsContentProcess();
+  const bool retainPref =
+      isContent && StaticPrefs::layout_display_list_retain();
+  const bool isE10sParent = !isContent && XRE_IsE10sParentProcess();
+  const bool retainChrome =
+      isE10sParent && StaticPrefs::layout_display_list_retain_chrome();
+  return fb_gfx_lytu2_retained_dl_enabled(
+             isContent ? 1 : 0, retainPref ? 1 : 0, isE10sParent ? 1 : 0,
+             retainChrome ? 1 : 0) != 0;
+#  else
   if (XRE_IsContentProcess()) {
     return StaticPrefs::layout_display_list_retain();
   }
@@ -548,6 +559,7 @@ bool nsLayoutUtils::AreRetainedDisplayListsEnabled() {
 
   // Retained display lists require e10s.
   return false;
+#  endif
 #endif
 }
 
@@ -701,6 +713,16 @@ bool nsLayoutUtils::UsesAsyncScrolling(nsIFrame* aFrame) {
 bool nsLayoutUtils::AsyncPanZoomEnabled(const nsIFrame* aFrame) {
   // We use this as a shortcut, since if the compositor will never use APZ,
   // no widget will either.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!gfxPlatform::AsyncPanZoomEnabled()) {
+    return fb_gfx_lytu2_apz_enabled(0, 0, 0) != 0;
+  }
+  const nsIFrame* frame = nsLayoutUtils::GetDisplayRootFrame(aFrame);
+  nsIWidget* widget = frame->GetNearestWidget();
+  return fb_gfx_lytu2_apz_enabled(
+             1, widget ? 1 : 0,
+             widget ? (widget->AsyncPanZoomEnabled() ? 1 : 0) : 0) != 0;
+#else
   if (!gfxPlatform::AsyncPanZoomEnabled()) {
     return false;
   }
@@ -711,6 +733,7 @@ bool nsLayoutUtils::AsyncPanZoomEnabled(const nsIFrame* aFrame) {
     return false;
   }
   return widget->AsyncPanZoomEnabled();
+#endif
 }
 
 bool nsLayoutUtils::AllowZoomingForDocument(const Document* aDocument) {
@@ -7183,7 +7206,11 @@ nsDeviceContext* nsLayoutUtils::GetDeviceContextForScreenInfo(
 bool nsLayoutUtils::IsReallyFixedPos(const nsIFrame* aFrame) {
   MOZ_ASSERT(aFrame->StyleDisplay()->mPosition == StylePositionProperty::Fixed,
              "IsReallyFixedPos called on non-'position:fixed' frame");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_lytu2_is_really_fixed(MayBeReallyFixedPos(aFrame) ? 1 : 0) != 0;
+#else
   return MayBeReallyFixedPos(aFrame);
+#endif
 }
 
 /* static */
@@ -7191,8 +7218,14 @@ bool nsLayoutUtils::MayBeReallyFixedPos(const nsIFrame* aFrame) {
   MOZ_ASSERT(aFrame->GetParent(),
              "MayBeReallyFixedPos called on frame not in tree");
   LayoutFrameType parentType = aFrame->GetParent()->Type();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_lytu2_may_be_really_fixed(
+             parentType == LayoutFrameType::Viewport ? 1 : 0,
+             parentType == LayoutFrameType::PageContent ? 1 : 0) != 0;
+#else
   return parentType == LayoutFrameType::Viewport ||
          parentType == LayoutFrameType::PageContent;
+#endif
 }
 
 /* static */
@@ -8032,6 +8065,15 @@ void nsLayoutUtils::RecomputeSmoothScrollDefault() {
 
 /* static */
 bool nsLayoutUtils::IsSmoothScrollingEnabled() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool rfp = nsContentUtils::ShouldResistFingerprinting(
+      "We use the global RFP pref to maintain consistent scroll behavior "
+      "in the browser.",
+      RFPTarget::CSSPrefersReducedMotion);
+  return fb_gfx_lytu2_smooth_scroll_enabled(
+             rfp ? 1 : 0,
+             rfp ? 0 : (StaticPrefs::general_smoothScroll() ? 1 : 0)) != 0;
+#else
   if (nsContentUtils::ShouldResistFingerprinting(
           "We use the global RFP pref to maintain consistent scroll behavior "
           "in the browser.",
@@ -8039,6 +8081,7 @@ bool nsLayoutUtils::IsSmoothScrollingEnabled() {
     return true;
   }
   return StaticPrefs::general_smoothScroll();
+#endif
 }
 
 /* static */
@@ -8339,10 +8382,20 @@ static bool ShouldInflateFontsForContainer(const nsIFrame* aFrame) {
 
 nscoord nsLayoutUtils::InflationMinFontSizeFor(const nsIFrame* aFrame) {
   nsPresContext* presContext = aFrame->PresContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool infEn = FontSizeInflationEnabled(presContext);
+  if (fb_gfx_lytu2_inflation_min_font_zero(
+          infEn ? 1 : 0,
+          infEn ? (presContext->mInflationDisabledForShrinkWrap ? 1 : 0) : 0) !=
+      0) {
+    return 0;
+  }
+#else
   if (!FontSizeInflationEnabled(presContext) ||
       presContext->mInflationDisabledForShrinkWrap) {
     return 0;
   }
+#endif
 
   for (const nsIFrame* f = aFrame; f; f = f->GetParent()) {
     if (f->IsContainerForFontSizeInflation()) {
@@ -8389,10 +8442,17 @@ float nsLayoutUtils::FontSizeInflationFor(const nsIFrame* aFrame) {
 /* static */
 bool nsLayoutUtils::FontSizeInflationEnabled(nsPresContext* aPresContext) {
   PresShell* presShell = aPresContext->GetPresShell();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_lytu2_font_inflation_enabled(
+             presShell ? 1 : 0,
+             presShell ? (presShell->FontSizeInflationEnabled() ? 1 : 0) : 0) !=
+         0;
+#else
   if (!presShell) {
     return false;
   }
   return presShell->FontSizeInflationEnabled();
+#endif
 }
 
 /* static */
@@ -8762,7 +8822,12 @@ void nsLayoutUtils::LogAdditionalTestData(nsDisplayListBuilder* aBuilder,
 
 /* static */
 bool nsLayoutUtils::IsAPZTestLoggingEnabled() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_lytu2_apz_test_logging(
+             StaticPrefs::apz_test_logging_enabled() ? 1 : 0) != 0;
+#else
   return StaticPrefs::apz_test_logging_enabled();
+#endif
 }
 
 ////////////////////////////////////////
@@ -8789,7 +8854,14 @@ const RefPtr<gfx::SourceSurface>& SurfaceFromElementResult::GetSourceSurface() {
 
 bool nsLayoutUtils::IsNonWrapperBlock(nsIFrame* aFrame) {
   MOZ_ASSERT(aFrame);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isBlock = aFrame->IsBlockFrameOrSubclass();
+  return fb_gfx_lytu2_non_wrapper_block(
+             isBlock ? 1 : 0,
+             isBlock ? (aFrame->IsBlockWrapper() ? 1 : 0) : 0) != 0;
+#else
   return aFrame->IsBlockFrameOrSubclass() && !aFrame->IsBlockWrapper();
+#endif
 }
 
 AutoMaybeDisableFontInflation::AutoMaybeDisableFontInflation(nsIFrame* aFrame) {

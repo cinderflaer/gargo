@@ -259,7 +259,12 @@ ElementState::InternalType Gecko_ElementState(const Element* aElement) {
 }
 
 bool Gecko_IsRootElement(const Element* aElement) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gkbd2_is_root_element(
+             aElement->OwnerDoc()->GetRootElement() == aElement ? 1 : 0) != 0;
+#else
   return aElement->OwnerDoc()->GetRootElement() == aElement;
+#endif
 }
 
 void Gecko_GetCachedLazyPseudoStyles(const ComputedStyle* aStyle,
@@ -699,7 +704,11 @@ const StyleAnimationValue* Gecko_ElementTransitions_EndValueAt(
 }
 
 double Gecko_GetProgressFromComputedTiming(const ComputedTiming* aTiming) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gkbd2_progress_from_timing(aTiming->mProgress.Value());
+#else
   return aTiming->mProgress.Value();
+#endif
 }
 
 double Gecko_GetPositionInSegment(const AnimationPropertySegment* aSegment,
@@ -731,7 +740,13 @@ void Gecko_FillAllImageLayers(nsStyleImageLayers* aLayers, uint32_t aMaxLen) {
 
 bool Gecko_IsDocumentBody(const Element* aElement) {
   Document* doc = aElement->GetUncomposedDoc();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gkbd2_is_document_body(
+             doc ? 1 : 0,
+             doc ? (doc->GetBodyElement() == aElement ? 1 : 0) : 0) != 0;
+#else
   return doc && doc->GetBodyElement() == aElement;
+#endif
 }
 
 bool Gecko_IsDarkColorScheme(const Document* aDoc,
@@ -850,9 +865,16 @@ bool Gecko_MatchViewTransitionClass(
 
 static bool IsValidViewTransitionType(nsAtom* aName) {
   nsDependentAtomString str(aName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool startsUa =
+      StringBeginsWith(str, u"-ua-"_ns, nsASCIICaseInsensitiveStringComparator);
+  const bool eqNone = !startsUa && str.LowerCaseEqualsASCII("none");
+  return fb_gfx_gkbd2_is_valid_vt_type(startsUa ? 1 : 0, eqNone ? 1 : 0) != 0;
+#else
   return !StringBeginsWith(str, u"-ua-"_ns,
                            nsASCIICaseInsensitiveStringComparator) &&
          !str.LowerCaseEqualsASCII("none");
+#endif
 }
 
 bool Gecko_HasActiveViewTransitionTypes(
@@ -886,17 +908,35 @@ const PreferenceSheet::Prefs* Gecko_GetPrefSheetPrefs(const Document* aDoc) {
 }
 
 bool Gecko_IsTableBorderNonzero(const Element* aElement) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!aElement->IsHTMLElement(nsGkAtoms::table)) {
+    return fb_gfx_gkbd2_table_border_nonzero(0, 0, 0, 0) != 0;
+  }
+  const nsAttrValue* val = aElement->GetParsedAttr(nsGkAtoms::border);
+  const bool hasVal = val != nullptr;
+  const bool isInt = hasVal && val->Type() == nsAttrValue::eInteger;
+  const int32_t intVal = isInt ? val->GetIntegerValue() : 0;
+  return fb_gfx_gkbd2_table_border_nonzero(1, hasVal ? 1 : 0, isInt ? 1 : 0,
+                                           intVal) != 0;
+#else
   if (!aElement->IsHTMLElement(nsGkAtoms::table)) {
     return false;
   }
   const nsAttrValue* val = aElement->GetParsedAttr(nsGkAtoms::border);
   return val &&
          (val->Type() != nsAttrValue::eInteger || val->GetIntegerValue() != 0);
+#endif
 }
 
 bool Gecko_IsSelectListBox(const Element* aElement) {
   const auto* select = HTMLSelectElement::FromNode(aElement);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gkbd2_is_select_listbox(
+             select ? 1 : 0,
+             select ? (select->IsCombobox() ? 1 : 0) : 0) != 0;
+#else
   return select && !select->IsCombobox();
+#endif
 }
 
 bool Gecko_LookupAttrValue(const Element* aElement, nsAtom& aNamespace,
@@ -1692,13 +1732,29 @@ bool Gecko_EvalMozPrefFeature(nsAtom* aPref,
 }
 
 bool Gecko_IsFontFormatSupported(StyleFontFaceSourceFormatKeyword aFormat) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gkbd2_is_font_format_supported(
+             gfxPlatform::GetPlatform()->IsFontFormatSupported(
+                 aFormat, StyleFontFaceSourceTechFlags::Empty())
+                 ? 1
+                 : 0) != 0;
+#else
   return gfxPlatform::GetPlatform()->IsFontFormatSupported(
       aFormat, StyleFontFaceSourceTechFlags::Empty());
+#endif
 }
 
 bool Gecko_IsFontTechSupported(StyleFontFaceSourceTechFlags aFlag) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gkbd2_is_font_tech_supported(
+             gfxPlatform::GetPlatform()->IsFontFormatSupported(
+                 StyleFontFaceSourceFormatKeyword::None, aFlag)
+                 ? 1
+                 : 0) != 0;
+#else
   return gfxPlatform::GetPlatform()->IsFontFormatSupported(
       StyleFontFaceSourceFormatKeyword::None, aFlag);
+#endif
 }
 
 bool Gecko_IsKnownIconFontFamily(const nsAtom* aFamilyName) {

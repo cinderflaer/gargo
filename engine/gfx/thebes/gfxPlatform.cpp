@@ -795,9 +795,17 @@ bool gfxPlatform::HasVariationFontSupport() {
 }
 
 bool gfxPlatform::HasNativeAvar2Support() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gplt3_has_native_avar2_blocked(
+          StaticPrefs::gfx_font_rendering_avar2_force_polyfill() ? 1 : 0) !=
+      0) {
+    return false;
+  }
+#else
   if (StaticPrefs::gfx_font_rendering_avar2_force_polyfill()) {
     return false;
   }
+#endif
   if (sHasNativeAvar2Support < 0) {
 #if defined(XP_WIN)
     sHasNativeAvar2Support = gfxWindowsPlatform::CheckAvar2Support();
@@ -1923,7 +1931,11 @@ bool gfxPlatform::InSafeMode() {
 }
 
 bool gfxPlatform::OffMainThreadCompositingEnabled() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gplt3_omtc_enabled(UsesOffMainThreadCompositing() ? 1 : 0) != 0;
+#else
   return UsesOffMainThreadCompositing();
+#endif
 }
 
 void gfxPlatform::SetCMSModeOverride(CMSMode aMode) { gCMSMode = aMode; }
@@ -2198,7 +2210,11 @@ void gfxPlatform::ShutdownCMS() {
 }
 
 uint32_t gfxPlatform::GetBidiNumeralOption() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gplt3_bidi_numeral_option(StaticPrefs::bidi_numeral());
+#else
   return StaticPrefs::bidi_numeral();
+#endif
 }
 
 /* static */
@@ -3480,9 +3496,16 @@ bool gfxPlatform::AccelerateLayersByDefault() {
 
 /* static */
 bool gfxPlatform::UsesOffMainThreadCompositing() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gplt3_uses_omtc_gpu_proc(
+          XRE_GetProcessType() == GeckoProcessType_GPU ? 1 : 0) != 0) {
+    return true;
+  }
+#else
   if (XRE_GetProcessType() == GeckoProcessType_GPU) {
     return true;
   }
+#endif
 
   static bool firstTime = true;
   static bool result = false;
@@ -3987,7 +4010,12 @@ uint32_t gfxPlatform::TargetFrameRate() {
 
 /* static */
 bool gfxPlatform::UseDesktopZoomingScrollbars() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gplt3_desktop_zoom_scrollbars(
+             StaticPrefs::apz_allow_zooming() ? 1 : 0) != 0;
+#else
   return StaticPrefs::apz_allow_zooming();
+#endif
 }
 
 /*static*/
@@ -4016,7 +4044,12 @@ bool gfxPlatform::AsyncPanZoomEnabled() {
 
 /*static*/
 bool gfxPlatform::PerfWarnings() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gplt3_perf_warnings(
+             StaticPrefs::gfx_perf_warnings_enabled() ? 1 : 0) != 0;
+#else
   return StaticPrefs::gfx_perf_warnings_enabled();
+#endif
 }
 
 void gfxPlatform::NotifyCompositorCreated(LayersBackend aBackend) {
@@ -4259,23 +4292,48 @@ void gfxPlatform::ImportGPUDeviceData(
 }
 
 bool gfxPlatform::SupportsApzTouchInput() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gplt3_supports_apz_touch(
+             dom::TouchEvent::PrefEnabled(nullptr) ? 1 : 0) != 0;
+#else
   return dom::TouchEvent::PrefEnabled(nullptr);
+#endif
 }
 
 bool gfxPlatform::SupportsApzDragInput() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gplt3_supports_apz_drag(
+             StaticPrefs::apz_drag_enabled() ? 1 : 0) != 0;
+#else
   return StaticPrefs::apz_drag_enabled();
+#endif
 }
 
 bool gfxPlatform::SupportsApzKeyboardInput() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gplt3_supports_apz_keyboard(
+             StaticPrefs::apz_keyboard_enabled_AtStartup() ? 1 : 0) != 0;
+#else
   return StaticPrefs::apz_keyboard_enabled_AtStartup();
+#endif
 }
 
 bool gfxPlatform::SupportsApzAutoscrolling() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gplt3_supports_apz_autoscroll(
+             StaticPrefs::apz_autoscroll_enabled() ? 1 : 0) != 0;
+#else
   return StaticPrefs::apz_autoscroll_enabled();
+#endif
 }
 
 bool gfxPlatform::SupportsApzZooming() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gplt3_supports_apz_zooming(
+             StaticPrefs::apz_allow_zooming() ? 1 : 0) != 0;
+#else
   return StaticPrefs::apz_allow_zooming();
+#endif
 }
 
 void gfxPlatform::InitOpenGLConfig() {
