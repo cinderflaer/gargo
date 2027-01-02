@@ -17,6 +17,9 @@
 #include "mozilla/dom/Document.h"
 #include "nsCRTGlue.h"
 #include "nsError.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::image;
@@ -289,7 +292,12 @@ void imgRequestProxy::AddToLoadGroup() {
   /* While in theory there could be a dispatch outstanding to remove this
      request from the load group, in practice we only add to the load group
      (when previously not in a load group) at initialization. */
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_irp_can_add_loadgroup(mIsInLoadGroup ? 1 : 0, mLoadGroup ? 1 : 0) !=
+      0) {
+#else
   if (!mIsInLoadGroup && mLoadGroup) {
+#endif
     LOG_FUNC(gImgLog, "imgRequestProxy::AddToLoadGroup");
     mLoadGroup->AddRequest(this, nullptr);
     mIsInLoadGroup = true;
@@ -297,7 +305,12 @@ void imgRequestProxy::AddToLoadGroup() {
 }
 
 void imgRequestProxy::RemoveFromLoadGroup() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_irp_should_skip_remove_lg(mIsInLoadGroup ? 1 : 0,
+                                       mLoadGroup ? 1 : 0) != 0) {
+#else
   if (!mIsInLoadGroup || !mLoadGroup) {
+#endif
     return;
   }
 
@@ -409,6 +422,11 @@ void imgRequestProxy::SetCancelable(bool aCancelable) {
 
 NS_IMETHODIMP
 imgRequestProxy::Cancel(nsresult status) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_irp_can_cancel(mCanceled ? 1 : 0, mCancelable ? 1 : 0) == 0) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (mCanceled) {
     return NS_ERROR_FAILURE;
   }
@@ -418,6 +436,7 @@ imgRequestProxy::Cancel(nsresult status) {
   if (!mCancelable) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   LOG_SCOPE(gImgLog, "imgRequestProxy::Cancel");
 
@@ -441,7 +460,12 @@ imgRequestProxy::CancelAndForgetObserver(nsresult aStatus) {
   // from this function in this case.  That means we want to do the
   // RemoveProxy call right now, because we need to deliver the
   // onStopRequest.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_irp_cancel_forget_skip(mCanceled ? 1 : 0, mListener ? 1 : 0) !=
+      0) {
+#else
   if (mCanceled && !mListener) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -582,7 +606,11 @@ imgRequestProxy::DecrementAnimationConsumers() {
   // decrement. (In such a case we got rid of the animation consumers
   // early, but not the observer.)
   if (mAnimationConsumers > 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    mAnimationConsumers = fb_gfx_irp_dec_anim_count(mAnimationConsumers);
+#else
     mAnimationConsumers--;
+#endif
     RefPtr<Image> image =
         GetOwner() && GetOwner()->ImageAvailable() ? GetImage() : nullptr;
     if (image) {

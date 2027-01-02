@@ -38,6 +38,9 @@
 #include "nsNetUtil.h"
 #include "nsProperties.h"
 #include "prtime.h"  // for PR_Now
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::image;
@@ -117,8 +120,14 @@ nsresult imgRequest::Init(
     bool schemeLocal = false;
     if (NS_FAILED(NS_URIChainHasFlags(
             aURI, nsIProtocolHandler::URI_IS_LOCAL_RESOURCE, &schemeLocal)) ||
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_gfx_imr_insecure_redirect(aURI->SchemeIs("https") ? 1 : 0,
+                                     aURI->SchemeIs("chrome") ? 1 : 0,
+                                     schemeLocal ? 1 : 0) != 0) {
+#else
         (!aURI->SchemeIs("https") && !aURI->SchemeIs("chrome") &&
          !schemeLocal)) {
+#endif
       mHadInsecureRedirect = true;
     }
   }
@@ -157,7 +166,12 @@ bool imgRequest::CanReuseWithoutValidation(dom::Document* aDoc) const {
   //      cache entries.
   void* key = (void*)aDoc;
   uint64_t innerWindowID = aDoc ? aDoc->InnerWindowID() : 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_imr_can_reuse(LoadId() == key ? 1 : 0, InnerWindowID(),
+                           innerWindowID) != 0) {
+#else
   if (LoadId() == key && InnerWindowID() == innerWindowID) {
+#endif
     return true;
   }
 
@@ -263,8 +277,14 @@ nsresult imgRequest::RemoveProxy(imgRequestProxy* proxy, nsresult aStatus) {
        cancel on it, it won't leak and won't leave a bad pointer in the observer
        list.
      */
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_imr_should_cancel_load(progressTracker->GetProgress(),
+                                      FLAG_LAST_PART_COMPLETE,
+                                      NS_FAILED(aStatus) ? 1 : 0) != 0) {
+#else
     if (!(progressTracker->GetProgress() & FLAG_LAST_PART_COMPLETE) &&
         NS_FAILED(aStatus)) {
+#endif
       LOG_MSG(gImgLog, "imgRequest::RemoveProxy",
               "load in progress.  canceling");
 
@@ -523,6 +543,23 @@ void imgRequest::BoostPriority(uint32_t aCategory) {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t newRequestedCategory =
+      fb_gfx_imr_new_boost_cats(mBoostCategoriesRequested, aCategory);
+  if (!newRequestedCategory) {
+    // priority boost for each category can only apply once.
+    return;
+  }
+
+  MOZ_LOG(gImgLog, LogLevel::Debug,
+          ("[this=%p] imgRequest::BoostPriority for category %x", this,
+           newRequestedCategory));
+
+  int32_t delta = fb_gfx_imr_boost_delta(
+      newRequestedCategory, imgIRequest::CATEGORY_FRAME_INIT,
+      imgIRequest::CATEGORY_FRAME_STYLE, imgIRequest::CATEGORY_SIZE_QUERY,
+      imgIRequest::CATEGORY_DISPLAY, nsISupportsPriority::PRIORITY_HIGH);
+#else
   uint32_t newRequestedCategory =
       (mBoostCategoriesRequested & aCategory) ^ aCategory;
   if (!newRequestedCategory) {
@@ -551,6 +588,7 @@ void imgRequest::BoostPriority(uint32_t aCategory) {
   if (newRequestedCategory & imgIRequest::CATEGORY_DISPLAY) {
     delta += nsISupportsPriority::PRIORITY_HIGH;
   }
+#endif
 
   AdjustPriorityInternal(delta);
   mBoostCategoriesRequested |= newRequestedCategory;

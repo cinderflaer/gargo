@@ -16,6 +16,9 @@
 #include "mozilla/webrender/RenderCompositorOGL.h"
 #include "mozilla/webrender/RenderCompositorSWGL.h"
 #include "mozilla/widget/CompositorWidget.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WIDGET_ANDROID
 #  include "GLContextEGL.h"
@@ -213,8 +216,17 @@ void wr_compositor_unmap_tile(void* aCompositor) {
 /* static */
 UniquePtr<RenderCompositor> RenderCompositor::Create(
     const RefPtr<widget::CompositorWidget>& aWidget, nsACString& aError) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rcp_is_headless_sw(
+          aWidget->AsDelegate() ? 1 : 0,
+          (aWidget->AsDelegate() &&
+           aWidget->AsDelegate()->AsHeadlessCompositorWidget())
+              ? 1
+              : 0) != 0) {
+#else
   if (aWidget->AsDelegate() &&
       aWidget->AsDelegate()->AsHeadlessCompositorWidget()) {
+#endif
     MOZ_ASSERT(aWidget->GetCompositorOptions().UseSoftwareWebRender());
     return RenderCompositorSWGL::Create(aWidget, aError);
   }
@@ -304,11 +316,16 @@ bool RenderCompositor::MakeCurrent() { return gl()->MakeCurrent(); }
 
 void RenderCompositor::GetCompositorCapabilities(
     CompositorCapabilities* aCaps) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  aCaps->max_update_rects = fb_gfx_rcp_max_update_rects(
+      StaticPrefs::gfx_webrender_compositor_max_update_rects_AtStartup());
+#else
   if (StaticPrefs::gfx_webrender_compositor_max_update_rects_AtStartup() > 0) {
     aCaps->max_update_rects = 1;
   } else {
     aCaps->max_update_rects = 0;
   }
+#endif
 }
 
 void RenderCompositor::GetWindowVisibility(WindowVisibility* aVisibility) {
@@ -329,6 +346,34 @@ gfx::DeviceResetReason RenderCompositor::IsContextLost(bool aForce) {
   auto* glc = gl();
   // GetGraphicsResetStatus may trigger an implicit MakeCurrent if robustness
   // is not supported, so unless we are forcing, pass on the check.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t hasRobust =
+      (glc && glc->IsSupported(gl::GLFeature::robustness)) ? 1 : 0;
+  if (fb_gfx_rcp_skip_ctx_lost(glc ? 1 : 0, aForce ? 1 : 0, hasRobust) != 0 ||
+      fb_gfx_rcp_need_robustness_chk(aForce ? 1 : 0, hasRobust) == 0) {
+    return gfx::DeviceResetReason::OK;
+  }
+  auto resetStatus = glc->fGetGraphicsResetStatus();
+  switch (fb_gfx_rcp_reset_reason_code(
+      resetStatus, LOCAL_GL_NO_ERROR, LOCAL_GL_INNOCENT_CONTEXT_RESET_ARB,
+      LOCAL_GL_PURGED_CONTEXT_RESET_NV, LOCAL_GL_GUILTY_CONTEXT_RESET_ARB,
+      LOCAL_GL_UNKNOWN_CONTEXT_RESET_ARB)) {
+    case 0:
+      return gfx::DeviceResetReason::OK;
+    case 1:
+      return gfx::DeviceResetReason::DRIVER_ERROR;
+    case 2:
+      return gfx::DeviceResetReason::NVIDIA_VIDEO;
+    case 3:
+      return gfx::DeviceResetReason::RESET;
+    case 4:
+      return gfx::DeviceResetReason::UNKNOWN;
+    default:
+      gfxCriticalError() << "Device reset with WR context unexpected status: "
+                         << gfx::hexa(resetStatus);
+      break;
+  }
+#else
   if (!glc || (!aForce && !glc->IsSupported(gl::GLFeature::robustness))) {
     return gfx::DeviceResetReason::OK;
   }
@@ -349,6 +394,7 @@ gfx::DeviceResetReason RenderCompositor::IsContextLost(bool aForce) {
                          << gfx::hexa(resetStatus);
       break;
   }
+#endif
   return gfx::DeviceResetReason::OTHER;
 }
 

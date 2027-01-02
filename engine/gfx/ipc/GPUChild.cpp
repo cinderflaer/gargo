@@ -34,6 +34,9 @@
 #include "nsIGfxInfo.h"
 #include "nsIObserverService.h"
 #include "nsIPropertyBag2.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gfx {
@@ -98,7 +101,11 @@ bool GPUChild::EnsureGPUReady(bool aForceSync /* = false */) {
   // message. Additionally, we may have updated our compositor configuration
   // through the gfxVars after fallback, in which case we want to ensure the
   // GPU process has handled any updates before creating compositor sessions.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gpc_already_ready(mGPUReady ? 1 : 0, aForceSync ? 1 : 0) != 0) {
+#else
   if (mGPUReady && !aForceSync) {
+#endif
     return true;
   }
 
@@ -116,7 +123,12 @@ void GPUChild::OnUnexpectedShutdown() { mUnexpectedShutdown = true; }
 void GPUChild::GeneratePairedMinidump() {
   // At most generate the paired minidumps twice per session in order to
   // avoid accumulating a large number of unsubmitted minidumps on disk.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gpc_can_gen_minidump(mCrashReporter ? 1 : 0,
+                                  mNumPairedMinidumpsCreated) != 0) {
+#else
   if (mCrashReporter && mNumPairedMinidumpsCreated < 2) {
+#endif
     nsAutoCString additionalDumps("browser");
     mCrashReporter->AddAnnotationNSCString(
         CrashReporter::Annotation::additional_minidumps, additionalDumps);
@@ -134,7 +146,12 @@ void GPUChild::GeneratePairedMinidump() {
 }
 
 void GPUChild::DeletePairedMinidump() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gpc_can_del_minidump(mCrashReporter ? 1 : 0,
+                                  mCreatedPairedMinidumps ? 1 : 0) != 0) {
+#else
   if (mCrashReporter && mCreatedPairedMinidumps) {
+#endif
     mCrashReporter->DeleteCrashReport();
     mCreatedPairedMinidumps = false;
   }
@@ -180,8 +197,14 @@ mozilla::ipc::IPCResult GPUChild::RecvGraphicsError(const nsCString& aError) {
 mozilla::ipc::IPCResult GPUChild::RecvCreateVRProcess() {
   // Make sure create VR process at the main process
   MOZ_ASSERT(XRE_IsParentProcess());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gpc_should_launch_vr(
+          StaticPrefs::dom_vr_process_enabled_AtStartup() ? 1 : 0,
+          StaticPrefs::dom_vr_enabled() ? 1 : 0) != 0) {
+#else
   if (StaticPrefs::dom_vr_process_enabled_AtStartup() &&
       StaticPrefs::dom_vr_enabled()) {
+#endif
     VRProcessManager::Initialize();
     VRProcessManager* vr = VRProcessManager::Get();
     MOZ_ASSERT(vr, "VRProcessManager must be initialized first.");
@@ -197,8 +220,14 @@ mozilla::ipc::IPCResult GPUChild::RecvCreateVRProcess() {
 mozilla::ipc::IPCResult GPUChild::RecvShutdownVRProcess() {
   // Make sure stopping VR process at the main process
   MOZ_ASSERT(XRE_IsParentProcess());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gpc_should_launch_vr(
+          StaticPrefs::dom_vr_process_enabled_AtStartup() ? 1 : 0,
+          StaticPrefs::dom_vr_enabled() ? 1 : 0) != 0) {
+#else
   if (StaticPrefs::dom_vr_process_enabled_AtStartup() &&
       StaticPrefs::dom_vr_enabled()) {
+#endif
     VRProcessManager::Shutdown();
   }
 
@@ -327,8 +356,14 @@ mozilla::ipc::IPCResult GPUChild::RecvAddMemoryReport(
 }
 
 void GPUChild::ActorDestroy(ActorDestroyReason aWhy) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gpc_is_abnormal_abort(aWhy == AbnormalShutdown ? 1 : 0,
+                                   mUnexpectedShutdown ? 1 : 0,
+                                   mHost->WasKilledForTesting() ? 1 : 0) != 0) {
+#else
   if ((aWhy == AbnormalShutdown || mUnexpectedShutdown) &&
       !mHost->WasKilledForTesting()) {
+#endif
     nsAutoCString processType(
         XRE_GeckoProcessTypeToString(GeckoProcessType_GPU));
     glean::subprocess::abnormal_abort.Get(processType).Add(1);

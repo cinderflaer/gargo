@@ -15,6 +15,9 @@
 #include "nsNameSpaceManager.h"
 #include "nsString.h"
 #include "nsTreeColumns.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using dom::XULTreeElement;
@@ -177,7 +180,11 @@ struct nsTreeRange {
   }
 
   bool Contains(int32_t aIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_trs_range_contains(aIndex, mMin, mMax) != 0) {
+#else
     if (aIndex >= mMin && aIndex <= mMax) {
+#endif
       return true;
     }
 
@@ -189,7 +196,11 @@ struct nsTreeRange {
   }
 
   int32_t Count() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t total = fb_gfx_trs_range_count(mMin, mMax);
+#else
     int32_t total = mMax - mMin + 1;
+#endif
     if (mNext) {
       total += mNext->Count();
     }
@@ -438,7 +449,12 @@ NS_IMETHODIMP nsTreeSelection::RangedSelect(int32_t aStartIndex,
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_trs_single_blocks_range(mFirstRange ? 1 : 0, aStartIndex,
+                                     aEndIndex, single ? 1 : 0) != 0) {
+#else
   if ((mFirstRange || (aStartIndex != aEndIndex)) && single) {
+#endif
     return NS_OK;
   }
 
@@ -451,6 +467,10 @@ NS_IMETHODIMP nsTreeSelection::RangedSelect(int32_t aStartIndex,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  aStartIndex = fb_gfx_trs_resolve_pivot(aStartIndex, mShiftSelectPivot,
+                                         mCurrentIndex, aEndIndex);
+#else
   if (aStartIndex == -1) {
     if (mShiftSelectPivot != -1) {
       aStartIndex = mShiftSelectPivot;
@@ -460,6 +480,7 @@ NS_IMETHODIMP nsTreeSelection::RangedSelect(int32_t aStartIndex,
       aStartIndex = aEndIndex;
     }
   }
+#endif
 
   mShiftSelectPivot = aStartIndex;
   rv = SetCurrentIndex(aEndIndex);
@@ -549,7 +570,11 @@ NS_IMETHODIMP nsTreeSelection::SelectAll() {
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_trs_select_all_skip(rowCount, single ? 1 : 0) != 0) {
+#else
   if (rowCount == 0 || (rowCount > 1 && single)) {
+#endif
     return NS_OK;
   }
 

@@ -23,6 +23,9 @@
 #include "nsPresContext.h"
 #include "nsPresContextInlines.h"
 #include "nsStyleChangeList.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef DEBUG
 #  undef NOISY_PUSHING
@@ -146,8 +149,16 @@ bool nsInlineFrame::IsSelfEmpty() {
       // Get the first continuation eagerly, as a performance optimization, to
       // avoid having to get it twice..
       nsIFrame* firstCont = FirstContinuation();
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_inl_ibsplit_empty(
+                 haveStart ? 1 : 0,
+                 firstCont->FrameIsNonFirstInIBSplit() ? 1 : 0,
+                 haveEnd ? 1 : 0,
+                 firstCont->FrameIsNonLastInIBSplit() ? 1 : 0) != 0;
+#else
       return (!haveStart || firstCont->FrameIsNonFirstInIBSplit()) &&
              (!haveEnd || firstCont->FrameIsNonLastInIBSplit());
+#endif
     }
     return false;
   }
@@ -187,6 +198,9 @@ nsIFrame::FrameSearchResult nsInlineFrame::PeekOffsetCharacter(
   // Override the implementation in nsFrame, to skip empty inline frames
   NS_ASSERTION(aOffset && *aOffset <= 1, "aOffset out of range");
   int32_t startOffset = *aOffset;
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aOffset = fb_gfx_inl_peek_flip_offset(aForward ? 1 : 0, startOffset);
+#else
   if (startOffset < 0) {
     startOffset = 1;
   }
@@ -195,6 +209,7 @@ nsIFrame::FrameSearchResult nsInlineFrame::PeekOffsetCharacter(
     // backwards: skip to the other side, but keep going.
     *aOffset = 1 - startOffset;
   }
+#endif
   return CONTINUE;
 }
 
@@ -494,8 +509,14 @@ void nsInlineFrame::ReflowFrames(nsPresContext* aPresContext,
   // if we're in a part of an {ib} split other than the first one. For
   // box-decoration-break:clone we always offset our start since all
   // continuations have border/padding.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_inl_use_start_edge(GetPrevContinuation() ? 1 : 0,
+                                FrameIsNonFirstInIBSplit() ? 1 : 0,
+                                boxDecorationBreakClone ? 1 : 0) != 0) {
+#else
   if ((!GetPrevContinuation() && !FrameIsNonFirstInIBSplit()) ||
       boxDecorationBreakClone) {
+#endif
     startEdge = framePadding.IStart(frameWM);
   }
   nscoord availableISize = aReflowInput.AvailableISize();
@@ -587,8 +608,14 @@ void nsInlineFrame::ReflowFrames(nsPresContext* aPresContext,
     if (!done) {
       bool reflowingFirstLetter = lineLayout->GetFirstLetterStyleOK();
       ReflowInlineFrame(aPresContext, aReflowInput, irs, frame, aStatus);
+#ifdef MOZ_FIREBLOOD_GECKO
+      done = fb_gfx_inl_reflow_done(aStatus.IsInlineBreak() ? 1 : 0,
+                                    reflowingFirstLetter ? 1 : 0,
+                                    aStatus.IsIncomplete() ? 1 : 0) != 0;
+#else
       done = aStatus.IsInlineBreak() ||
              (!reflowingFirstLetter && aStatus.IsIncomplete());
+#endif
       if (done) {
         if (irs.mSetParentDuringReflow == SetParentDuringReflow::No) {
           break;
@@ -621,8 +648,14 @@ void nsInlineFrame::ReflowFrames(nsPresContext* aPresContext,
         break;
       }
       ReflowInlineFrame(aPresContext, aReflowInput, irs, frame, aStatus);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_inl_reflow_done(aStatus.IsInlineBreak() ? 1 : 0,
+                                 reflowingFirstLetter ? 1 : 0,
+                                 aStatus.IsIncomplete() ? 1 : 0) != 0) {
+#else
       if (aStatus.IsInlineBreak() ||
           (!reflowingFirstLetter && aStatus.IsIncomplete())) {
+#endif
         break;
       }
       irs.mPrevFrame = frame;
@@ -633,9 +666,18 @@ void nsInlineFrame::ReflowFrames(nsPresContext* aPresContext,
   NS_ASSERTION(!aStatus.IsComplete() || !GetOverflowFrames(),
                "We can't be complete AND have overflow frames!");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_inl_disable_neg_margin(
+          negativeMargin ? 1 : 0, aStatus.IsIncomplete() ? 1 : 0,
+          boxDecorationBreakClone ? 1 : 0,
+          lineLayout->CurrentSpanCanWrap() ? 1 : 0,
+          lineLayout->GetCurrentSpanISize(),
+          availableISizeWithoutNegativeMargin) != 0) {
+#else
   if (negativeMargin && aStatus.IsIncomplete() && !boxDecorationBreakClone &&
       lineLayout->CurrentSpanCanWrap() &&
       lineLayout->GetCurrentSpanISize() > availableISizeWithoutNegativeMargin) {
+#endif
     lineLayout->DisableNegativeMargin(this);
   }
 
@@ -660,8 +702,14 @@ void nsInlineFrame::ReflowFrames(nsPresContext* aPresContext,
   // continuation or if we're in a part of an {ib} split other than the first
   // one.  For box-decoration-break:clone we always include our start border
   // and padding since all continuations have them.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_inl_use_start_edge(GetPrevContinuation() ? 1 : 0,
+                                FrameIsNonFirstInIBSplit() ? 1 : 0,
+                                boxDecorationBreakClone ? 1 : 0) != 0) {
+#else
   if ((!GetPrevContinuation() && !FrameIsNonFirstInIBSplit()) ||
       boxDecorationBreakClone) {
+#endif
     aReflowOutput.ISize(lineWM) += framePadding.IStart(frameWM);
   }
 

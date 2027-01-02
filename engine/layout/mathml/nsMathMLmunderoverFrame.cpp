@@ -17,6 +17,9 @@
 #include "nsLayoutUtils.h"
 #include "nsMathMLmmultiscriptsFrame.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -58,8 +61,15 @@ nsMathMLmunderoverFrame::UpdatePresentationData(
   nsMathMLContainerFrame::UpdatePresentationData(aFlagsValues, aFlagsToUpdate);
   // disable the stretch-all flag if we are going to act like a
   // subscript-superscript pair
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_mmu_subsup_display(
+          mEmbellishData.flags.contains(MathMLEmbellishFlag::MovableLimits) ? 1
+                                                                            : 0,
+          StyleFont()->mMathStyle == StyleMathStyle::Compact ? 1 : 0) != 0) {
+#else
   if (mEmbellishData.flags.contains(MathMLEmbellishFlag::MovableLimits) &&
       StyleFont()->mMathStyle == StyleMathStyle::Compact) {
+#endif
     mPresentationData.flags -=
         MathMLPresentationFlag::StretchAllChildrenHorizontally;
   } else {
@@ -271,9 +281,17 @@ XXX The winner is the outermost setting in conflicting settings like these:
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool subsupDisplay =
+      fb_gfx_mmu_subsup_display(
+          mEmbellishData.flags.contains(MathMLEmbellishFlag::MovableLimits) ? 1
+                                                                            : 0,
+          StyleFont()->mMathStyle == StyleMathStyle::Compact ? 1 : 0) != 0;
+#else
   bool subsupDisplay =
       mEmbellishData.flags.contains(MathMLEmbellishFlag::MovableLimits) &&
       StyleFont()->mMathStyle == StyleMathStyle::Compact;
+#endif
 
   // disable the stretch-all flag if we are going to act like a superscript
   if (subsupDisplay) {
@@ -298,9 +316,17 @@ XXX The winner is the outermost setting in conflicting settings like these:
   */
   if (mContent->IsAnyOfMathMLElements(nsGkAtoms::mover,
                                       nsGkAtoms::munderover)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    mIncrementOver =
+        fb_gfx_mmu_should_inc_script(
+            mEmbellishData.flags.contains(MathMLEmbellishFlag::AccentOver) ? 1
+                                                                           : 0,
+            subsupDisplay ? 1 : 0) != 0;
+#else
     mIncrementOver =
         !mEmbellishData.flags.contains(MathMLEmbellishFlag::AccentOver) ||
         subsupDisplay;
+#endif
     SetIncrementScriptLevel(mContent->IsMathMLElement(nsGkAtoms::mover) ? 1 : 2,
                             mIncrementOver);
     if (mIncrementOver) {
@@ -309,9 +335,17 @@ XXX The winner is the outermost setting in conflicting settings like these:
   }
   if (mContent->IsAnyOfMathMLElements(nsGkAtoms::munder,
                                       nsGkAtoms::munderover)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    mIncrementUnder =
+        fb_gfx_mmu_should_inc_script(
+            mEmbellishData.flags.contains(MathMLEmbellishFlag::AccentUnder) ? 1
+                                                                            : 0,
+            subsupDisplay ? 1 : 0) != 0;
+#else
     mIncrementUnder =
         !mEmbellishData.flags.contains(MathMLEmbellishFlag::AccentUnder) ||
         subsupDisplay;
+#endif
     SetIncrementScriptLevel(1, mIncrementUnder);
     if (mIncrementUnder) {
       PropagateFrameFlagFor(underscriptFrame,
@@ -334,9 +368,19 @@ XXX The winner is the outermost setting in conflicting settings like these:
      To opt out of this change, add the following to the stylesheet:
      "font-feature-settings: 'dtls' 0"
    */
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_mmu_need_dtls(
+          overscriptFrame ? 1 : 0,
+          mEmbellishData.flags.contains(MathMLEmbellishFlag::AccentOver) ? 1
+                                                                         : 0,
+          mEmbellishData.flags.contains(MathMLEmbellishFlag::MovableLimits)
+              ? 1
+              : 0) != 0) {
+#else
   if (overscriptFrame &&
       mEmbellishData.flags.contains(MathMLEmbellishFlag::AccentOver) &&
       !mEmbellishData.flags.contains(MathMLEmbellishFlag::MovableLimits)) {
+#endif
     PropagatePresentationDataFor(baseFrame, MathMLPresentationFlag::Dtls,
                                  MathMLPresentationFlag::Dtls);
   }
@@ -498,11 +542,20 @@ void nsMathMLmunderoverFrame::Place(DrawTarget* aDrawTarget,
     // XXX Should we use Rule 10 like \underline does?
     // XXXfredw Perhaps use the Underbar* parameters of the MATH table. See
     // bug 963125.
+#ifdef MOZ_FIREBLOOD_GECKO
+    underDelta1 = fb_gfx_mmu_accent_delta(ruleThickness, onePixel);
+#else
     underDelta1 = ruleThickness + onePixel / 2;
+#endif
     underDelta2 = ruleThickness;
   }
   // empty under?
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_mmu_script_empty(bmUnder.ascent, bmUnder.descent,
+                              underMargin.TopBottom()) != 0) {
+#else
   if (bmUnder.ascent + bmUnder.descent + underMargin.TopBottom() <= 0) {
+#endif
     underDelta1 = 0;
     underDelta2 = 0;
   }
@@ -571,7 +624,11 @@ void nsMathMLmunderoverFrame::Place(DrawTarget* aDrawTarget,
     // we try to keep the *bottom* of the accent char atleast x-height
     // from the baseline of the base char. we also slap on an extra
     // padding between the accent and base chars.
+#ifdef MOZ_FIREBLOOD_GECKO
+    overDelta1 = fb_gfx_mmu_accent_delta(ruleThickness, onePixel);
+#else
     overDelta1 = ruleThickness + onePixel / 2;
+#endif
     nscoord accentBaseHeight = xHeight;
     if (mathFont) {
       accentBaseHeight = mathFont->MathTable()->Constant(
@@ -584,7 +641,12 @@ void nsMathMLmunderoverFrame::Place(DrawTarget* aDrawTarget,
     overDelta2 = ruleThickness;
   }
   // empty over?
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_mmu_script_empty(bmOver.ascent, bmOver.descent,
+                              overMargin.TopBottom()) != 0) {
+#else
   if (bmOver.ascent + bmOver.descent + overMargin.TopBottom() <= 0) {
+#endif
     overDelta1 = 0;
     overDelta2 = 0;
   }
@@ -734,8 +796,16 @@ void nsMathMLmunderoverFrame::Place(DrawTarget* aDrawTarget,
 }
 
 bool nsMathMLmunderoverFrame::IsMathContentBoxHorizontallyCentered() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool subsupDisplay =
+      fb_gfx_mmu_subsup_display(
+          mEmbellishData.flags.contains(MathMLEmbellishFlag::MovableLimits) ? 1
+                                                                            : 0,
+          StyleFont()->mMathStyle == StyleMathStyle::Compact ? 1 : 0) != 0;
+#else
   bool subsupDisplay =
       mEmbellishData.flags.contains(MathMLEmbellishFlag::MovableLimits) &&
       StyleFont()->mMathStyle == StyleMathStyle::Compact;
+#endif
   return !subsupDisplay;
 }

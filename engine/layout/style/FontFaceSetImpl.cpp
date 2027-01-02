@@ -55,6 +55,9 @@
 #include "nsNetUtil.h"
 #include "nsPresContext.h"
 #include "nsPrintfCString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::css;
@@ -249,6 +252,16 @@ FontFaceSetLoadStatus FontFaceSetImpl::Status() {
 
 bool FontFaceSetImpl::Add(FontFaceImpl* aFontFace, ErrorResult& aRv) {
   RecursiveMutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ffsi_can_add_face(aFontFace->IsInFontFaceSet(this) ? 1 : 0,
+                               aFontFace->HasRule() ? 1 : 0) == 0) {
+    if (!aFontFace->IsInFontFaceSet(this) && aFontFace->HasRule()) {
+      aRv.ThrowInvalidModificationError(
+          "Can't add face to FontFaceSet that comes from an @font-face rule");
+    }
+    return false;
+  }
+#else
   if (aFontFace->IsInFontFaceSet(this)) {
     return false;
   }
@@ -258,6 +271,7 @@ bool FontFaceSetImpl::Add(FontFaceImpl* aFontFace, ErrorResult& aRv) {
         "Can't add face to FontFaceSet that comes from an @font-face rule");
     return false;
   }
+#endif
 
   aFontFace->AddFontFaceSet(this);
 
@@ -281,7 +295,11 @@ bool FontFaceSetImpl::Add(FontFaceImpl* aFontFace, ErrorResult& aRv) {
 
 void FontFaceSetImpl::Clear() {
   RecursiveMutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ffsi_clear_noop(mNonRuleFaces.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (mNonRuleFaces.IsEmpty()) {
+#endif
     return;
   }
 
@@ -361,8 +379,15 @@ void FontFaceSetImpl::UpdateUserFontEntry(gfxUserFontEntry* aEntry,
   MOZ_ASSERT(NS_IsMainThread());
 
   nsCString familyName = aEntry->FamilyName();
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool resetFamilyName =
+      fb_gfx_ffsi_reset_family_name(familyName.IsEmpty() ? 1 : 0,
+                                    familyName == aAttr.mFamilyName ? 1 : 0) !=
+      0;
+#else
   bool resetFamilyName =
       !familyName.IsEmpty() && familyName != aAttr.mFamilyName;
+#endif
   if (resetFamilyName) {
     // If the family name has changed, remove the entry from its current family
     // and clear the mFamilyName field so it can be reset when added to a new
@@ -464,8 +489,14 @@ FontFaceSetImpl::FindOrCreateUserFontEntryFromFontFace(
           // the same-site origin check and access control headers are
           // enforced against the sheet principal rather than the document
           // principal to allow user stylesheets to include @font-face rules
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_gfx_ffsi_use_origin_principal(
+                  aOrigin == StyleOrigin::User ? 1 : 0,
+                  aOrigin == StyleOrigin::UserAgent ? 1 : 0) != 0) {
+#else
           if (aOrigin == StyleOrigin::User ||
               aOrigin == StyleOrigin::UserAgent) {
+#endif
             face->mUseOriginPrincipal = true;
             face->mOriginPrincipal = MakeRefPtr<gfxFontSrcPrincipal>(
                 extraData.Principal(), extraData.Principal());
@@ -475,7 +506,11 @@ FontFaceSetImpl::FindOrCreateUserFontEntryFromFontFace(
           face->mFormatHint = StyleFontFaceSourceFormatKeyword::None;
           face->mTechFlags = StyleFontFaceSourceTechFlags::Empty();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_gfx_ffsi_has_next_entry(i, len) != 0) {
+#else
           if (i + 1 < len) {
+#endif
             // Check for a format hint.
             const auto& next = aAttr.mSources[i + 1];
             switch (next.tag) {
@@ -539,7 +574,11 @@ FontFaceSetImpl::FindOrCreateUserFontEntryFromFontFace(
             }
           }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_gfx_ffsi_has_next_entry(i, len) != 0) {
+#else
           if (i + 1 < len) {
+#endif
             // Check for a set of font-technologies flags.
             const auto& next = aAttr.mSources[i + 1];
             if (next.IsTechFlags()) {

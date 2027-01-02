@@ -8,6 +8,9 @@
 #include "gfxUtils.h"
 #include "mozilla/ToString.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 void nsRegion::AssertStateInternal() const {
   bool failed = false;
@@ -133,7 +136,11 @@ void nsRegion::Inflate(const nsMargin& aMargin) {
 void nsRegion::SimplifyOutward(uint32_t aMaxRects) {
   MOZ_ASSERT(aMaxRects >= 1, "Invalid max rect count");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rgn_simplify_skip(GetNumRects(), aMaxRects) != 0) {
+#else
   if (GetNumRects() <= aMaxRects) {
+#endif
     return;
   }
 
@@ -269,7 +276,11 @@ void nsRegion::SimplifyOutwardByArea(uint32_t aThreshold) {
     uint32_t totalArea =
         ComputeMergedAreaIncrease(band, mBands[currentBand + 1]);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_rgn_area_within_thresh(totalArea, aThreshold) != 0) {
+#else
     if (totalArea <= aThreshold) {
+#endif
       for (Strip& strip : mBands[currentBand + 1].mStrips) {
         // This could use an optimized function to merge two bands.
         band.InsertStrip(strip);
@@ -368,6 +379,31 @@ void nsRegion::VisitEdges(visit_fn visit, void* closure) const {
           }
 
           int currentX = std::min(topPos, bottomPos);
+#ifdef MOZ_FIREBLOOD_GECKO
+          state = fb_gfx_rgn_edge_state_transition(
+              oldState, topPos, bottomPos, topEdgeIsLeft ? 1 : 0,
+              bottomEdgeIsLeft ? 1 : 0);
+          if (topPos < bottomPos) {
+            if (!topEdgeIsLeft) {
+              topStrip++;
+            }
+            topEdgeIsLeft = !topEdgeIsLeft;
+          } else if (bottomPos < topPos) {
+            if (!bottomEdgeIsLeft) {
+              bottomStrip++;
+            }
+            bottomEdgeIsLeft = !bottomEdgeIsLeft;
+          } else {
+            if (!bottomEdgeIsLeft) {
+              bottomStrip++;
+            }
+            if (!topEdgeIsLeft) {
+              topStrip++;
+            }
+            topEdgeIsLeft = !topEdgeIsLeft;
+            bottomEdgeIsLeft = !bottomEdgeIsLeft;
+          }
+#else
           if (topPos < bottomPos) {
             if (topEdgeIsLeft) {
               state = oldState | TouchedByTop;
@@ -400,6 +436,7 @@ void nsRegion::VisitEdges(visit_fn visit, void* closure) const {
             topEdgeIsLeft = !topEdgeIsLeft;
             bottomEdgeIsLeft = !bottomEdgeIsLeft;
           }
+#endif
 
           MOZ_ASSERT(state != oldState);
           if (oldState == TouchedByNothing) {
@@ -469,7 +506,11 @@ void nsRegion::VisitEdges(visit_fn visit, void* closure) const {
 void nsRegion::SimplifyInward(uint32_t aMaxRects) {
   NS_ASSERTION(aMaxRects >= 1, "Invalid max rect count");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rgn_simplify_skip(GetNumRects(), aMaxRects) != 0) return;
+#else
   if (GetNumRects() <= aMaxRects) return;
+#endif
 
   SetEmpty();
 }
@@ -483,7 +524,11 @@ uint64_t nsRegion::Area() const {
   for (const Band& band : mBands) {
     uint32_t height = band.bottom - band.top;
     for (const Strip& strip : band.mStrips) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      area = fb_gfx_rgn_band_area_add(area, strip.right, strip.left, height);
+#else
       area += int64_t(strip.right - strip.left) * height;
+#endif
     }
   }
 
@@ -554,7 +599,11 @@ nsRegion& nsRegion::Transform(const mozilla::gfx::Matrix4x4& aTransform) {
 
 nsRegion nsRegion::ScaleToOtherAppUnitsRoundOut(int32_t aFromAPP,
                                                 int32_t aToAPP) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rgn_same_app_units(aFromAPP, aToAPP) != 0) {
+#else
   if (aFromAPP == aToAPP) {
+#endif
     return *this;
   }
   nsRegion newRegion;
@@ -569,7 +618,11 @@ nsRegion nsRegion::ScaleToOtherAppUnitsRoundOut(int32_t aFromAPP,
 
 nsRegion nsRegion::ScaleToOtherAppUnitsRoundIn(int32_t aFromAPP,
                                                int32_t aToAPP) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rgn_same_app_units(aFromAPP, aToAPP) != 0) {
+#else
   if (aFromAPP == aToAPP) {
+#endif
     return *this;
   }
 

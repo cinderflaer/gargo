@@ -24,6 +24,9 @@
 #include "nsLayoutUtils.h"
 #include "nsRefreshDriver.h"
 #include "nsStyleTransformMatrix.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::layers {
 
@@ -40,7 +43,12 @@ uint64_t AnimationInfo::SendToCompositor(RenderRootStateManager* aManager) {
         CompositorAnimations(GetAnimations(), animationsId));
     aManager->WrBridge()->AddWebRenderParentCommand(anim);
     aManager->AddActiveCompositorAnimationId(animationsId);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_gfx_ani_discard_empty_id(GetAnimations().IsEmpty() ? 1 : 0,
+                                         animationsId) != 0) {
+#else
   } else if (animationsId) {
+#endif
     aManager->AddCompositorAnimationsIdForDiscard(animationsId);
     animationsId = 0;
   }
@@ -83,7 +91,12 @@ Animation* AnimationInfo::AddAnimationForNextTransaction() {
 void AnimationInfo::ClearAnimations() {
   mPendingAnimations = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ani_clear_noop(mAnimations.IsEmpty() ? 1 : 0,
+                            mStorageData.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (mAnimations.IsEmpty() && mStorageData.IsEmpty()) {
+#endif
     return;
   }
 
@@ -106,9 +119,16 @@ void AnimationInfo::MaybeStartPendingAnimation(Animation& aAnimation,
                                                const TimeStamp& aReadyTime) {
   // If the animation is doing an async update of its playback rate, then we
   // want to match whatever its current time would be at *aReadyTime*.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ani_can_async_rate(std::isnan(aAnimation.previousPlaybackRate()) ? 1 : 0,
+                                aAnimation.startTime().isSome() ? 1 : 0,
+                                aAnimation.originTime().IsNull() ? 1 : 0,
+                                aAnimation.isNotPlaying() ? 1 : 0) != 0) {
+#else
   if (!std::isnan(aAnimation.previousPlaybackRate()) &&
       aAnimation.startTime().isSome() && !aAnimation.originTime().IsNull() &&
       !aAnimation.isNotPlaying()) {
+#endif
     TimeDuration readyTime = aReadyTime - aAnimation.originTime();
     aAnimation.holdTime() = dom::Animation::CurrentTimeFromTimelineTime(
         readyTime, aAnimation.startTime().ref(),
@@ -118,8 +138,14 @@ void AnimationInfo::MaybeStartPendingAnimation(Animation& aAnimation,
   }
 
   // If the aAnimationation is play-pending, resolve the start time.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ani_can_resolve_start(aAnimation.startTime().isSome() ? 1 : 0,
+                                   aAnimation.originTime().IsNull() ? 1 : 0,
+                                   aAnimation.isNotPlaying() ? 1 : 0) != 0) {
+#else
   if (aAnimation.startTime().isNothing() && !aAnimation.originTime().IsNull() &&
       !aAnimation.isNotPlaying()) {
+#endif
     const TimeDuration readyTime = aReadyTime - aAnimation.originTime();
     aAnimation.startTime() = Some(dom::Animation::StartTimeFromTimelineTime(
         readyTime, aAnimation.holdTime(), aAnimation.playbackRate()));
@@ -156,7 +182,13 @@ Maybe<uint64_t> AnimationInfo::GetGenerationFromFrame(
   // In case of continuation, KeyframeEffectReadOnly uses its first frame,
   // whereas nsDisplayItem uses its last continuation, so we have to use the
   // last continuation frame here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ani_needs_last_cont(
+          nsLayoutUtils::IsFirstContinuationOrIBSplitSibling(aFrame) ? 1 : 0) !=
+      0) {
+#else
   if (nsLayoutUtils::IsFirstContinuationOrIBSplitSibling(aFrame)) {
+#endif
     aFrame = nsLayoutUtils::LastContinuationOrIBSplitSibling(aFrame);
   }
   RefPtr<WebRenderAnimationData> animationData =
@@ -195,7 +227,13 @@ void AnimationInfo::EnumerateGenerationOnFrame(
 
   // In case of continuation, nsDisplayItem uses its last continuation, so we
   // have to use the last continuation frame here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ani_needs_last_cont(
+          nsLayoutUtils::IsFirstContinuationOrIBSplitSibling(aFrame) ? 1 : 0) !=
+      0) {
+#else
   if (nsLayoutUtils::IsFirstContinuationOrIBSplitSibling(aFrame)) {
+#endif
     aFrame = nsLayoutUtils::LastContinuationOrIBSplitSibling(aFrame);
   }
 
