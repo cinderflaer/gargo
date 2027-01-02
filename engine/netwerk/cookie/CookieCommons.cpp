@@ -32,6 +32,9 @@
 #include "nsReadableUtils.h"
 #include "nsSandboxFlags.h"
 #include "nsScriptSecurityManager.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -295,6 +298,16 @@ bool CheckCookieStringFromDocument(const nsACString& aCookieString) {
   // If the set-cookie-string contains a %x00-08 / %x0A-1F / %x7F character (CTL
   // characters excluding HTAB): Abort these steps and ignore the
   // set-cookie-string entirely.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!StaticPrefs::network_cookie_blockUnicode() && !aCookieString.IsEmpty()) {
+    const int32_t fbHasCtl = fb_cookie_jar_has_ctl(
+        reinterpret_cast<const uint8_t*>(aCookieString.BeginReading()),
+        static_cast<uint64_t>(aCookieString.Length()));
+    if (fbHasCtl == 0 || fbHasCtl == 1) {
+      return fbHasCtl == 0;
+    }
+  }
+#endif
   const char illegalCharacters[] = {
       0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x0A, 0x0B, 0x0C,
       0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17,

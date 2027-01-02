@@ -975,8 +975,15 @@ nsresult nsHttpResponseHead::ParseDateHeader(const nsHttpAtom& header,
 
 #ifdef MOZ_FIREBLOOD_GECKO
   int64_t fbEpoch = 0;
-  if (fb_http_date_parse(reinterpret_cast<const uint8_t*>(val), strlen(val),
+  const size_t valLen = strlen(val);
+  if (fb_http_date_parse(reinterpret_cast<const uint8_t*>(val), valLen,
                          &fbEpoch) == 0 &&
+      fbEpoch >= 0 && fbEpoch <= UINT32_MAX) {
+    *result = static_cast<uint32_t>(fbEpoch);
+    return NS_OK;
+  }
+  if (fb_time_parse_rfc2822(reinterpret_cast<const uint8_t*>(val), valLen,
+                            &fbEpoch) == 1 &&
       fbEpoch >= 0 && fbEpoch <= UINT32_MAX) {
     *result = static_cast<uint32_t>(fbEpoch);
     return NS_OK;

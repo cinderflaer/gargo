@@ -22,6 +22,9 @@
 #include "nsITLSSocketControl.h"
 #include "nsThreadUtils.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 /* RFC 7838 Alternative Services
    http://httpwg.org/http-extensions/opsec.html
@@ -144,6 +147,19 @@ void AltSvcMapping::ProcessHeader(
   }
 
   LOG(("Alt-Svc Response Header %s\n", buf.get()));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!buf.IsEmpty() &&
+      fb_altsvc_is_clear(reinterpret_cast<const uint8_t*>(buf.BeginReading()),
+                         static_cast<uint64_t>(buf.Length())) == 1) {
+    nsCString suffix;
+    originAttributes.CreateSuffix(suffix);
+    LOG(("Alt Svc clearing mapping (fb) for %s:%d:%s", originHost.get(),
+         originPort, suffix.get()));
+    gHttpHandler->AltServiceCache()->ClearHostMapping(originHost, originPort,
+                                                      originAttributes);
+    return;
+  }
+#endif
   ParsedHeaderValueListList parsedAltSvc(buf);
 
   nsTArray<RefPtr<AltSvcMapping>> h3Mappings;
