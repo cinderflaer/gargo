@@ -10,6 +10,9 @@
 #include <new>
 
 #include "nsPresArena.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -61,9 +64,16 @@ void nsIntervalSet::IncludeInterval(coord_type aBegin, coord_type aEnd) {
 bool nsIntervalSet::Intersects(coord_type aBegin, coord_type aEnd) const {
   Interval* current = mList;
   while (current && current->mBegin <= aEnd) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_interval_overlaps(current->mBegin, current->mEnd, aBegin,
+                                 aEnd) != 0) {
+      return true;
+    }
+#else
     if (current->mEnd >= aBegin) {
       return true;
     }
+#endif
     current = current->mNext;
   }
   return false;
@@ -72,9 +82,16 @@ bool nsIntervalSet::Intersects(coord_type aBegin, coord_type aEnd) const {
 bool nsIntervalSet::Contains(coord_type aBegin, coord_type aEnd) const {
   Interval* current = mList;
   while (current && current->mBegin <= aBegin) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_interval_contains(current->mBegin, current->mEnd, aBegin,
+                                 aEnd) != 0) {
+      return true;
+    }
+#else
     if (current->mEnd >= aEnd) {
       return true;
     }
+#endif
     current = current->mNext;
   }
   return false;

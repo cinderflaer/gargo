@@ -39,6 +39,9 @@
 #include "nsPresContext.h"
 #include "nsReadableUtils.h"
 #include "nsTableWrapperFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -114,6 +117,9 @@ inline const StyleTrackBreadth& StyleTrackSize::GetMin() const {
 static nscoord ClampToCSSMaxBSize(nscoord aSize,
                                   const ReflowInput* aReflowInput) {
   auto maxSize = aReflowInput->ComputedMaxBSize();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_grid_clamp_max_bsize(aSize, maxSize, NS_UNCONSTRAINEDSIZE);
+#endif
   if (MOZ_UNLIKELY(maxSize != NS_UNCONSTRAINEDSIZE)) {
     MOZ_ASSERT(aReflowInput->ComputedMinBSize() <= maxSize);
     aSize = std::min(aSize, maxSize);
@@ -129,6 +135,15 @@ static nscoord ClampToCSSMaxBSize(nscoord aSize,
                                   const ReflowInput* aReflowInput,
                                   nsReflowStatus* aStatus) {
   auto maxSize = aReflowInput->ComputedMaxBSize();
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t incomplete = 0;
+  nscoord res = fb_gfx_grid_clamp_max_bsize_status(
+      aSize, maxSize, NS_UNCONSTRAINEDSIZE, &incomplete);
+  if (incomplete != 0) {
+    aStatus->SetIncomplete();
+  }
+  return res;
+#endif
   if (MOZ_UNLIKELY(maxSize != NS_UNCONSTRAINEDSIZE)) {
     MOZ_ASSERT(aReflowInput->ComputedMinBSize() <= maxSize);
     if (aSize < maxSize) {

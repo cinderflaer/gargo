@@ -27,6 +27,9 @@
 #include "nsPageSequenceFrame.h"  // for nsSharedPageData
 #include "nsPresContext.h"
 #include "nsTextFormatter.h"  // for page number localization formatting
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #ifdef ACCESSIBILITY
 #  include "mozilla/a11y/PdfStructTreeBuilder.h"
 #endif
@@ -569,6 +572,13 @@ static void PaintMarginGuides(nsIFrame* aFrame, DrawTarget* aDrawTarget,
 
 static std::tuple<uint32_t, uint32_t> GetRowAndColFromIdx(uint32_t aIdxOnSheet,
                                                           uint32_t aNumCols) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t row = 0;
+  uint32_t col = 0;
+  if (fb_gfx_page_row_col_from_idx(aIdxOnSheet, aNumCols, &row, &col) == 0) {
+    return {row, col};
+  }
+#endif
   // Compute the row index by *dividing* the item's ordinal position by how
   // many items fit in each row (i.e. the number of columns), and flooring.
   // Compute the column index by getting the remainder of that division:
@@ -618,6 +628,10 @@ enum {
 static float OffsetToCenterPage(nscoord aContentSize, nscoord aSheetSize,
                                 float aScale, float aAppUnitsPerPixel) {
   const unsigned centerPagePref = StaticPrefs::print_center_page_on_sheet();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_page_offset_to_center(centerPagePref, aContentSize, aSheetSize,
+                                      aScale, aAppUnitsPerPixel);
+#endif
   if (centerPagePref == kPrintCenterPageOnSheetNever) {
     return 0.0f;
   }

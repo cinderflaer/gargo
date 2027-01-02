@@ -55,6 +55,12 @@ void ImageHalfScaler::ScaleForSize(const IntSize& aSize) {
   uint32_t verticalDownscales = 0;
 
   IntSize scaleSize = mOrigSize;
+#ifdef MOZ_FIREBLOOD_GECKO
+  verticalDownscales = fb_gfx_image_half_scale_steps(
+      scaleSize.height, aSize.height, &scaleSize.height);
+  horizontalDownscales = fb_gfx_image_half_scale_steps(
+      scaleSize.width, aSize.width, &scaleSize.width);
+#else
   while ((scaleSize.height / 2) > aSize.height) {
     verticalDownscales++;
     scaleSize.height /= 2;
@@ -64,6 +70,7 @@ void ImageHalfScaler::ScaleForSize(const IntSize& aSize) {
     horizontalDownscales++;
     scaleSize.width /= 2;
   }
+#endif
 
   if (scaleSize == mOrigSize) {
     return;

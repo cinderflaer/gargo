@@ -13300,6 +13300,80 @@ double fb_gfx_font_synth_vert_metric(
     double v_max_descent,
     double v_max_height,
     double h_value);
+
+/* Wave 10 gfx/image/layout zero-alloc Pure-Blood replacements */
+int32_t fb_gfx_imap_is_space(
+    uint8_t ch);
+
+int32_t fb_gfx_imap_rect_contains(
+    int32_t x,
+    int32_t y,
+    int32_t x1,
+    int32_t y1,
+    int32_t x2,
+    int32_t y2);
+
+int32_t fb_gfx_imap_circle_contains(
+    int32_t x,
+    int32_t y,
+    int32_t cx,
+    int32_t cy,
+    int32_t radius);
+
+int32_t fb_gfx_imap_poly_contains(
+    const int32_t *coords_ptr,
+    uint64_t len,
+    int32_t wx,
+    int32_t wy);
+
+int32_t fb_gfx_imap_poly_bbox(
+    const int32_t *coords_ptr,
+    uint64_t len,
+    int32_t *out_x1,
+    int32_t *out_y1,
+    int32_t *out_x2,
+    int32_t *out_y2);
+
+int32_t fb_gfx_page_row_col_from_idx(
+    uint32_t idx,
+    uint32_t num_cols,
+    uint32_t *out_row,
+    uint32_t *out_col);
+
+float fb_gfx_page_offset_to_center(
+    uint32_t pref_mode,
+    int32_t content_sz,
+    int32_t sheet_sz,
+    float scale,
+    float app_units_per_px);
+
+int32_t fb_gfx_grid_clamp_max_bsize(
+    int32_t size,
+    int32_t max_size,
+    int32_t unconstrained);
+
+int32_t fb_gfx_grid_clamp_max_bsize_status(
+    int32_t size,
+    int32_t max_size,
+    int32_t unconstrained,
+    int32_t *out_incomplete);
+
+int32_t fb_gfx_interval_overlaps(
+    int32_t a_begin,
+    int32_t a_end,
+    int32_t b_begin,
+    int32_t b_end);
+
+int32_t fb_gfx_interval_contains(
+    int32_t a_begin,
+    int32_t a_end,
+    int32_t b_begin,
+    int32_t b_end);
+
+uint32_t fb_gfx_image_half_scale_steps(
+    int32_t orig_dim,
+    int32_t target_dim,
+    int32_t *out_final_dim);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

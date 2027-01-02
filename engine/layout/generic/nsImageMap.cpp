@@ -24,6 +24,9 @@
 #include "nsReadableUtils.h"
 #include "nsString.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef ACCESSIBILITY
 #  include "nsAccessibilityService.h"
@@ -66,6 +69,9 @@ Area::~Area() { MOZ_COUNT_DTOR(Area); }
 #include <stdlib.h>
 
 inline bool is_space(char c) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_imap_is_space(static_cast<uint8_t>(c)) != 0;
+#endif
   return (c == ' ' || c == '\f' || c == '\n' || c == '\r' || c == '\t' ||
           c == '\v');
 }
@@ -305,6 +311,9 @@ bool RectArea::IsInside(nscoord x, nscoord y) const {
     nscoord y2 = mCoords[3];
     NS_ASSERTION(x1 <= x2 && y1 <= y2,
                  "Someone screwed up RectArea::ParseCoords");
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_imap_rect_contains(x, y, x1, y1, x2, y2) != 0;
+#endif
     if ((x >= x1) && (x <= x2) && (y >= y1) && (y <= y2)) {
       return true;
     }
@@ -375,6 +384,11 @@ void PolyArea::ParseCoords(const nsAString& aSpec) {
 }
 
 bool PolyArea::IsInside(nscoord x, nscoord y) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_imap_poly_contains(mCoords.Elements(),
+                                   static_cast<uint64_t>(mCoords.Length()), x,
+                                   y) != 0;
+#endif
   if (mCoords.Length() >= 6) {
     int32_t intersects = 0;
     nscoord wherex = x;
@@ -485,6 +499,17 @@ void PolyArea::DrawFocus(nsIFrame* aFrame, DrawTarget& aDrawTarget,
 void PolyArea::GetRect(nsIFrame* aFrame, nsRect& aRect) {
   if (mCoords.Length() >= 6) {
     nscoord x1, x2, y1, y2, xtmp, ytmp;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_imap_poly_bbox(mCoords.Elements(),
+                              static_cast<uint64_t>(mCoords.Length()), &x1,
+                              &y1, &x2, &y2) == 1) {
+      aRect.SetRect(nsPresContext::CSSPixelsToAppUnits(x1),
+                    nsPresContext::CSSPixelsToAppUnits(y1),
+                    nsPresContext::CSSPixelsToAppUnits(x2),
+                    nsPresContext::CSSPixelsToAppUnits(y2));
+      return;
+    }
+#endif
     x1 = x2 = nsPresContext::CSSPixelsToAppUnits(mCoords[0]);
     y1 = y2 = nsPresContext::CSSPixelsToAppUnits(mCoords[1]);
     for (size_t i = 2; i < mCoords.Length() - 1; i += 2) {
@@ -547,6 +572,9 @@ bool CircleArea::IsInside(nscoord x, nscoord y) const {
     nscoord x1 = mCoords[0];
     nscoord y1 = mCoords[1];
     nscoord radius = mCoords[2];
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_imap_circle_contains(x, y, x1, y1, radius) != 0;
+#endif
     if (radius < 0) {
       return false;
     }
