@@ -28,6 +28,9 @@
 #include "nsGkAtoms.h"
 #include "nsIFrameInlines.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -185,9 +188,17 @@ bool nsDisplayCanvasBackgroundImage::IsSingleFixedPositionImage(
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_canvf_is_single_fixed_bg(
+          mBackgroundStyle->StyleBackground()->mImage.mLayers.Length(), 1, 1) ==
+      0) {
+    return false;
+  }
+#else
   if (mBackgroundStyle->StyleBackground()->mImage.mLayers.Length() != 1) {
     return false;
   }
+#endif
 
   nsPresContext* presContext = mFrame->PresContext();
   uint32_t flags = aBuilder->GetBackgroundPaintFlags();
@@ -251,6 +262,15 @@ void nsCanvasFrame::BuildDisplayList(nsDisplayListBuilder* aBuilder,
   nsDisplayListBuilder::AutoContainerASRTracker contASRTracker(aBuilder);
 
   const bool suppressBackgroundImage = [&] {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_canvf_suppress_bg(
+               ComputeShouldPaintBackground().mImage ? 1 : 0,
+               PresContext()->ForcingColors() ? 1 : 0,
+               StaticPrefs::
+                       browser_display_suppress_canvas_background_image_on_forced_colors()
+                   ? 1
+                   : 0) != 0;
+#else
     // Handle print settings.
     if (!ComputeShouldPaintBackground().mImage) {
       return true;
@@ -266,6 +286,7 @@ void nsCanvasFrame::BuildDisplayList(nsDisplayListBuilder* aBuilder,
       return true;
     }
     return false;
+#endif
   }();
 
   const bool isPage = GetParent()->IsPageContentFrame();
@@ -397,9 +418,16 @@ void nsCanvasFrame::BuildDisplayList(nsDisplayListBuilder* aBuilder,
     DisplayAbsoluteFramesNotBuiltByPlaceholder(aBuilder, aLists);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_canvf_hide_default_bg(
+          canvasBg.mCSSSpecified ? 1 : 0, backgroundColorItem ? 1 : 0,
+          needBlendContainerForBackgroundBlendMode ? 1 : 0,
+          aBuilder->ContainsBlendMode() ? 1 : 0) != 0) {
+#else
   if (!canvasBg.mCSSSpecified && backgroundColorItem &&
       (needBlendContainerForBackgroundBlendMode ||
        aBuilder->ContainsBlendMode())) {
+#endif
     // We can't draw the scrolled canvas background without compromising
     // correctness, since the non-CSS-specified background is not supposed to be
     // part of the blend group. Suppress it by making it transparent.
@@ -476,7 +504,12 @@ void nsCanvasFrame::Reflow(nsPresContext* aPresContext,
         canvasBSizeSum += pif->BSize(kidWM);
         auto* pifChild = pif->PrincipalChildList().FirstChild();
         if (pifChild) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          nscoord layoutOverflow =
+              fb_gfx_canvf_layout_ovf(pifChild->BSize(kidWM), canvasBSizeSum);
+#else
           nscoord layoutOverflow = pifChild->BSize(kidWM) - canvasBSizeSum;
+#endif
           // A negative value means that the :root frame does not fill
           // the canvas.  In this case we can't determine the offset exactly
           // so we use the end edge of the scrollable overflow as the offset
@@ -493,7 +526,12 @@ void nsCanvasFrame::Reflow(nsPresContext* aPresContext,
           bOffset = std::max(bOffset, layoutOverflow);
         }
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      availableSize.BSize(kidWM) = fb_gfx_canvf_avail_bsize_after_ovf(
+          availableSize.BSize(kidWM), bOffset);
+#else
       availableSize.BSize(kidWM) -= bOffset;
+#endif
     }
 
     if (MOZ_LIKELY(availableSize.BSize(kidWM) > 0)) {

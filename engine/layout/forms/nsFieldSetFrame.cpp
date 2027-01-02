@@ -23,6 +23,9 @@
 #include "nsIFrameInlines.h"
 #include "nsLayoutUtils.h"
 #include "nsStyleConsts.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -59,6 +62,16 @@ nsRect nsFieldSetFrame::VisualBorderRectRelativeToSelf() const {
     nscoord border = GetUsedBorder().Side(wm.PhysicalSide(LogicalSide::BStart));
     // Calculate the offset from the border area block-axis start edge needed to
     // center-align our border with the legend's border-box (in the block-axis).
+#ifdef MOZ_FIREBLOOD_GECKO
+    nscoord off = fb_gfx_fsf_legend_border_off(legendStartMargin, legendSize,
+                                               border);
+    nscoord clamped = fb_gfx_fsf_clamp_border_off(
+        off, legendStartMargin, legendSize, legendEndMargin, border);
+    if (clamped > nscoord(0)) {
+      r.BStart(wm) += clamped;
+      r.BSize(wm) -= clamped;
+    }
+#else
     nscoord off = (legendStartMargin + legendSize / 2) - border / 2;
     // We don't want to display our border above our border area.
     if (off > nscoord(0)) {
@@ -74,6 +87,7 @@ nsRect nsFieldSetFrame::VisualBorderRectRelativeToSelf() const {
         r.BSize(wm) -= off;
       }
     }
+#endif
   }
   return r.GetPhysicalRect(wm, containerSize);
 }
@@ -208,8 +222,14 @@ void nsFieldSetFrame::BuildDisplayList(nsDisplayListBuilder* aBuilder,
   // REVIEW: We don't really need to check frame emptiness here; if it's empty,
   // the background/border display item won't do anything, and if it isn't
   // empty, we need to paint the outline
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_fsf_should_paint(
+          HasAnyStateBits(NS_FRAME_IS_OVERFLOW_CONTAINER) ? 1 : 0,
+          IsVisibleForPainting() ? 1 : 0) != 0) {
+#else
   if (!HasAnyStateBits(NS_FRAME_IS_OVERFLOW_CONTAINER) &&
       IsVisibleForPainting()) {
+#endif
     DisplayOutsetBoxShadowUnconditional(aBuilder, aLists.BorderBackground());
 
     const nsRect rect =
@@ -293,10 +313,19 @@ ImgDrawResult nsFieldSetFrame::PaintBorder(PaintBorderFlags aFlags,
 
     // Make sure we clip all of the border in case the legend is smaller.
     nscoord borderTopWidth = GetUsedBorder().top;
+#ifdef MOZ_FIREBLOOD_GECKO
+    const nscoord newH =
+        fb_gfx_fsf_legend_clip_h(legendRect.height, borderTopWidth);
+    if (newH != legendRect.height) {
+      legendRect.height = newH;
+      legendRect.y = aPt.y;
+    }
+#else
     if (legendRect.height < borderTopWidth) {
       legendRect.height = borderTopWidth;
       legendRect.y = aPt.y;
     }
+#endif
 
     DrawTarget* drawTarget = aRenderingContext.GetDrawTarget();
     // We set up a clip path which has our rect clockwise and the legend rect
@@ -357,7 +386,11 @@ nscoord nsFieldSetFrame::IntrinsicISize(const IntrinsicSizeInput& aInput,
         nsLayoutUtils::IGNORE_PADDING);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fsf_intrinsic_max(legendWidth, contentWidth);
+#else
   return std::max(legendWidth, contentWidth);
+#endif
 }
 
 /* virtual */

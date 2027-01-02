@@ -16288,6 +16288,57 @@ int32_t fb_gfx_twf_reduce_size(int32_t style_size, int32_t reduce);
 int32_t fb_gfx_twf_final_bsize(int32_t inner_b, int32_t cap_b, int32_t cap_m);
 int32_t fb_gfx_twf_clamp_avail(int32_t avail, int32_t occ, int32_t unconstr);
 int32_t fb_gfx_twf_caption_b_origin(int32_t is_bottom, int32_t inner_b, int32_t cap_m_start);
+/* Wave 38 gfx/image/layout zero-alloc O(1) Pure-Blood exports (902..951 -> 951 total) */
+float fb_gfx_path_quad_to_cubic_cp(float p0, float cp1);
+double fb_gfx_path_discriminant(double a, double b, double c);
+int32_t fb_gfx_path_inflection_count(double disc);
+int32_t fb_gfx_path_should_reset_cursor(float len, float cursor_len);
+double fb_gfx_path_bezier_t_step(double tol, double s3inv_abs);
+int32_t fb_gfx_bt_use_mem_tex(int32_t has_alloc, int32_t is_same_proc);
+int32_t fb_gfx_bt_supports_moz2d(int32_t is_yuv420, int32_t is_unknown);
+int32_t fb_gfx_bt_size_invalid(int32_t w, int32_t h);
+int32_t fb_gfx_bt_clear_xrgb_flag(int32_t is_bgrx);
+int32_t fb_gfx_bt_is_clear(int32_t alloc_clear, int32_t is_opaque);
+int32_t fb_gfx_canvf_is_single_fixed_bg(uint64_t layer_cnt, int32_t is_fixed, int32_t is_raster);
+int32_t fb_gfx_canvf_suppress_bg(int32_t paint_img, int32_t forcing_colors, int32_t pref_suppress);
+int32_t fb_gfx_canvf_hide_default_bg(int32_t css_spec, int32_t has_bg_item, int32_t need_blend, int32_t has_blend);
+int32_t fb_gfx_canvf_layout_ovf(int32_t kid_bsize, int32_t sum_bsize);
+int32_t fb_gfx_canvf_avail_bsize_after_ovf(int32_t avail, int32_t off);
+float fb_gfx_psf_fit_scale(float scale, int32_t scaled_dim, int32_t port_dim);
+double fb_gfx_psf_center_margin(int32_t container_w, int32_t child_w, float scale);
+int32_t fb_gfx_psf_clamp_edge(int32_t val, int32_t min_v, int32_t max_v);
+int32_t fb_gfx_psf_inflated_max(int32_t cur, int32_t dim, int32_t margin);
+int32_t fb_gfx_psf_is_pps_match(int32_t a, int32_t b);
+int32_t fb_gfx_psf_should_center(int32_t old_w, int32_t old_h, int32_t new_w, int32_t new_h);
+int32_t fb_gfx_osvg_clamp_intrinsic(int32_t val);
+int32_t fb_gfx_osvg_use_fallback_isize(int32_t explicit_set, int32_t has_pct, int32_t has_ratio);
+int32_t fb_gfx_osvg_vert_sb_not_needed(int32_t is_pct, float base_val);
+int32_t fb_gfx_osvg_zoom_changed(float old_z, float new_z);
+int32_t fb_gfx_osvg_clip_root_or_scroll(int32_t is_root, int32_t is_scrollable);
+int32_t fb_gfx_imgt_buf_too_large(uint64_t len, uint64_t max_i32);
+int32_t fb_gfx_imgt_scaled_dim(int32_t req, int32_t orig);
+int32_t fb_gfx_imgt_crop_offset_ok(int32_t ox, int32_t oy, int32_t w, int32_t h);
+int32_t fb_gfx_imgt_crop_in_bounds(int32_t ox, int32_t oy, int32_t w, int32_t h, int32_t fw, int32_t fh);
+int32_t fb_gfx_imgt_can_direct_encode(int32_t size_eq, int32_t fmt_ok);
+double fb_gfx_cssapi_norm_zero(double v);
+int32_t fb_gfx_cssapi_enabled(int32_t is_worker_or_worklet, int32_t pref_on);
+int32_t fb_gfx_cssapi_has_doc(int32_t has_doc);
+int32_t fb_gfx_cssapi_is_worker_ctx(int32_t is_worker, int32_t is_worklet);
+int32_t fb_gfx_sac_block_offset(int32_t is_vert, int32_t px, int32_t py);
+int32_t fb_gfx_sac_can_anchor(int32_t pref_on, int32_t disabled, int32_t is_auto, int32_t block_off, int32_t has_persp);
+int32_t fb_gfx_sac_heuristic_should_disable(uint32_t count, uint32_t max_cnt, uint32_t limit, double avg_abs, double min_avg);
+int32_t fb_gfx_sac_timeout_expired(double timeout_ms, double elapsed_ms);
+int32_t fb_gfx_sac_should_skip_reset(int32_t is_applying, int32_t apz_in_prog);
+int32_t fb_gfx_svginf_is_invisible(int32_t is_visible, float opacity, int32_t can_opt);
+int32_t fb_gfx_svginf_native_dim_invalid(int32_t nw, int32_t nh);
+int32_t fb_gfx_svginf_skip_transparent(int32_t is_vis, int32_t is_trans, int32_t can_opt);
+int32_t fb_gfx_svginf_need_blend_group(float opacity, int32_t has_mix);
+int32_t fb_gfx_svginf_need_sync_decode(int32_t force_sync, int32_t style_sync);
+int32_t fb_gfx_fsf_legend_border_off(int32_t start_m, int32_t leg_b, int32_t border);
+int32_t fb_gfx_fsf_clamp_border_off(int32_t off, int32_t start_m, int32_t leg_b, int32_t end_m, int32_t border);
+int32_t fb_gfx_fsf_legend_clip_h(int32_t leg_h, int32_t border_top);
+int32_t fb_gfx_fsf_intrinsic_max(int32_t leg_w, int32_t content_w);
+int32_t fb_gfx_fsf_should_paint(int32_t is_ovf, int32_t is_vis);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,
@@ -23127,6 +23178,141 @@ int32_t fb_net_wtstr_should_close(
 
 int32_t fb_net_wtstr_is_on_sock(
     uint32_t on_sock);
+
+/* ---------- GARGO Wave 83: ParentProcessDocumentChannel, ChannelClassifierService, WebTransportEventService, nsFileProtocolHandler, ConnectionDiagnostics, ChannelEventQueue, UrlClassifierExceptionList ---------- */
+
+int32_t fb_net_ppdc_is_doc_load(
+    uint32_t ctype,
+    uint32_t obj_type);
+
+uint32_t fb_net_ppdc_verify_action(
+    uint32_t failed,
+    uint32_t canceled);
+
+int32_t fb_net_ppdc_should_disconnect(
+    uint32_t cont_nav);
+
+int32_t fb_net_ppdc_already_canceled(
+    uint32_t canceled);
+
+int32_t fb_net_ppdc_skip_observe(
+    uint32_t has_chan,
+    uint32_t same_chan);
+
+int32_t fb_net_ppdc_should_set_sh(
+    uint32_t is_doc,
+    uint32_t has_shell,
+    uint32_t has_sh);
+
+uint64_t fb_net_ccs_chan_id(
+    uint32_t has_chan,
+    uint64_t id);
+
+int32_t fb_net_ccs_no_listener(
+    uint32_t has_svc,
+    uint32_t has_lis);
+
+int32_t fb_net_ccs_has_singleton(
+    uint32_t has_ptr);
+
+int32_t fb_net_ccs_has_feat(
+    uint32_t has_feat);
+
+int32_t fb_net_wtes_has_listeners(
+    uint64_t count);
+
+int32_t fb_net_wtes_should_remove_win(
+    uint32_t is_empty);
+
+uint64_t fb_net_wtes_dec_count(
+    uint64_t count,
+    uint64_t delta);
+
+uint32_t fb_net_wtes_observe_action(
+    uint32_t is_shutdown,
+    uint32_t is_destroyed,
+    uint32_t has_lis);
+
+int32_t fb_net_wtes_need_init_obs(
+    uint32_t on_main);
+
+int32_t fb_net_fph_host_non_empty(
+    uint32_t is_empty);
+
+int32_t fb_net_fph_is_desktop_bad(
+    uint32_t failed,
+    uint32_t ends_desktop);
+
+int32_t fb_net_fph_not_file(
+    uint32_t failed,
+    uint32_t is_file);
+
+int32_t fb_net_fph_url_bad(
+    uint32_t failed,
+    uint32_t is_empty);
+
+int32_t fb_http_cdiag_ping_expired(
+    uint32_t now,
+    uint32_t sent,
+    uint32_t timeout);
+
+int32_t fb_http_cdiag_has_ping(
+    uint32_t sent);
+
+int64_t fb_http_cdiag_h3_metric(
+    uint32_t has_sess,
+    int64_t val);
+
+uint32_t fb_http_cdiag_elapsed_ms(
+    uint32_t now,
+    uint32_t since);
+
+int32_t fb_net_ceq_can_take(
+    uint32_t suspended,
+    uint32_t is_empty);
+
+int32_t fb_net_ceq_suspend_empty(
+    uint32_t suspend_cnt);
+
+int32_t fb_net_ceq_resume_clear(
+    uint32_t is_empty,
+    uint32_t forced_cnt);
+
+int32_t fb_net_ceq_skip_suppress(
+    uint32_t on_main,
+    uint32_t checked,
+    uint32_t for_xhr);
+
+int32_t fb_net_ceq_is_async_xhr(
+    uint32_t ctype,
+    uint32_t async_xhr_type);
+
+int32_t fb_net_ceq_doc_suppressed(
+    uint32_t has_doc,
+    uint32_t suppressed);
+
+int32_t fb_net_ceq_should_resume_other(
+    uint32_t need_resume);
+
+int32_t fb_net_ucel_pattern_site_match(
+    uint32_t pat_empty,
+    uint32_t site_empty);
+
+int32_t fb_net_ucel_is_global(
+    uint32_t top_empty);
+
+uint64_t fb_net_ucel_match_len(
+    uint64_t start,
+    uint64_t end);
+
+int32_t fb_net_ucel_has_exc(
+    uint32_t has_ptr);
+
+int32_t fb_net_ucel_is_empty(
+    uint32_t is_empty);
+
+int32_t fb_net_ucel_has_top_uri(
+    uint32_t has_ptr);
 
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 

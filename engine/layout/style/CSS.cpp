@@ -19,16 +19,29 @@
 #include "nsContentUtils.h"
 #include "nsStyleUtil.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
 /* static */
 bool CSS::IsEnabled(JSContext* aCx, JS::Handle<JSObject*> aObj) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t isWW = fb_gfx_cssapi_is_worker_ctx(
+      IsWorkerGlobal(aObj) ? 1 : 0, IsWorkletGlobal(aObj) ? 1 : 0);
+  return fb_gfx_cssapi_enabled(
+             isWW,
+             StaticPrefs::layout_css_namespace_exposed_in_workers_and_worklets()
+                 ? 1
+                 : 0) != 0;
+#else
   if (IsWorkerGlobal(aObj) || IsWorkletGlobal(aObj)) {
     return StaticPrefs::layout_css_namespace_exposed_in_workers_and_worklets();
   }
 
   return true;
+#endif
 }
 
 /* static */
@@ -64,10 +77,17 @@ HighlightRegistry* CSS::GetHighlights(const GlobalObject& aGlobal,
                                       ErrorResult& aRv) {
   Document* doc =
       nsContentUtils::TryGetDocumentFromWindowGlobal(aGlobal.GetAsSupports());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cssapi_has_doc(doc ? 1 : 0) == 0) {
+    aRv.ThrowUnknownError("No document associated to this global?");
+    return nullptr;
+  }
+#else
   if (!doc) {
     aRv.ThrowUnknownError("No document associated to this global?");
     return nullptr;
   }
+#endif
   return &doc->HighlightRegistry();
 }
 
@@ -88,9 +108,13 @@ void CSS::RegisterProperty(const GlobalObject& aGlobal,
 /* static */
 already_AddRefed<CSSUnitValue> CSS::Number(const GlobalObject& aGlobal,
                                            double aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  aValue = fb_gfx_cssapi_norm_zero(aValue);
+#else
   if (aValue == 0.0) {
     aValue = 0.0;
   }
+#endif
   return MakeCSSUnitValue(aGlobal.GetAsSupports(), StyleNumericType::Number(),
                           aValue, "number"_ns);
 }

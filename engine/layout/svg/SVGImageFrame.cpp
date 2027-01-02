@@ -30,6 +30,9 @@
 #include "nsIMutationObserver.h"
 #include "nsIReflowCallback.h"
 #include "nsLayoutUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 using namespace mozilla::gfx;
@@ -277,7 +280,11 @@ bool SVGImageFrame::TransformContextForPainting(gfxContext* aGfxContext,
     int32_t nativeWidth, nativeHeight;
     if (NS_FAILED(mImageContainer->GetWidth(&nativeWidth)) ||
         NS_FAILED(mImageContainer->GetHeight(&nativeHeight)) ||
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_gfx_svginf_native_dim_invalid(nativeWidth, nativeHeight) != 0) {
+#else
         nativeWidth == 0 || nativeHeight == 0) {
+#endif
       return false;
     }
     mImageContainer->GetResolution().ApplyTo(nativeWidth, nativeHeight);
@@ -354,14 +361,25 @@ void SVGImageFrame::PaintSVG(gfxContext& aContext, const gfxMatrix& aTransform,
     }
 
     gfxGroupForBlendAutoSaveRestore autoGroupForBlend(&aContext);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_svginf_need_blend_group(
+            opacity, StyleEffects()->HasMixBlendMode() ? 1 : 0) != 0) {
+#else
     if (opacity != 1.0f || StyleEffects()->HasMixBlendMode()) {
+#endif
       autoGroupForBlend.PushGroupForBlendBack(gfxContentType::COLOR_ALPHA,
                                               opacity);
     }
 
     nscoord appUnitsPerDevPx = PresContext()->AppUnitsPerDevPixel();
     uint32_t flags = aImgParams.imageFlags;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_svginf_need_sync_decode(
+            mForceSyncDecoding ? 1 : 0,
+            UsedImageDecoding() == StyleImageDecoding::Sync ? 1 : 0) != 0) {
+#else
     if (mForceSyncDecoding || UsedImageDecoding() == StyleImageDecoding::Sync) {
+#endif
       flags |= imgIContainer::FLAG_SYNC_DECODE;
     }
 
@@ -415,12 +433,21 @@ void SVGImageFrame::BuildDisplayList(nsDisplayListBuilder* aBuilder,
   }
 
   if (aBuilder->IsForPainting()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_svginf_skip_transparent(
+            IsVisibleForPainting() ? 1 : 0,
+            StyleEffects()->IsTransparent() ? 1 : 0,
+            SVGUtils::CanOptimizeOpacity(this) ? 1 : 0) != 0) {
+      return;
+    }
+#else
     if (!IsVisibleForPainting()) {
       return;
     }
     if (StyleEffects()->IsTransparent() && SVGUtils::CanOptimizeOpacity(this)) {
       return;
     }
+#endif
     aBuilder->BuildCompositorHitTestInfoIfNeeded(this,
                                                  aLists.BorderBackground());
   }
@@ -430,6 +457,11 @@ void SVGImageFrame::BuildDisplayList(nsDisplayListBuilder* aBuilder,
 }
 
 bool SVGImageFrame::IsInvisible() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_svginf_is_invisible(
+             StyleVisibility()->IsVisible() ? 1 : 0, StyleEffects()->mOpacity,
+             SVGUtils::CanOptimizeOpacity(this) ? 1 : 0) != 0;
+#else
   if (!StyleVisibility()->IsVisible()) {
     return true;
   }
@@ -439,6 +471,7 @@ bool SVGImageFrame::IsInvisible() const {
 
   return StyleEffects()->mOpacity <= opacity_threshold &&
          SVGUtils::CanOptimizeOpacity(this);
+#endif
 }
 
 WebRenderCommandsResult SVGImageFrame::CreateWebRenderCommands(

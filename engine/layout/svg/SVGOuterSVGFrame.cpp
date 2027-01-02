@@ -19,6 +19,9 @@
 #include "nsLayoutUtils.h"
 #include "nsObjectLoadingContent.h"
 #include "nsSubDocumentFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 using namespace mozilla::gfx;
@@ -154,11 +157,22 @@ nscoord SVGOuterSVGFrame::IntrinsicISize(const IntrinsicSizeInput&,
     // webkit's behavior for webcompat.
     // FIXME(emilio): Why is this right? Shouldn't we be looking at the CSS
     // property?
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_osvg_use_fallback_isize(
+            isize.IsExplicitlySet() ? 1 : 0,
+            StylePosition()
+                    ->ISize(wm, AnchorPosResolutionParams::From(this))
+                    ->HasPercent()
+                ? 1
+                : 0,
+            GetAspectRatio() ? 1 : 0) != 0) {
+#else
     if (isize.IsExplicitlySet() ||
         StylePosition()
             ->ISize(wm, AnchorPosResolutionParams::From(this))
             ->HasPercent() ||
         !GetAspectRatio()) {
+#endif
       return wm.IsVertical() ? kFallbackIntrinsicSize.height
                              : kFallbackIntrinsicSize.width;
     }
@@ -189,13 +203,21 @@ IntrinsicSize SVGOuterSVGFrame::GetIntrinsicSize() {
   if (!width.IsPercentage()) {
     nscoord val =
         nsPresContext::CSSPixelsToAppUnits(width.GetAnimValueWithZoom(content));
+#ifdef MOZ_FIREBLOOD_GECKO
+    intrinsicSize.width.emplace(fb_gfx_osvg_clamp_intrinsic(val));
+#else
     intrinsicSize.width.emplace(std::max(val, 0));
+#endif
   }
 
   if (!height.IsPercentage()) {
     nscoord val = nsPresContext::CSSPixelsToAppUnits(
         height.GetAnimValueWithZoom(content));
+#ifdef MOZ_FIREBLOOD_GECKO
+    intrinsicSize.height.emplace(fb_gfx_osvg_clamp_intrinsic(val));
+#else
     intrinsicSize.height.emplace(std::max(val, 0));
+#endif
   }
 
   return FinishIntrinsicSize(containAxes, intrinsicSize);
@@ -320,7 +342,11 @@ void SVGOuterSVGFrame::Reflow(nsPresContext* aPresContext,
   if (mIsRootContent && !mIsInIframe) {
     const auto oldZoom = mFullZoom;
     mFullZoom = ComputeFullZoom();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_osvg_zoom_changed(oldZoom, mFullZoom) != 0) {
+#else
     if (oldZoom != mFullZoom) {
+#endif
       changeBits += ChangeFlag::FullZoomChanged;
     }
   }
@@ -471,7 +497,13 @@ void SVGOuterSVGFrame::BuildDisplayList(nsDisplayListBuilder* aBuilder,
   // Per-spec, we always clip root-<svg> even when 'overflow' has its initial
   // value of 'visible'. See also the "ink overflow" comments in Reflow.
   DisplayListClipState::AutoSaveRestore autoSR(aBuilder);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_osvg_clip_root_or_scroll(
+          mIsRootContent ? 1 : 0,
+          StyleDisplay()->IsScrollableOverflow() ? 1 : 0) != 0) {
+#else
   if (mIsRootContent || StyleDisplay()->IsScrollableOverflow()) {
+#endif
     autoSR.ClipContainingBlockDescendantsToContentBox(aBuilder, this);
     visibleRect = visibleRect.Intersect(GetContentRectRelativeToSelf());
     dirtyRect = dirtyRect.Intersect(GetContentRectRelativeToSelf());
@@ -603,7 +635,13 @@ bool SVGOuterSVGFrame::VerticalScrollbarNotNeeded() const {
   const SVGAnimatedLength& height =
       static_cast<SVGSVGElement*>(GetContent())
           ->mLengthAttributes[SVGSVGElement::ATTR_HEIGHT];
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_osvg_vert_sb_not_needed(height.IsPercentage() ? 1 : 0,
+                                         height.GetBaseValInSpecifiedUnits()) !=
+         0;
+#else
   return height.IsPercentage() && height.GetBaseValInSpecifiedUnits() <= 100;
+#endif
 }
 
 void SVGOuterSVGFrame::AppendDirectlyOwnedAnonBoxes(

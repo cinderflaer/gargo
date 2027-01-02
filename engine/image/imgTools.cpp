@@ -34,6 +34,9 @@
 #include "nsProxyRelease.h"
 #include "nsStreamUtils.h"
 #include "nsStringStream.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -309,9 +312,15 @@ imgTools::DecodeImageFromArrayBuffer(JS::Handle<JS::Value> aArrayBuffer,
                                   &bufferData);
 
   // Throw for large ArrayBuffers to prevent truncation.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_imgt_buf_too_large(bufferLength, INT32_MAX) != 0) {
+    return NS_ERROR_ILLEGAL_VALUE;
+  }
+#else
   if (bufferLength > INT32_MAX) {
     return NS_ERROR_ILLEGAL_VALUE;
   }
+#endif
 
   return DecodeImageFromBuffer((char*)bufferData, bufferLength, aMimeType,
                                aContainer);
@@ -513,8 +522,13 @@ imgTools::EncodeScaledImage(imgIContainer* aContainer,
 
   // If the given width or height is zero we'll replace it with the image's
   // original dimensions.
+#ifdef MOZ_FIREBLOOD_GECKO
+  IntSize scaledSize(fb_gfx_imgt_scaled_dim(aScaledWidth, imageWidth),
+                     fb_gfx_imgt_scaled_dim(aScaledHeight, imageHeight));
+#else
   IntSize scaledSize(aScaledWidth == 0 ? imageWidth : aScaledWidth,
                      aScaledHeight == 0 ? imageHeight : aScaledHeight);
+#endif
 
   // Use frame 0 from the image container.
   RefPtr<SourceSurface> frame = aContainer->GetFrameAtSize(
@@ -524,9 +538,18 @@ imgTools::EncodeScaledImage(imgIContainer* aContainer,
   NS_ENSURE_TRUE(frame, NS_ERROR_FAILURE);
 
   // If the given surface is the right size/format, we can encode it directly.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_imgt_can_direct_encode(
+          scaledSize == frame->GetSize() ? 1 : 0,
+          (frame->GetFormat() == SurfaceFormat::B8G8R8A8 ||
+           frame->GetFormat() == SurfaceFormat::B8G8R8X8)
+              ? 1
+              : 0) != 0) {
+#else
   if (scaledSize == frame->GetSize() &&
       (frame->GetFormat() == SurfaceFormat::B8G8R8A8 ||
        frame->GetFormat() == SurfaceFormat::B8G8R8X8)) {
+#endif
     RefPtr<DataSourceSurface> dataSurface = frame->GetDataSurface();
     if (dataSurface) {
       return EncodeImageData(dataSurface, aMimeType, aOutputOptions, aStream);
@@ -576,7 +599,12 @@ imgTools::EncodeCroppedImage(imgIContainer* aContainer,
 
   // Offsets must be zero when no width and height are given or else we're out
   // of bounds.
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_ARG(fb_gfx_imgt_crop_offset_ok(aOffsetX, aOffsetY, aWidth,
+                                           aHeight) != 0);
+#else
   NS_ENSURE_ARG(aWidth + aHeight > 0 || aOffsetX + aOffsetY == 0);
+#endif
 
   // If no size is specified then we'll preserve the image's original dimensions
   // and don't need to crop.
@@ -602,8 +630,13 @@ imgTools::EncodeCroppedImage(imgIContainer* aContainer,
   }
 
   // Check that the given crop rectangle is within image bounds.
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_ARG(fb_gfx_imgt_crop_in_bounds(aOffsetX, aOffsetY, aWidth, aHeight,
+                                           frameWidth, frameHeight) != 0);
+#else
   NS_ENSURE_ARG(frameWidth >= aOffsetX + aWidth &&
                 frameHeight >= aOffsetY + aHeight);
+#endif
 
   RefPtr<DataSourceSurface> dataSurface = Factory::CreateDataSourceSurface(
       IntSize(aWidth, aHeight), SurfaceFormat::B8G8R8A8,

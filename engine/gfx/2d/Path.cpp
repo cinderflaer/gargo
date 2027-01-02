@@ -5,6 +5,9 @@
 #include "2D.h"
 #include "PathAnalysis.h"
 #include "PathHelpers.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gfx {
@@ -102,8 +105,15 @@ void FlattenedPath::QuadraticBezierTo(const Point& aCP1, const Point& aCP2) {
   // The first and last control points remain the same.
   // This formula can be found on http://fontforge.sourceforge.net/bezier.html
   Point CP0 = CurrentPoint();
+#ifdef MOZ_FIREBLOOD_GECKO
+  Point CP1(fb_gfx_path_quad_to_cubic_cp(CP0.x, aCP1.x),
+            fb_gfx_path_quad_to_cubic_cp(CP0.y, aCP1.y));
+  Point CP2(fb_gfx_path_quad_to_cubic_cp(aCP2.x, aCP1.x),
+            fb_gfx_path_quad_to_cubic_cp(aCP2.y, aCP1.y));
+#else
   Point CP1 = (CP0 + aCP1 * 2.0) / 3.0;
   Point CP2 = (aCP2 + aCP1 * 2.0) / 3.0;
+#endif
   Point CP3 = aCP2;
 
   BezierTo(CP1, CP2, CP3);
@@ -140,7 +150,11 @@ Float FlattenedPath::ComputeLength() {
 }
 
 Point FlattenedPath::ComputePointAtLength(Float aLength, Point* aTangent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_path_should_reset_cursor(aLength, mCursor.mLength) != 0) {
+#else
   if (aLength < mCursor.mLength) {
+#endif
     // If cursor is beyond the target length, reset to the beginning.
     mCursor.Reset();
   } else {
@@ -249,7 +263,11 @@ static void FlattenBezierCurveSegment(const BezierControlPoints& aControlPoints,
     }
 
     double s3inv = h / cp21x31;
+#ifdef MOZ_FIREBLOOD_GECKO
+    t = fb_gfx_path_bezier_t_step(currentTolerance, std::abs(s3inv));
+#else
     t = 2 * sqrt(currentTolerance * std::abs(s3inv) / 3.);
+#endif
     currentTolerance *= 1 + aTolerance;
     // Increase tolerance every iteration to prevent this loop from executing
     // too many times. This approximates the length of large curves more
@@ -411,6 +429,17 @@ static inline void FindInflectionPoints(
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  double discriminant = fb_gfx_path_discriminant(a, b, c);
+  const int32_t infCount = fb_gfx_path_inflection_count(discriminant);
+  if (infCount == 0) {
+    // No inflection points.
+    *aCount = 0;
+  } else if (infCount == 1) {
+    *aCount = 1;
+    *aT1 = -b / (2 * a);
+  } else {
+#else
   double discriminant = b * b - 4 * a * c;
 
   if (discriminant < 0) {
@@ -420,6 +449,7 @@ static inline void FindInflectionPoints(
     *aCount = 1;
     *aT1 = -b / (2 * a);
   } else {
+#endif
     /* Use the following formula for computing the roots:
      *
      * q = -1/2 * (b + sign(b) * sqrt(b^2 - 4ac))

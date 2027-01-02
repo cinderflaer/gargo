@@ -16,6 +16,9 @@
 #include "mozilla/layers/ImageDataSerializer.h"
 #include "mozilla/layers/TextureForwarder.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_WIDGET_GTK
 #  include "gfxPlatformGtk.h"
@@ -148,7 +151,11 @@ BufferTextureData* BufferTextureData::Create(
     gfx::BackendType aMoz2DBackend, LayersBackend aLayersBackend,
     TextureFlags aFlags, TextureAllocationFlags aAllocFlags,
     LayersIPCChannel* aAllocator, bool aIsSameProcess) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_bt_use_mem_tex(aAllocator ? 1 : 0, aIsSameProcess ? 1 : 0) != 0) {
+#else
   if (!aAllocator || aIsSameProcess) {
+#endif
     return MemoryTextureData::Create(
         aSize, aFormat, aColorSpace, aTransferFunction, aMoz2DBackend,
         aLayersBackend, aFlags, aAllocFlags, aAllocator);
@@ -226,10 +233,23 @@ void BufferTextureData::FillInfo(TextureData::Info& aInfo) const {
   switch (aInfo.format) {
     case gfx::SurfaceFormat::YUV420:
     case gfx::SurfaceFormat::UNKNOWN:
+#ifdef MOZ_FIREBLOOD_GECKO
+      aInfo.supportsMoz2D = fb_gfx_bt_supports_moz2d(
+                                aInfo.format == gfx::SurfaceFormat::YUV420 ? 1
+                                                                           : 0,
+                                aInfo.format == gfx::SurfaceFormat::UNKNOWN ? 1
+                                                                            : 0) !=
+                            0;
+#else
       aInfo.supportsMoz2D = false;
+#endif
       break;
     default:
+#ifdef MOZ_FIREBLOOD_GECKO
+      aInfo.supportsMoz2D = fb_gfx_bt_supports_moz2d(0, 0) != 0;
+#else
       aInfo.supportsMoz2D = true;
+#endif
   }
 }
 
@@ -488,7 +508,12 @@ static bool InitBuffer(uint8_t* buf, size_t bufSize, gfx::SurfaceFormat aFormat,
   }
 
   if (aAllocFlags & ALLOC_CLEAR_BUFFER) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_bt_clear_xrgb_flag(
+            aFormat == gfx::SurfaceFormat::B8G8R8X8 ? 1 : 0) != 0) {
+#else
     if (aFormat == gfx::SurfaceFormat::B8G8R8X8) {
+#endif
       // Even though BGRX was requested, XRGB_UINT32 is what is meant,
       // so use 0xFF000000 to put alpha in the right place.
       libyuv::ARGBRect(buf, bufSize, 0, 0, bufSize / sizeof(uint32_t), 1,
@@ -510,7 +535,11 @@ MemoryTextureData* MemoryTextureData::Create(
   // Should have used CreateForYCbCr.
   MOZ_ASSERT(aFormat != gfx::SurfaceFormat::YUV420);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_bt_size_invalid(aSize.width, aSize.height) != 0) {
+#else
   if (aSize.width <= 0 || aSize.height <= 0) {
+#endif
     gfxDebug() << "Asking for buffer of invalid size " << aSize.width << "x"
                << aSize.height;
     return nullptr;
@@ -574,7 +603,11 @@ ShmemTextureData* ShmemTextureData::Create(
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_bt_size_invalid(aSize.width, aSize.height) != 0) {
+#else
   if (aSize.width <= 0 || aSize.height <= 0) {
+#endif
     gfxDebug() << "Asking for buffer of invalid size " << aSize.width << "x"
                << aSize.height;
     return nullptr;
@@ -598,7 +631,12 @@ ShmemTextureData* ShmemTextureData::Create(
 
   BufferDescriptor descriptor =
       RGBDescriptor(aSize, aFormat, aColorSpace, aTransferFunction);
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool isClear = fb_gfx_bt_is_clear((aAllocFlags & ALLOC_CLEAR_BUFFER) ? 1 : 0,
+                                    IsOpaque(aFormat) ? 1 : 0) != 0;
+#else
   bool isClear = (aAllocFlags & ALLOC_CLEAR_BUFFER) || !IsOpaque(aFormat);
+#endif
   RefPtr shmemHolder = MakeRefPtr<ShmemHolder>(aAllocator, shm);
   return new ShmemTextureData(descriptor, aMoz2DBackend, shmemHolder, isClear);
 }

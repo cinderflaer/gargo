@@ -27,6 +27,9 @@
 #include "nsPresContext.h"
 #include "nsRegion.h"
 #include "nsServiceManagerUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -81,7 +84,11 @@ const nsPagesPerSheetInfo& nsPagesPerSheetInfo::LookupInfo(int32_t aPPS) {
 
   // Walk the array, looking for a match:
   for (const auto& info : kSupportedPagesPerSheet) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_psf_is_pps_match(aPPS, info.mNumPages) != 0) {
+#else
     if (aPPS == info.mNumPages) {
+#endif
       return info;
     }
   }
@@ -151,9 +158,14 @@ float nsPageSequenceFrame::GetPrintPreviewScale() const {
     // Check if the current scale is sufficient for our sheets to fit in inline
     // axis (and if not, reduce the scale so that it will fit).
     nscoord scaledISize = NSToCoordCeil(mMaxSheetSize.ISize(wm) * scale);
+#ifdef MOZ_FIREBLOOD_GECKO
+    scale =
+        fb_gfx_psf_fit_scale(scale, scaledISize, mScrollportSize.ISize(wm));
+#else
     if (scaledISize > mScrollportSize.ISize(wm)) {
       scale *= float(mScrollportSize.ISize(wm)) / float(scaledISize);
     }
+#endif
 
     // Further reduce the scale (if needed) to be sure each sheet will fit in
     // block axis, too.
@@ -216,6 +228,10 @@ nscoord nsPageSequenceFrame::ComputeCenteringMargin(
   // We really want to center *that scaled-up rendering* inside of
   // aContainerContentBoxWidth.  So, we scale up its margin-box here...
   float scale = GetPrintPreviewScale();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return NSToCoordRound(fb_gfx_psf_center_margin(aContainerContentBoxWidth,
+                                                 childMarginBoxWidth, scale));
+#else
   nscoord scaledChildMarginBoxWidth =
       NSToCoordRound(childMarginBoxWidth * scale);
 
@@ -234,6 +250,7 @@ nscoord nsPageSequenceFrame::ComputeCenteringMargin(
   // that it'll produce the correct scaled-up amount when we render (because
   // rendering will scale it back up):
   return NSToCoordRound(scaledExtraSpace * 0.5 / scale);
+#endif
 }
 
 uint32_t nsPageSequenceFrame::GetPagesInFirstSheet() const {
@@ -290,7 +307,13 @@ void nsPageSequenceFrame::Reflow(nsPresContext* aPresContext,
     PopulateReflowOutput(aReflowOutput, aReflowInput);
     FinishAndStoreOverflow(&aReflowOutput);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_psf_should_center(GetSize().width, GetSize().height,
+                                 aReflowOutput.PhysicalSize().width,
+                                 aReflowOutput.PhysicalSize().height) != 0) {
+#else
     if (GetSize() != aReflowOutput.PhysicalSize()) {
+#endif
       CenterPages();
     }
     return;
@@ -363,9 +386,20 @@ void nsPageSequenceFrame::Reflow(nsPresContext* aPresContext,
 
   // sanity check the values. three inches are sometimes needed
   int32_t threeInches = NS_INCHES_TO_INT_TWIPS(3.0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  edgeTwips.top =
+      fb_gfx_psf_clamp_edge(edgeTwips.top, unwriteableTwips.top, threeInches);
+  edgeTwips.right = fb_gfx_psf_clamp_edge(edgeTwips.right,
+                                          unwriteableTwips.right, threeInches);
+  edgeTwips.bottom = fb_gfx_psf_clamp_edge(
+      edgeTwips.bottom, unwriteableTwips.bottom, threeInches);
+  edgeTwips.left =
+      fb_gfx_psf_clamp_edge(edgeTwips.left, unwriteableTwips.left, threeInches);
+#else
   edgeTwips.EnsureAtMost(
       nsIntMargin(threeInches, threeInches, threeInches, threeInches));
   edgeTwips.EnsureAtLeast(unwriteableTwips);
+#endif
 
   mPageData.mEdgePaperMargin = nsPresContext::CSSTwipsToAppUnits(edgeTwips);
 
@@ -426,12 +460,21 @@ void nsPageSequenceFrame::Reflow(nsPresContext* aPresContext,
     y += kidReflowOutput.Height();
     y += pageCSSMargin.bottom;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    maxInflatedSheetWidth = fb_gfx_psf_inflated_max(
+        maxInflatedSheetWidth, kidReflowOutput.Width(),
+        pageCSSMargin.LeftRight());
+    maxInflatedSheetHeight = fb_gfx_psf_inflated_max(
+        maxInflatedSheetHeight, kidReflowOutput.Height(),
+        pageCSSMargin.TopBottom());
+#else
     maxInflatedSheetWidth =
         std::max(maxInflatedSheetWidth,
                  kidReflowOutput.Width() + pageCSSMargin.LeftRight());
     maxInflatedSheetHeight =
         std::max(maxInflatedSheetHeight,
                  kidReflowOutput.Height() + pageCSSMargin.TopBottom());
+#endif
 
     // Is the sheet complete?
     nsIFrame* kidNextInFlow = kidFrame->GetNextInFlow();

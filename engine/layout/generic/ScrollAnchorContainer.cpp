@@ -18,6 +18,9 @@
 #include "nsIFrameInlines.h"
 #include "nsLayoutUtils.h"
 #include "nsPlaceholderFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 
@@ -234,6 +237,13 @@ bool ScrollAnchorContainer::CanMaintainAnchor() const {
   // [2]
   // https://source.chromium.org/chromium/chromium/src/+/main:third_party/blink/renderer/core/layout/scroll_anchor.cc;l=551;drc=f1eab630d343484302ee9bea91f515f1a1dd0891
   const nsPoint pos = Frame()->GetLogicalScrollPosition();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const nscoord blockOffset = fb_gfx_sac_block_offset(
+      Frame()->GetWritingMode().IsVertical() ? 1 : 0, pos.x, pos.y);
+  return fb_gfx_sac_can_anchor(
+             1, 0, 1, blockOffset,
+             Frame()->ChildrenHavePerspective() ? 1 : 0) != 0;
+#else
   const nscoord blockOffset =
       Frame()->GetWritingMode().IsVertical() ? pos.x : pos.y;
   if (blockOffset == 0) {
@@ -250,6 +260,7 @@ bool ScrollAnchorContainer::CanMaintainAnchor() const {
   }
 
   return true;
+#endif
 }
 
 void ScrollAnchorContainer::SelectAnchor() {
@@ -310,6 +321,19 @@ void ScrollAnchorContainer::SelectAnchor() {
 }
 
 void ScrollAnchorContainer::UserScrolled() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sac_should_skip_reset(mApplyingAnchorAdjustment ? 1 : 0, 0) != 0) {
+    return;
+  }
+  InvalidateAnchor();
+  if (fb_gfx_sac_should_skip_reset(
+          0, Frame()->ScrollAnimationState().contains(
+                 ScrollContainerFrame::AnimationState::APZInProgress)
+                 ? 1
+                 : 0) != 0) {
+    return;
+  }
+#else
   if (mApplyingAnchorAdjustment) {
     return;
   }
@@ -323,6 +347,7 @@ void ScrollAnchorContainer::UserScrolled() {
     // heuristic.
     return;
   }
+#endif
 
   mHeuristic.Reset();
 }
@@ -369,7 +394,12 @@ bool ScrollAnchorContainer::DisablingHeuristic::AdjustmentMade(
   } else if (
       const auto timeoutMs = StaticPrefs::
           layout_css_scroll_anchoring_max_consecutive_adjustments_timeout_ms();
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_gfx_sac_timeout_expired(double(timeoutMs),
+                                 (now - mTimeStamp).ToMilliseconds()) != 0) {
+#else
       timeoutMs && (now - mTimeStamp).ToMilliseconds() > timeoutMs) {
+#endif
     Reset();
     return false;
   }
@@ -389,9 +419,17 @@ bool ScrollAnchorContainer::DisablingHeuristic::AdjustmentMade(
   double average = double(cssPixels) / consecutiveAdjustments;
   uint32_t minAverage = StaticPrefs::
       layout_css_scroll_anchoring_min_average_adjustment_threshold();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_sac_heuristic_should_disable(
+          consecutiveAdjustments, maxConsecutiveAdjustments,
+          kAnchorCheckCountLimit, std::abs(average), double(minAverage)) == 0) {
+    return false;
+  }
+#else
   if (MOZ_LIKELY(std::abs(average) >= double(minAverage))) {
     return false;
   }
+#endif
 
   ANCHOR_LOG_WITH(&aAnchor,
                   "Disabled scroll anchoring for container: "
