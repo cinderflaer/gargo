@@ -224,7 +224,11 @@ nsresult WebTransportSessionProxy::AsyncConnectWithClient(
 
   // Set wt-available-protocols header if protocols were provided
   // Format: "protocol1", "protocol2", "protocol3"
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wtsp2_has_protocols(aProtocols.IsEmpty() ? 1u : 0u) != 0) {
+#else
   if (!aProtocols.IsEmpty()) {
+#endif
     // Store offered protocols for later validation
     {
       MutexAutoLock lock(mMutex);
@@ -308,7 +312,11 @@ nsresult WebTransportSessionProxy::AsyncConnectWithClient(
   // here in the ParentProcess. The nsILoadGroup only exists in ContentProcess
   // as part of the document and nsDocShell. It is also not yet determined which
   // ContentProcess this load belongs to.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wtsp2_set_browsing_ctx(aBrowsingContextID) != 0) {
+#else
   if (aBrowsingContextID != 0) {
+#endif
     nsCOMPtr<nsILoadInfo> loadInfo = mChannel->LoadInfo();
     static_cast<LoadInfo*>(loadInfo.get())
         ->UpdateBrowsingContextID(aBrowsingContextID);
@@ -402,8 +410,17 @@ bool WebTransportSessionProxy::CloseSessionAndGetStats(
 
   Http3WebTransportSession* http3Session =
       session->GetHttp3WebTransportSession();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_wtsp2_close_stats_ok(
+             http3Session ? 1u : 0u,
+             (http3Session && http3Session->CloseSessionAndGetStats(
+                                  aStatus, aReason, aStats))
+                 ? 1u
+                 : 0u) != 0;
+#else
   return http3Session &&
          http3Session->CloseSessionAndGetStats(aStatus, aReason, aStats);
+#endif
 }
 
 bool WebTransportSessionProxy::GetDatagramQueueCapacity(
@@ -549,7 +566,11 @@ WebTransportSessionProxy::GetStats() {
   }
 
   // If we're using cached stats, call OnStatsAvailable directly
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wtsp2_use_cached_stats(useCachedStats ? 1u : 0u) != 0) {
+#else
   if (useCachedStats) {
+#endif
     nsCOMPtr<nsIWebTransportSessionStats> statsWrapper =
         new WebTransportSessionStatsWrapper(cachedStats);
     return OnStatsAvailable(statsWrapper);
@@ -848,7 +869,14 @@ void WebTransportSessionProxy::CloseSessionInternal() MOZ_REQUIRES(mMutex) {
   uint32_t closeStatus = 0;
   nsCString reason;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wtsp2_close_is_pending(
+          static_cast<uint32_t>(mState),
+          static_cast<uint32_t>(
+              WebTransportSessionProxyState::SESSION_CLOSE_PENDING)) != 0) {
+#else
   if (mState == WebTransportSessionProxyState::SESSION_CLOSE_PENDING) {
+#endif
     MOZ_ASSERT(mWebTransportSession);
     wt = mWebTransportSession;
     mWebTransportSession = nullptr;
@@ -903,7 +931,11 @@ class WebTransportStreamCallbackWrapper final {
       return;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_wtsp2_call_ready_bidi(mBidi ? 1u : 0u) != 0) {
+#else
     if (mBidi) {
+#endif
       (void)mCallback->OnBidirectionalStreamReady(aStream);
       return;
     }
@@ -937,8 +969,15 @@ void WebTransportSessionProxy::CreateStreamInternal(
     case WebTransportSessionProxyState::ACTIVE: {
       RefPtr<WebTransportStreamCallbackWrapper> wrapper =
           new WebTransportStreamCallbackWrapper(callback, aBidi);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_wtsp2_create_stream_active(
+              static_cast<uint32_t>(mState),
+              static_cast<uint32_t>(WebTransportSessionProxyState::ACTIVE),
+              mWebTransportSession ? 1u : 0u) != 0) {
+#else
       if (mState == WebTransportSessionProxyState::ACTIVE &&
           mWebTransportSession) {
+#endif
         DoCreateStream(wrapper, mWebTransportSession, aBidi);
       } else {
         LOG(
@@ -1011,7 +1050,11 @@ void WebTransportSessionProxy::DoCreateStream(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wtsp2_do_stream_no_sess(session ? 1u : 0u) != 0) {
+#else
   if (!session) {
+#endif
     MOZ_ASSERT_UNREACHABLE("This should not happen");
     aCallback->CallOnError(NS_ERROR_UNEXPECTED);
     return;
@@ -1021,7 +1064,11 @@ void WebTransportSessionProxy::DoCreateStream(
   auto callback =
       [wrapper{std::move(wrapper)}](
           Result<RefPtr<WebTransportStreamBase>, nsresult>&& aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_wtsp2_do_stream_is_err(aResult.isErr() ? 1u : 0u) != 0) {
+#else
         if (aResult.isErr()) {
+#endif
           wrapper->CallOnError(aResult.unwrapErr());
           return;
         }
@@ -1032,7 +1079,11 @@ void WebTransportSessionProxy::DoCreateStream(
         wrapper->CallOnStreamReady(streamProxy);
       };
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wtsp2_do_stream_bidi(aBidi ? 1u : 0u) != 0) {
+#else
   if (aBidi) {
+#endif
     session->CreateOutgoingBidirectionalStream(std::move(callback));
   } else {
     session->CreateOutgoingUnidirectionalStream(std::move(callback));

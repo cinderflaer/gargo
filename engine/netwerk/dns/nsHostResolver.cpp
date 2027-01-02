@@ -423,8 +423,16 @@ already_AddRefed<nsHostRecord> nsHostResolver::InitLoopbackRecord(
     addresses.AppendElement(addr);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool addrMulti = addresses.Length() > 1;
+  if (fb_net_hres_loopback_sort_v6(
+          StaticPrefs::network_dns_preferIPv6() ? 1u : 0u,
+          static_cast<uint64_t>(addresses.Length()),
+          (addrMulti && addresses[0].IsIPAddrV4()) ? 1u : 0u) != 0) {
+#else
   if (StaticPrefs::network_dns_preferIPv6() && addresses.Length() > 1 &&
       addresses[0].IsIPAddrV4()) {
+#endif
     // Sort IPv6 addresses first.
     addresses.Sort(NetAddrIPv6FirstComparator());
   }
@@ -517,14 +525,29 @@ nsresult nsHostResolver::ResolveHost(const nsACString& aHost,
   }
 
   // If TRR is disabled we can return immediately if the native API is disabled
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hres_trr_off_skip(
+          IsNativeHTTPSEnabled() ? 1u : 0u, IS_OTHER_TYPE(type) ? 1u : 0u,
+          Mode() == nsIDNSService::MODE_TRROFF ? 1u : 0u) != 0) {
+#else
   if (!IsNativeHTTPSEnabled() && IS_OTHER_TYPE(type) &&
       Mode() == nsIDNSService::MODE_TRROFF) {
+#endif
     return NS_ERROR_UNKNOWN_HOST;
   }
 
   // Used to try to parse to an IP address literal.
   NetAddr tempAddr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isOtherLit = IS_OTHER_TYPE(type);
+  if (fb_net_hres_ip_lit_other_skip(
+          isOtherLit ? 1u : 0u,
+          (isOtherLit && NS_SUCCEEDED(tempAddr.InitFromString(host))) ? 1u
+                                                                      : 0u) !=
+      0) {
+#else
   if (IS_OTHER_TYPE(type) && (NS_SUCCEEDED(tempAddr.InitFromString(host)))) {
+#endif
     // For by-type queries the host cannot be IP literal.
     return NS_ERROR_UNKNOWN_HOST;
   }
@@ -615,9 +638,16 @@ nsresult nsHostResolver::ResolveHost(const nsACString& aHost,
     // callback, and proceed to do the lookup.
 
     Maybe<nsCString> originHost;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_hres_trr_port_prefix(
+            StaticPrefs::network_dns_port_prefixed_qname_https_rr() ? 1u : 0u,
+            type == nsIDNSService::RESOLVE_TYPE_HTTPSSVC ? 1u : 0u,
+            aPort) != 0) {
+#else
     if (StaticPrefs::network_dns_port_prefixed_qname_https_rr() &&
         type == nsIDNSService::RESOLVE_TYPE_HTTPSSVC && aPort != -1 &&
         aPort != 443) {
+#endif
       originHost = Some(host);
       host = nsPrintfCString("_%d._https.%s", aPort, host.get());
       LOG(("  Using port prefixed host name [%s]", host.get()));
@@ -641,7 +671,14 @@ nsresult nsHostResolver::ResolveHost(const nsACString& aHost,
 
     // Fast paths: resolve directly without touching the record DB.
     // `result` is set and the callback fires outside the lock.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool isAddrType = IS_ADDR_TYPE(type);
+    if (fb_net_hres_loopback_fast(
+            isAddrType ? 1u : 0u,
+            (isAddrType && IsLoopbackHostname(host)) ? 1u : 0u) != 0) {
+#else
     if (IS_ADDR_TYPE(type) && IsLoopbackHostname(host)) {
+#endif
       nsresult initRv;
       result = InitLoopbackRecord(key, &initRv);
       if (NS_WARN_IF(NS_FAILED(initRv))) {
@@ -679,15 +716,42 @@ nsresult nsHostResolver::ResolveHost(const nsACString& aHost,
       // applies to per-family lookups; an AF_UNSPEC lookup (e.g. the ordinary
       // DnsAndConnectSocket connect path) is not part of Happy Eyeballs and
       // must keep reusing its cached negative.
+#ifdef MOZ_FIREBLOOD_GECKO
+      const bool heNegPre =
+          IS_ADDR_TYPE(type) && addrRec && addrRec->negative &&
+          (af == PR_AF_INET || af == PR_AF_INET6) && IsHighPriority(flags) &&
+          StaticPrefs::network_http_happy_eyeballs_enabled();
+      if (fb_net_hres_he_refresh_neg(
+              IS_ADDR_TYPE(type) ? 1u : 0u, addrRec ? 1u : 0u,
+              (addrRec && addrRec->negative) ? 1u : 0u,
+              (af == PR_AF_INET || af == PR_AF_INET6) ? 1u : 0u,
+              IsHighPriority(flags) ? 1u : 0u,
+              StaticPrefs::network_http_happy_eyeballs_enabled() ? 1u : 0u,
+              (heNegPre && OtherFamilyHasUsablePositiveResult(key, af, now,
+                                                              flags))
+                  ? 1u
+                  : 0u) != 0) {
+#else
       if (IS_ADDR_TYPE(type) && addrRec && addrRec->negative &&
           (af == PR_AF_INET || af == PR_AF_INET6) && IsHighPriority(flags) &&
           StaticPrefs::network_http_happy_eyeballs_enabled() &&
           !OtherFamilyHasUsablePositiveResult(key, af, now, flags)) {
+#endif
         flags |= nsIDNSService::RESOLVE_REFRESH_NEGATIVE_CACHE;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      const uint32_t noBypassUsable =
+          (!(flags & nsIDNSService::RESOLVE_BYPASS_CACHE) &&
+           rec->HasUsableResult(now, flags))
+              ? 1u
+              : 0u;
+      if (fb_net_hres_use_cache(flags, nsIDNSService::RESOLVE_BYPASS_CACHE,
+                                noBypassUsable) != 0) {
+#else
       if (!(flags & nsIDNSService::RESOLVE_BYPASS_CACHE) &&
           rec->HasUsableResult(now, flags)) {
+#endif
         result = FromCache(rec, host, type, status, fromStaleCache);
       } else if (addrRec && addrRec->addr) {
         // if the host name is an IP address literal and has been
@@ -700,8 +764,15 @@ nsresult nsHostResolver::ResolveHost(const nsACString& aHost,
         // platforms like Win9x.  see bug 219376 for more details.)
         LOG(("  Host is IP Literal [%s].\n", host.get()));
         result = FromIPLiteral(addrRec, tempAddr);
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_net_hres_queue_overflow(
+                     mQueue.PendingCount(), MAX_NON_PRIORITY_REQUESTS,
+                     IsHighPriority(flags) ? 1u : 0u,
+                     rec->mResolving ? 1u : 0u) != 0) {
+#else
       } else if (mQueue.PendingCount() >= MAX_NON_PRIORITY_REQUESTS &&
                  !IsHighPriority(flags) && !rec->mResolving) {
+#endif
         LOG(
             ("  Lookup queue full: dropping %s priority request for "
              "host [%s].\n",
@@ -784,12 +855,24 @@ nsresult nsHostResolver::ResolveHost(const nsACString& aHost,
           // lower priority than the request is being made at.
           // In that case we should upgrade to the higher queue.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_net_hres_upgrade_to_high(
+                  IsHighPriority(flags) ? 1u : 0u,
+                  IsHighPriority(rec->flags) ? 1u : 0u) != 0) {
+#else
           if (IsHighPriority(flags) && !IsHighPriority(rec->flags)) {
+#endif
             // Move from (low|med) to high.
             mQueue.MoveToAnotherPendingQ(rec, flags);
             rec->flags = flags;
             MaybeDispatchResolveHostTask();
+#ifdef MOZ_FIREBLOOD_GECKO
+          } else if (fb_net_hres_upgrade_to_med(
+                         IsMediumPriority(flags) ? 1u : 0u,
+                         IsLowPriority(rec->flags) ? 1u : 0u) != 0) {
+#else
           } else if (IsMediumPriority(flags) && IsLowPriority(rec->flags)) {
+#endif
             // Move from low to med.
             mQueue.MoveToAnotherPendingQ(rec, flags);
             rec->flags = flags;

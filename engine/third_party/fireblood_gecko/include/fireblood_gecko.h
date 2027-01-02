@@ -31816,6 +31816,62 @@ int32_t fb_net_hcm3_find_tx_found(int32_t idx);
 int32_t fb_net_hcm3_rm_not_urgent(uint32_t caps, uint32_t urgent_flag);
 int32_t fb_net_hcm3_stats_skip_empty(uint32_t is_empty);
 
+/* ---------- GARGO Wave 124: netwerk (DocumentLoadListener / Http3Session / nsHostResolver / CacheEntry / WebTransportSessionProxy) ---------- */
+int32_t fb_net_dll2_skip_uri_visit(uint32_t load_type, uint32_t err_page, uint32_t bypass);
+int32_t fb_net_dll2_is_reload(uint32_t load_type, uint32_t reload_flag);
+int32_t fb_net_dll2_was_upgraded(uint32_t is_http, uint32_t has_hsts, uint32_t https_only_status, uint32_t upg_mask);
+int32_t fb_net_dll2_should_disconnect_retarget(uint32_t is_mp, uint32_t is_cloned);
+int32_t fb_net_dll2_forward_default_skip(uint32_t used_handler, uint32_t has_listener);
+int32_t fb_net_dll2_match_limit_reached(int32_t match_cnt, int32_t max_frames);
+int32_t fb_net_dll2_container_ctx_invalid(uint32_t has_ctx, uint32_t is_top, uint64_t toplevel_len);
+int32_t fb_net_dll2_remote_override_bad(uint32_t is_doc, uint32_t is_blank, uint32_t is_top, uint32_t not_remote, uint32_t from_sh);
+int32_t fb_net_dll2_sys_trig_chromeload(uint32_t no_redir_real, uint32_t has_trig, uint32_t is_sys);
+int32_t fb_net_dll2_set_top_uri_ok(uint32_t has_uri, uint32_t has_http);
+
+int32_t fb_net_h3s_grease_hit(uint64_t roll, uint64_t prob);
+int32_t fb_net_h3s_should_try_0rtt(uint32_t pref_on, uint32_t has_hashes);
+int32_t fb_net_h3s_h3_prio_runnable(uint32_t pref_on, uint32_t is_trr);
+int32_t fb_net_h3s_dont_exclude_0rtt(uint32_t before_conn_err, uint32_t had_0rtt);
+int32_t fb_net_h3s_should_exclude_h3(uint32_t before_conn_err, uint32_t is_proto_err, uint32_t is_nss, uint32_t is_ech_retry, uint32_t is_wt, uint32_t allow_ip_retry, uint32_t dont_excl);
+int32_t fb_net_h3s_proto_fallback_h2(uint32_t is_proto_err, uint32_t is_h3_proxy, uint32_t pref_on);
+int32_t fb_net_h3s_soft_or_done(uint32_t is_soft, uint32_t is_done);
+int32_t fb_net_h3s_hard_err(uint32_t failed, uint32_t is_would_block);
+int32_t fb_net_h3s_nspr_recv_stop(uint32_t failed, uint32_t is_empty);
+int32_t fb_net_h3s_stop_sending_no_err(uint64_t err, uint64_t no_err);
+
+int32_t fb_net_hres_trr_off_skip(uint32_t native_en, uint32_t is_other, uint32_t is_trr_off);
+int32_t fb_net_hres_ip_lit_other_skip(uint32_t is_other, uint32_t init_ok);
+int32_t fb_net_hres_loopback_fast(uint32_t is_addr, uint32_t is_loop);
+int32_t fb_net_hres_he_refresh_neg(uint32_t is_addr, uint32_t has_rec, uint32_t is_neg, uint32_t is_v4_or_v6, uint32_t is_high_prio, uint32_t he_en, uint32_t other_ok);
+int32_t fb_net_hres_use_cache(uint32_t flags, uint32_t bypass_flag, uint32_t has_usable);
+int32_t fb_net_hres_queue_overflow(uint32_t pending, uint32_t max_non_prio, uint32_t is_high_prio, uint32_t resolving);
+int32_t fb_net_hres_upgrade_to_high(uint32_t is_high, uint32_t rec_is_high);
+int32_t fb_net_hres_upgrade_to_med(uint32_t is_med, uint32_t rec_is_low);
+int32_t fb_net_hres_loopback_sort_v6(uint32_t pref_v6, uint64_t length, uint32_t first_is_v4);
+int32_t fb_net_hres_trr_port_prefix(uint32_t pref_on, uint32_t is_httpssvc, int32_t port);
+
+int32_t fb_net_ce_open_busy_reject(uint32_t bypass, uint32_t state, uint32_t writing, uint32_t reval);
+int32_t fb_net_ce_load_already_loaded(uint32_t state, uint32_t loading);
+int32_t fb_net_ce_load_already_loading(uint32_t state, uint32_t loading);
+int32_t fb_net_ce_load_check_index(uint32_t trunc, uint32_t use_disk, uint32_t rv_ok);
+int32_t fb_net_ce_load_direct(uint32_t trunc, uint32_t use_disk);
+int32_t fb_net_ce_ready_is_empty(uint32_t is_new, uint32_t failed);
+int32_t fb_net_ce_nvs_read_ok(uint32_t pref_on, uint32_t is_new);
+int32_t fb_net_ce_cb_wait_busy(uint32_t is_doomed, uint32_t state, uint32_t writing, uint32_t read_always, uint32_t reval);
+int32_t fb_net_ce_cb_reval_wedged(uint32_t is_reval, uint32_t timeout, uint32_t has_since, uint32_t elapsed_ge);
+int32_t fb_net_ce_cb_reinsert_needed(uint32_t rv_ok, uint32_t invoked);
+
+int32_t fb_net_wtsp2_has_protocols(uint32_t is_empty);
+int32_t fb_net_wtsp2_set_browsing_ctx(uint64_t bc_id);
+int32_t fb_net_wtsp2_close_stats_ok(uint32_t has_h3, uint32_t closed_ok);
+int32_t fb_net_wtsp2_use_cached_stats(uint32_t use_cached);
+int32_t fb_net_wtsp2_close_is_pending(uint32_t state, uint32_t pending_state);
+int32_t fb_net_wtsp2_create_stream_active(uint32_t state, uint32_t active_state, uint32_t has_sess);
+int32_t fb_net_wtsp2_call_ready_bidi(uint32_t is_bidi);
+int32_t fb_net_wtsp2_do_stream_no_sess(uint32_t has_sess);
+int32_t fb_net_wtsp2_do_stream_is_err(uint32_t is_err);
+int32_t fb_net_wtsp2_do_stream_bidi(uint32_t is_bidi);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

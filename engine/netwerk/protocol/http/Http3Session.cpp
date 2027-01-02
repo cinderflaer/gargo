@@ -220,8 +220,15 @@ nsresult Http3Session::Init(nsHttpConnectionInfo* aConnInfo,
   auto config = mConnInfo->GetEchConfig();
   if (config.IsEmpty()) {
     if (StaticPrefs::security_tls_ech_grease_http3() && config.IsEmpty()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_h3s_grease_hit(
+              RandomUint64().valueOr(0),
+              static_cast<uint64_t>(
+                  StaticPrefs::security_tls_ech_grease_probability())) != 0) {
+#else
       if ((RandomUint64().valueOr(0) % 100) >=
           100 - StaticPrefs::security_tls_ech_grease_probability()) {
+#endif
         // Setting an empty config enables GREASE mode.
         mSocketControl->SetEchConfig(config);
         mEchExtensionStatus = EchExtensionStatus::kGREASE;
@@ -245,7 +252,14 @@ nsresult Http3Session::Init(nsHttpConnectionInfo* aConnInfo,
   // connection to the WebTransport server should authenticate using the
   // expected certificate hash. Therefore, 0RTT should be disabled in this
   // context to ensure the certificate hash is checked.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool pref0rtt = StaticPrefs::network_http_http3_enable_0rtt();
+  if (fb_net_h3s_should_try_0rtt(
+          pref0rtt ? 1u : 0u,
+          (pref0rtt && hasServCertHashes()) ? 1u : 0u) != 0) {
+#else
   if (StaticPrefs::network_http_http3_enable_0rtt() && !hasServCertHashes()) {
+#endif
     uint32_t maxAttempts =
         StaticPrefs::network_ssl_tokens_cache_records_per_entry();
     bool tokenFound = false;
@@ -280,8 +294,14 @@ nsresult Http3Session::Init(nsHttpConnectionInfo* aConnInfo,
         nsCOMPtr<nsIRunnable> event =
             NS_NewRunnableFunction("Http3Session::ReportHttp3Connection",
                                    [self]() { self->ReportHttp3Connection(); });
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_h3s_h3_prio_runnable(
+                StaticPrefs::network_trr_high_priority_events() ? 1u : 0u,
+                mConnInfo->GetIsTrrServiceChannel() ? 1u : 0u) != 0) {
+#else
         if (StaticPrefs::network_trr_high_priority_events() &&
             mConnInfo->GetIsTrrServiceChannel()) {
+#endif
           event = new PrioritizableRunnable(
               event.forget(), nsIRunnablePriority::PRIORITY_MEDIUMHIGH);
         }
@@ -364,13 +384,28 @@ void Http3Session::Shutdown() {
   // Don't exclude H3 if the failure was in the 0-RTT phase: the PSK ticket
   // is single-use, so the retry will do a full TLS handshake and the H3
   // server itself should still be reachable.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_h3s_dont_exclude_0rtt(mBeforeConnectedError ? 1u : 0u,
+                                   mHad0RttStream ? 1u : 0u) != 0) {
+#else
   if (mBeforeConnectedError && mHad0RttStream) {
+#endif
     mDontExclude = true;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_h3s_should_exclude_h3(
+          mBeforeConnectedError ? 1u : 0u,
+          mError == NS_ERROR_NET_HTTP3_PROTOCOL_ERROR ? 1u : 0u,
+          isNSSError ? 1u : 0u, isEchRetry ? 1u : 0u,
+          mConnInfo->GetWebTransport() ? 1u : 0u,
+          allowToRetryWithDifferentIPFamily ? 1u : 0u,
+          mDontExclude ? 1u : 0u) != 0) {
+#else
   if ((mBeforeConnectedError ||
        (mError == NS_ERROR_NET_HTTP3_PROTOCOL_ERROR)) &&
       !isNSSError && !isEchRetry && !mConnInfo->GetWebTransport() &&
       !allowToRetryWithDifferentIPFamily && !mDontExclude) {
+#endif
     gHttpHandler->ExcludeHttp3(mConnInfo);
     if (mFirstHttpTransaction) {
       mFirstHttpTransaction->DisableHttp3(false);
@@ -419,6 +454,18 @@ void Http3Session::Shutdown() {
         // Connection has not been started yet. We can restart it.
         stream->Transaction()->DoNotRemoveAltSvc();
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      stream->Close(
+          fb_net_h3s_proto_fallback_h2(
+              mError == NS_ERROR_NET_HTTP3_PROTOCOL_ERROR ? 1u : 0u,
+              mConnInfo->IsHttp3ProxyConnection() ? 1u : 0u,
+              StaticPrefs::
+                      network_http_http3_fallback_to_h2_on_protocol_error()
+                  ? 1u
+                  : 0u) != 0
+              ? NS_ERROR_NET_HTTP3_PROTOCOL_ERROR
+              : NS_ERROR_NET_RESET);
+#else
       stream->Close(
           mError == NS_ERROR_NET_HTTP3_PROTOCOL_ERROR &&
                   !mConnInfo->IsHttp3ProxyConnection() &&
@@ -426,6 +473,7 @@ void Http3Session::Shutdown() {
                       network_http_http3_fallback_to_h2_on_protocol_error()
               ? NS_ERROR_NET_HTTP3_PROTOCOL_ERROR
               : NS_ERROR_NET_RESET);
+#endif
     } else if (stream->GetHttp3Stream() &&
                stream->GetHttp3Stream()->RecvdData()) {
       stream->Close(NS_ERROR_NET_PARTIAL_TRANSFER);
@@ -550,7 +598,12 @@ nsresult Http3Session::ProcessInput(nsIUDPSocket* socket) {
       // RecvWithAddr actually does not return an error.
       nsresult rv = socket->RecvWithAddr(&addr, data);
       MOZ_ALWAYS_SUCCEEDS(rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_h3s_nspr_recv_stop(NS_FAILED(rv) ? 1u : 0u,
+                                    data.IsEmpty() ? 1u : 0u) != 0) {
+#else
       if (NS_FAILED(rv) || data.IsEmpty()) {
+#endif
         break;
       }
       rv = mHttp3Connection->ProcessInputUseNSPRForIO(addr, data);
@@ -602,7 +655,14 @@ nsresult Http3Session::ProcessTransactionRead(uint64_t stream_id) {
 nsresult Http3Session::ProcessTransactionRead(Http3StreamBase* stream) {
   nsresult rv = stream->WriteSegments();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isSoftErr = ASpdySession::SoftStreamError(rv);
+  if (fb_net_h3s_soft_or_done(
+          isSoftErr ? 1u : 0u,
+          (!isSoftErr && stream->Done()) ? 1u : 0u) != 0) {
+#else
   if (ASpdySession::SoftStreamError(rv) || stream->Done()) {
+#endif
     LOG3(
         ("Http3Session::ProcessSingleTransactionRead session=%p stream=%p "
          "0x%" PRIx64 " cleanup stream rv=0x%" PRIx32 " done=%d.\n",
@@ -613,7 +673,12 @@ nsresult Http3Session::ProcessTransactionRead(Http3StreamBase* stream) {
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_h3s_hard_err(NS_FAILED(rv) ? 1u : 0u,
+                          rv == NS_BASE_STREAM_WOULD_BLOCK ? 1u : 0u) != 0) {
+#else
   if (NS_FAILED(rv) && rv != NS_BASE_STREAM_WOULD_BLOCK) {
+#endif
     return rv;
   }
   return NS_OK;
@@ -745,7 +810,12 @@ nsresult Http3Session::ProcessEvents() {
             ("Http3Session::ProcessEvents %p - StopSeniding with error "
              "0x%" PRIx64,
              this, event.stop_sending.error));
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_h3s_stop_sending_no_err(event.stop_sending.error,
+                                           HTTP3_APP_ERROR_NO_ERROR) != 0) {
+#else
         if (event.stop_sending.error == HTTP3_APP_ERROR_NO_ERROR) {
+#endif
           RefPtr<Http3StreamBase> stream =
               mStreamIdHash.Get(event.stop_sending.stream_id);
           if (stream) {

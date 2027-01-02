@@ -464,7 +464,13 @@ class ParentProcessDocumentOpenInfo final : public nsDocumentOpenInfo,
     // just forward to our default listener. This happens when the channel is in
     // an error state, and we want to just forward that on to be handled in the
     // content process, or when DONT_RETARGET is set.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_dll2_forward_default_skip(mUsedContentHandler ? 1u : 0u,
+                                         m_targetStreamListener ? 1u : 0u) !=
+        0) {
+#else
     if (!mUsedContentHandler && !m_targetStreamListener) {
+#endif
       m_targetStreamListener = mListener;
       if (NS_FAILED(rv)) {
         LOG(("nsDocumentOpenInfo OnStartRequest Failed [this=%p, rv=%s]", this,
@@ -493,7 +499,12 @@ class ParentProcessDocumentOpenInfo final : public nsDocumentOpenInfo,
       // point.
       nsCOMPtr<nsIMultiPartChannel> multiPartChannel =
           do_QueryInterface(request);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_dll2_should_disconnect_retarget(multiPartChannel ? 1u : 0u,
+                                                 mCloned ? 1u : 0u) != 0) {
+#else
       if (!multiPartChannel && !mCloned) {
+#endif
         DisconnectChildListeners(NS_FAILED(rv) ? rv : NS_BINDING_RETARGETED,
                                  rv);
       }
@@ -572,8 +583,13 @@ DocumentLoadListener::~DocumentLoadListener() {
 
 void DocumentLoadListener::AddURIVisit(nsIChannel* aChannel,
                                        uint32_t aLoadFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dll2_skip_uri_visit(mLoadStateLoadType, LOAD_ERROR_PAGE,
+                                 LOAD_BYPASS_HISTORY) != 0) {
+#else
   if (mLoadStateLoadType == LOAD_ERROR_PAGE ||
       mLoadStateLoadType == LOAD_BYPASS_HISTORY) {
+#endif
     return;
   }
 
@@ -582,7 +598,12 @@ void DocumentLoadListener::AddURIVisit(nsIChannel* aChannel,
 
   nsCOMPtr<nsIURI> previousURI;
   uint32_t previousFlags = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dll2_is_reload(mLoadStateLoadType,
+                            nsIDocShell::LOAD_CMD_RELOAD) != 0) {
+#else
   if (mLoadStateLoadType & nsIDocShell::LOAD_CMD_RELOAD) {
+#endif
     previousURI = uri;
   } else {
     nsDocShell::ExtractLastVisit(aChannel, getter_AddRefs(previousURI),
@@ -609,6 +630,17 @@ void DocumentLoadListener::AddURIVisit(nsIChannel* aChannel,
   // almost identical https history entry. That way the global history
   // implementation can handle the visit appropriately (e.g. by marking it as
   // `hidden`, so only the https url appears in default history views).
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool uriIsHttp = uri->SchemeIs("http");
+  bool wasUpgraded =
+      fb_net_dll2_was_upgraded(
+          uriIsHttp ? 1u : 0u,
+          (uriIsHttp && loadInfo->GetHstsStatus()) ? 1u : 0u,
+          uriIsHttp ? loadInfo->GetHttpsOnlyStatus() : 0u,
+          nsILoadInfo::HTTPS_ONLY_UPGRADED_HTTPS_FIRST |
+              nsILoadInfo::HTTPS_ONLY_UPGRADED_LISTENER_NOT_REGISTERED |
+              nsILoadInfo::HTTPS_ONLY_UPGRADED_LISTENER_REGISTERED) != 0;
+#else
   bool wasUpgraded =
       uri->SchemeIs("http") &&
       (loadInfo->GetHstsStatus() ||
@@ -616,6 +648,7 @@ void DocumentLoadListener::AddURIVisit(nsIChannel* aChannel,
         (nsILoadInfo::HTTPS_ONLY_UPGRADED_HTTPS_FIRST |
          nsILoadInfo::HTTPS_ONLY_UPGRADED_LISTENER_NOT_REGISTERED |
          nsILoadInfo::HTTPS_ONLY_UPGRADED_LISTENER_REGISTERED)));
+#endif
 
   nsDocShell::InternalAddURIVisit(
       uri, previousURI, previousFlags, responseStatus, browsingContext, widget,
@@ -796,7 +829,12 @@ bool DocumentLoadListener::IsRecursiveFrameLoad(nsIURI* aURI,
 
       if (equal) {
         matchCount++;
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_dll2_match_limit_reached(matchCount,
+                                            kMaxSameURLContentFrames) != 0) {
+#else
         if (matchCount >= kMaxSameURLContentFrames) {
+#endif
           NS_WARNING(
               "Too many nested content frames/objects have the same url "
               "(recursion?) "
@@ -915,8 +953,17 @@ static Maybe<uint32_t> SelectContainerForNavigation(
   // Switching moves the load to another tab, leaving this one behind: a context
   // entangled with others through its group (opener, openees, named targets)
   // would keep being referenced while no longer doing the navigation.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool ctxTop = aContext && aContext->IsTopContent();
+  const uint64_t ctxTopLen =
+      ctxTop ? static_cast<uint64_t>(aContext->Group()->Toplevels().Length())
+             : 0u;
+  if (fb_net_dll2_container_ctx_invalid(aContext ? 1u : 0u, ctxTop ? 1u : 0u,
+                                        ctxTopLen) != 0) {
+#else
   if (!aContext || !aContext->IsTopContent() ||
       aContext->Group()->Toplevels().Length() != 1) {
+#endif
     return Nothing();
   }
 
@@ -1056,10 +1103,24 @@ auto DocumentLoadListener::Open(nsDocShellLoadState* aLoadState,
   }
 
   if (aLoadState->GetRemoteTypeOverride()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool ovrBlank =
+        mIsDocumentLoad && NS_IsAboutBlank(aLoadState->URI());
+    const bool ovrTop = ovrBlank && loadingContext->IsTopContent();
+    const bool ovrNotRem =
+        ovrTop && aLoadState->GetEffectiveTriggeringRemoteType().IsNotRemote();
+    const bool ovrFromSh =
+        ovrNotRem && aLoadState->LoadIsFromSessionHistory();
+    if (fb_net_dll2_remote_override_bad(mIsDocumentLoad ? 1u : 0u,
+                                        ovrBlank ? 1u : 0u, ovrTop ? 1u : 0u,
+                                        ovrNotRem ? 1u : 0u,
+                                        ovrFromSh ? 1u : 0u) != 0) {
+#else
     if (!mIsDocumentLoad || !NS_IsAboutBlank(aLoadState->URI()) ||
         !loadingContext->IsTopContent() ||
         !aLoadState->GetEffectiveTriggeringRemoteType().IsNotRemote() ||
         aLoadState->LoadIsFromSessionHistory()) {
+#endif
       LOG(
           ("DocumentLoadListener::Open with invalid remoteTypeOverride "
            "[this=%p]",
@@ -1165,7 +1226,12 @@ auto DocumentLoadListener::Open(nsDocShellLoadState* aLoadState,
   (void)NS_WARN_IF(NS_FAILED(mChannel->GetURI(getter_AddRefs(uriBeingLoaded))));
 
   RefPtr<HttpBaseChannel> httpBaseChannel = do_QueryObject(mChannel, aRv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dll2_set_top_uri_ok(uriBeingLoaded ? 1u : 0u,
+                                 httpBaseChannel ? 1u : 0u) != 0) {
+#else
   if (uriBeingLoaded && httpBaseChannel) {
+#endif
     nsCOMPtr<nsIURI> topWindowURI;
     if (mIsDocumentLoad && loadingContext->IsTop()) {
       // If this is for the top level loading, the top window URI should be the
@@ -1394,8 +1460,18 @@ auto DocumentLoadListener::Open(nsDocShellLoadState* aLoadState,
   // bookmark bar. This should count as a user interaction for the current sh
   // entry, so that the user may navigate back to the current entry, from the
   // entry that is going to be added as part of this load.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasTrig = !mSupportsRedirectToRealChannel &&
+                       aLoadState->TriggeringPrincipal() != nullptr;
+  if (fb_net_dll2_sys_trig_chromeload(
+          mSupportsRedirectToRealChannel ? 0u : 1u, hasTrig ? 1u : 0u,
+          (hasTrig && aLoadState->TriggeringPrincipal()->IsSystemPrincipal())
+              ? 1u
+              : 0u) != 0) {
+#else
   if (!mSupportsRedirectToRealChannel && aLoadState->TriggeringPrincipal() &&
       aLoadState->TriggeringPrincipal()->IsSystemPrincipal()) {
+#endif
     WindowContext* topWc = loadingContext->GetTopWindowContext();
     if (topWc && !topWc->IsDiscarded()) {
       MOZ_ALWAYS_SUCCEEDS(topWc->SetSHEntryHasUserInteraction(true));

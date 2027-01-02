@@ -373,7 +373,13 @@ bool CacheEntry::Open(Callback& aCallback, bool aTruncate, bool aPriority,
   mozilla::MutexAutoLock lock(mLock);
 
   // Check state under the lock
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ce_open_busy_reject(aBypassIfBusy ? 1u : 0u,
+                                 static_cast<uint32_t>(mState), WRITING,
+                                 REVALIDATING) != 0) {
+#else
   if (aBypassIfBusy && (mState == WRITING || mState == REVALIDATING)) {
+#endif
     return false;
   }
 
@@ -395,12 +401,22 @@ bool CacheEntry::Load(bool aTruncate, bool aPriority) MOZ_REQUIRES(mLock) {
 
   mLock.AssertCurrentThreadOwns();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ce_load_already_loaded(static_cast<uint32_t>(mState), LOADING) !=
+      0) {
+#else
   if (mState > LOADING) {
+#endif
     LOG(("  already loaded"));
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ce_load_already_loading(static_cast<uint32_t>(mState), LOADING) !=
+      0) {
+#else
   if (mState == LOADING) {
+#endif
     LOG(("  already loading"));
     return true;
   }
@@ -424,7 +440,12 @@ bool CacheEntry::Load(bool aTruncate, bool aPriority) MOZ_REQUIRES(mLock) {
   //    instantly as a new one.
   // 2. When this is a memory-only entry, check there is a disk file.
   //    If there is or could be, doom that file.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ce_load_check_index(aTruncate ? 1u : 0u, mUseDisk ? 1u : 0u,
+                                 NS_SUCCEEDED(rv) ? 1u : 0u) != 0) {
+#else
   if ((!aTruncate || !mUseDisk) && NS_SUCCEEDED(rv)) {
+#endif
     // Check the index right now to know we have or have not the entry
     // as soon as possible.
     CacheIndex::EntryStatus status;
@@ -459,7 +480,12 @@ bool CacheEntry::Load(bool aTruncate, bool aPriority) MOZ_REQUIRES(mLock) {
 
   BackgroundOp(Ops::REGISTER);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool directLoad =
+      fb_net_ce_load_direct(aTruncate ? 1u : 0u, mUseDisk ? 1u : 0u) != 0;
+#else
   bool directLoad = aTruncate || !mUseDisk;
+#endif
   if (directLoad) {
     // mLoadStart will be used to calculate telemetry of life-time of this
     // entry. Low resulution is then enough.
@@ -530,7 +556,14 @@ NS_IMETHODIMP CacheEntry::OnFileReady(nsresult aResult, bool aIsNew) {
 
     MOZ_ASSERT(mState == LOADING);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    mState = fb_net_ce_ready_is_empty(aIsNew ? 1u : 0u,
+                                      NS_FAILED(aResult) ? 1u : 0u) != 0
+                 ? EMPTY
+                 : READY;
+#else
     mState = (aIsNew || NS_FAILED(aResult)) ? EMPTY : READY;
+#endif
 
     mFileStatus = aResult;
 
@@ -550,9 +583,17 @@ NS_IMETHODIMP CacheEntry::OnFileReady(nsresult aResult, bool aIsNew) {
 
       // Check for No-Vary-Search metadata on existing entries loaded from disk.
       char* rawNvs = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_ce_nvs_read_ok(
+              StaticPrefs::network_cache_no_vary_search() ? 1u : 0u,
+              aIsNew ? 1u : 0u) != 0 &&
+          NS_SUCCEEDED(mFile->GetElement("no-vary-search", &rawNvs)) &&
+          rawNvs) {
+#else
       if (StaticPrefs::network_cache_no_vary_search() && !aIsNew &&
           NS_SUCCEEDED(mFile->GetElement("no-vary-search", &rawNvs)) &&
           rawNvs) {
+#endif
         nvsVal.Adopt(rawNvs);
       }
     }
@@ -710,14 +751,30 @@ bool CacheEntry::InvokeCallbacks(bool aReadOnly) MOZ_REQUIRES(mLock) {
       LOG(("Loading revalidating cache entry for %s",
            mURI->GetSpecOrDefault().get()));
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_ce_cb_wait_busy(mIsDoomed ? 1u : 0u,
+                               static_cast<uint32_t>(mState), WRITING,
+                               mCallbacks[i].mReadAlways ? 1u : 0u,
+                               REVALIDATING) != 0) {
+#else
     if (!mIsDoomed && (mState == WRITING || (!mCallbacks[i].mReadAlways &&
                                              mState == REVALIDATING))) {
+#endif
       uint32_t timeout = StaticPrefs::network_cache_entry_wait_timeout_ms();
       TimeDuration elapsed = mRevalidatingSince.IsNull()
                                  ? TimeDuration()
                                  : TimeStamp::NowLoRes() - mRevalidatingSince;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_ce_cb_reval_wedged(
+              mState == REVALIDATING ? 1u : 0u, timeout,
+              !mRevalidatingSince.IsNull() ? 1u : 0u,
+              (timeout && elapsed >= TimeDuration::FromMilliseconds(timeout))
+                  ? 1u
+                  : 0u) != 0) {
+#else
       if (mState == REVALIDATING && timeout && !mRevalidatingSince.IsNull() &&
           elapsed >= TimeDuration::FromMilliseconds(timeout)) {
+#endif
         // The revalidating writer has been gone long enough that it is never
         // coming back to call OnHandleClosed/SetValid (e.g. it was cancelled
         // or crashed without releasing its handle). Self-heal so callbacks
@@ -775,7 +832,14 @@ bool CacheEntry::InvokeCallbacks(bool aReadOnly) MOZ_REQUIRES(mLock) {
     Callback callback = mCallbacks[i];
     mCallbacks.RemoveElementAt(i);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool cbOk = NS_SUCCEEDED(rv);
+    if (fb_net_ce_cb_reinsert_needed(
+            cbOk ? 1u : 0u, (cbOk && InvokeCallback(callback)) ? 1u : 0u) !=
+        0) {
+#else
     if (NS_SUCCEEDED(rv) && !InvokeCallback(callback)) {
+#endif
       // Callback didn't fire, put it back and go to another one in line.
       // InvokeCallback returns false if onCacheEntryCheck returns
       // RECHECK_AFTER_WRITE_FINISHED or if the state changed while
