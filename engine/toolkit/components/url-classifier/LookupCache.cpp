@@ -829,7 +829,11 @@ nsresult LookupCache::VerifyCRC32(nsCOMPtr<nsIInputStream>& aIn) {
   char buffer[STREAM_BUFFER_SIZE];
   while (len) {
     uint32_t read;
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint64_t readLimit = fb_media_uc_crc_read_limit(STREAM_BUFFER_SIZE, len);
+#else
     uint64_t readLimit = std::min<uint64_t>(STREAM_BUFFER_SIZE, len);
+#endif
 
     rv = aIn->Read(buffer, readLimit, &read);
     if (NS_WARN_IF(NS_FAILED(rv))) {
@@ -849,7 +853,11 @@ nsresult LookupCache::VerifyCRC32(nsCOMPtr<nsIInputStream>& aIn) {
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uc_crc_mismatch(crc32, calculateCrc32) != 0) {
+#else
   if (crc32 != calculateCrc32) {
+#endif
     return NS_ERROR_FILE_CORRUPTED;
   }
 
@@ -870,7 +878,11 @@ nsresult LookupCacheV2::Has(const Completion& aCompletion, bool* aHas,
   nsresult rv = mVLPrefixSet->Matches(prefix, fullhash, &length);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uc_v2_len_zero(length) != 0) {
+#else
   if (length == 0) {
+#endif
     return NS_OK;
   }
 
@@ -878,7 +890,11 @@ nsresult LookupCacheV2::Has(const Completion& aCompletion, bool* aHas,
 
   *aHas = true;
   *aMatchLength = length;
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aConfirmed = fb_media_uc_v2_is_complete(length, COMPLETE_SIZE) != 0;
+#else
   *aConfirmed = length == COMPLETE_SIZE;
+#endif
 
   if (!(*aConfirmed)) {
     rv = CheckCache(aCompletion, aHas, aConfirmed);
@@ -899,7 +915,11 @@ nsresult LookupCacheV2::Build(AddPrefixArray& aAddPrefixes,
 }
 
 nsresult LookupCacheV2::GetPrefixes(FallibleTArray<uint32_t>& aAddPrefixes) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uc_v2_not_primed(mPrimed ? 1 : 0) != 0) {
+#else
   if (!mPrimed) {
+#endif
     // This can happen if its a new table, so no error.
     LOG(("GetPrefixes from empty LookupCache"));
     return NS_OK;
@@ -931,9 +951,13 @@ void LookupCacheV2::AddGethashResultToCache(
     int64_t aExpirySec) {
   static const int64_t CACHE_DURATION_SEC = 15 * 60;
   int64_t defaultExpirySec = PR_Now() / PR_USEC_PER_SEC + CACHE_DURATION_SEC;
+#ifdef MOZ_FIREBLOOD_GECKO
+  defaultExpirySec = fb_media_uc_v2_expiry_sec(defaultExpirySec, aExpirySec);
+#else
   if (aExpirySec != 0) {
     defaultExpirySec = aExpirySec;
   }
+#endif
 
   for (const AddComplete& add : aAddCompletes) {
     nsDependentCSubstring fullhash(
@@ -961,6 +985,17 @@ void LookupCacheV2::GetHeader(Header& aHeader) {
 }
 
 nsresult LookupCacheV2::SanityCheck(const Header& aHeader) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uc_v2_magic_bad(aHeader.magic, LookupCacheV2::VLPSET_MAGIC) !=
+      0) {
+    return NS_ERROR_FILE_CORRUPTED;
+  }
+
+  if (fb_media_uc_v2_ver_bad(aHeader.version, LookupCacheV2::VLPSET_VERSION) !=
+      0) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (aHeader.magic != LookupCacheV2::VLPSET_MAGIC) {
     return NS_ERROR_FILE_CORRUPTED;
   }
@@ -968,6 +1003,7 @@ nsresult LookupCacheV2::SanityCheck(const Header& aHeader) {
   if (aHeader.version != LookupCacheV2::VLPSET_VERSION) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   return NS_OK;
 }
@@ -991,7 +1027,13 @@ nsresult LookupCacheV2::LoadLegacyFile() {
   nsresult rv = store.Open(3);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uc_v2_chunks_empty(static_cast<uint64_t>(store.AddChunks().Length()),
+                                  static_cast<uint64_t>(store.SubChunks().Length())) !=
+      0) {
+#else
   if (store.AddChunks().Length() == 0 && store.SubChunks().Length() == 0) {
+#endif
     // Return when file doesn't exist
     return NS_OK;
   }
@@ -1042,7 +1084,12 @@ nsCString LookupCacheV2::GetPrefixSetSuffix() const { return ".vlpset"_ns; }
 //
 nsresult LookupCacheV2::LoadMozEntries() {
   // We already have the entries, return
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uc_v2_already_ready(IsEmpty() ? 1 : 0, IsPrimed() ? 1 : 0) !=
+      0) {
+#else
   if (!IsEmpty() || IsPrimed()) {
+#endif
     return NS_OK;
   }
 

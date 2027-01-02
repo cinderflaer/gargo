@@ -408,7 +408,11 @@ nsNavHistory::InvalidateDaysOfHistory() {
 int32_t nsNavHistory::GetDaysOfHistory() {
   MOZ_ASSERT(NS_IsMainThread(), "This can only be called on the main thread");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nh_days_cached(sDaysOfHistory) != 0) return sDaysOfHistory;
+#else
   if (sDaysOfHistory != -1) return sDaysOfHistory;
+#endif
 
   // SQLite doesn't have a CEIL() function, so we must do that later.
   // We should also take into account timers resolution, that may be as bad as
@@ -431,6 +435,13 @@ int32_t nsNavHistory::GetDaysOfHistory() {
     // at least 1 day of history.
     bool hasNoVisits;
     (void)stmt->GetIsNull(0, &hasNoVisits);
+#ifdef MOZ_FIREBLOOD_GECKO
+    sDaysOfHistory = fb_media_nh_calc_days_history(
+        hasNoVisits ? 1 : 0, static_cast<int32_t>(ceil(stmt->AsDouble(0))));
+    mLastCachedStartOfDay =
+        NormalizeTime(nsINavHistoryQuery::TIME_RELATIVE_TODAY, 0);
+    mLastCachedEndOfDay = fb_media_nh_end_of_day(stmt->AsInt64(1));
+#else
     sDaysOfHistory =
         hasNoVisits
             ? 0
@@ -438,6 +449,7 @@ int32_t nsNavHistory::GetDaysOfHistory() {
     mLastCachedStartOfDay =
         NormalizeTime(nsINavHistoryQuery::TIME_RELATIVE_TODAY, 0);
     mLastCachedEndOfDay = stmt->AsInt64(1) - 1;  // Start of tomorrow - 1.
+#endif
   }
 
   return sDaysOfHistory;
@@ -506,7 +518,11 @@ nsNavHistory::NormalizeTime(uint32_t aRelative, PRTime aOffset) {
       MOZ_ASSERT_UNREACHABLE("Invalid relative time");
       return 0;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_nh_norm_time_offset(ref, aOffset);
+#else
   return ref + aOffset;
+#endif
 }
 
 // nsNavHistory::DomainNameFromURI
@@ -530,7 +546,13 @@ void nsNavHistory::DomainNameFromURI(nsIURI* aURI, nsACString& aDomainName) {
   aURI->GetAsciiHost(aDomainName);
 }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+bool nsNavHistory::hasHistoryEntries() {
+  return fb_media_nh_has_history(GetDaysOfHistory()) != 0;
+}
+#else
 bool nsNavHistory::hasHistoryEntries() { return GetDaysOfHistory() > 0; }
+#endif
 
 // Call this method before visiting a URL in order to help determine the
 // transition type of the visit.
@@ -551,7 +573,12 @@ nsNavHistory::MarkPageAsFollowedBookmark(nsIURI* aURI) {
 
   mRecentBookmark.InsertOrUpdate(uriString, GetNow());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nh_recent_overflow(mRecentBookmark.Count(),
+                                  RECENT_EVENT_QUEUE_MAX_LENGTH) != 0)
+#else
   if (mRecentBookmark.Count() > RECENT_EVENT_QUEUE_MAX_LENGTH)
+#endif
     ExpireNonrecentEvents(&mRecentBookmark);
 
   return NS_OK;
@@ -572,7 +599,12 @@ nsNavHistory::CanAddURI(nsIURI* aURI, bool* canAdd) {
   NS_ENSURE_ARG_POINTER(canAdd);
 
   // If history is disabled, don't add any entry.
+#ifdef MOZ_FIREBLOOD_GECKO
+  *canAdd = fb_media_nh_can_add_uri(IsHistoryDisabled() ? 1 : 0,
+                                    BaseHistory::CanStore(aURI) ? 1 : 0) != 0;
+#else
   *canAdd = !IsHistoryDisabled() && BaseHistory::CanStore(aURI);
+#endif
   return NS_OK;
 }
 

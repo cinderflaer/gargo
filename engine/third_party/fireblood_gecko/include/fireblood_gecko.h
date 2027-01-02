@@ -27676,6 +27676,33 @@ int32_t fb_xpcom_ver2_zero_i32(void);
 uint32_t fb_xpcom_ver2_zero_u32(void);
 uint32_t fb_xpcom_ver2_pre_len(void);
 
+
+/* === GARGO Media/Toolkit/Docshell Wave 42 (fb_media_*, 24 exports -> 675) === */
+uint64_t fb_media_uc_crc_read_limit(uint64_t buf_sz, uint64_t rem);
+int32_t fb_media_uc_crc_mismatch(uint32_t got, uint32_t expected);
+int32_t fb_media_uc_v2_len_zero(uint32_t len);
+int32_t fb_media_uc_v2_is_complete(uint32_t len, uint32_t complete_sz);
+int32_t fb_media_uc_v2_not_primed(int32_t primed);
+int64_t fb_media_uc_v2_expiry_sec(int64_t default_sec, int64_t override_sec);
+int32_t fb_media_uc_v2_magic_bad(uint32_t magic, uint32_t expected);
+int32_t fb_media_uc_v2_ver_bad(uint32_t ver, uint32_t expected);
+int32_t fb_media_uc_v2_chunks_empty(uint64_t add_len, uint64_t sub_len);
+int32_t fb_media_uc_v2_already_ready(int32_t is_empty, int32_t is_primed);
+int32_t fb_media_te_sizes_match(uint64_t a, uint64_t b);
+uint32_t fb_media_te_event_id_or_expired(int32_t expired, uint32_t expired_id, uint32_t next_id);
+int32_t fb_media_te_need_null_value(int32_t has_value, int32_t extra_empty);
+int32_t fb_media_te_has_extra(int32_t extra_empty);
+int32_t fb_media_te_val_too_long(uint64_t len, uint64_t max_len);
+int32_t fb_media_te_extra_val_too_long(uint64_t len, uint64_t max_len);
+int32_t fb_media_te_not_parent_proc(int32_t is_parent);
+int32_t fb_media_nh_days_cached(int32_t days);
+int32_t fb_media_nh_calc_days_history(int32_t has_no_visits, int32_t ceil_days);
+int64_t fb_media_nh_end_of_day(int64_t tomorrow_start);
+int32_t fb_media_nh_has_history(int32_t days);
+int32_t fb_media_nh_recent_overflow(uint32_t count, uint32_t max_len);
+int32_t fb_media_nh_can_add_uri(int32_t disabled, int32_t can_store);
+int64_t fb_media_nh_norm_time_offset(int64_t ref_time, int64_t offset);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

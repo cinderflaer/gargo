@@ -547,8 +547,15 @@ void RegisterBuiltinEvents(const StaticMutexAutoLock& lock,
                            const nsACString& category,
                            const nsTArray<DynamicEventInfo>& eventInfos,
                            const nsTArray<bool>& eventExpired) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_media_te_sizes_match(static_cast<uint64_t>(eventInfos.Length()),
+                                     static_cast<uint64_t>(eventExpired.Length())) !=
+                 0,
+             "Event data array sizes should match.");
+#else
   MOZ_ASSERT(eventInfos.Length() == eventExpired.Length(),
              "Event data array sizes should match.");
+#endif
 
   // Register the new events.
   if (!gDynamicEventInfo) {
@@ -558,8 +565,14 @@ void RegisterBuiltinEvents(const StaticMutexAutoLock& lock,
   for (uint32_t i = 0, len = eventInfos.Length(); i < len; ++i) {
     const nsCString& eventName = UniqueEventName(eventInfos[i]);
     gDynamicEventInfo->AppendElement(eventInfos[i]);
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t eventId = fb_media_te_event_id_or_expired(
+        eventExpired[i] ? 1 : 0, kExpiredEventId,
+        static_cast<uint32_t>(gDynamicEventInfo->Length() - 1));
+#else
     uint32_t eventId =
         eventExpired[i] ? kExpiredEventId : gDynamicEventInfo->Length() - 1;
+#endif
     gEventNameIDMap.InsertOrUpdate(eventName, EventKey{eventId, true});
   }
 
@@ -634,6 +647,19 @@ nsresult SerializeEventsArray(const EventRecordArray& events, JSContext* cx,
               JS::StringValue(ToJSString(cx, record.Value().value())))) {
         return NS_ERROR_FAILURE;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_media_te_need_null_value(record.Value() ? 1 : 0,
+                                           record.Extra().IsEmpty() ? 1 : 0) !=
+               0) {
+      if (!items.append(JS::NullValue())) {
+        return NS_ERROR_FAILURE;
+      }
+    }
+
+    // Add the optional extra dictionary.
+    // To save a little space, only add it when it is not empty.
+    if (fb_media_te_has_extra(record.Extra().IsEmpty() ? 1 : 0) != 0) {
+#else
     } else if (!record.Extra().IsEmpty()) {
       if (!items.append(JS::NullValue())) {
         return NS_ERROR_FAILURE;
@@ -643,6 +669,7 @@ nsresult SerializeEventsArray(const EventRecordArray& events, JSContext* cx,
     // Add the optional extra dictionary.
     // To save a little space, only add it when it is not empty.
     if (!record.Extra().IsEmpty()) {
+#endif
       JS::Rooted<JSObject*> obj(cx, JS_NewPlainObject(cx));
       if (!obj) {
         return NS_ERROR_FAILURE;
@@ -786,7 +813,13 @@ void TelemetryEvent::RecordEventNative(
   mozilla::Maybe<nsCString> value;
   if (aValue) {
     nsCString valueStr = aValue.ref();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_te_val_too_long(static_cast<uint64_t>(valueStr.Length()),
+                                 static_cast<uint64_t>(kMaxValueByteLength)) !=
+        0) {
+#else
     if (valueStr.Length() > kMaxValueByteLength) {
+#endif
       TruncateToByteLength(valueStr, kMaxValueByteLength);
     }
     value = mozilla::Some(valueStr);
@@ -797,7 +830,13 @@ void TelemetryEvent::RecordEventNative(
   if (aExtra) {
     extra = aExtra.value();
     for (auto& item : extra) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_te_extra_val_too_long(
+              static_cast<uint64_t>(item.value.Length()),
+              static_cast<uint64_t>(kMaxExtraValueByteLength)) != 0) {
+#else
       if (item.value.Length() > kMaxExtraValueByteLength) {
+#endif
         TruncateToByteLength(item.value, kMaxExtraValueByteLength);
       }
     }
@@ -812,7 +851,11 @@ void TelemetryEvent::RecordEventNative(
                   value);
 
   RecordEventResult res;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_te_not_parent_proc(XRE_IsParentProcess() ? 1 : 0) != 0) {
+#else
   if (!XRE_IsParentProcess()) {
+#endif
     {
       StaticMutexAutoLock lock(gTelemetryEventsMutex);
       res = ::ShouldRecordChildEvent(lock, category, method, object);
@@ -1139,7 +1182,11 @@ nsresult TelemetryEvent::CreateSnapshots(uint32_t aDataset, bool aClear,
                                          uint32_t aEventLimit, JSContext* cx,
                                          uint8_t optional_argc,
                                          JS::MutableHandle<JS::Value> aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_te_not_parent_proc(XRE_IsParentProcess() ? 1 : 0) != 0) {
+#else
   if (!XRE_IsParentProcess()) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
