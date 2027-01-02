@@ -108,7 +108,13 @@ ChannelListHolder::~ChannelListHolder() {
 
 static LinkedList<ChannelWrapper>* GetChannelList() {
   static UniquePtr<ChannelListHolder> sChannelList;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_chw_need_list_init(
+          sChannelList != nullptr,
+          PastShutdownPhase(ShutdownPhase::XPCOMShutdown))) {
+#else
   if (!sChannelList && !PastShutdownPhase(ShutdownPhase::XPCOMShutdown)) {
+#endif
     sChannelList = std::make_unique<ChannelListHolder>();
     ClearOnShutdown(&sChannelList, ShutdownPhase::XPCOMShutdown);
   }
@@ -134,19 +140,32 @@ ChannelWrapper::ChannelWrapper(nsISupports* aParent, nsIChannel* aChannel)
     : ChannelHolder(aChannel), mParent(aParent) {
   mStub = new ChannelWrapperStub(this);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (auto* list = GetChannelList();
+      fb_media_chw_has_list(list != nullptr)) {
+#else
   if (auto* list = GetChannelList()) {
+#endif
     list->insertBack(this);
   }
 }
 
 ChannelWrapper::~ChannelWrapper() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_chw_is_in_list(LinkedListElement<ChannelWrapper>::isInList())) {
+#else
   if (LinkedListElement<ChannelWrapper>::isInList()) {
+#endif
     LinkedListElement<ChannelWrapper>::remove();
   }
 }
 
 void ChannelWrapper::Die() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_chw_has_stub(mStub != nullptr)) {
+#else
   if (mStub) {
+#endif
     mStub->mChannelWrapper = nullptr;
   }
 }
@@ -157,6 +176,23 @@ already_AddRefed<ChannelWrapper> ChannelWrapper::Get(const GlobalObject& global,
   RefPtr<ChannelWrapper> wrapper;
 
   nsCOMPtr<nsIWritablePropertyBag2> props = do_QueryInterface(channel);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_chw_has_props(props != nullptr)) {
+    wrapper = do_GetProperty(props, CHANNELWRAPPER_PROP_KEY);
+    if (fb_media_chw_has_wrapper(wrapper != nullptr)) {
+      // Assume cached attributes may have changed at this point.
+      wrapper->ClearCachedAttributes();
+    }
+  }
+
+  if (fb_media_chw_missing_wrapper(wrapper != nullptr)) {
+    wrapper = new ChannelWrapper(global.GetAsSupports(), channel);
+    if (fb_media_chw_has_props_set(props != nullptr)) {
+      (void)props->SetPropertyAsInterface(CHANNELWRAPPER_PROP_KEY,
+                                          wrapper->mStub);
+    }
+  }
+#else
   if (props) {
     wrapper = do_GetProperty(props, CHANNELWRAPPER_PROP_KEY);
     if (wrapper) {
@@ -172,6 +208,7 @@ already_AddRefed<ChannelWrapper> ChannelWrapper::Get(const GlobalObject& global,
                                           wrapper->mStub);
     }
   }
+#endif
 
   return wrapper.forget();
 }
@@ -180,7 +217,12 @@ already_AddRefed<ChannelWrapper> ChannelWrapper::GetRegisteredChannel(
     const GlobalObject& global, uint64_t aChannelId,
     const WebExtensionPolicy& aAddon, nsIRemoteTab* aRemoteTab) {
   ContentParent* contentParent = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (BrowserHost* host = BrowserHost::GetFrom(aRemoteTab);
+      fb_media_chw_has_host(host != nullptr)) {
+#else
   if (BrowserHost* host = BrowserHost::GetFrom(aRemoteTab)) {
+#endif
     contentParent = host->GetActor()->Manager();
   }
 
@@ -188,7 +230,11 @@ already_AddRefed<ChannelWrapper> ChannelWrapper::GetRegisteredChannel(
 
   nsCOMPtr<nsITraceableChannel> channel =
       webreq.GetTraceableChannel(aChannelId, aAddon, contentParent);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_chw_has_channel(channel != nullptr)) {
+#else
   if (!channel) {
+#endif
     return nullptr;
   }
   nsCOMPtr<nsIChannel> chan(do_QueryInterface(channel));
@@ -217,7 +263,11 @@ void ChannelWrapper::ClearCachedAttributes() {
   ChannelWrapper_Binding::ClearCachedStatusCodeValue(this);
   ChannelWrapper_Binding::ClearCachedStatusLineValue(this);
   ChannelWrapper_Binding::ClearCachedUrlClassificationValue(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_chw_not_fired_err(mFiredErrorEvent)) {
+#else
   if (!mFiredErrorEvent) {
+#endif
     mActivityError.Truncate();
     ChannelWrapper_Binding::ClearCachedErrorStringValue(this);
   }
@@ -235,13 +285,21 @@ void ChannelWrapper::Cancel(uint32_t aResult, uint32_t aReason,
   nsresult rv = NS_ERROR_UNEXPECTED;
   if (nsCOMPtr<nsIChannel> chan = MaybeChannel()) {
     nsCOMPtr<nsILoadInfo> loadInfo = GetLoadInfo();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_chw_has_reason_and_li(aReason, loadInfo != nullptr)) {
+#else
     if (aReason > 0 && loadInfo) {
+#endif
       loadInfo->SetRequestBlockingReason(aReason);
     }
     rv = chan->Cancel(nsresult(aResult));
     ErrorCheck();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_chw_cancel_failed(static_cast<uint32_t>(rv))) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     aRv.Throw(rv);
   }
 }
@@ -251,7 +309,11 @@ void ChannelWrapper::RedirectTo(nsIURI* aURI, ErrorResult& aRv) {
   if (nsCOMPtr<nsIHttpChannel> chan = MaybeHttpChannel()) {
     rv = chan->RedirectTo(aURI);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_chw_redirect_failed(static_cast<uint32_t>(rv))) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     aRv.Throw(rv);
   }
 }
@@ -261,19 +323,31 @@ void ChannelWrapper::UpgradeToSecure(ErrorResult& aRv) {
   if (nsCOMPtr<nsIHttpChannel> chan = MaybeHttpChannel()) {
     rv = chan->UpgradeToSecure();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_chw_upgrade_failed(static_cast<uint32_t>(rv))) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     aRv.Throw(rv);
   }
 }
 
 void ChannelWrapper::Suspend(const nsCString& aProfileMarkerText,
                              ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_chw_not_suspended(mSuspended)) {
+#else
   if (!mSuspended) {
+#endif
     nsresult rv = NS_ERROR_UNEXPECTED;
     if (nsCOMPtr<nsIChannel> chan = MaybeChannel()) {
       rv = chan->Suspend();
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_chw_suspend_failed(static_cast<uint32_t>(rv))) {
+#else
     if (NS_FAILED(rv)) {
+#endif
       aRv.Throw(rv);
     } else {
       mSuspended = true;
@@ -287,12 +361,20 @@ void ChannelWrapper::Suspend(const nsCString& aProfileMarkerText,
 }
 
 void ChannelWrapper::Resume(ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_chw_is_suspended(mSuspended)) {
+#else
   if (mSuspended) {
+#endif
     nsresult rv = NS_ERROR_UNEXPECTED;
     if (nsCOMPtr<nsIChannel> chan = MaybeChannel()) {
       rv = chan->Resume();
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_chw_resume_failed(static_cast<uint32_t>(rv))) {
+#else
     if (NS_FAILED(rv)) {
+#endif
       aRv.Throw(rv);
     } else {
       mSuspended = false;
@@ -305,13 +387,23 @@ void ChannelWrapper::Resume(ErrorResult& aRv) {
 }
 
 void ChannelWrapper::GetContentType(nsCString& aContentType) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (nsCOMPtr<nsIHttpChannel> chan = MaybeHttpChannel();
+      fb_media_chw_has_http_chan(chan != nullptr)) {
+#else
   if (nsCOMPtr<nsIHttpChannel> chan = MaybeHttpChannel()) {
+#endif
     (void)chan->GetContentType(aContentType);
   }
 }
 
 void ChannelWrapper::SetContentType(const nsACString& aContentType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (nsCOMPtr<nsIHttpChannel> chan = MaybeHttpChannel();
+      fb_media_chw_has_http_chan_set(chan != nullptr)) {
+#else
   if (nsCOMPtr<nsIHttpChannel> chan = MaybeHttpChannel()) {
+#endif
     (void)chan->SetContentType(aContentType);
   }
 }

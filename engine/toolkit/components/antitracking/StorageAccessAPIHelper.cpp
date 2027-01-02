@@ -128,9 +128,18 @@ bool IsMissingRequiredUserInteraction(
       "privacy.restrict3rdpartystorage."
       "userInteractionRequiredForHosts",
       &isInPrefList);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sah_missing_ui_skip(
+          isInPrefList,
+          isInPrefList ? aHadPriorUserInteraction.valueOrFrom([&] {
+            return ContentBlockingUserInteraction::Exists(aTrackingPrincipal);
+          })
+                       : false)) {
+#else
   if (!isInPrefList || aHadPriorUserInteraction.valueOrFrom([&] {
         return ContentBlockingUserInteraction::Exists(aTrackingPrincipal);
       })) {
+#endif
     return false;
   }
 
@@ -159,9 +168,16 @@ StorageAccessAPIHelper::AllowAccessForHelper(
 
   switch (aReason) {
     case ContentBlockingNotifier::eOpenerAfterUserInteraction:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_sah_opener_disabled(
+              StaticPrefs::privacy_antitracking_enableWebcompat(),
+              StaticPrefs::
+                  privacy_restrict3rdpartystorage_heuristic_opened_window_after_interaction())) {
+#else
       if (!StaticPrefs::privacy_antitracking_enableWebcompat() ||
           !StaticPrefs::
               privacy_restrict3rdpartystorage_heuristic_opened_window_after_interaction()) {
+#endif
         LOG(
             ("Bailing out early because the window open after interaction "
              "heuristic is disabled by pref"));
@@ -173,7 +189,12 @@ StorageAccessAPIHelper::AllowAccessForHelper(
       break;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sah_log_debug_enabled(
+          MOZ_LOG_TEST(gAntiTrackingLog, mozilla::LogLevel::Debug))) {
+#else
   if (MOZ_LOG_TEST(gAntiTrackingLog, mozilla::LogLevel::Debug)) {
+#endif
     nsAutoCString origin;
     aPrincipal->GetOriginNoSuffix(origin);
     LOG(("Adding a first-party storage exception for %s, triggered by %s",
@@ -183,7 +204,11 @@ StorageAccessAPIHelper::AllowAccessForHelper(
 
   RefPtr<dom::WindowContext> parentWindowContext =
       aParentContext->GetCurrentWindowContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_sah_has_parent_wc(parentWindowContext != nullptr)) {
+#else
   if (!parentWindowContext) {
+#endif
     LOG(
         ("No window context found for our parent browsing context, bailing out "
          "early"));
@@ -191,7 +216,12 @@ StorageAccessAPIHelper::AllowAccessForHelper(
                                                                 __func__);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sah_no_cookie_behavior(
+          parentWindowContext->GetCookieBehavior().isNothing())) {
+#else
   if (parentWindowContext->GetCookieBehavior().isNothing()) {
+#endif
     LOG(
         ("No cookie behaviour found for our parent window context, bailing "
          "out early"));
@@ -201,7 +231,12 @@ StorageAccessAPIHelper::AllowAccessForHelper(
 
   // Only add storage permission when there is a reason to do so.
   *aBehavior = *parentWindowContext->GetCookieBehavior();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_sah_reject_3p(
+          CookieJarSettings::IsRejectThirdPartyContexts(*aBehavior))) {
+#else
   if (!CookieJarSettings::IsRejectThirdPartyContexts(*aBehavior)) {
+#endif
     LOG(
         ("Disabled by network.cookie.cookieBehavior pref (%d), bailing out "
          "early",
@@ -214,14 +249,27 @@ StorageAccessAPIHelper::AllowAccessForHelper(
              *aBehavior == nsICookieService::BEHAVIOR_PARTITION_FOREIGN);
 
   // No need to continue when we are already in the allow list.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sah_on_allowlist(
+          parentWindowContext->GetIsOnContentBlockingAllowList())) {
+#else
   if (parentWindowContext->GetIsOnContentBlockingAllowList()) {
+#endif
     return StorageAccessPermissionGrantPromise::CreateAndResolve(
         eAllowAutoGrant, __func__);
   }
 
   // Make sure storage access isn't disabled
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sah_is_sandboxed(
+          aParentContext->IsTopContent(),
+          !aParentContext->IsTopContent()
+              ? Document::StorageAccessSandboxed(aParentContext->GetSandboxFlags())
+              : false)) {
+#else
   if (!aParentContext->IsTopContent() &&
       Document::StorageAccessSandboxed(aParentContext->GetSandboxFlags())) {
+#endif
     LOG(("Our document is sandboxed"));
     return StorageAccessPermissionGrantPromise::CreateAndReject(false,
                                                                 __func__);
@@ -233,9 +281,17 @@ StorageAccessAPIHelper::AllowAccessForHelper(
        isParentThirdParty ? "third" : "first"));
 
   // We are a first party resource.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sah_is_first_party(isParentThirdParty)) {
+#else
   if (!isParentThirdParty) {
+#endif
     nsresult rv = aPrincipal->GetOriginNoSuffix(aTrackingOrigin);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_media_sah_origin_failed(static_cast<uint32_t>(rv)))) {
+#else
     if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
       LOG(("Can't get the origin from the URI"));
       return StorageAccessPermissionGrantPromise::CreateAndReject(false,
                                                                   __func__);
@@ -243,7 +299,11 @@ StorageAccessAPIHelper::AllowAccessForHelper(
 
     *aTrackingPrincipal = aPrincipal;
     *aTopLevelWindowId = aParentContext->GetCurrentInnerWindowId();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_media_sah_no_top_win_id(*aTopLevelWindowId))) {
+#else
     if (NS_WARN_IF(!*aTopLevelWindowId)) {
+#endif
       LOG(("Top-level storage area window id not found, bailing out early"));
       return StorageAccessPermissionGrantPromise::CreateAndReject(false,
                                                                   __func__);
@@ -251,19 +311,31 @@ StorageAccessAPIHelper::AllowAccessForHelper(
 
   } else {
     // We should be a 3rd party source.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_sah_reject_non_tracker(
+            *aBehavior, nsICookieService::BEHAVIOR_REJECT_TRACKER,
+            parentWindowContext->GetIsThirdPartyTrackingResourceWindow())) {
+#else
     if (*aBehavior == nsICookieService::BEHAVIOR_REJECT_TRACKER &&
         !parentWindowContext->GetIsThirdPartyTrackingResourceWindow()) {
+#endif
       LOG(("Our window isn't a third-party tracking window"));
       return StorageAccessPermissionGrantPromise::CreateAndReject(false,
                                                                   __func__);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_sah_get_top_id_failed(GetTopLevelWindowId(
+            aParentContext, nsICookieService::BEHAVIOR_ACCEPT,
+            *aTopLevelWindowId))) {
+#else
     if (!GetTopLevelWindowId(aParentContext,
                              // Don't request the ETP specific behaviour of
                              // allowing only singly-nested iframes here,
                              // because we are recording an allow permission.
                              nsICookieService::BEHAVIOR_ACCEPT,
                              *aTopLevelWindowId)) {
+#endif
       LOG(("Error while retrieving the parent window id, bailing out early"));
       return StorageAccessPermissionGrantPromise::CreateAndReject(false,
                                                                   __func__);
@@ -272,10 +344,18 @@ StorageAccessAPIHelper::AllowAccessForHelper(
     // If we can't get the principal and tracking origin at this point, the
     // tracking principal will be gotten while running ::CompleteAllowAccessFor
     // in the parent.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_sah_is_in_process(aParentContext->IsInProcess())) {
+      if (fb_media_sah_get_origin_failed(
+              AntiTrackingUtils::GetPrincipalAndTrackingOrigin(
+                  aParentContext, getter_AddRefs(*aTrackingPrincipal),
+                  aTrackingOrigin))) {
+#else
     if (aParentContext->IsInProcess()) {
       if (!AntiTrackingUtils::GetPrincipalAndTrackingOrigin(
               aParentContext, getter_AddRefs(*aTrackingPrincipal),
               aTrackingOrigin)) {
+#endif
         LOG(
             ("Error while computing the parent principal and tracking origin, "
              "bailing out early"));

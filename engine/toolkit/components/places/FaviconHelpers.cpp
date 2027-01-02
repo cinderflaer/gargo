@@ -115,7 +115,11 @@ nsresult FetchPageInfo(const RefPtr<Database>& aDB, PageData& _page) {
   bool hasResult;
   rv = stmt->ExecuteStep(&hasResult);
   NS_ENSURE_SUCCESS(rv, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_fav_has_result(hasResult)) {
+#else
   if (!hasResult) {
+#endif
     // The page does not exist.
     return NS_ERROR_NOT_AVAILABLE;
   }
@@ -131,21 +135,37 @@ nsresult FetchPageInfo(const RefPtr<Database>& aDB, PageData& _page) {
   rv = stmt->GetIsNull(3, &isNull);
   NS_ENSURE_SUCCESS(rv, rv);
   // The page could not be bookmarked.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_fav_is_not_null(isNull)) {
+#else
   if (!isNull) {
+#endif
     rv = stmt->GetUTF8String(3, _page.bookmarkedSpec);
     NS_ENSURE_SUCCESS(rv, rv);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_fav_host_empty(_page.host.IsEmpty())) {
+#else
   if (_page.host.IsEmpty()) {
+#endif
     rv = stmt->GetUTF8String(4, _page.host);
     NS_ENSURE_SUCCESS(rv, rv);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_fav_cannot_add_history(_page.canAddToHistory)) {
+#else
   if (!_page.canAddToHistory) {
+#endif
     // Either history is disabled or the scheme is not supported.  In such a
     // case we want to update the icon only if the page is bookmarked.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_fav_bm_spec_empty(_page.bookmarkedSpec.IsEmpty())) {
+#else
     if (_page.bookmarkedSpec.IsEmpty()) {
+#endif
       // The page is not bookmarked.  Since updating the icon with a disabled
       // history would be a privacy leak, bail out as if the page did not exist.
       return NS_ERROR_NOT_AVAILABLE;
@@ -153,7 +173,11 @@ nsresult FetchPageInfo(const RefPtr<Database>& aDB, PageData& _page) {
 
     // The page, or a redirect to it, is bookmarked.  If the bookmarked spec
     // is different from the requested one, use it.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_fav_bm_spec_differs(_page.bookmarkedSpec.Equals(_page.spec))) {
+#else
     if (!_page.bookmarkedSpec.Equals(_page.spec)) {
+#endif
       _page.spec = _page.bookmarkedSpec;
       rv = FetchPageInfo(aDB, _page);
       NS_ENSURE_SUCCESS(rv, rv);
@@ -209,12 +233,21 @@ nsresult SetIconInfo(const RefPtr<Database>& aDB, IconData& aIcon,
   NS_ENSURE_SUCCESS(rv, rv);
   std::deque<int64_t> ids;
   bool hasResult = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_media_fav_step_ok(
+      static_cast<uint32_t>(selectStmt->ExecuteStep(&hasResult)), hasResult)) {
+#else
   while (NS_SUCCEEDED(selectStmt->ExecuteStep(&hasResult)) && hasResult) {
+#endif
     int64_t id = selectStmt->AsInt64(0);
     MOZ_ASSERT(id > 0);
     ids.push_back(id);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_fav_must_replace_empty(aMustReplace, ids.empty())) {
+#else
   if (aMustReplace && ids.empty()) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
@@ -249,7 +282,11 @@ nsresult SetIconInfo(const RefPtr<Database>& aDB, IconData& aIcon,
     // Done to ensure we fetch the id. See the MOZ_ASSERT below.
     payload.id = 0;
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_fav_ids_not_empty(ids.empty())) {
+#else
     if (!ids.empty()) {
+#endif
       // Pop the first existing id for reuse.
       int64_t id = ids.front();
       ids.pop_front();
@@ -258,7 +295,12 @@ nsresult SetIconInfo(const RefPtr<Database>& aDB, IconData& aIcon,
       NS_ENSURE_SUCCESS(rv, rv);
       rv = updateStmt->BindInt32ByName("width"_ns, payload.width);
       NS_ENSURE_SUCCESS(rv, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+      rv = updateStmt->BindInt64ByName(
+          "expire"_ns, fb_media_fav_expire_ms(aIcon.expiration));
+#else
       rv = updateStmt->BindInt64ByName("expire"_ns, aIcon.expiration / 1000);
+#endif
       NS_ENSURE_SUCCESS(rv, rv);
       rv = updateStmt->BindInt32ByName("root"_ns, aIcon.rootIcon);
       NS_ENSURE_SUCCESS(rv, rv);
@@ -296,7 +338,11 @@ nsresult SetIconInfo(const RefPtr<Database>& aDB, IconData& aIcon,
     MOZ_ASSERT(payload.id > 0, "Payload should have an id");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_fav_leftover_ids(ids.empty())) {
+#else
   if (!ids.empty()) {
+#endif
     // Remove any old leftover payload.
     nsAutoCString sql("DELETE FROM moz_icons WHERE id IN (");
     for (int64_t id : ids) {
@@ -341,7 +387,12 @@ nsresult FetchMostFrecentSubPageIcon(const UniquePtr<ConnectionAdapter>& aConn,
 
   bool hasResult;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_fav_fallback_step_ok(
+          static_cast<uint32_t>(stmt->ExecuteStep(&hasResult)), hasResult)) {
+#else
   if (NS_SUCCEEDED(stmt->ExecuteStep(&hasResult)) && hasResult) {
+#endif
     rv = stmt->GetUTF8String(0, aIconData.spec);
     NS_ENSURE_SUCCESS(rv, rv);
 
@@ -349,12 +400,21 @@ nsresult FetchMostFrecentSubPageIcon(const UniquePtr<ConnectionAdapter>& aConn,
     bool isNull;
     rv = stmt->GetIsNull(2, &isNull);
     MOZ_ASSERT(NS_SUCCEEDED(rv));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_fav_exp_not_null(isNull)) {
+      int64_t expire_ms;
+      rv = stmt->GetInt64(2, &expire_ms);
+      MOZ_ASSERT(NS_SUCCEEDED(rv));
+      aIconData.expiration = fb_media_fav_expire_us(expire_ms);
+    }
+#else
     if (!isNull) {
       int64_t expire_ms;
       rv = stmt->GetInt64(2, &expire_ms);
       MOZ_ASSERT(NS_SUCCEEDED(rv));
       aIconData.expiration = expire_ms * 1000;
     }
+#endif
 
     int32_t rootIcon;
     rv = stmt->GetInt32(5, &rootIcon);
@@ -372,7 +432,11 @@ nsresult FetchMostFrecentSubPageIcon(const UniquePtr<ConnectionAdapter>& aConn,
     rv = stmt->GetInt32(4, &width);
     MOZ_ASSERT(NS_SUCCEEDED(rv));
     payload.width = width;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_fav_is_svg_width(payload.width)) {
+#else
     if (payload.width == UINT16_MAX) {
+#endif
       payload.mimeType.AssignLiteral(SVG_MIME_TYPE);
     } else {
       payload.mimeType.AssignLiteral(PNG_MIME_TYPE);
