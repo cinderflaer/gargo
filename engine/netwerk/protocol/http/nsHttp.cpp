@@ -213,6 +213,19 @@ const char* GetProtocolVersion(HttpVersion pv) {
 
 // static
 void TrimHTTPWhitespace(const nsACString& aSource, nsACString& aDest) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t fbStart = 0;
+    uint64_t fbEnd = 0;
+    if (fb_http_trim_ws_bounds(
+            reinterpret_cast<const uint8_t*>(aSource.BeginReading()),
+            static_cast<uint64_t>(aSource.Length()), &fbStart, &fbEnd) == 1) {
+      aDest.Assign(Substring(aSource, static_cast<size_t>(fbStart),
+                             static_cast<size_t>(fbEnd - fbStart)));
+      return;
+    }
+  }
+#endif
   nsAutoCString str(aSource);
 
   // HTTP whitespace 0x09: '\t', 0x0A: '\n', 0x0D: '\r', 0x20: ' '

@@ -487,6 +487,30 @@ bool net_IsAbsoluteURL(const nsACString& uri) {
 void net_FilterURIString(const nsACString& input, nsACString& result) {
   result.Truncate();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t fbStart = 0;
+    uint64_t fbEnd = 0;
+    uint8_t fbNeedsStrip = 0;
+    if (fb_url_filter_uri_bounds(
+            reinterpret_cast<const uint8_t*>(input.BeginReading()),
+            static_cast<uint64_t>(input.Length()), &fbStart, &fbEnd,
+            &fbNeedsStrip) == 1) {
+      if (fbStart == 0 && fbEnd == static_cast<uint64_t>(input.Length()) &&
+          fbNeedsStrip == 0) {
+        result = input;
+        return;
+      }
+      result.Assign(Substring(input, static_cast<size_t>(fbStart),
+                              static_cast<size_t>(fbEnd - fbStart)));
+      if (fbNeedsStrip != 0) {
+        result.StripTaggedASCII(ASCIIMask::MaskCRLFTab());
+      }
+      return;
+    }
+  }
+#endif
+
   const char* start = input.BeginReading();
   const char* end = input.EndReading();
 
@@ -634,6 +658,19 @@ static uint32_t net_FindStringEnd(const nsCString& flatStr,
                    flatStr.CharAt(stringStart) == stringDelim &&
                    (stringDelim == '"' || stringDelim == '\''),
                "Invalid stringStart");
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t fbPos = 0;
+    if (fb_url_find_string_end(
+            reinterpret_cast<const uint8_t*>(flatStr.BeginReading()),
+            static_cast<uint64_t>(flatStr.Length()),
+            static_cast<uint64_t>(stringStart),
+            static_cast<uint8_t>(stringDelim), &fbPos) == 1) {
+      return static_cast<uint32_t>(fbPos);
+    }
+  }
+#endif
 
   const char set[] = {stringDelim, '\\', '\0'};
   do {

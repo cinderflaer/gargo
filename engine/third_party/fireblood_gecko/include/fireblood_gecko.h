@@ -901,6 +901,21 @@ int32_t fb_csp_is_valid_base64_u16(
     const uint16_t *src_ptr,
     uint64_t src_len);
 
+int32_t fb_csp_is_valid_tt_policy_name_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_csp_parse_hash_expr_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_alg_len,
+    uint64_t *out_hash_off,
+    uint64_t *out_hash_len);
+
+int32_t fb_csp_is_invalid_directive_value_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
 int32_t fb_sri_parse_token(
     const uint8_t *tok_ptr,
     uint64_t tok_len,
@@ -1212,6 +1227,20 @@ int32_t fb_url_find_media_delimiter(
     uint64_t start,
     uint8_t delim,
     uint64_t *out_pos);
+
+int32_t fb_url_find_string_end(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t start,
+    uint8_t delim,
+    uint64_t *out_pos);
+
+int32_t fb_url_filter_uri_bounds(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_start,
+    uint64_t *out_end,
+    uint8_t *out_needs_strip);
 
 /* ---------- 33. Mozilla miniz_oxide RFC 1950/1951 DEFLATE/zlib (Pure Blood) ---------- */
 
@@ -2112,6 +2141,12 @@ int32_t fb_http_parse_int64(
     uint64_t src_len,
     int64_t *out_val,
     uint64_t *out_consumed);
+
+int32_t fb_http_trim_ws_bounds(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_start,
+    uint64_t *out_end);
 
 int32_t fb_srtp_parse_rtp_header(
     const uint8_t *src_ptr,

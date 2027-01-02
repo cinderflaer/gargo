@@ -32,6 +32,9 @@
 #include "nsSandboxFlags.h"
 #include "nsServiceManagerUtils.h"
 #include "nsWhitespaceTokenizer.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using mozilla::dom::SRIMetadata;
@@ -459,6 +462,16 @@ bool CSP_IsEmptyDirective(const nsAString& aValue, const nsAString& aDir) {
 }
 
 bool CSP_IsInvalidDirectiveValue(mozilla::Span<const char16_t> aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_csp_is_invalid_directive_value_u16(
+        reinterpret_cast<const uint16_t*>(aValue.Elements()),
+        static_cast<uint64_t>(aValue.Length()));
+    if (fbRc >= 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
   for (char16_t c : aValue) {
     if (!(c >= 0x21 && c <= 0x7E)) {
       return true;

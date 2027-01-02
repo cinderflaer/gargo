@@ -602,6 +602,26 @@ nsCSPNonceSrc* nsCSPParser::nonceSource() {
 static bool ExtractAlgorithmAndHash(const nsAString& aExpr,
                                     nsAString& aOutAlgorithm,
                                     nsAString& aOutHash) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t fbAlgLen = 0;
+    uint64_t fbHashOff = 0;
+    uint64_t fbHashLen = 0;
+    const int32_t fbRc = fb_csp_parse_hash_expr_u16(
+        reinterpret_cast<const uint16_t*>(aExpr.BeginReading()),
+        static_cast<uint64_t>(aExpr.Length()), &fbAlgLen, &fbHashOff,
+        &fbHashLen);
+    if (fbRc == 1) {
+      aOutAlgorithm = Substring(aExpr, 0, static_cast<size_t>(fbAlgLen));
+      aOutHash = Substring(aExpr, static_cast<size_t>(fbHashOff),
+                           static_cast<size_t>(fbHashLen));
+      return true;
+    }
+    if (fbRc == 0) {
+      return false;
+    }
+  }
+#endif
   int32_t dashIndex = aExpr.FindChar(DASH);
   if (dashIndex < 0) {
     return false;
@@ -1079,6 +1099,17 @@ static bool IsValidTrustedTypesPolicyName(const nsAString& aToken) {
   if (aToken.IsEmpty()) {
     return false;
   }
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_csp_is_valid_tt_policy_name_u16(
+        reinterpret_cast<const uint16_t*>(aToken.BeginReading()),
+        static_cast<uint64_t>(aToken.Length()));
+    if (fbRc >= 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
 
   for (uint32_t i = 0; i < aToken.Length(); ++i) {
     if (!IsValidTrustedTypesPolicyNameChar(aToken.CharAt(i))) {
