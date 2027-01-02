@@ -690,6 +690,23 @@ ParsedHeaderPair::ParsedHeaderPair(const char* name, int32_t nameLen,
 void ParsedHeaderPair::RemoveQuotedStringEscapes(const char* val,
                                                  int32_t valLen) {
   mUnquotedValue.Truncate();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (valLen > 0) {
+    const uint64_t cap = static_cast<uint64_t>(valLen);
+    if (mUnquotedValue.SetLength(cap, mozilla::fallible)) {
+      uint64_t outLen = 0;
+      if (fb_http_unescape_quoted_string(
+              reinterpret_cast<const uint8_t*>(val), cap,
+              reinterpret_cast<uint8_t*>(mUnquotedValue.BeginWriting()), cap,
+              &outLen) == FB_OK &&
+          outLen <= cap) {
+        mUnquotedValue.SetLength(static_cast<nsCString::size_type>(outLen));
+        return;
+      }
+      mUnquotedValue.Truncate();
+    }
+  }
+#endif
   const char* c = val;
   for (int32_t i = 0; i < valLen; ++i) {
     if (c[i] == '\\' && c[i + 1]) {

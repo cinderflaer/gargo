@@ -4023,6 +4023,15 @@ WebSocketChannel::OnStartRequest(nsIRequest* aRequest) {
                                          respProtocol);
     if (NS_SUCCEEDED(rv)) {
       rv = NS_ERROR_ILLEGAL_VALUE;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_ws_subprotocol_match(
+              reinterpret_cast<const uint8_t*>(mProtocol.BeginReading()),
+              static_cast<uint64_t>(mProtocol.Length()),
+              reinterpret_cast<const uint8_t*>(respProtocol.BeginReading()),
+              static_cast<uint64_t>(respProtocol.Length())) == 1) {
+        rv = NS_OK;
+      }
+#else
       val = mProtocol.BeginWriting();
       while ((token = nsCRT::strtok(val, ", \t", &val))) {
         if (strcmp(token, respProtocol.get()) == 0) {
@@ -4030,6 +4039,7 @@ WebSocketChannel::OnStartRequest(nsIRequest* aRequest) {
           break;
         }
       }
+#endif
 
       if (NS_SUCCEEDED(rv)) {
         LOG(("WebsocketChannel::OnStartRequest: subprotocol %s confirmed",

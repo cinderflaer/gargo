@@ -10,6 +10,9 @@
 
 #include "HTMLDataListElement.h"
 #include "HTMLFormSubmissionConstants.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/AsyncEventDispatcher.h"
 #include "mozilla/BasePrincipal.h"
 #include "mozilla/Components.h"
@@ -5231,6 +5234,20 @@ void HTMLInputElement::SanitizeValue(nsAString& aValue,
 }
 
 Maybe<nscolor> HTMLInputElement::ParseSimpleColor(const nsAString& aColor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint32_t fbColor = 0;
+    const int32_t fbRc = fb_http_parse_simple_color_u16(
+        reinterpret_cast<const uint16_t*>(aColor.BeginReading()),
+        static_cast<uint64_t>(aColor.Length()), &fbColor);
+    if (fbRc == 1) {
+      return Some(static_cast<nscolor>(fbColor));
+    }
+    if (fbRc == 0) {
+      return {};
+    }
+  }
+#endif
   // Input color string should be 7 length (i.e. a string representing a valid
   // simple color)
   if (aColor.Length() != 7 || aColor.First() != '#') {

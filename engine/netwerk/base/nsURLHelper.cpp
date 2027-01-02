@@ -753,6 +753,57 @@ static void net_ParseMediaType(const nsACString& aMediaTypeStr,
   const char* start = flatStr.get();
   const char* end = start + flatStr.Length();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (flatStr.Length() > 0) {
+    FbMediaTypeBounds fb{};
+    if (fb_http_parse_media_type_bounds(
+            reinterpret_cast<const uint8_t*>(start),
+            static_cast<uint64_t>(flatStr.Length()), aStrict ? 1u : 0u,
+            &fb) == FB_OK) {
+      if (fb.flags & FB_MTB_ACCEPT) {
+        const char* fbType = start + fb.type_start;
+        const char* fbTypeEnd = start + fb.type_end;
+        bool eq = !aContentType.IsEmpty() &&
+                  aContentType.Equals(Substring(fbType, fbTypeEnd),
+                                      nsCaseInsensitiveCStringComparator);
+        if (!eq) {
+          aContentType.Assign(fbType, fbTypeEnd - fbType);
+          ToLowerCase(aContentType);
+        }
+        const bool fbHasCharset = (fb.flags & FB_MTB_HAS_CHARSET) != 0;
+        const bool fbParamFound = (fb.flags & FB_MTB_PARAM_FOUND) != 0;
+        if ((!eq && *aHadCharset) || fbHasCharset) {
+          *aHadCharset = true;
+          const char* fbCs = start + fb.charset_start;
+          const char* fbCsEnd = start + fb.charset_end;
+          if (fb.flags & FB_MTB_CHARSET_QUOTED) {
+            aContentCharset.Truncate();
+            for (const char* c = fbCs; c != fbCsEnd; c++) {
+              if (*c == '\\' && c + 1 != fbCsEnd) {
+                c++;
+              }
+              aContentCharset.Append(*c);
+            }
+          } else {
+            aContentCharset.Assign(fbCs, fbCsEnd - fbCs);
+          }
+          if (fbHasCharset) {
+            *aCharsetStart = static_cast<int32_t>(fb.charset_param_start) + aOffset;
+            *aCharsetEnd = static_cast<int32_t>(fb.charset_param_end) + aOffset;
+          }
+        }
+        if (!eq && !fbHasCharset) {
+          int32_t fbCsStart = fbParamFound
+                                  ? static_cast<int32_t>(flatStr.FindChar(';', fb.type_end))
+                                  : static_cast<int32_t>(flatStr.Length());
+          *aCharsetEnd = *aCharsetStart = fbCsStart + aOffset;
+        }
+      }
+      return;
+    }
+  }
+#endif
+
   // Trim LWS leading and trailing whitespace from type.
   const char* type = net_FindCharNotInSet(start, end, HTTP_LWS);
   const char* typeEnd = net_FindCharInSet(type, end, HTTP_LWS ";");
@@ -1038,6 +1089,18 @@ bool net_IsValidIPv6Addr(const nsACString& aAddr) {
 }
 
 bool net_GetDefaultStatusTextForCode(uint16_t aCode, nsACString& aOutText) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    char fbBuf[64];
+    uint64_t fbLen = 0;
+    const int32_t fbRc = fb_http_default_status_text(
+        aCode, reinterpret_cast<uint8_t*>(fbBuf), sizeof(fbBuf), &fbLen);
+    if ((fbRc == 0 || fbRc == 1) && fbLen <= sizeof(fbBuf)) {
+      aOutText.Assign(fbBuf, static_cast<size_t>(fbLen));
+      return fbRc == 1;
+    }
+  }
+#endif
   switch (aCode) {
       // start with the most common
     case 200:

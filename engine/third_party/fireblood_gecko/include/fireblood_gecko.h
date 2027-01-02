@@ -9693,6 +9693,59 @@ int32_t fb_mozilla_wr_ntstatus_name(
     uint64_t out_cap,
     uint64_t *out_len);
 
+/* ---------- Wave 17: Zero-Alloc libxul.so Replacements ---------- */
+
+#define FB_MTB_HAS_CHARSET    1u
+#define FB_MTB_CHARSET_QUOTED 2u
+#define FB_MTB_PARAM_FOUND    4u
+#define FB_MTB_ACCEPT         8u
+
+typedef struct FbMediaTypeBounds {
+    uint64_t type_start;
+    uint64_t type_end;
+    uint64_t charset_start;
+    uint64_t charset_end;
+    uint64_t charset_param_start;
+    uint64_t charset_param_end;
+    uint32_t flags;
+    uint32_t reserved;
+} FbMediaTypeBounds;
+
+int32_t fb_cors_referrer_policy_from_token_u16(
+    const uint16_t *src_ptr,
+    uint64_t len_u16,
+    uint8_t allow_legacy);
+
+int32_t fb_http_unescape_quoted_string(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+int32_t fb_http_default_status_text(
+    uint16_t code,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
+int32_t fb_http_parse_simple_color_u16(
+    const uint16_t *src_ptr,
+    uint64_t len_u16,
+    uint32_t *out_nscolor);
+
+int32_t fb_ws_subprotocol_match(
+    const uint8_t *list_ptr,
+    uint64_t list_len,
+    const uint8_t *proto_ptr,
+    uint64_t proto_len);
+
+int32_t fb_http_parse_media_type_bounds(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t strict,
+    FbMediaTypeBounds *out_ptr);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
@@ -9718,6 +9771,7 @@ static_assert(sizeof(FbHttp1Status) == 32 && alignof(FbHttp1Status) == 8, "FbHtt
 static_assert(sizeof(FbQcmsProfileInfo) == 16 && alignof(FbQcmsProfileInfo) == 4, "FbQcmsProfileInfo ABI mismatch");
 static_assert(sizeof(FbMp4Summary) == 24 && alignof(FbMp4Summary) == 8, "FbMp4Summary ABI mismatch");
 static_assert(sizeof(FbAvifDims) == 16 && alignof(FbAvifDims) == 4, "FbAvifDims ABI mismatch");
+static_assert(sizeof(FbMediaTypeBounds) == 56 && alignof(FbMediaTypeBounds) == 8, "FbMediaTypeBounds ABI mismatch");
 static_assert(sizeof(FbAtlasSize) == 8 && alignof(FbAtlasSize) == 4, "FbAtlasSize ABI mismatch");
 static_assert(sizeof(FbAtlasRect) == 16 && alignof(FbAtlasRect) == 4, "FbAtlasRect ABI mismatch");
 #elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
@@ -9745,6 +9799,7 @@ _Static_assert(sizeof(FbHttp1Status) == 32 && _Alignof(FbHttp1Status) == 8, "FbH
 _Static_assert(sizeof(FbQcmsProfileInfo) == 16 && _Alignof(FbQcmsProfileInfo) == 4, "FbQcmsProfileInfo ABI mismatch");
 _Static_assert(sizeof(FbMp4Summary) == 24 && _Alignof(FbMp4Summary) == 8, "FbMp4Summary ABI mismatch");
 _Static_assert(sizeof(FbAvifDims) == 16 && _Alignof(FbAvifDims) == 4, "FbAvifDims ABI mismatch");
+_Static_assert(sizeof(FbMediaTypeBounds) == 56 && _Alignof(FbMediaTypeBounds) == 8, "FbMediaTypeBounds ABI mismatch");
 _Static_assert(sizeof(FbAtlasSize) == 8 && _Alignof(FbAtlasSize) == 4, "FbAtlasSize ABI mismatch");
 _Static_assert(sizeof(FbAtlasRect) == 16 && _Alignof(FbAtlasRect) == 4, "FbAtlasRect ABI mismatch");
 #endif
