@@ -1136,7 +1136,12 @@ static void RecordZeroLengthEvent(bool aIsSync, const nsCString& aSpec,
   } else if (StringEndsWith(fileName, ".css"_ns)) {
 #endif
     // Bug 1702937: Filter out svg+'css'+'png'/NS_BINDING_ABORTED combo.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jarc3_is_aborted(static_cast<uint32_t>(aStatus),
+                                static_cast<uint32_t>(NS_BINDING_ABORTED)) != 0) {
+#else
     if (aStatus == NS_BINDING_ABORTED) {
+#endif
       return;
     }
 
@@ -1251,7 +1256,13 @@ static void RecordZeroLengthEvent(bool aIsSync, const nsCString& aSpec,
 #endif
     // See bug 1695560.
     // Bug 1702937: Filter out svg+'css'+'png'/NS_BINDING_ABORTED combo.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jarc3_skip_omni_abort(
+            isOmniJa ? 1 : 0, static_cast<uint32_t>(aStatus),
+            static_cast<uint32_t>(NS_BINDING_ABORTED)) != 0) {
+#else
     if (!isOmniJa || aStatus == NS_BINDING_ABORTED) {
+#endif
       return;
     }
     glean::zero_byte_load::LoadSvgExtra extra = {

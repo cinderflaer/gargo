@@ -346,7 +346,12 @@ class LoadSymbolsInfo {
   // Keeps track of which sections have been loaded so sections don't
   // accidentally get loaded twice from two different files.
   void LoadedSection(const string& section) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_lule2_section_not_loaded(
+            static_cast<uint64_t>(loaded_sections_.count(section))) != 0) {
+#else
     if (loaded_sections_.count(section) == 0) {
+#endif
       loaded_sections_.insert(section);
     } else {
       fprintf(stderr, "Section %s has already been loaded.\n", section.c_str());
@@ -786,7 +791,11 @@ bool FindElfSection(const void* elf_mapped_base, const char* section_name,
 
   const char* elf_base = static_cast<const char*>(elf_mapped_base);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_lule2_is_elf32_section(cls, ELFCLASS32) != 0) {
+#else
   if (cls == ELFCLASS32) {
+#endif
     FindElfClassSection<ElfClass32>(elf_base, section_name, section_type,
                                     section_start, section_size);
     return *section_start != nullptr;
@@ -818,7 +827,11 @@ bool FindElfSegment(const void* elf_mapped_base, uint32_t segment_type,
 
   const char* elf_base = static_cast<const char*>(elf_mapped_base);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_lule2_is_elf32_segment(cls, ELFCLASS32) != 0) {
+#else
   if (cls == ELFCLASS32) {
+#endif
     FindElfClassSegment<ElfClass32>(elf_base, segment_type, segment_start,
                                     segment_size);
     return *segment_start != nullptr;

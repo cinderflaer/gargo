@@ -434,7 +434,11 @@ static bool DumpXPC(JSContext* cx, unsigned argc, Value* vp) {
   JS::CallArgs args = CallArgsFromVp(argc, vp);
 
   uint16_t depth = 2;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcs3_has_depth_arg(static_cast<uint64_t>(args.length())) != 0) {
+#else
   if (args.length() > 0) {
+#endif
     if (!JS::ToUint16(cx, args[0], &depth)) {
       return false;
     }
@@ -471,7 +475,11 @@ static bool GCZeal(JSContext* cx, unsigned argc, Value* vp) {
 static bool SendCommand(JSContext* cx, unsigned argc, Value* vp) {
   CallArgs args = CallArgsFromVp(argc, vp);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcs3_no_args(static_cast<uint64_t>(args.length())) != 0) {
+#else
   if (args.length() == 0) {
+#endif
     JS_ReportErrorASCII(cx, "Function takes at least one argument!");
     return false;
   }
@@ -502,7 +510,11 @@ static bool Options(JSContext* cx, unsigned argc, Value* vp) {
 
   RootedString str(cx);
   JS::UniqueChars opt;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcs3_has_opt_arg(static_cast<uint64_t>(args.length())) != 0) {
+#else
   if (args.length() > 0) {
+#endif
     str = ToString(cx, args[0]);
     if (!str) {
       return false;
@@ -553,7 +565,11 @@ static bool SetInterruptCallback(JSContext* cx, unsigned argc, Value* vp) {
 
   // Sanity-check args.
   JS::CallArgs args = JS::CallArgsFromVp(argc, vp);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcs3_not_one_arg(static_cast<uint64_t>(args.length())) != 0) {
+#else
   if (args.length() != 1) {
+#endif
     JS_ReportErrorASCII(cx, "Wrong number of arguments");
     return false;
   }
@@ -602,7 +618,11 @@ static bool ChangeTestShellDir(JSContext* cx, unsigned argc, Value* vp) {
   // android for Remote XPCShell tests on Android.
   CallArgs args = CallArgsFromVp(argc, vp);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcs3_chdir_bad_argc(static_cast<uint64_t>(args.length())) != 0) {
+#else
   if (args.length() != 1) {
+#endif
     JS_ReportErrorASCII(cx, "changeTestShellDir() takes one argument");
     return false;
   }
@@ -626,7 +646,11 @@ static bool ChangeTestShellDir(JSContext* cx, unsigned argc, Value* vp) {
 #ifdef ENABLE_TESTS
 static bool RegisterXPCTestComponents(JSContext* cx, unsigned argc, Value* vp) {
   JS::CallArgs args = JS::CallArgsFromVp(argc, vp);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcs3_has_unexpected_args(static_cast<uint64_t>(args.length())) != 0) {
+#else
   if (args.length() != 0) {
+#endif
     JS_ReportErrorASCII(cx, "Wrong number of arguments");
     return false;
   }
@@ -856,7 +880,12 @@ static bool Process(AutoJSAPI& jsapi, const char* filename, bool forceTTY) {
   }
 
   bool ok = ProcessFile(jsapi, filename, file, forceTTY);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcs3_file_not_stdin(reinterpret_cast<uintptr_t>(file),
+                                  reinterpret_cast<uintptr_t>(stdin)) != 0) {
+#else
   if (file != stdin) {
+#endif
     fclose(file);
   }
   return ok;
@@ -958,7 +987,13 @@ static bool ProcessArgs(AutoJSAPI& jsapi, char** argv, int argc,
   }
 
   for (int i = 0; i < argc; i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcs3_is_script_arg(
+            static_cast<int32_t>(static_cast<unsigned char>(argv[i][0])),
+            static_cast<int32_t>(static_cast<unsigned char>(argv[i][1]))) != 0) {
+#else
     if (argv[i][0] != '-' || argv[i][1] == '\0') {
+#endif
       filename = argv[i++];
       isInteractive = false;
       break;
@@ -997,7 +1032,11 @@ static bool ProcessArgs(AutoJSAPI& jsapi, char** argv, int argc,
       case 'e': {
         RootedValue rval(cx);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_xpcs3_arg_idx_at_end(++i, argc) != 0) {
+#else
         if (++i == argc) {
+#endif
           return printUsageAndSetExitCode();
         }
 
@@ -1178,7 +1217,11 @@ int XRE_XPCShellMain(int argc, char** argv, char** envp,
 #else
     if (argc > 1 && !strcmp(argv[1], "-g")) {
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcs3_needs_three_args(argc) != 0) {
+#else
       if (argc < 3) {
+#endif
         return usage();
       }
 

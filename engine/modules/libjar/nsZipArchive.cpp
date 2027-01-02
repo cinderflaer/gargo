@@ -263,7 +263,13 @@ nsresult nsZipHandle::Init(nsZipArchive* zip, const nsACString& entry,
   nsZipItem* item = zip->GetItem(entry);
   if (item && item->Compression() == DEFLATED &&
       StaticPrefs::network_jar_max_entry_size()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_zipa3_exceeds_max_entry(
+            static_cast<uint64_t>(item->RealSize()),
+            static_cast<uint64_t>(StaticPrefs::network_jar_max_entry_size())) != 0) {
+#else
     if (item->RealSize() > StaticPrefs::network_jar_max_entry_size()) {
+#endif
       return NS_ERROR_OUT_OF_MEMORY;
     }
   }
@@ -1410,7 +1416,12 @@ nsZipCursor::nsZipCursor(nsZipItem* item, nsZipArchive* aZip, uint8_t* aBuf,
       mZs(),
       mCRC(0),
       mDoCRC(doCRC) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_zipa3_is_deflated_init(static_cast<int32_t>(mItem->Compression()),
+                                    static_cast<int32_t>(DEFLATED)) != 0) {
+#else
   if (mItem->Compression() == DEFLATED) {
+#endif
 #ifdef DEBUG
     nsresult status =
 #endif
@@ -1426,7 +1437,12 @@ nsZipCursor::nsZipCursor(nsZipItem* item, nsZipArchive* aZip, uint8_t* aBuf,
 }
 
 nsZipCursor::~nsZipCursor() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_zipa3_is_deflated_fini(static_cast<int32_t>(mItem->Compression()),
+                                    static_cast<int32_t>(DEFLATED)) != 0) {
+#else
   if (mItem->Compression() == DEFLATED) {
+#endif
     inflateEnd(&mZs);
   }
 }
@@ -1531,7 +1547,12 @@ nsZipItemPtr_base::nsZipItemPtr_base(nsZipArchive* aZip,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_zipa3_read_size_mismatch(static_cast<uint64_t>(mReadlen),
+                                      static_cast<uint64_t>(item->RealSize())) != 0) {
+#else
   if (mReadlen != item->RealSize()) {
+#endif
     NS_ASSERTION(mReadlen == item->RealSize(), "nsZipCursor underflow");
     mReturnBuf = nullptr;
     return;

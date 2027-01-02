@@ -129,10 +129,22 @@ bool ProcessSelectorMatches(ProcessSelector aSelector) {
     return size_t(aSelector) == Module::kMaxProcessSelector;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_compm2_main_proc_only(
+          static_cast<uint32_t>(aSelector),
+          static_cast<uint32_t>(Module::MAIN_PROCESS_ONLY)) != 0) {
+#else
   if (aSelector & Module::MAIN_PROCESS_ONLY) {
+#endif
     return type == GeckoProcessType_Default;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_compm2_content_proc_only(
+          static_cast<uint32_t>(aSelector),
+          static_cast<uint32_t>(Module::CONTENT_PROCESS_ONLY)) != 0) {
+#else
   if (aSelector & Module::CONTENT_PROCESS_ONLY) {
+#endif
     return type == GeckoProcessType_Content;
   }
   return true;

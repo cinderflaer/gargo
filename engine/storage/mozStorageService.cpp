@@ -151,7 +151,13 @@ Service::CollectReports(nsIHandleReportCallback* aHandleReport,
     }
 
 #ifdef MOZ_DMD
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ssvc3_sqlite_mem_mismatch(
+            static_cast<int64_t>(::sqlite3_memory_used()),
+            static_cast<int64_t>(gSqliteMemoryUsed)) != 0) {
+#else
     if (::sqlite3_memory_used() != int64_t(gSqliteMemoryUsed)) {
+#endif
       NS_WARNING(
           "memory consumption reported by SQLite doesn't match "
           "our measurements");
@@ -834,7 +840,13 @@ void Service::RecordSlowStatement(sqlite3_stmt* aStatement,
     return;
   }
   nsCString normalizedSql(norm);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssvc3_sql_too_long(
+          static_cast<uint64_t>(normalizedSql.Length()),
+          static_cast<uint64_t>(kMaxSlowStatementLength)) != 0) {
+#else
   if (normalizedSql.Length() > kMaxSlowStatementLength) {
+#endif
     normalizedSql.SetLength(kMaxSlowStatementLength);
     normalizedSql.AppendLiteral("...");
   }

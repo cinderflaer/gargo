@@ -420,7 +420,13 @@ bool nsScriptSecurityManager::ContentSecurityPolicyPermitsJSAction(
 
   nsCOMPtr<nsIPrincipal> subjectPrincipal = nsContentUtils::SubjectPrincipal();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssm3_is_js_runtime_code(
+          static_cast<int32_t>(aKind),
+          static_cast<int32_t>(JS::RuntimeCode::JS)) != 0) {
+#else
   if (aKind == JS::RuntimeCode::JS) {
+#endif
     ErrorResult error;
     bool areArgumentsTrusted = TrustedTypeUtils::
         AreArgumentsTrustedForEnsureCSPDoesNotBlockStringCompilation(
@@ -665,7 +671,12 @@ nsScriptSecurityManager::CheckLoadURIWithPrincipal(nsIPrincipal* aPrincipal,
   // If DISALLOW_INHERIT_PRINCIPAL is set, we prevent loading of URIs which
   // would do such inheriting. That would be URIs that do not have their own
   // security context. We do this even for the system principal.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssm3_disallow_inherit(
+          aFlags, nsIScriptSecurityManager::DISALLOW_INHERIT_PRINCIPAL) != 0) {
+#else
   if (aFlags & nsIScriptSecurityManager::DISALLOW_INHERIT_PRINCIPAL) {
+#endif
     nsresult rv = DenyAccessIfURIHasFlags(
         aTargetURI, nsIProtocolHandler::URI_INHERITS_SECURITY_CONTEXT);
     NS_ENSURE_SUCCESS(rv, rv);
@@ -788,7 +799,12 @@ nsScriptSecurityManager::CheckLoadURIWithPrincipal(nsIPrincipal* aPrincipal,
         aPrincipal->OriginAttributesRef().IsPrivateBrowsing(), aInnerWindowID);
     NS_ENSURE_SUCCESS(rv, rv);
     // Check the principal is allowed to load the target.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ssm3_dont_report_errors(
+            aFlags, nsIScriptSecurityManager::DONT_REPORT_ERRORS) != 0) {
+#else
     if (aFlags & nsIScriptSecurityManager::DONT_REPORT_ERRORS) {
+#endif
       return aPrincipal->CheckMayLoad(targetBaseURI, false);
     }
     return aPrincipal->CheckMayLoadWithReporting(targetBaseURI, false,
@@ -1085,7 +1101,12 @@ nsresult nsScriptSecurityManager::CheckLoadURIFlags(
     // principal). We are effectively allowing resource:// and chrome://
     // URIs to load as long as they are content accessible and as long
     // they're not loading it as a document.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ssm3_allow_chrome(
+            aFlags, nsIScriptSecurityManager::ALLOW_CHROME) != 0) {
+#else
     if (aFlags & nsIScriptSecurityManager::ALLOW_CHROME) {
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
       int32_t fb_target_kind = fb_mod_ssm_target_scheme_kind(
           reinterpret_cast<const uint8_t*>(targetScheme.get()),

@@ -1366,7 +1366,11 @@ Result<IOUtils::JsBuffer, IOUtils::IOError> IOUtils::ReadSync(
   MOZ_ASSERT(aDecryptKeyId.IsEmpty() || (aOffset == 0 && aMaxBytes.isNothing()),
              "decrypt is incompatible with offset and maxBytes");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou5_offset_too_large(aOffset, static_cast<uint64_t>(INT64_MAX)) != 0) {
+#else
   if (aOffset > static_cast<uint64_t>(INT64_MAX)) {
+#endif
     return Err(
         IOError(NS_ERROR_ILLEGAL_INPUT,
                 "Could not read `%s': requested offset is too large (%" PRIu64
@@ -1412,7 +1416,12 @@ Result<IOUtils::JsBuffer, IOUtils::IOError> IOUtils::ReadSync(
 #endif
       bufSize = 0;
     } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_iou5_remaining_gt_u32(streamSize, offset,
+                                       static_cast<int64_t>(UINT32_MAX)) != 0) {
+#else
       if (streamSize - offset > static_cast<int64_t>(UINT32_MAX)) {
+#endif
         return Err(IOError(NS_ERROR_FILE_TOO_BIG,
                            "Could not read `%s' with offset %" PRIu64
                            ": file is too large (%" PRIu64 " bytes)",
@@ -1723,9 +1732,15 @@ Result<uint32_t, IOUtils::IOError> IOUtils::WriteSync(
     Span<const char> pendingBytes = bytes;
 
     while (pendingBytes.Length() > 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      chunkSize = static_cast<decltype(chunkSize)>(fb_mod_iou5_clamp_chunk_size(
+          static_cast<uint64_t>(pendingBytes.Length()),
+          static_cast<uint64_t>(chunkSize)));
+#else
       if (pendingBytes.Length() < chunkSize) {
         chunkSize = pendingBytes.Length();
       }
+#endif
 
       uint32_t bytesWritten = 0;
       if (nsresult rv =
@@ -2626,7 +2641,13 @@ void IOUtils::GetShutdownClient(GlobalObject& aGlobal,
     MOZ_RELEASE_ASSERT(state.ref()->mBlockerStatus !=
                        ShutdownBlockerStatus::Uninitialized);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_iou5_blocker_failed(
+            static_cast<int32_t>(state.ref()->mBlockerStatus),
+            static_cast<int32_t>(ShutdownBlockerStatus::Failed)) != 0) {
+#else
     if (state.ref()->mBlockerStatus == ShutdownBlockerStatus::Failed) {
+#endif
       aRv.ThrowAbortError("IOUtils: could not register shutdown blockers");
       return;
     }
@@ -2903,7 +2924,11 @@ Result<nsTArray<uint8_t>, IOUtils::IOError> IOUtils::MozLZ4::Compress(
   LittleEndian::writeUint32(contentSizeBytes.data(), aUncompressed.Length());
   result.AppendElements(Span(contentSizeBytes.data(), contentSizeBytes.size()));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou5_uncomp_empty(static_cast<uint64_t>(aUncompressed.Length())) != 0) {
+#else
   if (aUncompressed.Length() == 0) {
+#endif
     // Don't try to compress an empty buffer.
     // Just return the correctly formed header.
     result.SetLength(HEADER_SIZE);
@@ -2924,7 +2949,13 @@ Result<nsTArray<uint8_t>, IOUtils::IOError> IOUtils::MozLZ4::Compress(
 /* static */
 Result<IOUtils::JsBuffer, IOUtils::IOError> IOUtils::MozLZ4::Decompress(
     Span<const uint8_t> aFileContents, IOUtils::BufferKind aBufferKind) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou5_contents_lt_header(
+          static_cast<uint64_t>(aFileContents.LengthBytes()),
+          static_cast<uint64_t>(HEADER_SIZE)) != 0) {
+#else
   if (aFileContents.LengthBytes() < HEADER_SIZE) {
+#endif
     return Err(IOError(NS_ERROR_FILE_CORRUPTED,
                        "could not decompress file: buffer is too small"_ns));
   }
@@ -3049,7 +3080,11 @@ Result<Ok, IOUtils::IOError> EnsureEncryptionDek(LockstoreService* aLockstore,
 // Copies |aBytes| into a freshly allocated JsBuffer of the given kind.
 Result<IOUtils::JsBuffer, IOUtils::IOError> BufferFromBytes(
     Span<const uint8_t> aBytes, IOUtils::BufferKind aBufferKind) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou5_bytes_empty(static_cast<uint64_t>(aBytes.Length())) != 0) {
+#else
   if (aBytes.Length() == 0) {
+#endif
     return IOUtils::JsBuffer::CreateEmpty(aBufferKind);
   }
   auto result = IOUtils::JsBuffer::Create(aBufferKind, aBytes.Length());
@@ -3128,7 +3163,13 @@ Result<IOUtils::JsBuffer, IOUtils::IOError> IOUtils::Encryption::Decrypt(
     return BufferFromBytes(aFileContents, aBufferKind);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_iou5_version_mismatch(
+          static_cast<uint32_t>(aFileContents[VERSION_OFFSET]),
+          static_cast<uint32_t>(CURRENT_VERSION)) != 0) {
+#else
   if (aFileContents[VERSION_OFFSET] != CURRENT_VERSION) {
+#endif
     return Err(IOError(NS_ERROR_FILE_CORRUPTED,
                        "could not decrypt: unsupported encryption version '%c'",
                        static_cast<char>(aFileContents[VERSION_OFFSET])));

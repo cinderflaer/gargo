@@ -1137,7 +1137,13 @@ NS_IMETHODIMP BasePrincipal::GetIsIpAddress(bool* aIsIpAddress) {
   PRNetAddr prAddr;
   memset(&prAddr, 0, sizeof(prAddr));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin2_is_pr_success(
+          static_cast<int32_t>(PR_StringToNetAddr(host.get(), &prAddr)),
+          static_cast<int32_t>(PR_SUCCESS)) != 0) {
+#else
   if (PR_StringToNetAddr(host.get(), &prAddr) == PR_SUCCESS) {
+#endif
     *aIsIpAddress = true;
   }
 
@@ -1194,7 +1200,13 @@ BasePrincipal::IsURIInPrefList(const char* aPref, bool* aResult) {
   AssertIsOnMainThread();
   *aResult = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bprin2_not_content_principal(
+          static_cast<int32_t>(Kind()),
+          static_cast<int32_t>(eContentPrincipal)) != 0) {
+#else
   if (Kind() != eContentPrincipal) {
+#endif
     // We don't store prefs for non-content principals.
     return NS_OK;
   }

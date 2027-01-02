@@ -891,7 +891,13 @@ XPCWrappedNativeTearOff* XPCWrappedNative::FindTearOff(
   XPCWrappedNativeTearOff* lastTearOff;
   for (lastTearOff = to = &mFirstTearOff; to;
        lastTearOff = to, to = to->GetNextTearOff()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcwn4_iface_ptr_eq(
+            reinterpret_cast<uintptr_t>(to->GetInterface()),
+            reinterpret_cast<uintptr_t>(aInterface)) != 0) {
+#else
     if (to->GetInterface() == aInterface) {
+#endif
       if (needJSObject && !to->GetJSObjectPreserveColor()) {
         AutoMarkingWrappedNativeTearOffPtr tearoff(cx, to);
         bool ok = InitTearOffJSObject(cx, to);
@@ -1309,7 +1315,13 @@ bool CallMethodHelper::GetInterfaceTypeFromParam(const nsXPTType& type,
   result->Clear();
 
   const nsXPTType& inner = type.InnermostType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcwn4_is_iface_tag(
+          static_cast<uint32_t>(inner.Tag()),
+          static_cast<uint32_t>(nsXPTType::T_INTERFACE)) != 0) {
+#else
   if (inner.Tag() == nsXPTType::T_INTERFACE) {
+#endif
     if (!inner.GetInterface()) {
       return Throw(NS_ERROR_XPC_CANT_GET_PARAM_IFACE_INFO, mCallContext);
     }
@@ -1323,7 +1335,13 @@ bool CallMethodHelper::GetInterfaceTypeFromParam(const nsXPTType& type,
     }
 
     const void* ptr = &param->val;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcwn4_is_nsidptr_tag(
+            static_cast<uint32_t>(param->type.Tag()),
+            static_cast<uint32_t>(nsXPTType::T_NSIDPTR)) != 0) {
+#else
     if (param->type.Tag() == nsXPTType::T_NSIDPTR) {
+#endif
       ptr = *static_cast<nsID* const*>(ptr);
     }
 
@@ -1395,7 +1413,13 @@ bool CallMethodHelper::GatherAndConvertResults() {
       return false;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcwn4_is_retval_param(
+            reinterpret_cast<uintptr_t>(&paramInfo),
+            reinterpret_cast<uintptr_t>(mMethodInfo->GetRetval())) != 0) {
+#else
     if (&paramInfo == mMethodInfo->GetRetval()) {
+#endif
       mCallContext.SetRetVal(v);
     } else if (i < mArgc) {
       // we actually assured this before doing the invoke
@@ -1591,13 +1615,25 @@ bool CallMethodHelper::ConvertIndependentParam(uint8_t i) {
   if (i >= mArgc) {
 #endif
     MOZ_ASSERT(paramInfo.IsOptional(), "missing non-optional argument!");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcwn4_is_nsid_tag(
+            static_cast<uint32_t>(type.Tag()),
+            static_cast<uint32_t>(nsXPTType::T_NSID)) != 0) {
+#else
     if (type.Tag() == nsXPTType::T_NSID) {
+#endif
       // Use a default value of the null ID for optional NSID objects.
       dp->ext.nsid.Clear();
       return true;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_xpcwn4_is_array_tag(
+            static_cast<uint32_t>(type.Tag()),
+            static_cast<uint32_t>(nsXPTType::T_ARRAY)) != 0) {
+#else
     if (type.Tag() == nsXPTType::T_ARRAY) {
+#endif
       // Use a default value of empty array for optional Array objects.
       dp->ext.array.Clear();
       return true;
@@ -1628,7 +1664,13 @@ bool CallMethodHelper::ConvertIndependentParam(uint8_t i) {
 
   nsID param_iid = {0};
   const nsXPTType& inner = type.InnermostType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcwn4_is_inner_iface(
+          static_cast<uint32_t>(inner.Tag()),
+          static_cast<uint32_t>(nsXPTType::T_INTERFACE)) != 0) {
+#else
   if (inner.Tag() == nsXPTType::T_INTERFACE) {
+#endif
     if (!inner.GetInterface()) {
       return ThrowBadParam(NS_ERROR_XPC_CANT_GET_PARAM_IFACE_INFO, i,
                            mCallContext);
@@ -1720,7 +1762,13 @@ nsresult CallMethodHelper::Invoke() {
 
 static void TraceParam(JSTracer* aTrc, void* aVal, const nsXPTType& aType,
                        uint32_t aArrayLen = 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcwn4_is_jsval_tag(
+          static_cast<uint32_t>(aType.Tag()),
+          static_cast<uint32_t>(nsXPTType::T_JSVAL)) != 0) {
+#else
   if (aType.Tag() == nsXPTType::T_JSVAL) {
+#endif
     JS::TraceRoot(aTrc, (JS::Value*)aVal, "XPCWrappedNative::CallMethod param");
   } else if (aType.Tag() == nsXPTType::T_ARRAY) {
     auto* array = (xpt::detail::UntypedTArray*)aVal;

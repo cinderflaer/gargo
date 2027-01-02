@@ -959,7 +959,11 @@ nsresult TimerThread::AddTimer(nsTimerImpl* aTimer,
 #endif
 
 #if TIMER_THREAD_STATISTICS
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tt2_first_timer_added(static_cast<uint64_t>(mTotalTimersAdded)) != 0) {
+#else
   if (mTotalTimersAdded == 0) {
+#endif
     mFirstTimerAdded = TimeStamp::Now();
   }
   ++mTotalTimersAdded;
@@ -1174,7 +1178,12 @@ void TimerThread::AddTimerInternal(nsTimerImpl& aTimer) {
 
   bool usedEmptySlot = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tt2_insert_in_bounds(static_cast<uint64_t>(insertAt),
+                                  static_cast<uint64_t>(mTimers.Length())) != 0) {
+#else
   if (insertAt < mTimers.Length()) {
+#endif
     // We shift the elements manually until we find an empty slot if any.
     AUTO_TIMERS_STATS(TimerThread_AddTimerInternal_ShiftAndFindEmptySlot);
     Span<Entry> tail = Span{mTimers}.From(insertAt);

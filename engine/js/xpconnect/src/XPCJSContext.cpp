@@ -1091,7 +1091,11 @@ static void ReloadPrefsCallback(const char* pref, void* aXpccx) {
   int32_t zeal_frequency =
       Preferences::GetInt(JS_OPTIONS_DOT_STR "mem.gc_zeal.frequency",
                           JS::BrowserDefaultGCZealFrequency);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcctx3_zeal_non_neg(zeal) != 0) {
+#else
   if (zeal >= 0) {
+#endif
     JS::SetGCZeal(cx, (uint8_t)zeal, zeal_frequency);
   }
 #endif  // JS_GC_ZEAL
@@ -1613,7 +1617,11 @@ void XPCJSContext::AfterProcessTask(uint32_t aNewRecursionDepth) {
     double limit = sChromeSlowScriptTelemetryCutoff;
     if (xpc::IsInAutomation()) {
       double prefLimit = StaticPrefs::dom_max_chrome_script_run_time();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_xpcctx3_pref_limit_pos(prefLimit) != 0) {
+#else
       if (prefLimit > 0) {
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
         limit = fb_mod_xpc_min_slow_script_limit(
             prefLimit, sChromeSlowScriptTelemetryCutoff);
@@ -1650,7 +1658,13 @@ void XPCJSContext::AfterProcessTask(uint32_t aNewRecursionDepth) {
   CycleCollectedJSContext::AfterProcessTask(aNewRecursionDepth);
 
   // Poke the memory telemetry reporter
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpcctx3_not_in_shutdown(
+          static_cast<int32_t>(AppShutdown::GetCurrentShutdownPhase()),
+          static_cast<int32_t>(ShutdownPhase::NotInShutdown)) != 0) {
+#else
   if (AppShutdown::GetCurrentShutdownPhase() == ShutdownPhase::NotInShutdown) {
+#endif
     RefPtr<MemoryTelemetry> telemetry = MemoryTelemetry::Get();
     if (telemetry) {
       telemetry->Poke();
