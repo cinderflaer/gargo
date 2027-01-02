@@ -715,7 +715,13 @@ nsresult NS_AsyncCopy(nsIInputStream* aSource, nsIOutputStream* aSink,
   nsresult rv;
   nsAStreamCopier* copier;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_su4_is_readseg_mode(
+          static_cast<uint32_t>(aMode),
+          static_cast<uint32_t>(NS_ASYNCCOPY_VIA_READSEGMENTS)) != 0u) {
+#else
   if (aMode == NS_ASYNCCOPY_VIA_READSEGMENTS) {
+#endif
     copier = new nsStreamCopierIB();
   } else {
     copier = new nsStreamCopierOB();
@@ -726,7 +732,11 @@ nsresult NS_AsyncCopy(nsIInputStream* aSource, nsIOutputStream* aSink,
   rv = copier->Start(aSource, aSink, aTarget, aCallback, aClosure, aChunkSize,
                      aCloseSource, aCloseSink, aProgressCallback);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_su4_has_copier_ctx(aCopierCtx ? 1u : 0u) != 0u) {
+#else
   if (aCopierCtx) {
+#endif
     *aCopierCtx = static_cast<nsISupports*>(static_cast<nsIRunnable*>(copier));
     NS_ADDREF(*aCopierCtx);
   }
@@ -777,7 +787,11 @@ nsresult DoConsumeStream(nsIInputStream* aStream, uint32_t aMaxCount,
   while (aMaxCount) {
     uint64_t avail64;
     rv = aStream->Available(&avail64);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_su4_avail_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+#else
     if (NS_FAILED(rv)) {
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
       if (fb_xpcom_stream_is_closed_rv(static_cast<uint32_t>(rv),
                                        static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)) != 0u) {
@@ -881,7 +895,11 @@ static nsresult TestInputStream(nsIInputStream* aInStr, void* aClosure,
 
 bool NS_InputStreamIsBuffered(nsIInputStream* aStream) {
   nsCOMPtr<nsIBufferedInputStream> bufferedIn = do_QueryInterface(aStream);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_su4_in_is_buffered(bufferedIn ? 1u : 0u) != 0u) {
+#else
   if (bufferedIn) {
+#endif
     return true;
   }
 
@@ -908,7 +926,11 @@ static nsresult TestOutputStream(nsIOutputStream* aOutStr, void* aClosure,
 
 bool NS_OutputStreamIsBuffered(nsIOutputStream* aStream) {
   nsCOMPtr<nsIBufferedOutputStream> bufferedOut = do_QueryInterface(aStream);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_su4_out_is_buffered(bufferedOut ? 1u : 0u) != 0u) {
+#else
   if (bufferedOut) {
+#endif
     return true;
   }
 
@@ -928,7 +950,11 @@ nsresult NS_CopySegmentToStream(nsIInputStream* aInStr, void* aClosure,
   while (aCount) {
     uint32_t n;
     nsresult rv = outStr->Write(aBuffer, aCount, &n);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_su4_copy_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+#else
     if (NS_FAILED(rv)) {
+#endif
       return rv;
     }
     aBuffer += n;
@@ -1021,7 +1047,11 @@ nsresult NS_FillArray(FallibleTArray<char>& aDest, nsIInputStream* aInput,
   nsresult rv =
       aInput->Read(aBuffer + aKeep, aDest.Capacity() - aKeep, aNewBytes);
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_su4_fill_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     *aNewBytes = 0;
   }
   // NOTE: we rely on the fact that the new slots are NOT initialized by
@@ -1068,12 +1098,22 @@ nsresult NS_EnsureInputStreamIsCloneable(
     *aReplacementOut = nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_su4_ensure_has_src(aSource ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!aSource)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
   nsCOMPtr<nsICloneableInputStream> cloneable = do_QueryInterface(aSource);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_su4_ensure_is_clone(
+          cloneable ? 1u : 0u,
+          (cloneable && cloneable->GetCloneable()) ? 1u : 0u) != 0u) {
+#else
   if (cloneable && cloneable->GetCloneable()) {
+#endif
     cloneable.forget(aCloneableOut);
     return NS_OK;
   }
@@ -1110,12 +1150,21 @@ nsresult NS_EnsureInputStreamIsCloneable(
   nsresult rv;
   nsCOMPtr<nsIEventTarget> target =
       do_GetService(NS_STREAMTRANSPORTSERVICE_CONTRACTID, &rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_su4_sts_rv_failed(static_cast<uint32_t>(rv)) != 0u)) {
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
     return rv;
   }
 
   rv = NS_AsyncCopy(aSource, writer, target, NS_ASYNCCOPY_VIA_WRITESEGMENTS);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_su4_async_copy_fail(static_cast<uint32_t>(rv)) !=
+                 0u)) {
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
     return rv;
   }
 
@@ -1136,7 +1185,12 @@ nsresult NS_CloneInputStream(nsIInputStream* aSource,
   nsCOMPtr<nsICloneableInputStream> cloneable;
   nsresult rv = NS_EnsureInputStreamIsCloneable(
       aSource, getter_AddRefs(cloneable), aReplacementOut);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_su4_clone_rv_failed(static_cast<uint32_t>(rv)) !=
+                 0u)) {
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
     return rv;
   }
 
@@ -1161,7 +1215,12 @@ nsresult NS_MakeAsyncNonBlockingInputStream(
 
   bool nonBlocking = false;
   nsresult rv = source->IsNonBlocking(&nonBlocking);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_su4_is_nb_rv_failed(static_cast<uint32_t>(rv)) !=
+                 0u)) {
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
     return rv;
   }
 
@@ -1204,7 +1263,12 @@ nsresult NS_MakeAsyncNonBlockingInputStream(
   nsCOMPtr<nsIInputStream> wrapper;
   rv = transport->OpenInputStream(aFlags, aSegmentSize, aSegmentCount,
                                   getter_AddRefs(wrapper));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_su4_open_rv_failed(static_cast<uint32_t>(rv)) !=
+                 0u)) {
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
     return rv;
   }
 

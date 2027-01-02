@@ -829,7 +829,11 @@ nsBinaryInputStream::ReadCString(nsACString& aString) {
 
   aString.Truncate();
   rv = ReadSegments(WriteSegmentToCString, &aString, length, &bytesRead);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs4_read_cstr_fail(static_cast<uint32_t>(rv)) != 0u) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     return rv;
   }
 
@@ -945,7 +949,11 @@ nsBinaryInputStream::ReadString(nsAString& aString) {
   uint32_t length, bytesRead;
 
   rv = Read32(&length);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs4_read_str_rv_fail(static_cast<uint32_t>(rv)) != 0u) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     return rv;
   }
 
@@ -960,12 +968,21 @@ nsBinaryInputStream::ReadString(nsAString& aString) {
 
   mozilla::CheckedUint32 byteLength(length);
   byteLength *= sizeof(char16_t);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs4_byte_len_invalid(byteLength.isValid() ? 1u : 0u) != 0u) {
+#else
   if (!byteLength.isValid()) {
+#endif
     return NS_ERROR_OUT_OF_MEMORY;
   }
 
   // pre-allocate output buffer, and get direct access to buffer...
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs4_set_len_failed(
+          aString.SetLength(length, mozilla::fallible) ? 1u : 0u) != 0u) {
+#else
   if (!aString.SetLength(length, mozilla::fallible)) {
+#endif
     return NS_ERROR_OUT_OF_MEMORY;
   }
 
@@ -975,11 +992,19 @@ nsBinaryInputStream::ReadString(nsAString& aString) {
 
   rv = ReadSegments(WriteSegmentToString, &closure, byteLength.value(),
                     &bytesRead);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs4_str_seg_failed(static_cast<uint32_t>(rv)) != 0u) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs4_str_bytes_ne(bytesRead, byteLength.value()) != 0u) {
+#else
   if (bytesRead != byteLength.value()) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -992,10 +1017,18 @@ nsresult nsBinaryInputStream::ReadBytesToBuffer(uint32_t aLength,
                                                 uint8_t* aBuffer) {
   uint32_t bytesRead;
   nsresult rv = Read(reinterpret_cast<char*>(aBuffer), aLength, &bytesRead);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs4_buf_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs4_buf_bytes_ne(bytesRead, aLength) != 0u) {
+#else
   if (bytesRead != aLength) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -1014,7 +1047,11 @@ nsBinaryInputStream::ReadBytes(uint32_t aLength, char** aResult) {
   }
 
   nsresult rv = ReadBytesToBuffer(aLength, reinterpret_cast<uint8_t*>(s));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs4_bytes_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     free(s);
     return rv;
   }
@@ -1026,11 +1063,20 @@ nsBinaryInputStream::ReadBytes(uint32_t aLength, char** aResult) {
 NS_IMETHODIMP
 nsBinaryInputStream::ReadByteArray(uint32_t aLength,
                                    nsTArray<uint8_t>& aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs4_ba_set_len_fail(
+          aResult.SetLength(aLength, mozilla::fallible) ? 1u : 0u) != 0u) {
+#else
   if (!aResult.SetLength(aLength, mozilla::fallible)) {
+#endif
     return NS_ERROR_OUT_OF_MEMORY;
   }
   nsresult rv = ReadBytesToBuffer(aLength, aResult.Elements());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs4_ba_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     aResult.Clear();
   }
   return rv;
@@ -1048,7 +1094,12 @@ nsBinaryInputStream::ReadArrayBuffer(uint64_t aLength,
     return NS_ERROR_FAILURE;
   }
   JS::Rooted<JSObject*> buffer(aCx, &aBuffer.toObject());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs4_not_ab_obj(JS::IsArrayBufferObject(buffer) ? 1u : 0u) !=
+      0u) {
+#else
   if (!JS::IsArrayBufferObject(buffer)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -1089,7 +1140,12 @@ nsBinaryInputStream::ReadArrayBuffer(uint64_t aLength,
     uint32_t amount = std::min<uint64_t>(aLength - pos, bufSize);
 #endif
     nsresult rv = Read(buf.get(), amount, &bytesRead);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_xpcom_bs4_ab_read_failed(static_cast<uint32_t>(rv)) !=
+                   0u)) {
+#else
     if (NS_WARN_IF(NS_FAILED(rv))) {
+#endif
       return rv;
     }
     MOZ_ASSERT(bytesRead <= amount);
@@ -1289,7 +1345,11 @@ nsBinaryInputStream::GetBuffer(uint32_t aLength, uint32_t aAlignMask) {
 
 NS_IMETHODIMP_(void)
 nsBinaryInputStream::PutBuffer(char* aBuffer, uint32_t aLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_bs4_put_has_access(mBufferAccess ? 1u : 0u) != 0u) {
+#else
   if (mBufferAccess) {
+#endif
     mBufferAccess->PutBuffer(aBuffer, aLength);
   }
 }

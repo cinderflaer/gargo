@@ -1200,12 +1200,22 @@ void nsPipe::OnPipeException(nsresult aReason, bool aOutputOnly) {
     }
 
     mOutput.Monitor().AssertCurrentThreadIn();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_p3d_out_exc_notify(
+            static_cast<int32_t>(mOutput.OnOutputException(aReason, events)),
+            static_cast<int32_t>(NotifyMonitor)) != 0u) {
+#else
     if (mOutput.OnOutputException(aReason, events) == NotifyMonitor) {
+#endif
       needNotify = true;
     }
 
     // Notify after we have removed any input streams from mInputList
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_p3d_need_notify(needNotify ? 1u : 0u) != 0u) {
+#else
     if (needNotify) {
+#endif
       mon.NotifyAll();
     }
   }
@@ -1218,7 +1228,12 @@ nsresult nsPipe::CloneInputStream(nsPipeInputStream* aOriginal,
   RefPtr ref = MakeRefPtr<nsPipeInputStream>(*aOriginal);
   // don't add clones of closed pipes to mInputList.
   ref->Monitor().AssertCurrentThreadIn();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_p3d_clone_status_ok(
+          static_cast<uint32_t>(ref->InputStatus(mon))) != 0u) {
+#else
   if (NS_SUCCEEDED(ref->InputStatus(mon))) {
+#endif
     mInputList.AppendElement(ref);
   }
   nsCOMPtr<nsIAsyncInputStream> upcast = std::move(ref);
@@ -1229,8 +1244,17 @@ nsresult nsPipe::CloneInputStream(nsPipeInputStream* aOriginal,
 uint32_t nsPipe::CountSegmentReferences(int32_t aSegment) {
   mReentrantMonitor.AssertCurrentThreadIn();
   uint32_t count = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  for (uint32_t i = 0;
+       fb_xpcom_p3d_idx_lt_inputs(i, static_cast<uint64_t>(mInputList.Length())) !=
+       0u;
+       ++i) {
+    if (fb_xpcom_p3d_seg_ge_reader(aSegment, mInputList[i]->ReadState().mSegment) !=
+        0u) {
+#else
   for (uint32_t i = 0; i < mInputList.Length(); ++i) {
     if (aSegment >= mInputList[i]->ReadState().mSegment) {
+#endif
       count += 1;
     }
   }
@@ -1241,7 +1265,11 @@ void nsPipe::SetAllNullReadCursors() {
   mReentrantMonitor.AssertCurrentThreadIn();
   for (uint32_t i = 0; i < mInputList.Length(); ++i) {
     nsPipeReadState& readState = mInputList[i]->ReadState();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_p3d_null_read_cursor(readState.mReadCursor ? 1u : 0u) != 0u) {
+#else
     if (!readState.mReadCursor) {
+#endif
       MOZ_DIAGNOSTIC_ASSERT(mWriteSegment == readState.mSegment);
       readState.mReadCursor = readState.mReadLimit = mWriteCursor;
     }
@@ -1252,8 +1280,14 @@ bool nsPipe::AllReadCursorsMatchWriteCursor() {
   mReentrantMonitor.AssertCurrentThreadIn();
   for (uint32_t i = 0; i < mInputList.Length(); ++i) {
     const nsPipeReadState& readState = mInputList[i]->ReadState();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_p3d_cursor_mismatch(
+            readState.mSegment == mWriteSegment ? 1u : 0u,
+            readState.mReadCursor == mWriteCursor ? 1u : 0u) != 0u) {
+#else
     if (readState.mSegment != mWriteSegment ||
         readState.mReadCursor != mWriteCursor) {
+#endif
       return false;
     }
   }
@@ -1276,8 +1310,14 @@ void nsPipe::UpdateAllReadCursors(char* aWriteCursor) {
   mReentrantMonitor.AssertCurrentThreadIn();
   for (uint32_t i = 0; i < mInputList.Length(); ++i) {
     nsPipeReadState& readState = mInputList[i]->ReadState();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_p3d_cursor_match_upd(
+            mWriteSegment == readState.mSegment ? 1u : 0u,
+            readState.mReadLimit == mWriteCursor ? 1u : 0u) != 0u) {
+#else
     if (mWriteSegment == readState.mSegment &&
         readState.mReadLimit == mWriteCursor) {
+#endif
       readState.mReadLimit = aWriteCursor;
     }
   }
@@ -1362,7 +1402,12 @@ bool nsPipe::IsAdvanceBufferFull(const ReentrantMonitorAutoEnter& ev) const {
   for (uint32_t i = 0; i < mInputList.Length(); ++i) {
     // Only count buffer segments from input streams that are open.
     mInputList[i]->Monitor().AssertCurrentThreadIn();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_p3d_reader_closed(
+            static_cast<uint32_t>(mInputList[i]->Status(ev))) != 0u) {
+#else
     if (NS_FAILED(mInputList[i]->Status(ev))) {
+#endif
       continue;
     }
     const nsPipeReadState& state = mInputList[i]->ReadState();
@@ -1486,7 +1531,14 @@ nsresult nsPipeInputStream::Wait() {
          static_cast<uint32_t>(Status(mon)), mReadState.mAvailable));
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(fb_xpcom_p3d_wait_closed_rv(
+      static_cast<uint32_t>(Status(mon)),
+      static_cast<uint32_t>(NS_BASE_STREAM_CLOSED),
+      static_cast<uint32_t>(NS_OK)));
+#else
   return Status(mon) == NS_BASE_STREAM_CLOSED ? NS_OK : Status(mon);
+#endif
 }
 
 MonitorAction nsPipeInputStream::OnInputReadable(
@@ -1505,7 +1557,11 @@ MonitorAction nsPipeInputStream::OnInputReadable(
   if (mCallback && !(mCallback.Flags() & WAIT_CLOSURE_ONLY)) {
 #endif
     aEvents.NotifyReady(std::move(mCallback));
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_xpcom_p3d_is_blocked(mBlocked ? 1u : 0u) != 0u) {
+#else
   } else if (mBlocked) {
+#endif
     result = NotifyMonitor;
   }
 
@@ -1522,16 +1578,28 @@ MonitorAction nsPipeInputStream::OnInputException(
 
   MOZ_DIAGNOSTIC_ASSERT(NS_FAILED(aReason));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_p3d_exc_status_ok(static_cast<uint32_t>(mInputStatus)) != 0u) {
+#else
   if (NS_SUCCEEDED(mInputStatus)) {
+#endif
     mInputStatus = aReason;
   }
 
   // force count of available bytes to zero.
   mPipe->DrainInputStream(mReadState, aEvents);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_p3d_exc_has_cb(mCallback ? 1u : 0u) != 0u) {
+#else
   if (mCallback) {
+#endif
     aEvents.NotifyReady(std::move(mCallback));
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_xpcom_p3d_exc_is_blocked(mBlocked ? 1u : 0u) != 0u) {
+#else
   } else if (mBlocked) {
+#endif
     result = NotifyMonitor;
   }
 
@@ -1545,11 +1613,20 @@ nsPipeInputStream::CloseWithStatus(nsresult aReason) {
 
   ReentrantMonitorAutoEnter mon(mPipe->mReentrantMonitor);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_p3d_cws_already_fail(static_cast<uint32_t>(mInputStatus)) !=
+      0u) {
+#else
   if (NS_FAILED(mInputStatus)) {
+#endif
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_p3d_cws_reason_ok(static_cast<uint32_t>(aReason)) != 0u) {
+#else
   if (NS_SUCCEEDED(aReason)) {
+#endif
     aReason = NS_BASE_STREAM_CLOSED;
   }
 
@@ -1610,10 +1687,18 @@ nsPipeInputStream::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
   nsresult rv = NS_OK;
 
   *aReadCount = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_xpcom_p3d_read_count_nz(aCount) != 0u) {
+#else
   while (aCount) {
+#endif
     AutoReadSegment segment(mPipe, mReadState, aCount);
     rv = segment.Status();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_p3d_seg_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+#else
     if (NS_FAILED(rv)) {
+#endif
       // ignore this error if we've already read something.
 #ifdef MOZ_FIREBLOOD_GECKO
       if (fb_xpcom_p3c_has_read_count(*aReadCount) != 0u) {
@@ -1631,17 +1716,31 @@ nsPipeInputStream::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
       if (rv == NS_BASE_STREAM_WOULD_BLOCK) {
 #endif
         // pipe is empty
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_p3d_not_blocking(mBlocking ? 1u : 0u) != 0u) {
+#else
         if (!mBlocking) {
+#endif
           break;
         }
         // wait for some data to be written to the pipe
         rv = Wait();
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_p3d_wait_succeeded(static_cast<uint32_t>(rv)) != 0u) {
+#else
         if (NS_SUCCEEDED(rv)) {
+#endif
           continue;
         }
       }
       // ignore this error, just return.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_p3d_is_closed_rv(
+              static_cast<uint32_t>(rv),
+              static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)) != 0u) {
+#else
       if (rv == NS_BASE_STREAM_CLOSED) {
+#endif
         rv = NS_OK;
         break;
       }
@@ -1650,7 +1749,11 @@ nsPipeInputStream::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
     }
 
     uint32_t writeCount;
+#ifdef MOZ_FIREBLOOD_GECKO
+    while (fb_xpcom_p3d_seg_has_len(segment.Length()) != 0u) {
+#else
     while (segment.Length()) {
+#endif
       writeCount = 0;
 
       rv = aWriter(static_cast<nsIAsyncInputStream*>(this), aClosure,
