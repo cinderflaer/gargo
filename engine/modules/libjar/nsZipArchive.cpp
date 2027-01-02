@@ -1136,8 +1136,13 @@ bool nsZipItem::IsDirectory() {
 }
 
 uint16_t nsZipItem::Mode() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_zip_dos_mode(
+      isSynthetic ? 0 : central->external_attributes[2], isSynthetic ? 1 : 0);
+#else
   if (isSynthetic) return 0755;
   return ((uint16_t)(central->external_attributes[2]) | 0x100);
+#endif
 }
 
 const uint8_t* nsZipItem::GetExtraField(uint16_t aTag, uint16_t* aBlockSize) {
@@ -1151,6 +1156,19 @@ const uint8_t* nsZipItem::GetExtraField(uint16_t aTag, uint16_t* aBlockSize) {
   buflen = (uint32_t)xtoint(central->extrafield_len);
   MMAP_FAULT_HANDLER_CATCH(nullptr)
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t fb_off = 0;
+  uint16_t fb_bs = 0;
+  int32_t fb_found = 0;
+  MMAP_FAULT_HANDLER_BEGIN_BUFFER(buf, buflen)
+  fb_found = fb_mod_zip_find_extra_field(buf, buflen, aTag, &fb_off, &fb_bs);
+  MMAP_FAULT_HANDLER_CATCH(nullptr)
+  if (fb_found != 0) {
+    *aBlockSize = fb_bs;
+    return buf + fb_off;
+  }
+  return nullptr;
+#else
   uint32_t pos = 0;
   uint16_t tag, blocksize;
 
@@ -1169,6 +1187,7 @@ const uint8_t* nsZipItem::GetExtraField(uint16_t aTag, uint16_t* aBlockSize) {
   MMAP_FAULT_HANDLER_CATCH(nullptr)
 
   return nullptr;
+#endif
 }
 
 PRTime nsZipItem::LastModTime() {

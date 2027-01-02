@@ -6,6 +6,9 @@
 #include "StreamFunctions.h"
 #include "nsZipHeader.h"
 #include "prtime.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define ZIP_FILE_HEADER_SIGNATURE 0x04034b50
 #define ZIP_FILE_HEADER_SIZE 30
@@ -119,7 +122,11 @@ NS_IMETHODIMP nsZipHeader::GetPermissions(uint32_t* aPermissions) {
 
   // Always give user read access at least, this matches nsIZipReader's
   // behaviour
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aPermissions = fb_mod_zip_header_perms(mEAttr);
+#else
   *aPermissions = ((mEAttr >> 16) & 0xfff) | 0x100;
+#endif
   return NS_OK;
 }
 
@@ -307,6 +314,15 @@ const uint8_t* nsZipHeader::GetExtraField(uint16_t aTag, bool aLocal,
                                           uint16_t* aBlockSize) {
   const uint8_t* buf = aLocal ? mLocalExtraField.get() : mExtraField.get();
   uint32_t buflen = aLocal ? mLocalFieldLength : mFieldLength;
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t fb_off = 0;
+  uint16_t fb_bs = 0;
+  if (fb_mod_zip_find_extra_field(buf, buflen, aTag, &fb_off, &fb_bs) != 0) {
+    *aBlockSize = fb_bs;
+    return buf + fb_off;
+  }
+  return nullptr;
+#else
   uint32_t pos = 0;
   uint16_t tag, blocksize;
 
@@ -323,6 +339,7 @@ const uint8_t* nsZipHeader::GetExtraField(uint16_t aTag, bool aLocal,
   }
 
   return nullptr;
+#endif
 }
 
 /*
@@ -330,6 +347,20 @@ const uint8_t* nsZipHeader::GetExtraField(uint16_t aTag, bool aLocal,
  */
 nsresult nsZipHeader::PadExtraField(uint32_t aOffset, uint16_t aAlignSize) {
   uint32_t pad_size;
+#ifdef MOZ_FIREBLOOD_GECKO
+  aOffset += ZIP_FILE_HEADER_SIZE + mName.Length() + mLocalFieldLength;
+  int32_t fb_pad_rc = fb_mod_zip_pad_extra_size(aOffset, aAlignSize,
+                                                mLocalFieldLength, &pad_size);
+  if (fb_pad_rc == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+  if (fb_pad_rc == 1) {
+    return NS_OK;
+  }
+  if (fb_pad_rc == 2) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   uint32_t pa_offset;
   uint32_t pa_end;
 
@@ -358,6 +389,7 @@ nsresult nsZipHeader::PadExtraField(uint32_t aOffset, uint16_t aAlignSize) {
   if (mLocalFieldLength + pad_size > 65535) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   UniquePtr<uint8_t[]> field = std::move(mLocalExtraField);
   uint32_t pos = mLocalFieldLength;

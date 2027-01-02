@@ -13,6 +13,10 @@
 #include "nsComponentManagerUtils.h"
 #include "nsCRT.h"
 #include "plstr.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include <cstring>
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define ZLIB_TYPE "deflate"
 #define GZIP_TYPE "gzip"
@@ -36,6 +40,12 @@ nsresult nsDeflateConverter::Init() {
   mZstream.zfree = Z_NULL;
   mZstream.opaque = Z_NULL;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fb_mode = mWrapMode == WRAP_NONE   ? 0
+                    : mWrapMode == WRAP_GZIP ? 2
+                                             : 1;
+  int32_t window = fb_mod_zip_deflate_window(fb_mode, MAX_WBITS);
+#else
   int32_t window = MAX_WBITS;
   switch (mWrapMode) {
     case WRAP_NONE:
@@ -47,6 +57,7 @@ nsresult nsDeflateConverter::Init() {
     default:
       break;
   }
+#endif
 
   zerr = deflateInit2(&mZstream, mLevel, Z_DEFLATED, window, 8,
                       Z_DEFAULT_STRATEGY);
@@ -78,6 +89,13 @@ NS_IMETHODIMP nsDeflateConverter::AsyncConvertData(const char* aFromType,
 
   NS_ENSURE_ARG_POINTER(aListener);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fb_wm = aToType ? fb_mod_zip_deflate_wrap_mode(
+                                reinterpret_cast<const uint8_t*>(aToType),
+                                static_cast<uint64_t>(std::strlen(aToType)))
+                          : 0;
+  mWrapMode = (fb_wm == 1) ? WRAP_ZLIB : (fb_wm == 2) ? WRAP_GZIP : WRAP_NONE;
+#else
   if (!PL_strncasecmp(aToType, ZLIB_TYPE, sizeof(ZLIB_TYPE) - 1)) {
     mWrapMode = WRAP_ZLIB;
   } else if (!nsCRT::strcasecmp(aToType, GZIP_TYPE) ||
@@ -86,6 +104,7 @@ NS_IMETHODIMP nsDeflateConverter::AsyncConvertData(const char* aFromType,
   } else {
     mWrapMode = WRAP_NONE;
   }
+#endif
 
   nsresult rv = Init();
   NS_ENSURE_SUCCESS(rv, rv);

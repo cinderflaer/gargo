@@ -713,12 +713,18 @@ static bool AreJARPartsCanonical(nsIURI* aJARFile, nsIURL* aJAREntry) {
 
   // Parsing a jar: spec splits it at the last "!/", so an entry can neither
   // carry a delimiter of its own nor use a scheme other than the bogus one.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_jar_is_canonical_entry(
+             reinterpret_cast<const uint8_t*>(entrySpec.get()),
+             static_cast<uint64_t>(entrySpec.Length())) != 0;
+#else
   if (!StringBeginsWith(entrySpec, NS_BOGUS_ENTRY_SCHEME) ||
       entrySpec.Find(NS_JAR_DELIMITER) != kNotFound) {
     return false;
   }
 
   return true;
+#endif
 }
 
 void nsJARURI::Serialize(URIParams& aParams) {

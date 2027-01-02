@@ -29,6 +29,9 @@
 #include "nsInputStreamPump.h"
 #include "nsThreadUtils.h"
 #include "nsJARProtocolHandler.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::net;
@@ -37,8 +40,15 @@ static NS_DEFINE_CID(kZipReaderCID, NS_ZIPREADER_CID);
 
 // the entry for a directory will either be empty (in the case of the
 // top-level directory) or will end with a slash
-#define ENTRY_IS_DIRECTORY(_entry) \
-  ((_entry).IsEmpty() || '/' == (_entry).Last())
+#ifdef MOZ_FIREBLOOD_GECKO
+#  define ENTRY_IS_DIRECTORY(_entry)                                \
+    (fb_mod_jar_entry_is_dir(                                       \
+         reinterpret_cast<const uint8_t*>((_entry).BeginReading()), \
+         static_cast<uint64_t>((_entry).Length())) != 0)
+#else
+#  define ENTRY_IS_DIRECTORY(_entry) \
+    ((_entry).IsEmpty() || '/' == (_entry).Last())
+#endif
 
 //-----------------------------------------------------------------------------
 

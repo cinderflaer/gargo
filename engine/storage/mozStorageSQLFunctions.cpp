@@ -7,6 +7,9 @@
 #include "nsUnicharUtils.h"
 #include <algorithm>
 #include "sqlite3.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace storage {
@@ -320,6 +323,17 @@ void likeFunction(sqlite3_context* aCtx, int aArgc, sqlite3_value** aArgv) {
   nsAString::const_iterator itrPattern, endPattern;
   B.BeginReading(itrPattern);
   B.EndReading(endPattern);
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fb_like_rc = fb_mod_sqlite_like_ascii_u16(
+      reinterpret_cast<const uint16_t*>(B.BeginReading()),
+      static_cast<uint64_t>(B.Length()),
+      reinterpret_cast<const uint16_t*>(A.BeginReading()),
+      static_cast<uint64_t>(A.Length()), static_cast<uint16_t>(E));
+  if (fb_like_rc >= 0) {
+    ::sqlite3_result_int(aCtx, fb_like_rc);
+    return;
+  }
+#endif
   ::sqlite3_result_int(
       aCtx, likeCompare(itrPattern, endPattern, itrString, endString, E));
 }

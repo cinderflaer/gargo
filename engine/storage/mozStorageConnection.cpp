@@ -33,6 +33,9 @@
 #include "mozStorageAsyncStatementExecution.h"
 #include "mozStorageSQLFunctions.h"
 #include "mozStorageConnection.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozStorageService.h"
 #include "mozStorageStatement.h"
 #include "mozStorageAsyncStatement.h"
@@ -92,6 +95,48 @@ int nsresultToSQLiteResult(nsresult aXPCOMResultCode) {
     return SQLITE_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fb_tag = 12;
+  switch (aXPCOMResultCode) {
+    case NS_ERROR_FILE_CORRUPTED:
+      fb_tag = 1;
+      break;
+    case NS_ERROR_FILE_ACCESS_DENIED:
+      fb_tag = 2;
+      break;
+    case NS_ERROR_STORAGE_BUSY:
+      fb_tag = 3;
+      break;
+    case NS_ERROR_FILE_IS_LOCKED:
+      fb_tag = 4;
+      break;
+    case NS_ERROR_FILE_READ_ONLY:
+      fb_tag = 5;
+      break;
+    case NS_ERROR_STORAGE_IOERR:
+      fb_tag = 6;
+      break;
+    case NS_ERROR_FILE_NO_DEVICE_SPACE:
+      fb_tag = 7;
+      break;
+    case NS_ERROR_OUT_OF_MEMORY:
+      fb_tag = 8;
+      break;
+    case NS_ERROR_UNEXPECTED:
+      fb_tag = 9;
+      break;
+    case NS_ERROR_ABORT:
+      fb_tag = 10;
+      break;
+    case NS_ERROR_STORAGE_CONSTRAINT:
+      fb_tag = 11;
+      break;
+    default:
+      fb_tag = 12;
+      break;
+  }
+  return fb_mod_sqlite_code_from_tag(fb_tag);
+#else
   switch (aXPCOMResultCode) {
     case NS_ERROR_FILE_CORRUPTED:
       return SQLITE_CORRUPT;
@@ -120,6 +165,7 @@ int nsresultToSQLiteResult(nsresult aXPCOMResultCode) {
   }
 
   MOZ_MAKE_COMPILER_ASSUME_IS_UNREACHABLE("Must return in switch above!");
+#endif
 }
 
 ////////////////////////////////////////////////////////////////////////////////

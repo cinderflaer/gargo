@@ -11627,6 +11627,52 @@ int32_t fb_mod_zip_is_dir(
     uint64_t len,
     int32_t is_synthetic);
 
+int32_t fb_mod_sqlite_code_from_tag(
+    int32_t tag);
+
+uint16_t fb_mod_zip_dos_mode(
+    uint8_t ext_attr_2,
+    int32_t is_synthetic);
+
+int32_t fb_mod_zip_find_extra_field(
+    const uint8_t *ptr,
+    uint32_t buflen,
+    uint16_t target_tag,
+    uint32_t *out_off,
+    uint16_t *out_blocksize);
+
+int32_t fb_mod_jar_entry_is_dir(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_jar_is_canonical_entry(
+    const uint8_t *ptr,
+    uint64_t len);
+
+uint32_t fb_mod_zip_header_perms(
+    uint32_t eattr);
+
+int32_t fb_mod_zip_pad_extra_size(
+    uint32_t base_offset,
+    uint16_t align_size,
+    uint32_t cur_extra_len,
+    uint32_t *out_pad);
+
+int32_t fb_mod_zip_deflate_wrap_mode(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_zip_deflate_window(
+    int32_t wrap_mode,
+    int32_t max_wbits);
+
+int32_t fb_mod_sqlite_like_ascii_u16(
+    const uint16_t *pat_ptr,
+    uint64_t pat_len,
+    const uint16_t *str_ptr,
+    uint64_t str_len,
+    uint16_t escape_ch);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0
