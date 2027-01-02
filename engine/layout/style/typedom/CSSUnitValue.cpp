@@ -14,6 +14,9 @@
 #include "mozilla/ServoStyleConsts.h"
 #include "mozilla/dom/BindingDeclarations.h"
 #include "mozilla/dom/CSSUnitValueBinding.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -110,7 +113,11 @@ void CSSUnitValue::ToCssTextWithProperty(const CSSPropertyId& aPropertyId,
     switch (aId) {
       case eCSSProperty_order:
       case eCSSProperty_z_index:
+#ifdef MOZ_FIREBLOOD_GECKO
+        return fb_gfx_cuv_not_integer(aValue, round(aValue)) != 0;
+#else
         return round(aValue) != aValue;
+#endif
 
       case eCSSProperty_border_image_outset:
       case eCSSProperty_border_image_slice:
@@ -179,17 +186,31 @@ void CSSUnitValue::ToCssTextWithProperty(const CSSPropertyId& aPropertyId,
       case eCSSProperty_scroll_padding_left:
       case eCSSProperty_scroll_padding_right:
       case eCSSProperty_scroll_padding_top:
+#ifdef MOZ_FIREBLOOD_GECKO
+        return fb_gfx_cuv_is_negative(aValue) != 0;
+#else
         return aValue < 0;
+#endif
 
       case eCSSProperty_font_weight:
+#ifdef MOZ_FIREBLOOD_GECKO
+        return fb_gfx_cuv_weight_out_of_range(aValue) != 0;
+#else
         return aValue < 1 || aValue > 1000;
+#endif
 
       default:
         return false;
     }
   }(aPropertyId.mId, mValue);
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool wrapInCalc =
+      isValueOutOfRange &&
+      fb_gfx_cuv_is_finite_range(mValue, -1e308, 1e308) != 0;
+  if (wrapInCalc) {
+#else
   if (isValueOutOfRange) {
+#endif
     aDest.Append("calc("_ns);
   }
 
@@ -201,7 +222,11 @@ void CSSUnitValue::ToCssTextWithProperty(const CSSPropertyId& aPropertyId,
     aDest.Append(mUnit);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (wrapInCalc) {
+#else
   if (isValueOutOfRange) {
+#endif
     aDest.Append(")"_ns);
   }
 }

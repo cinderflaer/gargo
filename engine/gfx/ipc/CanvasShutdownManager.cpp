@@ -10,6 +10,9 @@
 #include "mozilla/dom/WorkerRunnable.h"
 #include "mozilla/gfx/CanvasManagerChild.h"
 #include "nsICanvasRenderingContextInternal.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::gfx {
 
@@ -104,7 +107,14 @@ void CanvasShutdownManager::Destroy() {
   }
 
   if (NS_IsMainThread()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_gfx_cvsm_can_init_main(
+            1,
+            AppShutdown::IsInOrBeyond(ShutdownPhase::AppShutdownConfirmed) ? 1
+                                                                           : 0)) {
+#else
     if (AppShutdown::IsInOrBeyond(ShutdownPhase::AppShutdownConfirmed)) {
+#endif
       return nullptr;
     }
 
@@ -144,7 +154,11 @@ void CanvasShutdownManager::OnRemoteCanvasRestored() {
 
 void CanvasShutdownManager::OnRemoteCanvasReset(
     const nsTArray<layers::RemoteTextureOwnerId>& aOwnerIds) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cvsm_skip_empty_owners(aOwnerIds.IsEmpty() ? 1 : 0)) {
+#else
   if (aOwnerIds.IsEmpty()) {
+#endif
     return;
   }
 
@@ -156,11 +170,22 @@ void CanvasShutdownManager::OnRemoteCanvasReset(
 /* static */ void CanvasShutdownManager::MaybeRestoreRemoteCanvas() {
   // Calling Get will recreate the CanvasManagerChild, which in turn will
   // cause us to call OnRemoteCanvasRestore upon success.
-  if (CanvasShutdownManager* manager = MaybeGet()) {
+  CanvasShutdownManager* manager = MaybeGet();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cvsm_has_manager(manager != nullptr ? 1 : 0)) {
+    if (fb_gfx_cvsm_should_restore_canvas(1,
+                                          manager->mActiveCanvas.empty() ? 1
+                                                                         : 0)) {
+      CanvasManagerChild::Get();
+    }
+  }
+#else
+  if (manager) {
     if (!manager->mActiveCanvas.empty()) {
       CanvasManagerChild::Get();
     }
   }
+#endif
 }
 
 /* static */ void CanvasShutdownManager::OnCompositorManagerRestored() {

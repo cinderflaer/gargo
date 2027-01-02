@@ -8,6 +8,9 @@
 #include "mozilla/StaticPrefs_image.h"
 #include "mozilla/layers/SharedSurfacesChild.h"
 #include "nsProxyRelease.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 using namespace mozilla::layers;
@@ -96,7 +99,11 @@ void DecodedSurfaceProvider::SetLocked(bool aLocked) {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dsp_lock_unchanged(aLocked ? 1 : 0, IsLocked() ? 1 : 0)) {
+#else
   if (aLocked == IsLocked()) {
+#endif
     return;  // Nothing to do.
   }
 
@@ -113,13 +120,24 @@ void DecodedSurfaceProvider::SetLocked(bool aLocked) {
 size_t DecodedSurfaceProvider::LogicalSizeInBytes() const {
   // Single frame images are always 32bpp.
   IntSize size = GetSurfaceKey().Size();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<size_t>(
+      fb_gfx_dsp_logical_bytes(static_cast<uint64_t>(size.width),
+                               static_cast<uint64_t>(size.height)));
+#else
   return size_t(size.width) * size_t(size.height) * sizeof(uint32_t);
+#endif
 }
 
 void DecodedSurfaceProvider::Run() {
   MutexAutoLock lock(mMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dsp_missing_decoder_or_image(mDecoder != nullptr ? 1 : 0,
+                                          mImage != nullptr ? 1 : 0)) {
+#else
   if (!mDecoder || !mImage) {
+#endif
     MOZ_ASSERT_UNREACHABLE("Running after decoding finished?");
     return;
   }
@@ -187,7 +205,13 @@ void DecodedSurfaceProvider::FinishDecoding() {
 
   // If we have a new and complete surface, we can try to prune similarly sized
   // surfaces if the cache supports it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dsp_is_finished(
+          mSurface != nullptr ? 1 : 0,
+          (mSurface != nullptr && mSurface->IsFinished()) ? 1 : 0)) {
+#else
   if (mSurface && mSurface->IsFinished()) {
+#endif
     SurfaceCache::PruneImage(ImageKey(mImage));
   }
 

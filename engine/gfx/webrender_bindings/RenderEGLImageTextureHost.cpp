@@ -9,6 +9,9 @@
 #include "GLReadTexImageHelper.h"
 #include "OGLShaderConfig.h"
 #include "mozilla/gfx/Logging.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace wr {
@@ -35,7 +38,13 @@ wr::WrExternalImage RenderEGLImageTextureHost::Lock(uint8_t aChannelIndex,
                                                     gl::GLContext* aGL) {
   MOZ_ASSERT(aChannelIndex == 0);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rei_gl_differs(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mGL.get())),
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(aGL)))) {
+#else
   if (mGL.get() != aGL) {
+#endif
     if (mGL) {
       // This should not happen. On android, SingletonGL is used.
       MOZ_ASSERT_UNREACHABLE("Unexpected GL context");
@@ -44,11 +53,21 @@ wr::WrExternalImage RenderEGLImageTextureHost::Lock(uint8_t aChannelIndex,
     mGL = aGL;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_rei_can_lock(mImage != nullptr ? 1 : 0, mGL != nullptr ? 1 : 0,
+                           (mImage && mGL && mGL->MakeCurrent()) ? 1 : 0)) {
+#else
   if (!mImage || !mGL || !mGL->MakeCurrent()) {
+#endif
     return InvalidToWrExternalImage();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_rei_sync_and_tex_ok(
+          WaitSync() ? 1 : 0, CreateTextureHandle() ? 1 : 0)) {
+#else
   if (!WaitSync() || !CreateTextureHandle()) {
+#endif
     return InvalidToWrExternalImage();
   }
 
@@ -91,6 +110,19 @@ gfx::SurfaceFormat RenderEGLImageTextureHost::GetFormat() const {
   // SWGL does not support RGBA/RGBX so we must provide data in BGRA/BGRX
   // format. ReadTexImage() called by MapPlane() will ensure that data gets
   // converted correctly.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fmtKind = fb_gfx_rei_is_rgba_or_rgbx(
+      static_cast<int32_t>(mFormat),
+      static_cast<int32_t>(gfx::SurfaceFormat::R8G8B8A8),
+      static_cast<int32_t>(gfx::SurfaceFormat::R8G8B8X8));
+  if (fmtKind == 1) {
+    return gfx::SurfaceFormat::B8G8R8A8;
+  }
+
+  if (fmtKind == 2) {
+    return gfx::SurfaceFormat::B8G8R8X8;
+  }
+#else
   if (mFormat == gfx::SurfaceFormat::R8G8B8A8) {
     return gfx::SurfaceFormat::B8G8R8A8;
   }
@@ -98,6 +130,7 @@ gfx::SurfaceFormat RenderEGLImageTextureHost::GetFormat() const {
   if (mFormat == gfx::SurfaceFormat::R8G8B8X8) {
     return gfx::SurfaceFormat::B8G8R8X8;
   }
+#endif
 
   gfxCriticalNoteOnce << "Unexpected color format of RenderEGLImageTextureHost";
 
@@ -154,7 +187,12 @@ bool RenderEGLImageTextureHost::CreateTextureHandle() {
 
 void RenderEGLImageTextureHost::DeleteTextureHandle() {
   if (mTextureHandle) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_rei_can_delete_tex(mGL != nullptr ? 1 : 0,
+                                  (mGL && mGL->MakeCurrent()) ? 1 : 0)) {
+#else
     if (mGL && mGL->MakeCurrent()) {
+#endif
       // XXX recycle gl texture, since SharedSurface_EGLImage and
       // RenderEGLImageTextureHost is not recycled.
       mGL->fDeleteTextures(1, &mTextureHandle);

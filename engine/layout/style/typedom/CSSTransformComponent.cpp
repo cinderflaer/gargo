@@ -19,6 +19,9 @@
 #include "mozilla/dom/CSSTranslate.h"
 #include "mozilla/dom/DOMMatrix.h"
 #include "nsCycleCollectionParticipant.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -122,35 +125,83 @@ void CSSTransformComponent::Stringify(nsACString& aRetVal) {
 // end of CSSTransformComponent Web IDL implementation
 
 bool CSSTransformComponent::IsCSSTranslate() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ctc_is_translate(
+             static_cast<uint32_t>(mTransformComponentType),
+             static_cast<uint32_t>(TransformComponentType::Translate)) != 0;
+#else
   return mTransformComponentType == TransformComponentType::Translate;
+#endif
 }
 
 bool CSSTransformComponent::IsCSSRotate() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ctc_is_rotate(
+             static_cast<uint32_t>(mTransformComponentType),
+             static_cast<uint32_t>(TransformComponentType::Rotate)) != 0;
+#else
   return mTransformComponentType == TransformComponentType::Rotate;
+#endif
 }
 
 bool CSSTransformComponent::IsCSSScale() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ctc_is_scale(
+             static_cast<uint32_t>(mTransformComponentType),
+             static_cast<uint32_t>(TransformComponentType::Scale)) != 0;
+#else
   return mTransformComponentType == TransformComponentType::Scale;
+#endif
 }
 
 bool CSSTransformComponent::IsCSSSkew() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ctc_is_skew(
+             static_cast<uint32_t>(mTransformComponentType),
+             static_cast<uint32_t>(TransformComponentType::Skew)) != 0;
+#else
   return mTransformComponentType == TransformComponentType::Skew;
+#endif
 }
 
 bool CSSTransformComponent::IsCSSSkewX() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ctc_is_skew_x(
+             static_cast<uint32_t>(mTransformComponentType),
+             static_cast<uint32_t>(TransformComponentType::SkewX)) != 0;
+#else
   return mTransformComponentType == TransformComponentType::SkewX;
+#endif
 }
 
 bool CSSTransformComponent::IsCSSSkewY() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ctc_is_skew_y(
+             static_cast<uint32_t>(mTransformComponentType),
+             static_cast<uint32_t>(TransformComponentType::SkewY)) != 0;
+#else
   return mTransformComponentType == TransformComponentType::SkewY;
+#endif
 }
 
 bool CSSTransformComponent::IsCSSPerspective() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ctc_is_perspective(
+             static_cast<uint32_t>(mTransformComponentType),
+             static_cast<uint32_t>(TransformComponentType::Perspective)) != 0;
+#else
   return mTransformComponentType == TransformComponentType::Perspective;
+#endif
 }
 
 bool CSSTransformComponent::IsCSSMatrixComponent() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ctc_is_matrix(
+             static_cast<uint32_t>(mTransformComponentType),
+             static_cast<uint32_t>(TransformComponentType::MatrixComponent)) != 0;
+#else
   return mTransformComponentType == TransformComponentType::MatrixComponent;
+#endif
 }
 
 void CSSTransformComponent::ToCssTextWithProperty(

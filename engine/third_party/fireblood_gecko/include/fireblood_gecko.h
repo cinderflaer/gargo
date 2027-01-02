@@ -17652,6 +17652,57 @@ int32_t fb_gfx_npj_should_fire_error(uint32_t rv, uint32_t abort_rv, uint32_t oo
 int32_t fb_gfx_npj_has_doc_and_root(int32_t has_doc, int32_t has_root);
 int32_t fb_gfx_npj_is_silent_print(int32_t is_printing, int32_t print_silently);
 int32_t fb_gfx_npj_skip_print_obj(int32_t enabled, int32_t invisible);
+
+int32_t fb_gfx_gfe_not_dflt_script(int32_t found, uint32_t chosen, uint32_t dflt);
+int32_t fb_gfx_gfe_head_len_ok(uint32_t len, uint32_t min_len);
+int32_t fb_gfx_gfe_bbox_valid(int32_t xmin, int32_t xmax, int32_t ymin, int32_t ymax);
+int32_t fb_gfx_gfe_upem_valid(int32_t upem, int32_t min_upem, int32_t max_upem);
+int32_t fb_gfx_gfe_has_colr_cpal(int32_t has_colr, int32_t has_cpal);
+int32_t fb_gfx_gfe_colr_pair_valid(int32_t has_colr, int32_t has_cpal, int32_t valid);
+int32_t fb_gfx_gfe_is_invalid_upem(int32_t upem, int32_t invalid_val);
+int32_t fb_gfx_dsp_lock_unchanged(int32_t locked, int32_t is_locked);
+int32_t fb_gfx_dsp_missing_decoder_or_image(int32_t has_dec, int32_t has_img);
+uint64_t fb_gfx_dsp_logical_bytes(uint64_t w, uint64_t h);
+int32_t fb_gfx_dsp_is_finished(int32_t has_surf, int32_t finished);
+int32_t fb_gfx_ssk_bpp_matches(int32_t a_bpp, int32_t b_bpp);
+int32_t fb_gfx_ssk_stride_ok(int32_t has_stride, uint64_t stride, uint64_t min_row_bytes);
+int32_t fb_gfx_ssk_format_known(int32_t fmt, int32_t unknown_fmt);
+int32_t fb_gfx_ssk_has_image(int32_t has_img);
+int32_t fb_gfx_ssk_can_extract_subrect(int32_t rect_empty, int32_t contained);
+int32_t fb_gfx_cuv_not_integer(double val, double rounded);
+int32_t fb_gfx_cuv_is_negative(double val);
+int32_t fb_gfx_cuv_weight_out_of_range(double val);
+int32_t fb_gfx_cuv_is_finite_range(double val, double lo, double hi);
+int32_t fb_gfx_ctv_in_bounds(uint32_t idx, uint64_t len);
+int32_t fb_gfx_ctv_out_of_bounds(uint32_t idx, uint64_t len);
+int32_t fb_gfx_ctv_needs_append(uint32_t idx, uint64_t len);
+int32_t fb_gfx_ctv_needs_space(int32_t written);
+int32_t fb_gfx_rei_gl_differs(uint64_t cur_gl, uint64_t next_gl);
+int32_t fb_gfx_rei_can_lock(int32_t has_img, int32_t has_gl, int32_t made_current);
+int32_t fb_gfx_rei_can_delete_tex(int32_t has_gl, int32_t made_current);
+int32_t fb_gfx_rei_is_rgba_or_rgbx(int32_t fmt, int32_t rgba, int32_t rgbx);
+int32_t fb_gfx_rei_sync_and_tex_ok(int32_t sync_ok, int32_t tex_ok);
+int32_t fb_gfx_flp_maps_ready(int32_t src_mapped, int32_t alpha_mapped);
+int32_t fb_gfx_flp_simd_backend(int32_t has_sse2, int32_t has_lsx);
+int32_t fb_gfx_ctc_is_translate(uint32_t cur, uint32_t target);
+int32_t fb_gfx_ctc_is_rotate(uint32_t cur, uint32_t target);
+int32_t fb_gfx_ctc_is_scale(uint32_t cur, uint32_t target);
+int32_t fb_gfx_ctc_is_skew(uint32_t cur, uint32_t target);
+int32_t fb_gfx_ctc_is_skew_x(uint32_t cur, uint32_t target);
+int32_t fb_gfx_ctc_is_skew_y(uint32_t cur, uint32_t target);
+int32_t fb_gfx_ctc_is_perspective(uint32_t cur, uint32_t target);
+int32_t fb_gfx_ctc_is_matrix(uint32_t cur, uint32_t target);
+int32_t fb_gfx_vsn_button_over_threshold(double val, double threshold);
+uint64_t fb_gfx_vsn_button_mask_u64(uint32_t btn_idx);
+int32_t fb_gfx_vsn_select_start(int32_t pressed, uint64_t stop_id, uint64_t start_id);
+int32_t fb_gfx_vsn_select_stop(int32_t pressed, uint64_t start_id, uint64_t stop_id);
+int32_t fb_gfx_vsn_squeeze_start(int32_t pressed, uint64_t stop_id, uint64_t start_id);
+int32_t fb_gfx_vsn_squeeze_stop(int32_t pressed, uint64_t start_id, uint64_t stop_id);
+int32_t fb_gfx_vsn_has_handle(int32_t has_ptr);
+int32_t fb_gfx_cvsm_skip_empty_owners(int32_t is_empty);
+int32_t fb_gfx_cvsm_should_restore_canvas(int32_t has_mgr, int32_t empty);
+int32_t fb_gfx_cvsm_can_init_main(int32_t is_main, int32_t in_shutdown);
+int32_t fb_gfx_cvsm_has_manager(int32_t has_mgr);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

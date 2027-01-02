@@ -22,6 +22,9 @@
 #include "mozilla/dom/DOMMatrix.h"
 #include "nsFmtString.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -177,7 +180,11 @@ already_AddRefed<DOMMatrix> CSSTransformValue::ToMatrix(ErrorResult& aRv) {
 
 CSSTransformComponent* CSSTransformValue::IndexedGetter(uint32_t aIndex,
                                                         bool& aFound) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ctv_in_bounds(aIndex, static_cast<uint64_t>(mValues.Length()))) {
+#else
   if (aIndex < mValues.Length()) {
+#endif
     aFound = true;
     return mValues[aIndex];
   }
@@ -189,6 +196,18 @@ CSSTransformComponent* CSSTransformValue::IndexedGetter(uint32_t aIndex,
 void CSSTransformValue::IndexedSetter(uint32_t aIndex,
                                       CSSTransformComponent& aVal,
                                       ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ctv_out_of_bounds(aIndex, static_cast<uint64_t>(mValues.Length()))) {
+    aRv.ThrowRangeError(nsFmtCString("Index {} is out of range.", aIndex));
+    return;
+  }
+
+  if (fb_gfx_ctv_in_bounds(aIndex, static_cast<uint64_t>(mValues.Length()))) {
+    mValues[aIndex] = &aVal;
+    return;
+  }
+  MOZ_ASSERT(fb_gfx_ctv_needs_append(aIndex, static_cast<uint64_t>(mValues.Length())));
+#else
   if (aIndex > mValues.Length()) {
     aRv.ThrowRangeError(nsFmtCString("Index {} is out of range.", aIndex));
     return;
@@ -198,6 +217,7 @@ void CSSTransformValue::IndexedSetter(uint32_t aIndex,
     mValues[aIndex] = &aVal;
     return;
   }
+#endif
 
   if (!mValues.AppendElement(&aVal, fallible)) {
     aRv.Throw(NS_ERROR_OUT_OF_MEMORY);
@@ -212,7 +232,11 @@ void CSSTransformValue::ToCssTextWithProperty(const CSSPropertyId& aPropertyId,
   bool written = false;
 
   for (const RefPtr<CSSTransformComponent>& value : mValues) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ctv_needs_space(written ? 1 : 0)) {
+#else
     if (written) {
+#endif
       aDest.Append(" "_ns);
     }
 

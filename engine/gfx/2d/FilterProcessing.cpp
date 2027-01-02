@@ -8,6 +8,9 @@
 #include "Swizzle.h"
 #include "mozilla/LSX.h"
 #include "mozilla/SSE.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gfx {
@@ -23,7 +26,12 @@ already_AddRefed<DataSourceSurface> FilterProcessing::ExtractAlpha(
 
   DataSourceSurface::ScopedMap sourceMap(aSource, DataSourceSurface::READ);
   DataSourceSurface::ScopedMap alphaMap(alpha, DataSourceSurface::WRITE);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ2D_WARN_IF(!fb_gfx_flp_maps_ready(sourceMap.IsMapped() ? 1 : 0,
+                                           alphaMap.IsMapped() ? 1 : 0))) {
+#else
   if (MOZ2D_WARN_IF(!sourceMap.IsMapped() || !alphaMap.IsMapped())) {
+#endif
     return nullptr;
   }
 
@@ -49,6 +57,19 @@ already_AddRefed<DataSourceSurface> FilterProcessing::ExtractAlpha(
 
 already_AddRefed<DataSourceSurface> FilterProcessing::ConvertToB8G8R8A8(
     SourceSurface* aSurface) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t simdBackend = fb_gfx_flp_simd_backend(
+      mozilla::supports_sse2() ? 1 : 0, mozilla::supports_lsx() ? 1 : 0);
+  if (simdBackend == 1) {
+#  ifdef USE_SSE2
+    return ConvertToB8G8R8A8_SSE2(aSurface);
+#  endif
+  } else if (simdBackend == 2) {
+#  ifdef USE_LSX
+    return ConvertToB8G8R8A8_LSX(aSurface);
+#  endif
+  }
+#else
   if (mozilla::supports_sse2()) {
 #ifdef USE_SSE2
     return ConvertToB8G8R8A8_SSE2(aSurface);
@@ -58,6 +79,7 @@ already_AddRefed<DataSourceSurface> FilterProcessing::ConvertToB8G8R8A8(
     return ConvertToB8G8R8A8_LSX(aSurface);
 #endif
   }
+#endif
   return ConvertToB8G8R8A8_Scalar(aSurface);
 }
 

@@ -6,6 +6,9 @@
 
 #include "moz_external_vr.h"
 #include "mozilla/ipc/FileDescriptor.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #if defined(XP_WIN)
 #  include <d3d11.h>
@@ -34,7 +37,11 @@ VRSession::VRSession()
 
 #ifdef XP_WIN
 VRSession::~VRSession() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vsn_has_handle(mDevice != nullptr ? 1 : 0)) {
+#else
   if (mDevice != nullptr) {
+#endif
     mDevice->Release();
     mDevice = nullptr;
   }
@@ -161,9 +168,16 @@ void VRSession::UpdateTrigger(VRControllerState& aState, uint32_t aButtonIndex,
   // Therefore, we don't check ButtonPressed and ButtonTouched with ButtonMask
   // here. we just check the button value is larger than the threshold value or
   // not.
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t mask = fb_gfx_vsn_button_mask_u64(aButtonIndex);
+  aState.triggerValue[aButtonIndex] = aValue;
+  if (fb_gfx_vsn_button_over_threshold(static_cast<double>(aValue),
+                                       static_cast<double>(aThreshold))) {
+#else
   uint64_t mask = (1ULL << aButtonIndex);
   aState.triggerValue[aButtonIndex] = aValue;
   if (aValue > aThreshold) {
+#endif
     aState.buttonPressed |= mask;
     aState.buttonTouched |= mask;
   } else {
@@ -176,6 +190,28 @@ void VRSession::SetControllerSelectionAndSqueezeFrameId(
     VRControllerState& controllerState, uint64_t aFrameId) {
   // The 1st button, trigger, is its selection action.
   const bool selectionPressed = controllerState.buttonPressed & 1ULL;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vsn_select_start(selectionPressed ? 1 : 0,
+                              controllerState.selectActionStopFrameId,
+                              controllerState.selectActionStartFrameId)) {
+    controllerState.selectActionStartFrameId = aFrameId;
+  } else if (fb_gfx_vsn_select_stop(selectionPressed ? 1 : 0,
+                                    controllerState.selectActionStartFrameId,
+                                    controllerState.selectActionStopFrameId)) {
+    controllerState.selectActionStopFrameId = aFrameId;
+  }
+  // The 2nd button, squeeze, is its squeeze action.
+  const bool squeezePressed = controllerState.buttonPressed & (1ULL << 1);
+  if (fb_gfx_vsn_squeeze_start(squeezePressed ? 1 : 0,
+                               controllerState.squeezeActionStopFrameId,
+                               controllerState.squeezeActionStartFrameId)) {
+    controllerState.squeezeActionStartFrameId = aFrameId;
+  } else if (fb_gfx_vsn_squeeze_stop(squeezePressed ? 1 : 0,
+                                     controllerState.squeezeActionStartFrameId,
+                                     controllerState.squeezeActionStopFrameId)) {
+    controllerState.squeezeActionStopFrameId = aFrameId;
+  }
+#else
   if (selectionPressed && controllerState.selectActionStopFrameId >=
                               controllerState.selectActionStartFrameId) {
     controllerState.selectActionStartFrameId = aFrameId;
@@ -192,6 +228,7 @@ void VRSession::SetControllerSelectionAndSqueezeFrameId(
                                     controllerState.squeezeActionStopFrameId) {
     controllerState.squeezeActionStopFrameId = aFrameId;
   }
+#endif
 }
 
 bool VRSession::ShouldQuit() const { return mShouldQuit; }

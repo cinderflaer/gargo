@@ -27,6 +27,9 @@
 #include "mozilla/MemoryReporting.h"
 #include "mozilla/ProfilerLabels.h"
 #include "mozilla/StaticPrefs_layout.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -246,7 +249,13 @@ bool gfxFontEntry::SupportsScriptInGSUB(const hb_tag_t* aScriptTags,
       face, TRUETYPE_TAG('G', 'S', 'U', 'B'), aNumTags, aScriptTags, &index,
       &chosenScript);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gfe_not_dflt_script(found ? 1 : 0,
+                                    static_cast<uint32_t>(chosenScript),
+                                    TRUETYPE_TAG('D', 'F', 'L', 'T')) != 0;
+#else
   return found && chosenScript != TRUETYPE_TAG('D', 'F', 'L', 'T');
+#endif
 }
 
 nsresult gfxFontEntry::ReadCMAP(FontInfoData* aFontInfoData) {
@@ -324,9 +333,17 @@ uint16_t gfxFontEntry::UnitsPerEm() {
       uint32_t len;
       const HeadTable* head =
           reinterpret_cast<const HeadTable*>(hb_blob_get_data(headTable, &len));
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_gfe_head_len_ok(len, static_cast<uint32_t>(sizeof(HeadTable)))) {
+        if (fb_gfx_gfe_bbox_valid(static_cast<int32_t>(int16_t(head->xMin)),
+                                  static_cast<int32_t>(int16_t(head->xMax)),
+                                  static_cast<int32_t>(int16_t(head->yMin)),
+                                  static_cast<int32_t>(int16_t(head->yMax)))) {
+#else
       if (len >= sizeof(HeadTable)) {
         if (int16_t(head->xMax) > int16_t(head->xMin) &&
             int16_t(head->yMax) > int16_t(head->yMin)) {
+#endif
           mXMin = head->xMin;
           mYMin = head->yMin;
           mXMax = head->xMax;
@@ -338,7 +355,13 @@ uint16_t gfxFontEntry::UnitsPerEm() {
 
     // if we didn't find a usable 'head' table, or if the value was
     // outside the valid range, record it as invalid
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_gfx_gfe_upem_valid(static_cast<int32_t>(mUnitsPerEm),
+                               static_cast<int32_t>(kMinUPEM),
+                               static_cast<int32_t>(kMaxUPEM))) {
+#else
     if (mUnitsPerEm < kMinUPEM || mUnitsPerEm > kMaxUPEM) {
+#endif
       mUnitsPerEm = kInvalidUPEM;
     }
   }
@@ -385,7 +408,12 @@ bool gfxFontEntry::TryGetSVGData(const gfxFont* aFont) {
 
   if (!mSVGInitialized) {
     // If UnitsPerEm is not known/valid, we can't use SVG glyphs
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_gfe_is_invalid_upem(static_cast<int32_t>(UnitsPerEm()),
+                                   static_cast<int32_t>(kInvalidUPEM))) {
+#else
     if (UnitsPerEm() == kInvalidUPEM) {
+#endif
       mSVGInitialized = true;
       return false;
     }
@@ -429,13 +457,25 @@ void gfxFontEntry::NotifyGlyphsChanged() {
 
 bool gfxFontEntry::TryGetColorGlyphs() {
   if (mCheckedForColorGlyph) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_gfe_has_colr_cpal(mCOLR != nullptr ? 1 : 0,
+                                    mCPAL != nullptr ? 1 : 0) != 0;
+#else
     return mCOLR && mCPAL;
+#endif
   }
 
   auto* colr = GetFontTable(TRUETYPE_TAG('C', 'O', 'L', 'R'));
   auto* cpal = colr ? GetFontTable(TRUETYPE_TAG('C', 'P', 'A', 'L')) : nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gfe_colr_pair_valid(
+          colr != nullptr ? 1 : 0, cpal != nullptr ? 1 : 0,
+          (colr && cpal && COLRFonts::ValidateColorGlyphs(colr, cpal)) ? 1
+                                                                       : 0)) {
+#else
   if (colr && cpal && COLRFonts::ValidateColorGlyphs(colr, cpal)) {
+#endif
     if (!mCOLR.compareExchange(nullptr, colr)) {
       hb_blob_destroy(colr);
     }

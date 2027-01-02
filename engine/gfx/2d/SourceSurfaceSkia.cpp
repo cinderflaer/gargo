@@ -12,6 +12,9 @@
 #include "skia/include/core/SkImage.h"
 #include "skia/include/core/SkSurface.h"
 #include "skia/include/private/SkMalloc.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::gfx {
 
@@ -127,21 +130,48 @@ bool SourceSurfaceSkia::InitFromImage(const sk_sp<SkImage>& aImage,
   SkPixmap pixmap;
   if (aImage->peekPixels(&pixmap)) {
     mFormat =
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_gfx_ssk_format_known(static_cast<int32_t>(aFormat),
+                                static_cast<int32_t>(SurfaceFormat::UNKNOWN))
+#else
         aFormat != SurfaceFormat::UNKNOWN
+#endif
             ? aFormat
             : SkiaColorTypeToGfxFormat(pixmap.colorType(), pixmap.alphaType());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_gfx_ssk_bpp_matches(pixmap.info().bytesPerPixel(),
+                                BytesPerPixel(mFormat))) {
+#else
     if (pixmap.info().bytesPerPixel() != BytesPerPixel(mFormat)) {
+#endif
       return false;
     }
     mStride = pixmap.rowBytes();
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_gfx_ssk_format_known(static_cast<int32_t>(aFormat),
+                                     static_cast<int32_t>(SurfaceFormat::UNKNOWN))) {
+#else
   } else if (aFormat != SurfaceFormat::UNKNOWN) {
+#endif
     mFormat = aFormat;
     const SkImageInfo& info = aImage->imageInfo();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_gfx_ssk_bpp_matches(info.bytesPerPixel(),
+                                BytesPerPixel(mFormat))) {
+#else
     if (info.bytesPerPixel() != BytesPerPixel(mFormat)) {
+#endif
       return false;
     }
     auto stride = GetAlignedStride<4>(info.width(), info.bytesPerPixel());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_gfx_ssk_stride_ok(
+            stride.isSome() ? 1 : 0,
+            stride.isSome() ? static_cast<uint64_t>(size_t(stride.value())) : 0u,
+            static_cast<uint64_t>(info.minRowBytes64()))) {
+#else
     if (stride.isNothing() || size_t(stride.value()) < info.minRowBytes64()) {
+#endif
       return false;
     }
     mStride = stride.value();
@@ -160,12 +190,21 @@ bool SourceSurfaceSkia::InitFromImage(const sk_sp<SkImage>& aImage,
 
 already_AddRefed<SourceSurface> SourceSurfaceSkia::ExtractSubrect(
     const IntRect& aRect) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ssk_can_extract_subrect(aRect.IsEmpty() ? 1 : 0,
+                                      GetRect().Contains(aRect) ? 1 : 0)) {
+#else
   if (aRect.IsEmpty() || !GetRect().Contains(aRect)) {
+#endif
     return nullptr;
   }
   // Shared snapshot pixels must remain stable until the copy completes.
   MutexAutoLock lock(mChangeMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ssk_has_image(mImage != nullptr ? 1 : 0)) {
+#else
   if (!mImage) {
+#endif
     return nullptr;
   }
   SkImageInfo info = MakeSkiaImageInfo(aRect.Size(), mFormat);
