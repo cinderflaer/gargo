@@ -10218,6 +10218,17 @@ nsresult nsDocShell::SetupNewViewer(nsIDocumentViewer* aNewViewer,
 
   // Stuff the bgcolor from the old pres shell into the new
   // pres shell. This improves page load continuity.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (RefPtr<PresShell> presShell = mDocumentViewer->GetPresShell();
+      fb_media_dsh11_has_pres_shell_setup(presShell ? 1 : 0)) {
+    presShell->SetViewportCanvasBackground(canvasBg);
+    presShell->ActivenessMaybeChanged();
+    if (fb_media_dsh11_is_hidden_embedder_setup(
+            isUnderHiddenEmbedderElement ? 1 : 0)) {
+      presShell->SetIsUnderHiddenEmbedderElement(isUnderHiddenEmbedderElement);
+    }
+  }
+#else
   if (RefPtr<PresShell> presShell = mDocumentViewer->GetPresShell()) {
     presShell->SetViewportCanvasBackground(canvasBg);
     presShell->ActivenessMaybeChanged();
@@ -10225,6 +10236,7 @@ nsresult nsDocShell::SetupNewViewer(nsIDocumentViewer* aNewViewer,
       presShell->SetIsUnderHiddenEmbedderElement(isUnderHiddenEmbedderElement);
     }
   }
+#endif
 
   // XXX: It looks like the LayoutState gets restored again in Embed()
   //      right after the call to SetupNewViewer(...)
@@ -10244,7 +10256,11 @@ void nsDocShell::SetDocCurrentStateObj(SessionHistoryInfo* aInfo) {
 
   nsCOMPtr<nsIStructuredCloneContainer> scContainer;
   // If aInfo is null, just set the document's state object to null.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh11_has_state_obj_info(aInfo ? 1 : 0)) {
+#else
   if (aInfo) {
+#endif
     scContainer = aInfo->GetStateData();
   }
   MOZ_LOG(gSHLog, LogLevel::Debug,
@@ -10265,7 +10281,11 @@ nsresult nsDocShell::CheckLoadingPermissions() {
   // check on load.
   nsresult rv = NS_OK;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh11_is_not_subframe_perm(IsSubframe() ? 1 : 0)) {
+#else
   if (!IsSubframe()) {
+#endif
     // We're not a frame. Permit all loads.
     return rv;
   }
@@ -10273,7 +10293,12 @@ nsresult nsDocShell::CheckLoadingPermissions() {
   // Note - The check for a current JSContext here isn't necessarily sensical.
   // It's just designed to preserve the old semantics during a mass-conversion
   // patch.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh11_is_no_current_js_ctx(
+          nsContentUtils::GetCurrentJSContext() ? 1 : 0)) {
+#else
   if (!nsContentUtils::GetCurrentJSContext()) {
+#endif
     return NS_OK;
   }
 
@@ -10285,7 +10310,11 @@ nsresult nsDocShell::CheckLoadingPermissions() {
     // If the BrowsingContext is not in process, then it
     // is true by construction that its principal will not
     // subsume the current docshell principal.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh11_is_bc_not_in_proc(bc->IsInProcess() ? 1 : 0)) {
+#else
     if (!bc->IsInProcess()) {
+#endif
       continue;
     }
 
@@ -10294,15 +10323,27 @@ nsresult nsDocShell::CheckLoadingPermissions() {
     nsCOMPtr<nsIScriptObjectPrincipal> sop(do_QueryInterface(sgo));
 
     nsIPrincipal* p;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh11_is_missing_sop_or_prin(
+            sop ? 1 : 0, (sop && (p = sop->GetPrincipal())) ? 1 : 0)) {
+#else
     if (!sop || !(p = sop->GetPrincipal())) {
+#endif
       return NS_ERROR_UNEXPECTED;
     }
 
     // file: URIs are considered the same domain for the purpose of frame
     // navigation by clicking a targeted link, regardless of script
     // accessibility (bug 1934807).
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh11_can_subsumes_or_both_file(
+            subjectPrincipal->Subsumes(p) ? 1 : 0,
+            subjectPrincipal->SchemeIs("file") ? 1 : 0,
+            p->SchemeIs("file") ? 1 : 0)) {
+#else
     if (subjectPrincipal->Subsumes(p) ||
         (subjectPrincipal->SchemeIs("file") && p->SchemeIs("file"))) {
+#endif
       // Same origin, permit load
       return NS_OK;
     }
@@ -10317,6 +10358,26 @@ nsresult nsDocShell::CheckLoadingPermissions() {
 
 void nsDocShell::CopyFavicon(nsIURI* aOldURI, nsIURI* aNewURI,
                              bool aInPrivateBrowsing) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh11_is_favicon_content_proc(XRE_IsContentProcess() ? 1 : 0)) {
+    dom::ContentChild* contentChild = dom::ContentChild::GetSingleton();
+    if (fb_media_dsh11_has_favicon_child(contentChild ? 1 : 0)) {
+      contentChild->SendCopyFavicon(aOldURI, aNewURI, aInPrivateBrowsing);
+    }
+    return;
+  }
+
+#ifdef MOZ_PLACES
+  auto* faviconService = nsFaviconService::GetFaviconService();
+  if (faviconService) {
+    faviconService->AsyncTryCopyFavicons(
+        aOldURI, aNewURI,
+        fb_media_dsh11_favicon_load_mode(aInPrivateBrowsing ? 1 : 0)
+            ? nsIFaviconService::FAVICON_LOAD_PRIVATE
+            : nsIFaviconService::FAVICON_LOAD_NON_PRIVATE);
+  }
+#endif
+#else
   if (XRE_IsContentProcess()) {
     dom::ContentChild* contentChild = dom::ContentChild::GetSingleton();
     if (contentChild) {
@@ -10333,6 +10394,7 @@ void nsDocShell::CopyFavicon(nsIURI* aOldURI, nsIURI* aNewURI,
         aInPrivateBrowsing ? nsIFaviconService::FAVICON_LOAD_PRIVATE
                            : nsIFaviconService::FAVICON_LOAD_NON_PRIVATE);
   }
+#endif
 #endif
 }
 
@@ -10398,7 +10460,12 @@ nsContentPolicyType nsDocShell::DetermineContentType() {
 
   const auto& maybeEmbedderElementType =
       GetBrowsingContext()->GetEmbedderElementType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh11_is_missing_embedder_type(maybeEmbedderElementType ? 1
+                                                                       : 0)) {
+#else
   if (!maybeEmbedderElementType) {
+#endif
     // If the EmbedderElementType hasn't been set yet, just assume we're
     // an iframe since that's more common.
     return nsIContentPolicy::TYPE_INTERNAL_IFRAME;
@@ -10424,25 +10491,53 @@ bool nsDocShell::NoopenerForceEnabled() {
   // if currentDoc's origin is not same origin with currentDoc's top-level
   // origin, noopener is force enabled, and name is cleared to "_blank".
   auto topPolicy = mBrowsingContext->Top()->GetOpenerPolicy();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_dsh11_is_noopener_force_enabled(
+             topPolicy == nsILoadInfo::OPENER_POLICY_SAME_ORIGIN ? 1 : 0,
+             topPolicy ==
+                     nsILoadInfo::
+                         OPENER_POLICY_SAME_ORIGIN_EMBEDDER_POLICY_REQUIRE_CORP
+                 ? 1
+                 : 0,
+             mBrowsingContext->SameOriginWithTop() ? 1 : 0) != 0;
+#else
   return (topPolicy == nsILoadInfo::OPENER_POLICY_SAME_ORIGIN ||
           topPolicy ==
               nsILoadInfo::
                   OPENER_POLICY_SAME_ORIGIN_EMBEDDER_POLICY_REQUIRE_CORP) &&
          !mBrowsingContext->SameOriginWithTop();
+#endif
 }
 
 nsresult nsDocShell::ComputeNamedTargetBrowsingContext(
     nsDocShellLoadState* aLoadState) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh11_should_skip_named_target(
+          aLoadState->HasComputedNamedTargetBrowsingContext() ? 1 : 0,
+          aLoadState->Target().IsEmpty() ? 1 : 0)) {
+#else
   if (aLoadState->HasComputedNamedTargetBrowsingContext() ||
       aLoadState->Target().IsEmpty()) {
+#endif
     return NS_OK;
   }
   // Only _self, _parent, and _top are supported in noopener case.  But we
   // have to be careful to not apply that to the noreferrer case.  See bug
   // 1358469.
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool allowNamedTarget =
+      fb_media_dsh11_allow_named_target_flags(
+          aLoadState->HasInternalLoadFlags(INTERNAL_LOAD_FLAGS_NO_OPENER) ? 1
+                                                                          : 0,
+          aLoadState->HasInternalLoadFlags(
+              INTERNAL_LOAD_FLAGS_DONT_SEND_REFERRER)
+              ? 1
+              : 0) != 0;
+#else
   bool allowNamedTarget =
       !aLoadState->HasInternalLoadFlags(INTERNAL_LOAD_FLAGS_NO_OPENER) ||
       aLoadState->HasInternalLoadFlags(INTERNAL_LOAD_FLAGS_DONT_SEND_REFERRER);
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
   if (allowNamedTarget ||
       fb_media_ds_is_nav_target_self_parent_top_u16(
@@ -10475,7 +10570,12 @@ nsresult nsDocShell::PerformRetargeting(nsDocShellLoadState* aLoadState) {
   NS_ENSURE_SUCCESS(rv, rv);
   const MaybeDiscarded<BrowsingContext>& targetBCMaybeDiscarded =
       aLoadState->TargetBrowsingContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh11_is_target_bc_discarded(
+          targetBCMaybeDiscarded.IsDiscarded() ? 1 : 0)) {
+#else
   if (targetBCMaybeDiscarded.IsDiscarded()) {
+#endif
     // e.g. target frame navigated to cross-origin site before async navigation
     // happened
     return NS_BINDING_ABORTED;
@@ -10483,7 +10583,11 @@ nsresult nsDocShell::PerformRetargeting(nsDocShellLoadState* aLoadState) {
   RefPtr<BrowsingContext> targetContext =
       targetBCMaybeDiscarded.GetMaybeDiscarded();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh11_is_retarget_no_ctx(targetContext ? 1 : 0)) {
+#else
   if (!targetContext) {
+#endif
     // If the targetContext doesn't exist, then this is a new docShell and we
     // should consider this a TYPE_DOCUMENT load
     //
@@ -10495,7 +10599,12 @@ nsresult nsDocShell::PerformRetargeting(nsDocShellLoadState* aLoadState) {
     // within the contentSecurityManager when the channel is about to be
     // openend.
     nsISupports* requestingContext = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh11_is_retarget_content_proc(XRE_IsContentProcess() ? 1
+                                                                       : 0)) {
+#else
     if (XRE_IsContentProcess()) {
+#endif
       // In e10s the child process doesn't have access to the element that
       // contains the browsing context (because that element is in the chrome
       // process). So we just pass mScriptGlobal.
@@ -10525,6 +10634,23 @@ nsresult nsDocShell::PerformRetargeting(nsDocShellLoadState* aLoadState) {
     rv = NS_CheckContentLoadPolicy(aLoadState->URI(), secCheckLoadInfo,
                                    &shouldLoad);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh11_is_content_policy_rejected(
+            NS_FAILED(rv) ? 1 : 0, NS_CP_REJECTED(shouldLoad) ? 1 : 0)) {
+      const int32_t rejKind = fb_media_dsh11_content_policy_reject_kind(
+          NS_SUCCEEDED(rv) ? 1 : 0,
+          shouldLoad == nsIContentPolicy::REJECT_TYPE ? 1 : 0,
+          shouldLoad == nsIContentPolicy::REJECT_POLICY ? 1 : 0);
+      if (rejKind == 1) {
+        return NS_ERROR_CONTENT_BLOCKED_SHOW_ALT;
+      }
+      if (rejKind == 2) {
+        return NS_ERROR_BLOCKED_BY_POLICY;
+      }
+
+      return NS_ERROR_CONTENT_BLOCKED;
+    }
+#else
     if (NS_FAILED(rv) || NS_CP_REJECTED(shouldLoad)) {
       if (NS_SUCCEEDED(rv)) {
         if (shouldLoad == nsIContentPolicy::REJECT_TYPE) {
@@ -10537,6 +10663,7 @@ nsresult nsDocShell::PerformRetargeting(nsDocShellLoadState* aLoadState) {
 
       return NS_ERROR_CONTENT_BLOCKED;
     }
+#endif
   }
 
   //
@@ -10557,8 +10684,15 @@ nsresult nsDocShell::PerformRetargeting(nsDocShellLoadState* aLoadState) {
     NS_ENSURE_TRUE(mDocumentViewer, NS_ERROR_FAILURE);
     Document* doc = mDocumentViewer->GetDocument();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool isDocumentAuxSandboxed =
+        fb_media_dsh11_is_doc_aux_sandboxed(
+            doc ? 1 : 0, doc ? doc->GetSandboxFlags() : 0,
+            SANDBOXED_AUXILIARY_NAVIGATION) != 0;
+#else
     const bool isDocumentAuxSandboxed =
         doc && (doc->GetSandboxFlags() & SANDBOXED_AUXILIARY_NAVIGATION);
+#endif
 
     if (isDocumentAuxSandboxed) {
       return NS_ERROR_DOM_INVALID_ACCESS_ERR;
@@ -10573,8 +10707,15 @@ nsresult nsDocShell::PerformRetargeting(nsDocShellLoadState* aLoadState) {
 
     // If we are a noopener load, we just hand the whole thing over to our
     // window.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh11_is_noopener_retarget(
+            aLoadState->HasInternalLoadFlags(INTERNAL_LOAD_FLAGS_NO_OPENER) ? 1
+                                                                            : 0,
+            NoopenerForceEnabled() ? 1 : 0)) {
+#else
     if (aLoadState->HasInternalLoadFlags(INTERNAL_LOAD_FLAGS_NO_OPENER) ||
         NoopenerForceEnabled()) {
+#endif
       // Various asserts that we know to hold because NO_OPENER loads can only
       // happen for links.
       MOZ_ASSERT(!aLoadState->LoadReplace());
@@ -10659,6 +10800,33 @@ nsresult nsDocShell::PerformRetargeting(nsDocShellLoadState* aLoadState) {
     // document in |newBC|, if any.
     nsCOMPtr<nsPIDOMWindowOuter> piNewWin =
         newBC ? newBC->GetDOMWindow() : nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh11_has_pi_new_win(piNewWin ? 1 : 0)) {
+      RefPtr<Document> newDoc = piNewWin->GetExtantDoc();
+      if (fb_media_dsh11_is_first_load_new_doc(
+              newDoc ? 1 : 0, (newDoc && newDoc->IsInitialDocument()) ? 1 : 0)) {
+        aLoadState->SetInternalLoadFlag(INTERNAL_LOAD_FLAGS_FIRST_LOAD);
+      }
+    }
+
+    if (fb_media_dsh11_is_retarget_new_bc(newBC ? 1 : 0)) {
+      targetContext = newBC;
+    }
+  }
+  NS_ENSURE_SUCCESS(rv, rv);
+  NS_ENSURE_TRUE(targetContext, rv);
+
+  // If our target BrowsingContext is still pending initialization, ignore the
+  // navigation request targeting it.
+  if (NS_WARN_IF(fb_media_dsh11_is_target_pending_init(
+          targetContext->GetPendingInitialization() ? 1 : 0))) {
+    return NS_OK;
+  }
+
+  aLoadState->SetTargetBrowsingContext(targetContext);
+  if (fb_media_dsh11_is_form_submission_retarget(
+          aLoadState->IsFormSubmission() ? 1 : 0)) {
+#else
     if (piNewWin) {
       RefPtr<Document> newDoc = piNewWin->GetExtantDoc();
       if (!newDoc || newDoc->IsInitialDocument()) {
@@ -10681,6 +10849,7 @@ nsresult nsDocShell::PerformRetargeting(nsDocShellLoadState* aLoadState) {
 
   aLoadState->SetTargetBrowsingContext(targetContext);
   if (aLoadState->IsFormSubmission()) {
+#endif
     aLoadState->SetLoadType(
         GetLoadTypeForFormSubmission(targetContext, aLoadState));
   }
@@ -10708,11 +10877,25 @@ uint32_t nsDocShell::GetSameDocumentNavigationFlags(nsIURI* aNewURI) {
   uint32_t flags = LOCATION_CHANGE_SAME_DOCUMENT;
 
   bool equal = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh11_is_same_doc_hash_change(
+          mCurrentURI ? 1 : 0,
+          (mCurrentURI && NS_SUCCEEDED(mCurrentURI->EqualsExceptRef(aNewURI, &equal)))
+              ? 1
+              : 0,
+          equal ? 1 : 0,
+          (mCurrentURI && equal && RefMaybeNull(mCurrentURI) != RefMaybeNull(aNewURI))
+              ? 1
+              : 0)) {
+    flags = fb_media_dsh11_or_hashchange_flag(flags, LOCATION_CHANGE_HASHCHANGE);
+  }
+#else
   if (mCurrentURI &&
       NS_SUCCEEDED(mCurrentURI->EqualsExceptRef(aNewURI, &equal)) && equal &&
       RefMaybeNull(mCurrentURI) != RefMaybeNull(aNewURI)) {
     flags |= LOCATION_CHANGE_HASHCHANGE;
   }
+#endif
 
   return flags;
 }
@@ -10733,35 +10916,75 @@ static bool IsSamePrincipalForDocumentURI(nsIPrincipal* aCurrentPrincipal,
                                           nsIURI* aCurrentURI,
                                           nsIURI* aNewURI) {
   nsCOMPtr<nsIURI> principalURI = aCurrentPrincipal->GetURI();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh11_is_null_principal_sd(
+          aCurrentPrincipal->GetIsNullPrincipal() ? 1 : 0)) {
+#else
   if (aCurrentPrincipal->GetIsNullPrincipal()) {
+#endif
     if (nsCOMPtr<nsIPrincipal> precursor =
             aCurrentPrincipal->GetPrecursorPrincipal()) {
       principalURI = precursor->GetURI();
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_dsh11_is_same_doc_principal_ok(
+             nsScriptSecurityManager::IsHttpOrHttpsAndCrossOrigin(principalURI,
+                                                                  aNewURI)
+                 ? 1
+                 : 0,
+             nsScriptSecurityManager::IsHttpOrHttpsAndCrossOrigin(principalURI,
+                                                                  aCurrentURI)
+                 ? 1
+                 : 0,
+             nsScriptSecurityManager::IsHttpOrHttpsAndCrossOrigin(aCurrentURI,
+                                                                  aNewURI)
+                 ? 1
+                 : 0) != 0;
+#else
   return !nsScriptSecurityManager::IsHttpOrHttpsAndCrossOrigin(principalURI,
                                                                aNewURI) &&
          !nsScriptSecurityManager::IsHttpOrHttpsAndCrossOrigin(principalURI,
                                                                aCurrentURI) &&
          !nsScriptSecurityManager::IsHttpOrHttpsAndCrossOrigin(aCurrentURI,
                                                                aNewURI);
+#endif
 }
 
 bool nsDocShell::IsSameDocumentNavigation(nsDocShellLoadState* aLoadState,
                                           SameDocumentNavigationState& aState) {
   MOZ_ASSERT(aLoadState);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_dsh11_is_same_doc_load_type(
+          aLoadState->LoadType(), LOAD_NORMAL, LOAD_STOP_CONTENT,
+          LOAD_TYPE_HAS_FLAGS(aLoadState->LoadType(),
+                              LOAD_FLAGS_REPLACE_HISTORY)
+              ? 1
+              : 0,
+          LOAD_HISTORY, LOAD_LINK)) {
+#else
   if (!(aLoadState->LoadType() == LOAD_NORMAL ||
         aLoadState->LoadType() == LOAD_STOP_CONTENT ||
         LOAD_TYPE_HAS_FLAGS(aLoadState->LoadType(),
                             LOAD_FLAGS_REPLACE_HISTORY) ||
         aLoadState->LoadType() == LOAD_HISTORY ||
         aLoadState->LoadType() == LOAD_LINK)) {
+#endif
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh11_is_uncommitted_init_doc(
+          GetExtantDocument() ? 1 : 0,
+          (GetExtantDocument() &&
+           GetExtantDocument()->IsUncommittedInitialDocument())
+              ? 1
+              : 0)) {
+#else
   if (GetExtantDocument() &&
       GetExtantDocument()->IsUncommittedInitialDocument()) {
+#endif
     MOZ_LOG(gSHLog, LogLevel::Debug,
             ("nsDocShell::IsSameDocumentNavigation %p false, document is "
              "uncommitted initial",
@@ -10781,12 +11004,21 @@ bool nsDocShell::IsSameDocumentNavigation(nsDocShellLoadState* aLoadState,
   FragmentDirective::ParseAndRemoveFragmentDirectiveFromFragmentString(
       aState.mNewHash, &aState.mTextDirectives, aLoadState->URI());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh11_has_cur_uri_and_rv_new(currentURI ? 1 : 0,
+                                            NS_SUCCEEDED(rvURINew) ? 1 : 0)) {
+#else
   if (currentURI && NS_SUCCEEDED(rvURINew)) {
+#endif
     nsresult rvURIOld = currentURI->GetRef(aState.mCurrentHash);
     if (NS_SUCCEEDED(rvURIOld)) {
       rvURIOld = currentURI->GetHasRef(&aState.mCurrentURIHasRef);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh11_is_same_doc_rv_ok(NS_SUCCEEDED(rvURIOld) ? 1 : 0)) {
+#else
     if (NS_SUCCEEDED(rvURIOld)) {
+#endif
       if (NS_FAILED(currentURI->EqualsExceptRef(aLoadState->URI(),
                                                 &aState.mSameExceptHashes))) {
         aState.mSameExceptHashes = false;
@@ -10794,7 +11026,13 @@ bool nsDocShell::IsSameDocumentNavigation(nsDocShellLoadState* aLoadState,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh11_should_check_exposable_uri(
+          aState.mSameExceptHashes ? 1 : 0, currentURI ? 1 : 0,
+          NS_SUCCEEDED(rvURINew) ? 1 : 0)) {
+#else
   if (!aState.mSameExceptHashes && currentURI && NS_SUCCEEDED(rvURINew)) {
+#endif
     // Maybe aLoadState->URI() came from the exposable form of currentURI?
     nsCOMPtr<nsIURI> currentExposableURI =
         nsIOService::CreateExposableURI(currentURI);
@@ -10812,11 +11050,32 @@ bool nsDocShell::IsSameDocumentNavigation(nsDocShellLoadState* aLoadState,
       // HTTPS-Only Mode is enabled and the two URIs are same-origin (modulo the
       // fact that the new URI is currently http), then set mSameExceptHashes to
       // true and only perform a fragment navigation.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_dsh11_is_same_doc_not_same_except(
+              aState.mSameExceptHashes ? 1 : 0)) {
+#else
       if (!aState.mSameExceptHashes) {
+#endif
         if (nsCOMPtr<nsIChannel> docChannel = GetCurrentDocChannel()) {
           nsCOMPtr<nsILoadInfo> docLoadInfo = docChannel->LoadInfo();
           nsHTTPSOnlyUtils::UpgradeMode upgradeMode =
               nsHTTPSOnlyUtils::GetUpgradeMode(docLoadInfo);
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_media_dsh11_is_https_upgrade_candidate(
+                  docLoadInfo->GetLoadErrorPage() ? 1 : 0,
+                  upgradeMode == nsHTTPSOnlyUtils::HTTPS_ONLY_MODE ? 1 : 0,
+                  upgradeMode == nsHTTPSOnlyUtils::HTTPS_FIRST_MODE ? 1 : 0,
+                  nsHTTPSOnlyUtils::IsHttpDowngrade(currentExposableURI,
+                                                    aLoadState->URI())
+                      ? 1
+                      : 0)) {
+            uint32_t status = docLoadInfo->GetHttpsOnlyStatus();
+            if (fb_media_dsh11_is_https_only_status_ok(
+                    status,
+                    nsILoadInfo::HTTPS_ONLY_UPGRADED_LISTENER_REGISTERED |
+                        nsILoadInfo::HTTPS_ONLY_UPGRADED_HTTPS_FIRST,
+                    nsILoadInfo::HTTPS_ONLY_EXEMPT)) {
+#else
           if (!docLoadInfo->GetLoadErrorPage() &&
               (upgradeMode == nsHTTPSOnlyUtils::HTTPS_ONLY_MODE ||
                upgradeMode == nsHTTPSOnlyUtils::HTTPS_FIRST_MODE) &&
@@ -10827,6 +11086,7 @@ bool nsDocShell::IsSameDocumentNavigation(nsDocShellLoadState* aLoadState,
                  (nsILoadInfo::HTTPS_ONLY_UPGRADED_LISTENER_REGISTERED |
                   nsILoadInfo::HTTPS_ONLY_UPGRADED_HTTPS_FIRST)) &&
                 !(status & nsILoadInfo::HTTPS_ONLY_EXEMPT)) {
+#endif
               // At this point the requested URI is for sure a fragment
               // navigation via HTTP and HTTPS-Only mode or HTTPS-First is
               // enabled. Also it is not interfering the upgrade order of
@@ -10843,16 +11103,29 @@ bool nsDocShell::IsSameDocumentNavigation(nsDocShellLoadState* aLoadState,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh11_is_sh_nav_between_same(
+          mActiveEntry ? 1 : 0, aLoadState->LoadIsFromSessionHistory() ? 1 : 0)) {
+#else
   if (mActiveEntry && aLoadState->LoadIsFromSessionHistory()) {
+#endif
     aState.mHistoryNavBetweenSameDoc = mActiveEntry->SharesDocumentWith(
         aLoadState->GetLoadingSessionHistoryInfo()->mInfo);
   }
 
   // Two URIs are identical if they're same except hashes, they both have
   // hashes, and their hashes are the same.
+#ifdef MOZ_FIREBLOOD_GECKO
+  aState.mIdentical =
+      fb_media_dsh11_is_same_doc_identical(
+          aState.mSameExceptHashes ? 1 : 0,
+          aState.mNewURIHasRef == aState.mCurrentURIHasRef ? 1 : 0,
+          aState.mCurrentHash.Equals(aState.mNewHash) ? 1 : 0) != 0;
+#else
   aState.mIdentical = aState.mSameExceptHashes &&
                       (aState.mNewURIHasRef == aState.mCurrentURIHasRef) &&
                       aState.mCurrentHash.Equals(aState.mNewHash);
+#endif
 
   // A same document navigation happens when we navigate between two SHEntries
   // for the same document. We do a same document navigation under two
@@ -10873,8 +11146,16 @@ bool nsDocShell::IsSameDocumentNavigation(nsDocShellLoadState* aLoadState,
             ("nsDocShell::IsSameDocumentNavigation history nav %p "
              "NavBetweenSameDoc=%d",
              this, aState.mHistoryNavBetweenSameDoc));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh11_is_same_doc_sh_blocked(
+            aState.mHistoryNavBetweenSameDoc ? 1 : 0,
+            aLoadState->GetLoadingSessionHistoryInfo()->mLoadingCurrentEntry
+                ? 1
+                : 0)) {
+#else
     if (!aState.mHistoryNavBetweenSameDoc ||
         aLoadState->GetLoadingSessionHistoryInfo()->mLoadingCurrentEntry) {
+#endif
       return false;
     }
   } else {
@@ -10884,8 +11165,14 @@ bool nsDocShell::IsSameDocumentNavigation(nsDocShellLoadState* aLoadState,
              this, !aLoadState->PostDataStream() ? "true" : "false",
              aState.mSameExceptHashes ? "true" : "false",
              aState.mNewURIHasRef ? "true" : "false"));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh11_is_same_doc_new_blocked(
+            aLoadState->PostDataStream() ? 1 : 0,
+            aState.mSameExceptHashes ? 1 : 0, aState.mNewURIHasRef ? 1 : 0)) {
+#else
     if (aLoadState->PostDataStream() || !aState.mSameExceptHashes ||
         !aState.mNewURIHasRef) {
+#endif
       return false;
     }
   }
@@ -10894,7 +11181,11 @@ bool nsDocShell::IsSameDocumentNavigation(nsDocShellLoadState* aLoadState,
   // mCurrentURI, and new URI are same origin to avoid failing
   // UpdateDocumentURI checks in the parent (bug 1783504).
   nsCOMPtr<nsIURI> newURI = aLoadState->URI();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh11_should_upgrade_sd_uri(aState.mSecureUpgradeURI ? 1 : 0)) {
+#else
   if (aState.mSecureUpgradeURI) {
+#endif
     // We need to upgrade the new URI from http: to https:
     nsresult rv =
         NS_GetSecureUpgradedURI(aLoadState->URI(), getter_AddRefs(newURI));
@@ -10904,8 +11195,16 @@ bool nsDocShell::IsSameDocumentNavigation(nsDocShellLoadState* aLoadState,
   }
   RefPtr<Document> doc = GetExtantDocument();
   NS_ENSURE_TRUE(doc, false);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh11_is_same_doc_principal_fail(
+          IsSamePrincipalForDocumentURI(doc->NodePrincipal(), mCurrentURI,
+                                        newURI)
+              ? 1
+              : 0)) {
+#else
   if (!IsSamePrincipalForDocumentURI(doc->NodePrincipal(), mCurrentURI,
                                      newURI)) {
+#endif
     MOZ_LOG(gSHLog, LogLevel::Debug,
             ("nsDocShell::IsSameDocumentNavigation %p false, possible "
              "violation of the same origin policy",
@@ -10939,7 +11238,12 @@ nsresult nsDocShell::HandleSameDocumentNavigation(
   RefPtr<nsIStructuredCloneContainer> destinationNavigationAPIState =
       mActiveEntry ? mActiveEntry->GetNavigationAPIState() : nullptr;
   // Step 3
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (auto* navigationAPIState = aLoadState->GetNavigationAPIState();
+      fb_media_dsh11_should_override_nav_state(navigationAPIState ? 1 : 0)) {
+#else
   if (auto* navigationAPIState = aLoadState->GetNavigationAPIState()) {
+#endif
     destinationNavigationAPIState = navigationAPIState;
   }
 
@@ -10948,7 +11252,12 @@ nsresult nsDocShell::HandleSameDocumentNavigation(
   RefPtr<Element> sourceElement = aLoadState->TakeSourceElement();
 
   if (nsCOMPtr<nsPIDOMWindowInner> window = doc->GetInnerWindow(); window) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh11_should_fire_same_doc_nav(
+            aState.mHistoryNavBetweenSameDoc ? 1 : 0)) {
+#else
     if (!aState.mHistoryNavBetweenSameDoc) {
+#endif
       // https://html.spec.whatwg.org/#navigate-fragid
       // Step 1
       if (RefPtr<Navigation> navigation = window->Navigation()) {
@@ -10965,16 +11274,30 @@ nsresult nsDocShell::HandleSameDocumentNavigation(
               /* aClassicHistoryAPIState */ nullptr, apiMethodTracker);
 
           // Step 5
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_media_dsh11_should_abort_frag_nav(shouldContinue ? 1 : 0)) {
+#else
           if (!shouldContinue) {
+#endif
             return NS_OK;
           }
         }
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_media_dsh11_is_history_load_type_sd(aLoadState->LoadType(),
+                                                      LOAD_HISTORY)) {
+#else
     } else if (aLoadState->LoadType() == LOAD_HISTORY) {
+#endif
       MaybeFireTraverseHistory(aLoadState);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh11_is_handle_same_doc_dying(
+            mIsBeingDestroyed ? 1 : 0, GetExtantDocument() != doc ? 1 : 0)) {
+#else
     if (mIsBeingDestroyed || GetExtantDocument() != doc) {
+#endif
       return NS_ERROR_NOT_AVAILABLE;
     }
   }
@@ -10996,7 +11319,11 @@ nsresult nsDocShell::HandleSameDocumentNavigation(
 #endif
   const nsCOMPtr<nsILoadInfo> loadInfo =
       doc->GetChannel() ? doc->GetChannel()->LoadInfo() : nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh11_has_load_info_sd(loadInfo ? 1 : 0)) {
+#else
   if (loadInfo) {
+#endif
     loadInfo->SetIsSameDocumentNavigation(true);
   }
   // Save the position of the scrollers.
