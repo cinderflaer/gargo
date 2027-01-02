@@ -3657,12 +3657,28 @@ nsresult EnsureMIMEOfScript(HttpBaseChannel* aChannel, nsIURI* aURI,
     return NS_ERROR_CORRUPTED_CONTENT;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isWorkerType =
+      internalType == nsIContentPolicy::TYPE_INTERNAL_WORKER;
+  const bool isSharedWorkerType =
+      internalType == nsIContentPolicy::TYPE_INTERNAL_SHARED_WORKER;
+  if (fb_net_hbc5_is_module_type(isWorkerType ? 1u : 0u,
+                                 isSharedWorkerType ? 1u : 0u) != 0) {
+    const bool blockWorkerPref =
+        StaticPrefs::security_block_Worker_with_wrong_mime();
+    if (fb_net_hbc5_worker_block_mime(isWorkerType ? 1u : 0u,
+                                      isSharedWorkerType ? 1u : 0u,
+                                      blockWorkerPref ? 1u : 0u) == 0) {
+      return NS_OK;
+    }
+#else
   if (internalType == nsIContentPolicy::TYPE_INTERNAL_WORKER ||
       internalType == nsIContentPolicy::TYPE_INTERNAL_SHARED_WORKER) {
     // Do not block the load if the feature is not enabled.
     if (!StaticPrefs::security_block_Worker_with_wrong_mime()) {
       return NS_OK;
     }
+#endif
 
 #ifdef NIGHTLY_BUILD
     if (StaticPrefs::javascript_options_experimental_wasm_esm_integration()) {
@@ -3678,8 +3694,16 @@ nsresult EnsureMIMEOfScript(HttpBaseChannel* aChannel, nsIURI* aURI,
   }
 
   // ES6 modules require a strict MIME type check.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc5_is_module_type(
+          internalType == nsIContentPolicy::TYPE_INTERNAL_MODULE ? 1u : 0u,
+          internalType == nsIContentPolicy::TYPE_INTERNAL_MODULE_PRELOAD
+              ? 1u
+              : 0u) != 0) {
+#else
   if (internalType == nsIContentPolicy::TYPE_INTERNAL_MODULE ||
       internalType == nsIContentPolicy::TYPE_INTERNAL_MODULE_PRELOAD) {
+#endif
 #ifdef NIGHTLY_BUILD
     if (StaticPrefs::javascript_options_experimental_wasm_esm_integration()) {
       if (nsContentUtils::HasWasmMimeTypeEssence(typeString)) {
@@ -3716,8 +3740,16 @@ void WarnWrongMIMEOfScript(HttpBaseChannel* aChannel, nsIURI* aURI,
   // Worklets check the MIME type against the module type themselves, and
   // report any mismatch as an error.
   nsContentPolicyType internalType = aLoadInfo->InternalContentPolicyType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc5_warn_is_worklet(
+          internalType == nsIContentPolicy::TYPE_INTERNAL_AUDIOWORKLET ? 1u : 0u,
+          internalType == nsIContentPolicy::TYPE_INTERNAL_PAINTWORKLET
+              ? 1u
+              : 0u) != 0) {
+#else
   if (internalType == nsIContentPolicy::TYPE_INTERNAL_AUDIOWORKLET ||
       internalType == nsIContentPolicy::TYPE_INTERNAL_PAINTWORKLET) {
+#endif
     return;
   }
 
@@ -3777,8 +3809,14 @@ bool HttpBaseChannel::ShouldFilterOpaqueResponse(
   }
 
   auto contentPolicy = mLoadInfo->InternalContentPolicyType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc5_filter_opaque_ping(
+          contentPolicy == nsIContentPolicy::TYPE_PING ? 1u : 0u,
+          contentPolicy == nsIContentPolicy::TYPE_BEACON ? 1u : 0u) != 0) {
+#else
   if (contentPolicy == nsIContentPolicy::TYPE_PING ||
       contentPolicy == nsIContentPolicy::TYPE_BEACON) {
+#endif
     return true;
   }
 
@@ -3812,6 +3850,17 @@ bool HttpBaseChannel::ShouldBlockOpaqueResponse() const {
   nsContentPolicyType contentPolicy = mLoadInfo->InternalContentPolicyType();
 
   // Skip the RequestMode would be RequestMode::Navigate
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc5_orb_skip_policy(
+          contentPolicy == nsIContentPolicy::TYPE_DOCUMENT ? 1u : 0u,
+          contentPolicy == nsIContentPolicy::TYPE_SUBDOCUMENT ? 1u : 0u,
+          contentPolicy == nsIContentPolicy::TYPE_INTERNAL_FRAME ? 1u : 0u,
+          contentPolicy == nsIContentPolicy::TYPE_INTERNAL_IFRAME ? 1u : 0u,
+          contentPolicy == nsIContentPolicy::TYPE_INTERNAL_WORKER ? 1u : 0u,
+          contentPolicy == nsIContentPolicy::TYPE_INTERNAL_SHARED_WORKER
+              ? 1u
+              : 0u) != 0) {
+#else
   if (contentPolicy == nsIContentPolicy::TYPE_DOCUMENT ||
       contentPolicy == nsIContentPolicy::TYPE_SUBDOCUMENT ||
       contentPolicy == nsIContentPolicy::TYPE_INTERNAL_FRAME ||
@@ -3819,14 +3868,22 @@ bool HttpBaseChannel::ShouldBlockOpaqueResponse() const {
       // Skip the RequestMode would be RequestMode::Same_origin
       contentPolicy == nsIContentPolicy::TYPE_INTERNAL_WORKER ||
       contentPolicy == nsIContentPolicy::TYPE_INTERNAL_SHARED_WORKER) {
+#endif
     return false;
   }
 
   uint32_t securityMode = mLoadInfo->GetSecurityMode();
   // Skip when RequestMode would not be RequestMode::no_cors
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc5_orb_not_no_cors(
+          securityMode,
+          nsILoadInfo::SEC_ALLOW_CROSS_ORIGIN_INHERITS_SEC_CONTEXT,
+          nsILoadInfo::SEC_ALLOW_CROSS_ORIGIN_SEC_CONTEXT_IS_NULL) != 0) {
+#else
   if (securityMode !=
           nsILoadInfo::SEC_ALLOW_CROSS_ORIGIN_INHERITS_SEC_CONTEXT &&
       securityMode != nsILoadInfo::SEC_ALLOW_CROSS_ORIGIN_SEC_CONTEXT_IS_NULL) {
+#endif
     LOGORB("No block: not no_cors requests");
     return false;
   }
@@ -3838,9 +3895,18 @@ bool HttpBaseChannel::ShouldBlockOpaqueResponse() const {
   }
 
   auto extContentPolicyType = mLoadInfo->GetExternalContentPolicyType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc5_orb_skip_ext(
+          extContentPolicyType == ExtContentPolicy::TYPE_OBJECT ? 1u : 0u,
+          extContentPolicyType == ExtContentPolicy::TYPE_WEBSOCKET ? 1u : 0u,
+          extContentPolicyType == ExtContentPolicy::TYPE_SAVEAS_DOWNLOAD
+              ? 1u
+              : 0u) != 0) {
+#else
   if (extContentPolicyType == ExtContentPolicy::TYPE_OBJECT ||
       extContentPolicyType == ExtContentPolicy::TYPE_WEBSOCKET ||
       extContentPolicyType == ExtContentPolicy::TYPE_SAVEAS_DOWNLOAD) {
+#endif
     LOGORB("No block: object || websocket request || save as download");
     return false;
   }
@@ -3865,7 +3931,12 @@ bool HttpBaseChannel::ShouldBlockOpaqueResponse() const {
   }
 
   uint32_t httpsOnlyStatus = mLoadInfo->GetHttpsOnlyStatus();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc5_orb_bypass_flag(httpsOnlyStatus,
+                                  nsILoadInfo::HTTPS_ONLY_BYPASS_ORB) != 0) {
+#else
   if (httpsOnlyStatus & nsILoadInfo::HTTPS_ONLY_BYPASS_ORB) {
+#endif
     LOGORB("No block: HTTPS_ONLY_BYPASS_ORB");
     return false;
   }
@@ -4047,8 +4118,15 @@ HttpBaseChannel::PerformOpaqueResponseSafelistCheckBeforeSniff() {
   }
 
   // Step 5
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t orbStatus = static_cast<int32_t>(mResponseHead->Status());
+  const bool firstPartial =
+      (orbStatus == 206) ? IsFirstPartialResponse(*mResponseHead) : true;
+  if (fb_net_hbc5_orb_partial_206(orbStatus, firstPartial ? 1u : 0u) != 0) {
+#else
   if (mResponseHead->Status() == 206 &&
       !IsFirstPartialResponse(*mResponseHead)) {
+#endif
     return BlockOrFilterOpaqueResponse(
         mORB, u"response status is 206 and not first partial response"_ns,
         OpaqueResponseBlockedTelemetryReason::eResp206Blclisted,
@@ -4119,8 +4197,14 @@ OpaqueResponse HttpBaseChannel::PerformOpaqueResponseSafelistCheckAfterSniff(
   }
 
   // Step 12
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (mResponseHead &&
+      fb_net_hbc5_orb_status_bad(
+          static_cast<int32_t>(mResponseHead->Status())) != 0) {
+#else
   if (mResponseHead &&
       (mResponseHead->Status() < 200 || mResponseHead->Status() > 299)) {
+#endif
     return BlockOrFilterOpaqueResponse(
         mORB, u"after sniff: status code is not in allowed range"_ns,
         OpaqueResponseBlockedTelemetryReason::eAfterSniffStaCode,

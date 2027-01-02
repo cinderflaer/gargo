@@ -1971,7 +1971,14 @@ nsresult CacheStorageService::AddStorageEntry(
             // would have to be replaced below would doom another URL's
             // representation and remove entryKey - which is ours, not the
             // candidate's - from the table, leaving the doomed entry behind.
+#ifdef MOZ_FIREBLOOD_GECKO
+            const bool candDisk =
+                !aWriteToDisk ? candidate->IsUsingDisk() : false;
+            if (fb_net_css5_nvs_skip_mem_disk(aWriteToDisk ? 1u : 0u,
+                                              candDisk ? 1u : 0u) != 0) {
+#else
             if (MOZ_UNLIKELY(!aWriteToDisk) && candidate->IsUsingDisk()) {
+#endif
               continue;
             }
 
@@ -1996,7 +2003,13 @@ nsresult CacheStorageService::AddStorageEntry(
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_css5_complete_only_check(
+            entryExists ? 1u : 0u, aFlags,
+            nsICacheStorage::OPEN_COMPLETE_ONLY) != 0) {
+#else
     if (entryExists && (aFlags & nsICacheStorage::OPEN_COMPLETE_ONLY)) {
+#endif
       bool ready = false;
       // We're looking for complete files, even if they're being revalidated
       // (for dictionaries)
@@ -2010,14 +2023,26 @@ nsresult CacheStorageService::AddStorageEntry(
 
     if (entryExists && !replace) {
       // check whether we want to turn this entry to a memory-only.
+#ifdef MOZ_FIREBLOOD_GECKO
+      const bool entryDisk = !aWriteToDisk ? entry->IsUsingDisk() : false;
+      if (fb_net_css5_replace_to_mem(entryExists ? 1u : 0u, replace ? 1u : 0u,
+                                     aWriteToDisk ? 1u : 0u,
+                                     entryDisk ? 1u : 0u) != 0) {
+#else
       if (MOZ_UNLIKELY(!aWriteToDisk) && MOZ_LIKELY(entry->IsUsingDisk())) {
+#endif
         LOG(("  entry is persistent but we want mem-only, replacing it"));
         replace = true;
       }
     }
 
     // If truncate is demanded, delete and doom the current entry
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_css5_truncate_now(entryExists ? 1u : 0u, replace ? 1u : 0u) !=
+        0) {
+#else
     if (entryExists && replace) {
+#endif
       // Everything below keys off entryKey, so it must be the key entry is
       // actually stored under.  The No-Vary-Search lookup never hands out an
       // entry that can reach this point.
@@ -2125,7 +2150,13 @@ nsresult CacheStorageService::CheckStorageEntry(CacheStorage const* aStorage,
 
   CacheIndex::EntryStatus status;
   rv = CacheIndex::HasEntry(fileKey, &status);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_css5_index_unknown(
+          NS_FAILED(rv) ? 1u : 0u,
+          status == CacheIndex::DO_NOT_KNOW ? 1u : 0u) != 0) {
+#else
   if (NS_FAILED(rv) || status == CacheIndex::DO_NOT_KNOW) {
+#endif
     LOG(("  index doesn't know, rv=0x%08" PRIx32, static_cast<uint32_t>(rv)));
     return NS_ERROR_NOT_AVAILABLE;
   }
@@ -2271,7 +2302,14 @@ nsresult CacheStorageService::DoomStorageEntry(
     CacheEntryTable* entries;
     if (sGlobalEntryTables->Get(contextKey, &entries)) {
       if (entries->Get(entryKey, getter_AddRefs(entry))) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        const bool stWriteDisk = aStorage->WriteToDisk();
+        const bool entUsingDisk = !stWriteDisk ? entry->IsUsingDisk() : true;
+        if (fb_net_css5_doom_purge_disk(stWriteDisk ? 1u : 0u,
+                                        entUsingDisk ? 1u : 0u) != 0) {
+#else
         if (aStorage->WriteToDisk() || !entry->IsUsingDisk()) {
+#endif
           // When evicting from disk storage, purge
           // When evicting from memory storage and the entry is memory-only,
           // purge
@@ -2394,7 +2432,13 @@ nsresult CacheStorageService::DoomStorageEntries(
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool ctxPrivate = aContext ? aContext->IsPrivate() : true;
+    if (fb_net_css5_doom_evict_ctx(aContext ? 1u : 0u,
+                                   ctxPrivate ? 1u : 0u) != 0) {
+#else
     if (aContext && !aContext->IsPrivate()) {
+#endif
       LOG(("  dooming disk entries"));
       CacheFileIOManager::EvictByContext(aContext, aPinned, u""_ns);
     }
@@ -2410,7 +2454,15 @@ nsresult CacheStorageService::DoomStorageEntries(
     sGlobalEntryTables->Remove(memoryStorageID, &memoryEntries);
 
     CacheEntryTable* diskEntries;
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool gotDiskTable =
+        memoryEntries ? sGlobalEntryTables->Get(aContextKey, &diskEntries)
+                      : false;
+    if (fb_net_css5_doom_walk_mem(memoryEntries ? 1u : 0u,
+                                  gotDiskTable ? 1u : 0u) != 0) {
+#else
     if (memoryEntries && sGlobalEntryTables->Get(aContextKey, &diskEntries)) {
+#endif
       for (const auto& memoryEntry : *memoryEntries) {
         const auto& entry = memoryEntry.GetData();
         RemoveExactEntry(diskEntries, memoryEntry.GetKey(), entry, false);
@@ -2565,7 +2617,25 @@ void CacheStorageService::GetCacheEntryInfo(CacheEntry* aEntry,
 
   nsCOMPtr<nsILoadContextInfo> info = CacheFileUtils::ParseKey(entryKey);
 
-  uint32_t dataSize;
+  uint32_t dataSize = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  dataSize = fb_net_css5_entry_info_zero_if_fail(
+      NS_FAILED(aEntry->GetStorageDataSize(&dataSize)) ? 1u : 0u, dataSize);
+  int64_t altDataSize = 0;
+  altDataSize = fb_net_css5_entry_info_alt_zero_if_fail(
+      NS_FAILED(aEntry->GetAltDataSize(&altDataSize)) ? 1u : 0u, altDataSize);
+  uint32_t fetchCount = 0;
+  fetchCount = fb_net_css5_entry_info_zero_if_fail(
+      NS_FAILED(aEntry->GetFetchCount(&fetchCount)) ? 1u : 0u, fetchCount);
+  uint32_t lastModified = 0;
+  lastModified = fb_net_css5_entry_info_zero_if_fail(
+      NS_FAILED(aEntry->GetLastModified(&lastModified)) ? 1u : 0u,
+      lastModified);
+  uint32_t expirationTime = 0;
+  expirationTime = fb_net_css5_entry_info_zero_if_fail(
+      NS_FAILED(aEntry->GetExpirationTime(&expirationTime)) ? 1u : 0u,
+      expirationTime);
+#else
   if (NS_FAILED(aEntry->GetStorageDataSize(&dataSize))) {
     dataSize = 0;
   }
@@ -2585,6 +2655,7 @@ void CacheStorageService::GetCacheEntryInfo(CacheEntry* aEntry,
   if (NS_FAILED(aEntry->GetExpirationTime(&expirationTime))) {
     expirationTime = 0;
   }
+#endif
 
   aCallback->OnEntryInfo(uriSpec, enhanceId, dataSize, altDataSize, fetchCount,
                          lastModified, expirationTime, aEntry->IsPinned(),

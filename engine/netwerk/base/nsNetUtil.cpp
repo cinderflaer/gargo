@@ -1154,7 +1154,12 @@ nsresult NS_CheckPortSafety(int32_t port, const char* scheme,
   if (ioService) {
     bool allow;
     rv = ioService->AllowPort(port, scheme, &allow);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_nu1_port_blocked(NS_SUCCEEDED(rv) ? 1u : 0u,
+                                allow ? 1u : 0u) != 0) {
+#else
     if (NS_SUCCEEDED(rv) && !allow) {
+#endif
       NS_WARNING("port blocked");
       rv = NS_ERROR_PORT_ACCESS_NOT_ALLOWED;
     }
@@ -1165,7 +1170,11 @@ nsresult NS_CheckPortSafety(int32_t port, const char* scheme,
 nsresult NS_CheckPortSafety(nsIURI* uri) {
   int32_t port;
   nsresult rv = uri->GetPort(&port);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nu1_port_skip(NS_FAILED(rv) ? 1u : 0u, port) != 0) {
+#else
   if (NS_FAILED(rv) || port == -1) {  // port undefined or default-valued
+#endif
     return NS_OK;
   }
   nsAutoCString scheme;
@@ -1275,7 +1284,13 @@ nsresult NS_ParseRequestContentType(const nsACString& rawContentType,
   bool hadCharset;
   rv = util->ParseRequestContentType(rawContentType, charset, &hadCharset,
                                      contentType);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nu1_ct_apply_charset(NS_SUCCEEDED(rv) ? 1u : 0u,
+                                  hadCharset ? 1u : 0u) != 0)
+    contentCharset = std::move(charset);
+#else
   if (NS_SUCCEEDED(rv) && hadCharset) contentCharset = std::move(charset);
+#endif
   return rv;
 }
 
@@ -1290,7 +1305,13 @@ nsresult NS_ParseResponseContentType(const nsACString& rawContentType,
   bool hadCharset;
   rv = util->ParseResponseContentType(rawContentType, charset, &hadCharset,
                                       contentType);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nu1_ct_apply_charset(NS_SUCCEEDED(rv) ? 1u : 0u,
+                                  hadCharset ? 1u : 0u) != 0)
+    contentCharset = std::move(charset);
+#else
   if (NS_SUCCEEDED(rv) && hadCharset) contentCharset = std::move(charset);
+#endif
   return rv;
 }
 
@@ -1480,7 +1501,12 @@ class BufferWriter final : public nsIInputStreamCallback {
 
  private:
   ~BufferWriter() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_nu1_buf_internal_free(mBuffer ? 1u : 0u,
+                                     mBufferType == eInternal ? 1u : 0u) != 0) {
+#else
     if (mBuffer && mBufferType == eInternal) {
+#endif
       free(mBuffer);
     }
 
@@ -1494,11 +1520,19 @@ class BufferWriter final : public nsIInputStreamCallback {
 
     uint64_t length = (uint64_t)mCount;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_nu1_count_is_unbounded(mCount) != 0) {
+#else
     if (mCount == -1) {
+#endif
       nsresult rv = mInputStream->Available(&length);
       NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_nu1_buf_len_empty(length) != 0) {
+#else
       if (length == 0) {
+#endif
         // nothing to read.
         return NS_OK;
       }
@@ -1523,7 +1557,12 @@ class BufferWriter final : public nsIInputStreamCallback {
   nsresult WriteAsync() {
     NS_ASSERT_OWNINGTHREAD(BufferWriter);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_nu1_buf_internal_alloc(mCount,
+                                      mBufferType == eInternal ? 1u : 0u) != 0) {
+#else
     if (mCount > 0 && mBufferType == eInternal) {
+#endif
       mBuffer = malloc(mCount);
       if (NS_WARN_IF(!mBuffer)) {
         return NS_ERROR_OUT_OF_MEMORY;
@@ -1545,7 +1584,12 @@ class BufferWriter final : public nsIInputStreamCallback {
           &writtenData);
 
       // Operation completed. Nothing more to read.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_nu1_buf_read_eof(NS_SUCCEEDED(rv) ? 1u : 0u, writtenData) !=
+          0) {
+#else
       if (NS_SUCCEEDED(rv) && writtenData == 0) {
+#endif
         return NS_OK;
       }
 
@@ -1623,7 +1667,12 @@ class BufferWriter final : public nsIInputStreamCallback {
     MOZ_ASSERT(mCount == -1);
 
     uint32_t bufSize = GetBufferSize();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_nu1_buf_has_capacity(mBufferSize, mWrittenData,
+                                    static_cast<uint64_t>(bufSize)) != 0) {
+#else
     if (mBufferSize >= mWrittenData + bufSize) {
+#endif
       // The buffer is big enough.
       return true;
     }
@@ -1689,7 +1738,11 @@ nsresult NS_ReadInputStreamToBuffer(nsIInputStream* aInputStream, void** aDest,
     aWritten = &dummyWritten;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nu1_buf_count_zero(aCount) != 0) {
+#else
   if (aCount == 0) {
+#endif
     *aWritten = 0;
     return NS_OK;
   }

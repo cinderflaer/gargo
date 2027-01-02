@@ -2570,8 +2570,14 @@ nsStandardURL::Resolve(const nsACString& in, nsACString& out) {
   if (NS_SUCCEEDED(rv) && protocol == "file"_ns && baseProtocol == "file"_ns) {
     const char* path = buf.get() + scheme.mPos + scheme.mLen;
     // For instance: file:c:\foo\bar.html against file:///tmp/mock/path
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (path[0] == ':' && IsAsciiAlpha(path[1]) &&
+        fb_net_surl2_rel_is_drive_sep(
+            static_cast<uint32_t>(static_cast<uint8_t>(path[2]))) != 0) {
+#else
     if (path[0] == ':' && IsAsciiAlpha(path[1]) &&
         (path[2] == ':' || path[2] == '|')) {
+#endif
       out = buf;
       return NS_OK;
     }
@@ -2598,12 +2604,22 @@ nsStandardURL::Resolve(const nsACString& in, nsACString& out) {
     auto* start = buf.BeginWriting();
     auto* end = buf.EndWriting();
     while (start != end) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      const uint32_t ch = static_cast<uint32_t>(static_cast<uint8_t>(*start));
+      if (fb_net_surl2_is_query_or_hash(ch) != 0) {
+        break;
+      }
+      if (fb_net_surl2_is_backslash(ch) != 0) {
+        *start = '/';
+      }
+#else
       if (*start == '?' || *start == '#') {
         break;
       }
       if (*start == '\\') {
         *start = '/';
       }
+#endif
       start++;
     }
   }
@@ -2631,7 +2647,13 @@ nsStandardURL::Resolve(const nsACString& in, nsACString& out) {
       result = NS_xstrdup(relpath);
     }
   } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_surl2_is_double_slash(
+            static_cast<uint32_t>(static_cast<uint8_t>(relpath[0])),
+            static_cast<uint32_t>(static_cast<uint8_t>(relpath[1]))) != 0) {
+#else
     if (relpath[0] == '/' && relpath[1] == '/') {
+#endif
       // this URL //host/path is almost absolute
       result = AppendToSubstring(mScheme.mPos, mScheme.mLen + 1, relpath);
     } else {
@@ -2740,12 +2762,34 @@ nsStandardURL::GetCommonBaseSpec(nsIURI* uri2, nsACString& aResult) {
   // check pre-path; if they don't match, then return empty string
   RefPtr<nsStandardURL> stdurl2;
   nsresult rv = uri2->QueryInterface(kThisImplCID, getter_AddRefs(stdurl2));
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool qiOk1 = NS_SUCCEEDED(rv);
+  isEquals =
+      fb_net_surl2_prepath_match(
+          qiOk1 ? 1u : 0u,
+          (qiOk1 && SegmentIs(mScheme, stdurl2->mSpec.get(), stdurl2->mScheme))
+              ? 1u
+              : 0u,
+          (qiOk1 && SegmentIs(mHost, stdurl2->mSpec.get(), stdurl2->mHost))
+              ? 1u
+              : 0u,
+          (qiOk1 &&
+           SegmentIs(mUsername, stdurl2->mSpec.get(), stdurl2->mUsername))
+              ? 1u
+              : 0u,
+          (qiOk1 &&
+           SegmentIs(mPassword, stdurl2->mSpec.get(), stdurl2->mPassword))
+              ? 1u
+              : 0u,
+          (qiOk1 && Port() == stdurl2->Port()) ? 1u : 0u) != 0;
+#else
   isEquals = NS_SUCCEEDED(rv) &&
              SegmentIs(mScheme, stdurl2->mSpec.get(), stdurl2->mScheme) &&
              SegmentIs(mHost, stdurl2->mSpec.get(), stdurl2->mHost) &&
              SegmentIs(mUsername, stdurl2->mSpec.get(), stdurl2->mUsername) &&
              SegmentIs(mPassword, stdurl2->mSpec.get(), stdurl2->mPassword) &&
              (Port() == stdurl2->Port());
+#endif
   if (!isEquals) {
     return NS_OK;
   }
@@ -2875,7 +2919,11 @@ nsStandardURL::GetQuery(nsACString& result) {
 
 NS_IMETHODIMP
 nsStandardURL::GetHasQuery(bool* result) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *result = fb_net_surl2_has_seg(mQuery.mLen) != 0;
+#else
   *result = (mQuery.mLen >= 0);
+#endif
   return NS_OK;
 }
 
@@ -2888,13 +2936,21 @@ nsStandardURL::GetRef(nsACString& result) {
 
 NS_IMETHODIMP
 nsStandardURL::GetHasRef(bool* result) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *result = fb_net_surl2_has_seg(mRef.mLen) != 0;
+#else
   *result = (mRef.mLen >= 0);
+#endif
   return NS_OK;
 }
 
 NS_IMETHODIMP
 nsStandardURL::GetHasUserPass(bool* result) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *result = fb_net_surl2_has_userpass(mUsername.mLen, mPassword.mLen) != 0;
+#else
   *result = (mUsername.mLen >= 0) || (mPassword.mLen >= 0);
+#endif
   return NS_OK;
 }
 
@@ -3014,8 +3070,12 @@ nsresult nsStandardURL::SetFilePath(const nsACString& input) {
     ShiftFromQuery(1 - mFilepath.mLen);
     // One character for '/', and if we have a query or ref we add their
     // length and one extra for each '?' or '#' characters
+#ifdef MOZ_FIREBLOOD_GECKO
+    mPath.mLen = fb_net_surl2_path_len_calc(mQuery.mLen, mRef.mLen);
+#else
     mPath.mLen = 1 + (mQuery.mLen >= 0 ? (mQuery.mLen + 1) : 0) +
                  (mRef.mLen >= 0 ? (mRef.mLen + 1) : 0);
+#endif
     // these contain only a '/'
     mDirectory.mLen = 1;
     mFilepath.mLen = 1;
@@ -3027,8 +3087,15 @@ nsresult nsStandardURL::SetFilePath(const nsACString& input) {
 }
 
 inline bool IsUTFEncoding(const Encoding* aEncoding) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_surl2_is_utf_enc(
+             aEncoding == UTF_8_ENCODING ? 1u : 0u,
+             aEncoding == UTF_16BE_ENCODING ? 1u : 0u,
+             aEncoding == UTF_16LE_ENCODING ? 1u : 0u) != 0;
+#else
   return aEncoding == UTF_8_ENCODING || aEncoding == UTF_16BE_ENCODING ||
          aEncoding == UTF_16LE_ENCODING;
+#endif
 }
 
 nsresult nsStandardURL::SetQuery(const nsACString& input) {
@@ -3047,7 +3114,11 @@ nsresult nsStandardURL::SetQueryWithEncoding(const nsACString& input,
     encoding = nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_surl2_seg_pos_len_ok(mPath.mLen) != 0) {
+#else
   if (mPath.mLen < 0) {
+#endif
     return SetPathQueryRef(flat);
   }
 

@@ -905,7 +905,12 @@ nsSocketTransportService::Shutdown(bool aXpcomShutdown) {
 
   NS_ENSURE_STATE(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_sts3_shutdown_skip(mInitialized ? 1u : 0u,
+                                mShuttingDown ? 1u : 0u) != 0) {
+#else
   if (!mInitialized || mShuttingDown) {
+#endif
     // We never inited, or shutdown has already started
     return NS_OK;
   }
@@ -989,6 +994,17 @@ nsSocketTransportService::GetOffline(bool* offline) {
 NS_IMETHODIMP
 nsSocketTransportService::SetOffline(bool offline) {
   MutexAutoLock lock(mLock);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_sts3_set_offline_enter(mOffline ? 1u : 0u, offline ? 1u : 0u) !=
+      0) {
+    // signal the socket thread to go offline, so it will detach sockets
+    mGoingOffline = true;
+    mOffline = true;
+  } else if (fb_net_sts3_set_offline_leave(mOffline ? 1u : 0u,
+                                           offline ? 1u : 0u) != 0) {
+    mOffline = false;
+  }
+#else
   if (!mOffline && offline) {
     // signal the socket thread to go offline, so it will detach sockets
     mGoingOffline = true;
@@ -996,6 +1012,7 @@ nsSocketTransportService::SetOffline(bool offline) {
   } else if (mOffline && !offline) {
     mOffline = false;
   }
+#endif
   if (mPollableEvent) {
     mPollableEvent->Signal();
   }
@@ -1051,7 +1068,11 @@ nsSocketTransportService::CreateRoutedTransport(
     const nsACString& hostRoute, int32_t portRoute, nsIProxyInfo* proxyInfo,
     nsIDNSRecord* dnsRecord, nsISocketTransport** result) {
   NS_ENSURE_TRUE(mInitialized, NS_ERROR_NOT_INITIALIZED);
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_TRUE(fb_net_sts3_port_valid(port) != 0, NS_ERROR_ILLEGAL_VALUE);
+#else
   NS_ENSURE_TRUE(port >= 0 && port <= 0xFFFF, NS_ERROR_ILLEGAL_VALUE);
+#endif
 
   RefPtr<nsSocketTransport> trans = new nsSocketTransport();
   nsresult rv = trans->Init(types, host, port, hostRoute, portRoute, proxyInfo,
@@ -1277,7 +1298,13 @@ nsSocketTransportService::Run() {
       }
 
       mRawThread->HasPendingEvents(&pendingEvents);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_sts3_poll_run_ready(hadPriorityEvent ? 1u : 0u,
+                                     mShuttingDown ? 1u : 0u,
+                                     pendingEvents ? 1u : 0u) != 0) {
+#else
       if ((!hadPriorityEvent || mShuttingDown) && pendingEvents) {
+#endif
         if (!mServingPendingQueue) {
           nsresult rv = Dispatch(
               NewRunnableMethod(
@@ -1422,7 +1449,11 @@ nsresult nsSocketTransportService::DoPollIteration() {
       DetachSocket(mActiveList, &mActiveList[i]);
     } else {
       uint16_t in_flags = mActiveList[i].mHandler->mPollFlags;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_sts3_poll_flag_idle(static_cast<uint32_t>(in_flags)) != 0) {
+#else
       if (in_flags == 0) {
+#endif
         MoveToIdleList(&mActiveList[i]);
       } else {
         // update poll flags
@@ -1496,7 +1527,13 @@ nsresult nsSocketTransportService::DoPollIteration() {
     for (i = 0; i < int32_t(mActiveList.Length()); ++i) {
       PRPollDesc& desc = mPollList[i + 1];
       SocketContext& s = mActiveList[i];
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_sts3_poll_dispatch_ready(
+              n, static_cast<uint32_t>(static_cast<int32_t>(desc.out_flags))) !=
+          0) {
+#else
       if (n > 0 && desc.out_flags != 0) {
+#endif
         s.DisengageTimeout();
         s.mHandler->OnSocketReady(desc.fd, desc.out_flags);
       } else if (s.IsTimedOut(now)) {
@@ -1520,8 +1557,16 @@ nsresult nsSocketTransportService::DoPollIteration() {
     {
       MutexAutoLock lock(mLock);
       // acknowledge pollable event (should not block)
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_sts3_poll_event_ack(
+              n,
+              static_cast<uint32_t>(
+                  static_cast<int32_t>(mPollList[0].out_flags)),
+              PR_POLL_READ | PR_POLL_EXCEPT) != 0 &&
+#else
       if (n != 0 &&
           (mPollList[0].out_flags & (PR_POLL_READ | PR_POLL_EXCEPT)) &&
+#endif
           mPollableEvent &&
           ((mPollList[0].out_flags & PR_POLL_EXCEPT) ||
            !mPollableEvent->Clear())) {
@@ -1578,25 +1623,47 @@ nsresult nsSocketTransportService::UpdatePrefs() {
   nsresult rv =
       Preferences::GetInt(KEEPALIVE_IDLE_TIME_PREF, &keepaliveIdleTimeS);
   if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    mKeepaliveIdleTimeS =
+        fb_net_sts3_keepalive_clamp(keepaliveIdleTimeS, kMaxTCPKeepIdle);
+#else
     mKeepaliveIdleTimeS = std::clamp(keepaliveIdleTimeS, 1, kMaxTCPKeepIdle);
+#endif
   }
 
   int32_t keepaliveRetryIntervalS;
   rv = Preferences::GetInt(KEEPALIVE_RETRY_INTERVAL_PREF,
                            &keepaliveRetryIntervalS);
   if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    mKeepaliveRetryIntervalS =
+        fb_net_sts3_keepalive_clamp(keepaliveRetryIntervalS, kMaxTCPKeepIntvl);
+#else
     mKeepaliveRetryIntervalS =
         std::clamp(keepaliveRetryIntervalS, 1, kMaxTCPKeepIntvl);
+#endif
   }
 
   int32_t keepaliveProbeCount;
   rv = Preferences::GetInt(KEEPALIVE_PROBE_COUNT_PREF, &keepaliveProbeCount);
   if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    mKeepaliveProbeCount =
+        fb_net_sts3_keepalive_clamp(keepaliveProbeCount, kMaxTCPKeepCount);
+#else
     mKeepaliveProbeCount = std::clamp(keepaliveProbeCount, 1, kMaxTCPKeepCount);
+#endif
   }
   bool keepaliveEnabled = false;
   rv = Preferences::GetBool(KEEPALIVE_ENABLED_PREF, &keepaliveEnabled);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_sts3_keepalive_pref_changed(NS_SUCCEEDED(rv) ? 1u : 0u,
+                                         keepaliveEnabled ? 1u : 0u,
+                                         mKeepaliveEnabledPref ? 1u : 0u) !=
+      0) {
+#else
   if (NS_SUCCEEDED(rv) && keepaliveEnabled != mKeepaliveEnabledPref) {
+#endif
     mKeepaliveEnabledPref = keepaliveEnabled;
     OnKeepaliveEnabledPrefChange();
   }
