@@ -43,6 +43,9 @@
 #include "nsSimpleEnumerator.h"
 #include "nsString.h"
 #include "nsSystemInfo.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "private/pprio.h"
 #include "prlink.h"
 
@@ -209,9 +212,15 @@ nsresult nsDirEnumeratorUnix::Create(nsLocalFile* aParent,
   }
 
   nsresult rv = self->GetNextEntry();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu_dir_create_rv_failed(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
 
   aResult = std::move(self);
   return NS_OK;
@@ -219,7 +228,12 @@ nsresult nsDirEnumeratorUnix::Create(nsLocalFile* aParent,
 
 NS_IMETHODIMP
 nsDirEnumeratorUnix::HasMoreElements(bool* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aResult =
+      fb_xpcom_lfu_enum_has_more(mDir ? 1 : 0, mEntry ? 1 : 0) != 0;
+#else
   *aResult = mDir && mEntry;
+#endif
   if (!*aResult) {
     Close();
   }
@@ -230,9 +244,15 @@ NS_IMETHODIMP
 nsDirEnumeratorUnix::GetNext(nsISupports** aResult) {
   nsCOMPtr<nsIFile> file;
   nsresult rv = GetNextFile(getter_AddRefs(file));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu_enum_next_rv_failed(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
   if (!file) {
     return NS_ERROR_FAILURE;
   }
@@ -252,26 +272,47 @@ nsDirEnumeratorUnix::GetNextEntry() {
     }
 
     // keep going past "." and ".."
+#ifdef MOZ_FIREBLOOD_GECKO
+  } while (fb_xpcom_lfu_is_dot_or_dotdot(
+               static_cast<uint8_t>(mEntry->d_name[0]),
+               static_cast<uint8_t>(mEntry->d_name[1]),
+               mEntry->d_name[1] == '\0'
+                   ? 0
+                   : static_cast<uint8_t>(mEntry->d_name[2])) != 0);
+#else
   } while (mEntry->d_name[0] == '.' &&
            (mEntry->d_name[1] == '\0' ||  // .\0
             (mEntry->d_name[1] == '.' && mEntry->d_name[2] == '\0')));  // ..\0
+#endif
   return NS_OK;
 }
 
 NS_IMETHODIMP
 nsDirEnumeratorUnix::GetNextFile(nsIFile** aResult) {
   nsresult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu_enum_missing_state(mDir ? 1 : 0, mEntry ? 1 : 0) != 0) {
+#else
   if (!mDir || !mEntry) {
+#endif
     *aResult = nullptr;
     return NS_OK;
   }
 
   nsCOMPtr<nsIFile> file = new nsLocalFile();
 
-  if (NS_FAILED(rv = file->InitWithNativePath(mParentPath)) ||
+  rv = file->InitWithNativePath(mParentPath);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu_enum_next_file_failed(static_cast<uint32_t>(rv)) != 0 ||
       NS_FAILED(rv = file->AppendNative(nsDependentCString(mEntry->d_name)))) {
     return rv;
   }
+#else
+  if (NS_FAILED(rv) ||
+      NS_FAILED(rv = file->AppendNative(nsDependentCString(mEntry->d_name)))) {
+    return rv;
+  }
+#endif
 
   file.forget(aResult);
   return GetNextEntry();
@@ -313,12 +354,21 @@ nsresult nsLocalFile::StatFile(struct STAT* statInfo) {
     return NS_ERROR_FILE_ACCESS_DENIED;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu_stat_call_failed(STAT(mPath.get(), statInfo)) != 0) {
+    // try lstat it may be a symlink
+    if (fb_xpcom_lfu_stat_call_failed(LSTAT(mPath.get(), statInfo)) != 0) {
+      return NSRESULT_FOR_ERRNO();
+    }
+  }
+#else
   if (STAT(mPath.get(), statInfo) == -1) {
     // try lstat it may be a symlink
     if (LSTAT(mPath.get(), statInfo) == -1) {
       return NSRESULT_FOR_ERRNO();
     }
   }
+#endif
 
   return NS_OK;
 }
@@ -337,24 +387,43 @@ nsLocalFile::InitWithNativePath(const nsACString& aFilePath) {
     return NS_ERROR_FILE_UNRECOGNIZED_PATH;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu_is_tilde_char(static_cast<uint8_t>(aFilePath.First())) !=
+      0) {
+    if (fb_xpcom_lfu_is_home_prefix(
+            static_cast<uint64_t>(aFilePath.Length()),
+            aFilePath.Length() > 1
+                ? static_cast<uint8_t>(aFilePath.CharAt(1))
+                : 0) != 0) {
+#else
   if (aFilePath.First() == '~') {
     if (aFilePath.Length() == 1 || aFilePath.CharAt(1) == '/') {
+#endif
       // Home dir for the current user
 
       nsCOMPtr<nsIFile> homeDir;
       nsAutoCString homePath;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_lfu_init_home_rv_failed(static_cast<uint32_t>(
+              NS_GetSpecialDirectory(NS_OS_HOME_DIR,
+                                     getter_AddRefs(homeDir)))) != 0 ||
+          NS_FAILED(homeDir->GetNativePath(homePath))) {
+        return NS_ERROR_FAILURE;
+      }
+#else
       if (NS_FAILED(NS_GetSpecialDirectory(NS_OS_HOME_DIR,
                                            getter_AddRefs(homeDir))) ||
           NS_FAILED(homeDir->GetNativePath(homePath))) {
         return NS_ERROR_FAILURE;
       }
+#endif
 
       mPath = std::move(homePath);
       if (aFilePath.Length() > 2) {
         mPath.Append(Substring(aFilePath, 1));
       }
     } else {
-      // Home dir for an arbitrary user e.g. `~foo/bar` -> `/home/foo/bar`
+      // Home dir for an arbitrary user e.g. `~user/dir` -> `<home>/user/dir`
       // (`/Users/foo/bar` on Mac). The accurate way to get this directory
       // is with `getpwnam`, but we would like to avoid doing blocking
       // filesystem I/O while creating an `nsIFile`.
@@ -368,9 +437,16 @@ nsLocalFile::InitWithNativePath(const nsACString& aFilePath) {
           + Substring(aFilePath, 1);
     }
   } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu_is_not_slash_char(
+            static_cast<uint8_t>(aFilePath.First())) != 0) {
+      return NS_ERROR_FILE_UNRECOGNIZED_PATH;
+    }
+#else
     if (aFilePath.First() != '/') {
       return NS_ERROR_FILE_UNRECOGNIZED_PATH;
     }
+#endif
     mPath = aFilePath;
   }
 
@@ -381,9 +457,17 @@ nsLocalFile::InitWithNativePath(const nsACString& aFilePath) {
 
   // trim off trailing slashes
   ssize_t len = mPath.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_xpcom_lfu_is_trim_slash(
+             static_cast<int64_t>(len),
+             len > 0 ? static_cast<uint8_t>(mPath[len - 1]) : 0) != 0) {
+    --len;
+  }
+#else
   while ((len > 1) && (mPath[len - 1] == '/')) {
     --len;
   }
+#endif
   mPath.SetLength(len);
 
   return NS_OK;
@@ -407,9 +491,15 @@ nsLocalFile::CreateAllAncestors(uint32_t aPermissions) {
     /*
      * Sequences of '/' are equivalent to a single '/'.
      */
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu_is_slash_char(static_cast<uint8_t>(slashp[1])) != 0) {
+      continue;
+    }
+#else
     if (slashp[1] == '/') {
       continue;
     }
+#endif
 
     /*
      * If the path has a trailing slash, don't make the last component,
@@ -417,9 +507,15 @@ nsLocalFile::CreateAllAncestors(uint32_t aPermissions) {
      * component again, and it's easier to condition the logic here than
      * there.
      */
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu_is_nul_char(static_cast<uint8_t>(slashp[1])) != 0) {
+      break;
+    }
+#else
     if (slashp[1] == '\0') {
       break;
     }
+#endif
 
     /* Temporarily NULL-terminate here */
     *slashp = '\0';
@@ -453,9 +549,15 @@ nsLocalFile::CreateAllAncestors(uint32_t aPermissions) {
    * but that's OK: we'll get ENOTDIR when we try to make the final
    * component of the path back in Create and error out appropriately.
    */
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu_mkdir_failed(mkdir_result, mkdir_errno, EEXIST) != 0) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (mkdir_result == -1 && mkdir_errno != EEXIST) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   return NS_OK;
 }
@@ -515,14 +617,26 @@ nsresult nsLocalFile::CreateAndKeepOpen(uint32_t aType, int aFlags,
                                         PRFileDesc** aResult) {
   CHECK_mPath();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu_is_valid_create_type(aType, NORMAL_FILE_TYPE,
+                                        DIRECTORY_TYPE) == 0) {
+    return NS_ERROR_FILE_UNKNOWN_TYPE;
+  }
+#else
   if (aType != NORMAL_FILE_TYPE && aType != DIRECTORY_TYPE) {
     return NS_ERROR_FILE_UNKNOWN_TYPE;
   }
+#endif
 
   int (*createFunc)(const char*, int, mode_t, PRFileDesc**) =
       (aType == NORMAL_FILE_TYPE) ? do_create : do_mkdir;
 
   int result = createFunc(mPath.get(), aFlags, aPermissions, aResult);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu_create_needs_ancestors(result, errno, ENOENT,
+                                          aSkipAncestors ? 1 : 0) != 0) {
+    int dirperm = static_cast<int>(fb_xpcom_lfu_perm_to_dirperm(aPermissions));
+#else
   if (result == -1 && errno == ENOENT && !aSkipAncestors) {
     /*
      * If we failed because of missing ancestor components, try to create
@@ -543,15 +657,23 @@ nsresult nsLocalFile::CreateAndKeepOpen(uint32_t aType, int aFlags,
     if (aPermissions & S_IROTH) {
       dirperm |= S_IXOTH;
     }
+#endif
 
 #ifdef DEBUG_NSIFILE
     fprintf(stderr, "nsIFile: perm = %o, dirperm = %o\n", aPermissions,
             dirperm);
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu_create_anc_rv_failed(
+            static_cast<uint32_t>(CreateAllAncestors(dirperm))) != 0) {
+      return NS_ERROR_FAILURE;
+    }
+#else
     if (NS_FAILED(CreateAllAncestors(dirperm))) {
       return NS_ERROR_FAILURE;
     }
+#endif
 
 #ifdef DEBUG_NSIFILE
     fprintf(stderr, "nsIFile: Create(\"%s\") again\n", mPath.get());
@@ -856,28 +978,55 @@ nsresult nsLocalFile::GetNativeTargetPathName(nsIFile* aNewParent,
   nsCOMPtr<nsIFile> oldParent;
 
   if (!aNewParent) {
-    if (NS_FAILED(rv = GetParent(getter_AddRefs(oldParent)))) {
+    rv = GetParent(getter_AddRefs(oldParent));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu_target_parent_failed(static_cast<uint32_t>(rv)) != 0) {
       return rv;
     }
+#else
+    if (NS_FAILED(rv)) {
+      return rv;
+    }
+#endif
     aNewParent = oldParent.get();
   } else {
     // check to see if our target directory exists
     bool targetExists;
-    if (NS_FAILED(rv = aNewParent->Exists(&targetExists))) {
+    rv = aNewParent->Exists(&targetExists);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu_target_exists_failed(static_cast<uint32_t>(rv)) != 0) {
       return rv;
     }
+#else
+    if (NS_FAILED(rv)) {
+      return rv;
+    }
+#endif
 
     if (!targetExists) {
       rv = aNewParent->Create(DIRECTORY_TYPE, 0755);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_lfu_target_create_failed(static_cast<uint32_t>(rv)) != 0) {
+        return rv;
+      }
+#else
       if (NS_FAILED(rv)) {
         return rv;
       }
+#endif
     } else {
       // make sure that the target is actually a directory
       bool targetIsDirectory;
-      if (NS_FAILED(rv = aNewParent->IsDirectory(&targetIsDirectory))) {
+      rv = aNewParent->IsDirectory(&targetIsDirectory);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_lfu_target_isdir_failed(static_cast<uint32_t>(rv)) != 0) {
         return rv;
       }
+#else
+      if (NS_FAILED(rv)) {
+        return rv;
+      }
+#endif
       if (!targetIsDirectory) {
         return NS_ERROR_FILE_DESTINATION_NOT_DIR;
       }
@@ -893,9 +1042,16 @@ nsresult nsLocalFile::GetNativeTargetPathName(nsIFile* aNewParent,
   }
 
   nsAutoCString dirName;
-  if (NS_FAILED(rv = aNewParent->GetNativePath(dirName))) {
+  rv = aNewParent->GetNativePath(dirName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu_target_getpath_failed(static_cast<uint32_t>(rv)) != 0) {
     return rv;
   }
+#else
+  if (NS_FAILED(rv)) {
+    return rv;
+  }
+#endif
 
   aResult = dirName + "/"_ns + Substring(nameBegin, nameEnd);
   return NS_OK;
@@ -907,32 +1063,61 @@ nsresult nsLocalFile::CopyDirectoryTo(nsIFile* aNewParent) {
   bool isSymlink;
   uint32_t oldPerms;
 
-  if (NS_FAILED(rv = IsDirectory(&dirCheck))) {
+  rv = IsDirectory(&dirCheck);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu_copydir_isdir_failed(static_cast<uint32_t>(rv)) != 0) {
     return rv;
   }
+#else
+  if (NS_FAILED(rv)) {
+    return rv;
+  }
+#endif
   if (!dirCheck) {
     return CopyToNative(aNewParent, ""_ns);
   }
 
-  if (NS_FAILED(rv = Equals(aNewParent, &dirCheck))) {
+  rv = Equals(aNewParent, &dirCheck);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu_copydir_equals_failed(static_cast<uint32_t>(rv)) != 0) {
     return rv;
   }
+#else
+  if (NS_FAILED(rv)) {
+    return rv;
+  }
+#endif
   if (dirCheck) {
     // can't copy dir to itself
     return NS_ERROR_INVALID_ARG;
   }
 
-  if (NS_FAILED(rv = aNewParent->Exists(&dirCheck))) {
+  rv = aNewParent->Exists(&dirCheck);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu_copydir_exists_failed(static_cast<uint32_t>(rv)) != 0) {
     return rv;
   }
+#else
+  if (NS_FAILED(rv)) {
+    return rv;
+  }
+#endif
   // get the dirs old permissions
-  if (NS_FAILED(rv = GetPermissions(&oldPerms))) {
+  rv = GetPermissions(&oldPerms);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu_copydir_perms_failed(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+  uint32_t createPerms = fb_xpcom_lfu_dir_create_perms(oldPerms);
+#else
+  if (NS_FAILED(rv)) {
     return rv;
   }
   // Create the directory writable so its children can be copied into it, and
   // apply the source permissions, minus the umask like mkdir does, once they
   // have been copied.
   uint32_t createPerms = oldPerms | S_IRWXU;
+#endif
   if (!dirCheck) {
     if (NS_FAILED(rv = aNewParent->Create(DIRECTORY_TYPE, createPerms))) {
       return rv;
@@ -957,9 +1142,16 @@ nsresult nsLocalFile::CopyDirectoryTo(nsIFile* aNewParent) {
   }
 
   nsCOMPtr<nsIDirectoryEnumerator> dirIterator;
-  if (NS_FAILED(rv = GetDirectoryEntries(getter_AddRefs(dirIterator)))) {
+  rv = GetDirectoryEntries(getter_AddRefs(dirIterator));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu_copydir_entries_failed(static_cast<uint32_t>(rv)) != 0) {
     return rv;
   }
+#else
+  if (NS_FAILED(rv)) {
+    return rv;
+  }
+#endif
 
   nsCOMPtr<nsIFile> entry;
   while (NS_SUCCEEDED(dirIterator->GetNextFile(getter_AddRefs(entry))) &&
@@ -983,9 +1175,17 @@ nsresult nsLocalFile::CopyDirectoryTo(nsIFile* aNewParent) {
           }
           printf("Operation not supported: %s\n", pathName.get());
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_xpcom_lfu_is_create_oom(
+                  static_cast<uint32_t>(rv),
+                  static_cast<uint32_t>(NS_ERROR_OUT_OF_MEMORY)) != 0) {
+            return rv;
+          }
+#else
           if (rv == NS_ERROR_OUT_OF_MEMORY) {
             return rv;
           }
+#endif
           continue;
         }
       }
@@ -1007,7 +1207,12 @@ nsresult nsLocalFile::CopyDirectoryTo(nsIFile* aNewParent) {
     }
   }
   if (createPerms != oldPerms) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return aNewParent->SetPermissions(
+        fb_xpcom_lfu_effective_umask_perms(oldPerms, nsSystemInfo::gUserUmask));
+#else
     return aNewParent->SetPermissions(oldPerms & ~nsSystemInfo::gUserUmask);
+#endif
   }
   return NS_OK;
 }
@@ -1106,9 +1311,16 @@ nsLocalFile::CopyToNative(nsIFile* aNewParent, const nsACString& aNewName) {
   // we copy the parent here so 'aNewParent' remains immutable
   nsCOMPtr<nsIFile> workParent;
   if (aNewParent) {
-    if (NS_FAILED(rv = aNewParent->Clone(getter_AddRefs(workParent)))) {
+    rv = aNewParent->Clone(getter_AddRefs(workParent));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu_copyto_clone_failed(static_cast<uint32_t>(rv)) != 0) {
       return rv;
     }
+#else
+    if (NS_FAILED(rv)) {
+      return rv;
+    }
+#endif
   } else {
     if (NS_FAILED(rv = GetParent(getter_AddRefs(workParent)))) {
       return rv;
@@ -1117,9 +1329,16 @@ nsLocalFile::CopyToNative(nsIFile* aNewParent, const nsACString& aNewName) {
 
   // check to see if we are a directory or if we are a file
   bool isDirectory;
-  if (NS_FAILED(rv = IsDirectory(&isDirectory))) {
+  rv = IsDirectory(&isDirectory);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu_copyto_isdir_failed(static_cast<uint32_t>(rv)) != 0) {
     return rv;
   }
+#else
+  if (NS_FAILED(rv)) {
+    return rv;
+  }
+#endif
 
   nsAutoCString newPathName;
   if (isDirectory) {
@@ -1153,9 +1372,15 @@ nsLocalFile::CopyToNative(nsIFile* aNewParent, const nsACString& aNewName) {
     nsCOMPtr<nsIFile> fileRef(newFile);  // release on exit
 
     rv = newFile->InitWithNativePath(newPathName);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu_copyto_init_failed(static_cast<uint32_t>(rv)) != 0) {
+      return rv;
+    }
+#else
     if (NS_FAILED(rv)) {
       return rv;
     }
+#endif
 
     // get the old permissions
     uint32_t myPerms = 0;
@@ -1307,7 +1532,11 @@ nsLocalFile::MoveToNative(nsIFile* aNewParent, const nsACString& aNewName) {
 
   // try for atomic rename, falling back to copy/delete
   if (rename(mPath.get(), newPathName.get()) < 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu_is_exdev(errno, EXDEV) != 0) {
+#else
     if (errno == EXDEV) {
+#endif
       rv = CopyToNative(aNewParent, aNewName);
       if (NS_SUCCEEDED(rv)) {
         rv = Remove(true);
@@ -1454,8 +1683,15 @@ nsresult nsLocalFile::SetTimeImpl(PRTime aTime,
 
   timeval times[2];
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const size_t writeIndex =
+      fb_xpcom_lfu_write_time_index(aTimeField == TimeField::AccessedTime ? 1 : 0);
+  const size_t copyIndex =
+      fb_xpcom_lfu_copy_time_index(aTimeField == TimeField::AccessedTime ? 1 : 0);
+#else
   const size_t writeIndex = aTimeField == TimeField::AccessedTime ? 0 : 1;
   const size_t copyIndex = aTimeField == TimeField::AccessedTime ? 1 : 0;
+#endif
 
   struct STAT statInfo {};
   nsresult rv = StatFile(&statInfo);
@@ -1473,10 +1709,18 @@ nsresult nsLocalFile::SetTimeImpl(PRTime aTime,
 #endif
 
   times[copyIndex].tv_sec = copyFrom->tv_sec;
+#ifdef MOZ_FIREBLOOD_GECKO
+  times[copyIndex].tv_usec =
+      fb_xpcom_lfu_nsec_to_usec(static_cast<int64_t>(copyFrom->tv_nsec));
+  times[writeIndex].tv_sec = fb_xpcom_lfu_time_sec(aTime, PR_MSEC_PER_SEC);
+  times[writeIndex].tv_usec =
+      fb_xpcom_lfu_time_usec(aTime, PR_MSEC_PER_SEC, PR_USEC_PER_MSEC);
+#else
   times[copyIndex].tv_usec = copyFrom->tv_nsec / 1000;
 
   times[writeIndex].tv_sec = aTime / PR_MSEC_PER_SEC;
   times[writeIndex].tv_usec = (aTime % PR_MSEC_PER_SEC) * PR_USEC_PER_MSEC;
+#endif
 
   int result = utimesFn(mPath.get(), times);
   return NSRESULT_FOR_RETURN(result);
@@ -1568,7 +1812,12 @@ nsresult nsLocalFile::GetCreationTimeImpl(PRTime* aCreationTime,
  * mode_t to permit checks against other file types?
  */
 
-#define NORMALIZE_PERMS(mode) ((mode) & (S_IRWXU | S_IRWXG | S_IRWXO))
+#ifdef MOZ_FIREBLOOD_GECKO
+#  define NORMALIZE_PERMS(mode) \
+    fb_xpcom_lfu_normalize_perms(static_cast<uint32_t>(mode))
+#else
+#  define NORMALIZE_PERMS(mode) ((mode) & (S_IRWXU | S_IRWXG | S_IRWXO))
+#endif
 
 NS_IMETHODIMP
 nsLocalFile::GetPermissions(uint32_t* aPermissions) {
@@ -1973,9 +2222,16 @@ nsLocalFile::IsWritable(bool* aResult) {
   }
 
   *aResult = (access(mPath.get(), W_OK) == 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu_is_access_ok_or_eacces(*aResult ? 1 : 0, errno, EACCES) !=
+      0) {
+    return NS_OK;
+  }
+#else
   if (*aResult || errno == EACCES) {
     return NS_OK;
   }
+#endif
   return NSRESULT_FOR_ERRNO();
 }
 
@@ -1987,9 +2243,16 @@ nsLocalFile::IsReadable(bool* aResult) {
   }
 
   *aResult = (access(mPath.get(), R_OK) == 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu_is_access_ok_or_eacces(*aResult ? 1 : 0, errno, EACCES) !=
+      0) {
+    return NS_OK;
+  }
+#else
   if (*aResult || errno == EACCES) {
     return NS_OK;
   }
+#endif
   return NSRESULT_FOR_ERRNO();
 }
 
@@ -2109,7 +2372,12 @@ nsLocalFile::IsDirectory(bool* aResult) {
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aResult =
+      fb_xpcom_lfu_is_dir_mode(static_cast<uint32_t>(statInfo.st_mode)) != 0;
+#else
   *aResult = S_ISDIR(statInfo.st_mode);
+#endif
 
   return NS_OK;
 }
@@ -2127,7 +2395,12 @@ nsLocalFile::IsFile(bool* aResult) {
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aResult =
+      fb_xpcom_lfu_is_reg_mode(static_cast<uint32_t>(statInfo.st_mode)) != 0;
+#else
   *aResult = S_ISREG(statInfo.st_mode);
+#endif
   return NS_OK;
 }
 
@@ -2138,7 +2411,11 @@ nsLocalFile::IsHidden(bool* aResult) {
   }
   nsACString::const_iterator begin, end;
   LocateNativeLeafName(begin, end);
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aResult = fb_xpcom_lfu_is_dot_char(static_cast<uint8_t>(*begin)) != 0;
+#else
   *aResult = (*begin == '.');
+#endif
   return NS_OK;
 }
 
@@ -2153,7 +2430,12 @@ nsLocalFile::IsSymlink(bool* aResult) {
   if (LSTAT(mPath.get(), &symStat) == -1) {
     return NSRESULT_FOR_ERRNO();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aResult =
+      fb_xpcom_lfu_is_lnk_mode(static_cast<uint32_t>(symStat.st_mode)) != 0;
+#else
   *aResult = S_ISLNK(symStat.st_mode);
+#endif
   return NS_OK;
 }
 
@@ -2169,11 +2451,22 @@ nsLocalFile::IsSpecial(bool* aResult) {
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aResult = fb_xpcom_lfu_is_special_mode(
+                 static_cast<uint32_t>(statInfo.st_mode),
+#  ifdef S_ISSOCK
+                 1
+#  else
+                 0
+#  endif
+                 ) != 0;
+#else
   *aResult = S_ISCHR(statInfo.st_mode) || S_ISBLK(statInfo.st_mode) ||
-#ifdef S_ISSOCK
+#  ifdef S_ISSOCK
              S_ISSOCK(statInfo.st_mode) ||
-#endif
+#  endif
              S_ISFIFO(statInfo.st_mode);
+#endif
 
   return NS_OK;
 }
@@ -2281,9 +2574,16 @@ nsLocalFile::GetNativeTarget(nsACString& aResult) {
     return NSRESULT_FOR_ERRNO();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfu_is_not_lnk_mode(static_cast<uint32_t>(symStat.st_mode)) !=
+      0) {
+    return NS_ERROR_FILE_INVALID_PATH;
+  }
+#else
   if (!S_ISLNK(symStat.st_mode)) {
     return NS_ERROR_FILE_INVALID_PATH;
   }
+#endif
 
   nsAutoCString target;
   nsresult rv = ReadLinkSafe(mPath, symStat.st_size, target);
@@ -2294,10 +2594,17 @@ nsLocalFile::GetNativeTarget(nsACString& aResult) {
   nsCOMPtr<nsIFile> self(this);
   int32_t maxLinks = 40;
   while (true) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfu_is_symlink_limit(maxLinks--) != 0) {
+      rv = NS_ERROR_FILE_UNRESOLVABLE_SYMLINK;
+      break;
+    }
+#else
     if (maxLinks-- == 0) {
       rv = NS_ERROR_FILE_UNRESOLVABLE_SYMLINK;
       break;
     }
+#endif
 
     if (target[0] != '/') {
       nsCOMPtr<nsIFile> parent;
