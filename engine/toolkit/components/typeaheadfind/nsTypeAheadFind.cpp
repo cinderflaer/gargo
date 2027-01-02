@@ -27,6 +27,10 @@
 
 #include "nsIDocShellTreeItem.h"
 #include "nsIInterfaceRequestorUtils.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsIObserverService.h"
 #include "nsFocusManager.h"
 #include "mozilla/dom/CharacterDataBuffer.h"
@@ -734,7 +738,11 @@ void nsTypeAheadFind::RangeStartsInsideLink(dom::Range* aRange,
     if (childContent) {
       startContent = childContent;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_media_taf_has_offset(startOffset) != 0) {
+#else
   } else if (startOffset > 0) {
+#endif
     const CharacterDataBuffer* characterDataBuffer =
         startContent->GetCharacterDataBuffer();
     if (characterDataBuffer) {

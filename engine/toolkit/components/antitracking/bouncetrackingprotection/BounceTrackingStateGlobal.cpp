@@ -10,6 +10,10 @@
 #include "nsIBounceTrackingProtection.h"
 #include "nsIPrincipal.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 
 NS_IMPL_CYCLE_COLLECTION(BounceTrackingStateGlobal);
@@ -278,7 +282,15 @@ nsresult BounceTrackingStateGlobal::RemoveBounceTrackers(
 
 nsresult BounceTrackingStateGlobal::ClearByType(
     BounceTrackingProtectionStorage::EntryType aType, bool aSkipStorage) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_btpg_is_bounce_tracker(
+          static_cast<uint32_t>(aType),
+          static_cast<uint32_t>(
+              BounceTrackingProtectionStorage::EntryType::BounceTracker)) !=
+      0) {
+#else
   if (aType == BounceTrackingProtectionStorage::EntryType::BounceTracker) {
+#endif
     mBounceTrackers.Clear();
   } else {
     MOZ_ASSERT(aType ==

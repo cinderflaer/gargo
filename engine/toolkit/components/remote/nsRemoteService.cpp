@@ -26,6 +26,10 @@
 #include "mozilla/TimeStamp.h"
 #include "mozilla/UniquePtr.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 // Time to wait for the startup lock
 #define START_TIMEOUT_MSEC 5000
 #define START_SLEEP_MSEC 100
@@ -285,7 +289,13 @@ nsresult nsRemoteService::StartClient() {
   const char** argv = const_cast<const char**>(gArgv);
   nsresult rv = SendCommandLine(mProfileId, gArgc, argv, true);
   for (const nsCString& profileId : mLegacyProfileIds) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_rem_should_stop(
+            static_cast<uint32_t>(rv),
+            static_cast<uint32_t>(NS_ERROR_NOT_AVAILABLE)) != 0) {
+#else
     if (rv != NS_ERROR_NOT_AVAILABLE) {
+#endif
       break;
     }
     rv = SendCommandLine(profileId, gArgc, argv, true);

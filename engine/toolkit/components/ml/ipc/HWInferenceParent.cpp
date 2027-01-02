@@ -27,6 +27,10 @@
 #include "nsIInputStream.h"
 #include "mozilla/ErrorResult.h"
 #include "nsID.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsString.h"
 #include "nsFmtString.h"
 #include "mozilla/Logging.h"
@@ -116,7 +120,11 @@ class ModelDownloadCallbacks final
     // aProgress is already a whole percentage (0-100), reported for every
     // chunk received, which for a model that can be hundreds of megabytes is
     // far more often than it actually changes.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_hwi_same_progress(aProgress, mLastNotifiedProgress) != 0) {
+#else
     if (aProgress == mLastNotifiedProgress) {
+#endif
       return NS_OK;
     }
     mLastNotifiedProgress = aProgress;

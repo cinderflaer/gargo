@@ -12,6 +12,10 @@
 #include "mozilla/dom/Promise-inl.h"
 #include "nsThreadManager.h"  // NS_IsMainThread
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla::extensions {
 
 namespace {
@@ -303,7 +307,13 @@ NS_IMETHODIMP ExtensionEventListener::CallListener(
     return NS_ERROR_ABORT;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_exel_has_api_obj(
+          static_cast<uint32_t>(apiObjectType),
+          static_cast<uint32_t>(APIObjectType::NONE)) != 0) {
+#else
   if (apiObjectType != APIObjectType::NONE) {
+#endif
     bool prependArgument = false;
     aCallOptions->GetApiObjectPrepended(&prependArgument);
     // Prepend or append the apiObjectDescriptor data to the call arguments,
@@ -419,7 +429,13 @@ bool ExtensionListenerCallWorkerRunnable::WorkerRun(
   // ExtensionPort), the content of the original argument value is expected to
   // be a dictionary that is valid as an internal descriptor for that API object
   // type.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_exel_has_api_obj(
+          static_cast<uint32_t>(mAPIObjectType),
+          static_cast<uint32_t>(APIObjectType::NONE)) != 0) {
+#else
   if (mAPIObjectType != APIObjectType::NONE) {
+#endif
     IgnoredErrorResult rv;
 
     // The api object descriptor is expected to have been prepended to the
@@ -538,7 +554,13 @@ bool ExtensionListenerCallWorkerRunnable::WorkerRun(
   // - listener return any other value => the listener didn't handle the
   //   event and the return value is ignored
   //
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_exel_is_send_resp(
+          static_cast<uint32_t>(mCallbackArgType),
+          static_cast<uint32_t>(CallbackType::CALLBACK_SEND_RESPONSE)) != 0) {
+#else
   if (mCallbackArgType == CallbackType::CALLBACK_SEND_RESPONSE) {
+#endif
     if (retval.isBoolean() && retval.isTrue()) {
       // The listener returned `true` and so the promise relate to the
       // listener call will be resolved once the extension will call

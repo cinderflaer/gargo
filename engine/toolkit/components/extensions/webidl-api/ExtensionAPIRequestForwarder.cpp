@@ -24,6 +24,10 @@
 #include "nsImportModule.h"
 #include "nsIXPConnect.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace extensions {
 
@@ -177,7 +181,13 @@ void ExtensionAPIRequestForwarder::Run(nsIGlobalObject* aGlobal, JSContext* aCx,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_exreq_is_async_call(
+          static_cast<uint32_t>(mRequestType),
+          static_cast<uint32_t>(APIRequestType::CALL_FUNCTION_ASYNC)) != 0) {
+#else
   if (mRequestType == APIRequestType::CALL_FUNCTION_ASYNC) {
+#endif
     MOZ_ASSERT(domPromise);
     if (NS_WARN_IF(!ToJSValue(aCx, domPromise, aRetVal))) {
       ThrowUnexpectedError(aCx, aRv);
@@ -246,7 +256,13 @@ JSObject* ExtensionAPIRequestStructuredCloneRead(
     const dom::PromiseWorkerProxy* aProxy, uint32_t aTag, uint32_t aData) {
   // Deserialize ClonedErrorHolder that may have been structured cloned
   // as a result of a resolved/rejected promise.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_exreq_is_cloned_err(
+          aTag, static_cast<uint32_t>(dom::SCTAG_DOM_CLONED_ERROR_OBJECT)) !=
+      0) {
+#else
   if (aTag == dom::SCTAG_DOM_CLONED_ERROR_OBJECT) {
+#endif
     return dom::ClonedErrorHolder::ReadStructuredClone(aCx, aReader, nullptr);
   }
 

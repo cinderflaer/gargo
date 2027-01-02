@@ -27,6 +27,10 @@
 #include "mozilla/StaticPrefs_privacy.h"
 #include "mozilla/glean/AntitrackingMetrics.h"
 #include "mozIThirdPartyUtil.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsContentUtils.h"
 #include "nsIClassifiedChannel.h"
 #include "nsICookiePermission.h"
@@ -107,7 +111,15 @@ bool IsMissingRequiredUserInteraction(
     const Maybe<bool>& aHadPriorUserInteraction) {
   MOZ_ASSERT(aTrackingPrincipal);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sa_is_priv_reason(
+          static_cast<uint32_t>(aReason),
+          static_cast<uint32_t>(
+              ContentBlockingNotifier::ePrivilegeStorageAccessForOriginAPI)) !=
+      0) {
+#else
   if (aReason == ContentBlockingNotifier::ePrivilegeStorageAccessForOriginAPI) {
+#endif
     return false;
   }
 
@@ -517,7 +529,15 @@ StorageAccessAPIHelper::CompleteAllowAccessForOnParentProcess(
                  // interaction where the priveledged API is used. Acquiring
                  // the storageAccessAPI permission for the first time will only
                  // occur through the clicking accept on the doorhanger.
+#ifdef MOZ_FIREBLOOD_GECKO
+                 if (fb_media_sa_is_api_reason(
+                         static_cast<uint32_t>(aReason),
+                         static_cast<uint32_t>(
+                             ContentBlockingNotifier::eStorageAccessAPI)) !=
+                     0) {
+#else
                  if (aReason == ContentBlockingNotifier::eStorageAccessAPI) {
+#endif
                    ContentBlockingUserInteraction::Observe(trackingPrincipal);
                    RefPtr<dom::WindowContext> windowContext =
                        dom::WindowContext::GetById(innerWindowId);
@@ -636,7 +656,15 @@ StorageAccessAPIHelper::CompleteAllowAccessForOnChildProcess(
                        StorageAccessPermissionGrantedForOriginPromise::
                            ResolveOrRejectValue& aValue) {
                  if (aValue.IsResolve() && aValue.ResolveValue()) {
-                   if (aReason == ContentBlockingNotifier::eStorageAccessAPI) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+                 if (fb_media_sa_is_api_reason(
+                         static_cast<uint32_t>(aReason),
+                         static_cast<uint32_t>(
+                             ContentBlockingNotifier::eStorageAccessAPI)) !=
+                     0) {
+#else
+                 if (aReason == ContentBlockingNotifier::eStorageAccessAPI) {
+#endif
                      ContentBlockingUserInteraction::Observe(trackingPrincipal);
                      RefPtr<dom::WindowContext> windowContext =
                          dom::WindowContext::GetById(innerWindowId);
@@ -907,7 +935,13 @@ StorageAccessAPIHelper::CheckCookiesPermittedDecidesStorageAccessAPI(
     return Some(true);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_sa_is_cookie_deny(
+          static_cast<uint32_t>(cookiePermission),
+          static_cast<uint32_t>(nsICookiePermission::ACCESS_DENY)) != 0) {
+#else
   if (cookiePermission == nsICookiePermission::ACCESS_DENY) {
+#endif
     return Some(false);
   }
 

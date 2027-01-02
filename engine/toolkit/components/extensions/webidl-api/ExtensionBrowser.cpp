@@ -20,6 +20,10 @@
 #include "mozilla/extensions/ExtensionTest.h"
 #include "mozilla/extensions/WebExtensionPolicy.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace extensions {
 
@@ -305,7 +309,11 @@ nsresult ExtensionEventWakeupMap::DecrementListeners(
   if (maybeCount.isSome()) {
     MOZ_ASSERT(maybeCount.value() >= 1, "Unexpected counter value set to zero");
     uint64_t val = maybeCount.value() - 1;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_exbr_dec_is_zero(val) != 0) {
+#else
     if (val == 0) {
+#endif
       Remove(key);
     } else {
       InsertOrUpdate(key, val);

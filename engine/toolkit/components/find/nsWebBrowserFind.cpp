@@ -27,6 +27,10 @@
 #include "mozilla/PresShell.h"
 #include "mozilla/Services.h"
 #include "mozilla/dom/Element.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/dom/Range.h"
 #include "mozilla/dom/Selection.h"
 #include "nsComponentManagerUtils.h"
@@ -386,7 +390,11 @@ nsresult nsWebBrowserFind::GetSearchLimits(mozilla::dom::Range* aSearchRange,
 
   // There is a selection.
   const uint32_t rangeCount = aSel->RangeCount();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_wbf_no_ranges(rangeCount) != 0) {
+#else
   if (rangeCount < 1) {
+#endif
     return SetRangeAroundDocument(aSearchRange, aStartPt, aEndPt, aDoc);
   }
 

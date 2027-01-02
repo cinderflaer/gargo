@@ -23941,6 +23941,21 @@ uint32_t fb_xpcom_trc_log_bloat(void);
 uint32_t fb_xpcom_trc_log_full(void);
 int64_t fb_xpcom_trc_next_serial(int64_t cur);
 
+/* --- GARGO Media/Toolkit/Docshell Wave 33 (13 O(1) pure helpers) --- */
+int32_t fb_media_sa_is_priv_reason(uint32_t reason, uint32_t priv_reason);
+int32_t fb_media_sa_is_api_reason(uint32_t reason, uint32_t api_reason);
+int32_t fb_media_sa_is_cookie_deny(uint32_t perm, uint32_t deny_perm);
+int32_t fb_media_btpg_is_bounce_tracker(uint32_t entry_type, uint32_t bt_type);
+int32_t fb_media_hwi_same_progress(int32_t prog, int32_t last_prog);
+int32_t fb_media_exel_has_api_obj(uint32_t obj_type, uint32_t none_type);
+int32_t fb_media_exel_is_send_resp(uint32_t cb_type, uint32_t send_resp_type);
+int32_t fb_media_exreq_is_async_call(uint32_t req_type, uint32_t async_type);
+int32_t fb_media_exreq_is_cloned_err(uint32_t tag, uint32_t err_tag);
+int32_t fb_media_exbr_dec_is_zero(uint64_t val);
+int32_t fb_media_wbf_no_ranges(uint32_t range_count);
+int32_t fb_media_taf_has_offset(uint32_t start_offset);
+int32_t fb_media_rem_should_stop(uint32_t rv, uint32_t not_avail_rv);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
