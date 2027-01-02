@@ -99,11 +99,25 @@ int likeCompare(nsAString::const_iterator aPatternItr,
       lastWasEscape = true;
     } else {
       // CASE 4
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (aStringItr == aStringEnd) {
+        return 0;
+      }
+      int32_t fb_eq = fb_mod_sqlite_like_ascii_eq(
+          static_cast<uint16_t>(*aStringItr),
+          static_cast<uint16_t>(*aPatternItr));
+      if (fb_eq == 0 ||
+          (fb_eq < 0 &&
+           ::ToUpperCase(*aStringItr) != ::ToUpperCase(*aPatternItr))) {
+        return 0;
+      }
+#else
       if (aStringItr == aStringEnd ||
           ::ToUpperCase(*aStringItr) != ::ToUpperCase(*aPatternItr)) {
         // If we've hit a point where the strings don't match, there is no match
         return 0;
       }
+#endif
       aStringItr++;
       lastWasEscape = false;
     }
@@ -132,6 +146,19 @@ int levenshteinDistance(const nsAString& aStringS, const nsAString& aStringT,
 
   const uint32_t sLen = aStringS.Length();
   const uint32_t tLen = aStringT.Length();
+
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (sLen <= 128 && tLen <= 128) {
+    int32_t fb_scratch[2 * 129];
+    if (fb_mod_sqlite_levenshtein_u16(
+            reinterpret_cast<const uint16_t*>(aStringS.BeginReading()),
+            static_cast<uint64_t>(sLen),
+            reinterpret_cast<const uint16_t*>(aStringT.BeginReading()),
+            static_cast<uint64_t>(tLen), fb_scratch, 2 * 129, _result) != 0) {
+      return SQLITE_OK;
+    }
+  }
+#endif
 
   if (sLen == 0) {
     *_result = tLen;
@@ -197,7 +224,11 @@ int levenshteinDistance(const nsAString& aStringS, const nsAString& aStringT,
       int aPrime = prevRow[si - 1] + cost;
       int bPrime = prevRow[si] + 1;
       int cPrime = currRow[si - 1] + 1;
+#ifdef MOZ_FIREBLOOD_GECKO
+      currRow[si] = fb_mod_sqlite_min3(aPrime, bPrime, cPrime);
+#else
       currRow[si] = std::min(aPrime, std::min(bPrime, cPrime));
+#endif
     }
 
     // Advance to the next row.  The current row becomes the previous
@@ -273,10 +304,24 @@ void caseFunction(sqlite3_context* aCtx, int aArgc, sqlite3_value** aArgv) {
                     ::sqlite3_value_bytes16(aArgv[0]) / sizeof(char16_t));
   bool toUpper = ::sqlite3_user_data(aCtx) ? true : false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!data.IsEmpty()) {
+    char16_t* fb_buf = data.BeginWriting();
+    if (fb_mod_sqlite_ascii_case_u16(reinterpret_cast<uint16_t*>(fb_buf),
+                                     static_cast<uint64_t>(data.Length()),
+                                     toUpper ? 1 : 0) == 0) {
+      if (toUpper)
+        ::ToUpperCase(data);
+      else
+        ::ToLowerCase(data);
+    }
+  }
+#else
   if (toUpper)
     ::ToUpperCase(data);
   else
     ::ToLowerCase(data);
+#endif
 
   // Set the result.
   ::sqlite3_result_text16(aCtx, data.get(), data.Length() * sizeof(char16_t),
@@ -375,7 +420,11 @@ void utf16LengthFunction(sqlite3_context* aCtx, int aArgc,
                          sqlite3_value** aArgv) {
   NS_ASSERTION(1 == aArgc, "Invalid number of arguments!");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int len = fb_mod_sqlite_stmt_utf16_chars(::sqlite3_value_bytes16(aArgv[0]));
+#else
   int len = ::sqlite3_value_bytes16(aArgv[0]) / sizeof(char16_t);
+#endif
 
   // Set the result.
   ::sqlite3_result_int(aCtx, len);

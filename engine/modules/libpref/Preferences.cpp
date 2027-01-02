@@ -187,6 +187,18 @@ static void SerializeAndAppendString(const nsCString& aChars, nsCString& aStr) {
 
 static const char* DeserializeString(const char* aChars, nsCString& aStr) {
   const char* p = aChars;
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t fb_len = 0;
+  uint64_t fb_consumed = 0;
+  if (fb_mod_pref_parse_len_prefix(reinterpret_cast<const uint8_t*>(p),
+                                   static_cast<uint64_t>(::strnlen(p, 16)),
+                                   &fb_len, &fb_consumed) != 0) {
+    p += fb_consumed;
+    aStr.Assign(p, fb_len);
+    p += fb_len;
+    return p;
+  }
+#endif
   uint32_t length = strtol(p, const_cast<char**>(&p), 10);
   MOZ_ASSERT(p[0] == '/');
   p++;  // move past the '/'
@@ -7809,6 +7821,26 @@ Atomic<bool, Relaxed> sOmitBlocklistedPrefValues(false);
 Atomic<bool, Relaxed> sCrashOnBlocklistedPref(false);
 
 void OnFissionBlocklistPrefChange(const char* aPref, void* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t* fb_pp = reinterpret_cast<const uint8_t*>(aPref);
+  const uint64_t fb_pl = static_cast<uint64_t>(::strlen(aPref));
+  if (fb_mod_pref_is_same_cstr(
+          fb_pp, fb_pl,
+          reinterpret_cast<const uint8_t*>(kFissionEnforceBlockList),
+          static_cast<uint64_t>(::strlen(kFissionEnforceBlockList))) != 0) {
+    sCrashOnBlocklistedPref =
+        StaticPrefs::fission_enforceBlocklistedPrefsInSubprocesses();
+  } else if (fb_mod_pref_is_same_cstr(
+                 fb_pp, fb_pl,
+                 reinterpret_cast<const uint8_t*>(kFissionOmitBlockListValues),
+                 static_cast<uint64_t>(::strlen(kFissionOmitBlockListValues))) !=
+             0) {
+    sOmitBlocklistedPrefValues =
+        StaticPrefs::fission_omitBlocklistedPrefsInSubprocesses();
+  } else {
+    MOZ_CRASH("Unknown pref passed to callback");
+  }
+#else
   if (strcmp(aPref, kFissionEnforceBlockList) == 0) {
     sCrashOnBlocklistedPref =
         StaticPrefs::fission_enforceBlocklistedPrefsInSubprocesses();
@@ -7818,6 +7850,7 @@ void OnFissionBlocklistPrefChange(const char* aPref, void* aData) {
   } else {
     MOZ_CRASH("Unknown pref passed to callback");
   }
+#endif
 }
 
 }  // namespace mozilla

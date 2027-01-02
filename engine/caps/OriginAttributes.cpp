@@ -80,8 +80,16 @@ static void PopulateTopLevelInfoFromURI(const bool aIsTopLevelDocument,
     // also unwrap some about: URIs to hidden moz-safe-about: URIs, which we do
     // not want. Thus we loop through with GetInnerURI until the URI isn't
     // nested anymore or we encounter a about: scheme.
+#ifdef MOZ_FIREBLOOD_GECKO
+  } while (nestedURI &&
+           fb_mod_oa_scheme_kind(
+               reinterpret_cast<const uint8_t*>(scheme.get()),
+               static_cast<uint64_t>(scheme.Length())) != 1 &&
+           NS_SUCCEEDED(nestedURI->GetInnerURI(getter_AddRefs(uri))));
+#else
   } while (nestedURI && !scheme.EqualsLiteral("about") &&
            NS_SUCCEEDED(nestedURI->GetInnerURI(getter_AddRefs(uri))));
+#endif
 
   // Use the creator origin's URI if we're passed a blob URI.
 #ifdef MOZ_FIREBLOOD_GECKO

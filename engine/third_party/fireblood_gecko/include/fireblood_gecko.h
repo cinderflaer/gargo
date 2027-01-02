@@ -12840,6 +12840,44 @@ int32_t fb_mod_zip_clamp_seek_window(
     int64_t *out_seek,
     uint32_t *out_len);
 
+/* Wave 61: SQLite Levenshtein DP/case/LIKE, pref len-prefix, QuotaVFS i64 */
+int32_t fb_mod_sqlite_min3(
+    int32_t a,
+    int32_t b,
+    int32_t c);
+
+int32_t fb_mod_sqlite_levenshtein_u16(
+    const uint16_t *s_ptr,
+    uint64_t s_len,
+    const uint16_t *t_ptr,
+    uint64_t t_len,
+    int32_t *scratch,
+    uint64_t scratch_cap,
+    int32_t *out_dist);
+
+int32_t fb_mod_sqlite_ascii_case_u16(
+    uint16_t *ptr,
+    uint64_t len,
+    int32_t to_upper);
+
+int32_t fb_mod_sqlite_like_ascii_eq(
+    uint16_t a,
+    uint16_t b);
+
+int32_t fb_mod_sqlite_stmt_utf16_chars(
+    int32_t byte_len);
+
+int32_t fb_mod_pref_parse_len_prefix(
+    const uint8_t *ptr,
+    uint64_t len,
+    uint32_t *out_val,
+    uint64_t *out_consumed);
+
+int32_t fb_mod_quota_parse_i64(
+    const uint8_t *ptr,
+    uint64_t len,
+    int64_t *out_val);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

@@ -56,10 +56,19 @@ already_AddRefed<QuotaObject> GetQuotaObjectFromName(const char* zName) {
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int64_t directoryLockId = 0;
+  bool fb_ok = fb_mod_quota_parse_i64(
+                   reinterpret_cast<const uint8_t*>(directoryLockIdParam),
+                   static_cast<uint64_t>(::strlen(directoryLockIdParam)),
+                   &directoryLockId) != 0;
+  MOZ_RELEASE_ASSERT(fb_ok);
+#else
   nsresult rv;
   const int64_t directoryLockId =
       nsDependentCString(directoryLockIdParam).ToInteger64(&rv);
   MOZ_RELEASE_ASSERT(NS_SUCCEEDED(rv));
+#endif
 
   QuotaManager* quotaManager = QuotaManager::Get();
   MOZ_ASSERT(quotaManager);
