@@ -3,6 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 #include "Hal.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "HalLog.h"
 #include "HalTypes.h"
 
@@ -76,11 +79,21 @@ static APerformanceHintManager* InitManager() {
     // be affected in any way. Rather than pretending to the caller that
     // PerformanceHintManager is available on such devices, return null allowing
     // them to use another means of achieving the performance they require.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const auto socManufacturer =
+        java::sdk::Build::SOC_MANUFACTURER()->ToCString();
+    if (fb_mod_hal_is_google_soc(
+            reinterpret_cast<const uint8_t*>(socManufacturer.BeginReading()),
+            static_cast<uint64_t>(socManufacturer.Length())) == 0) {
+      return nullptr;
+    }
+#else
     const auto socManufacturer =
         java::sdk::Build::SOC_MANUFACTURER()->ToString();
     if (!socManufacturer.EqualsASCII("Google")) {
       return nullptr;
     }
+#endif
 
     return APerformanceHint_getManager();
   } else {

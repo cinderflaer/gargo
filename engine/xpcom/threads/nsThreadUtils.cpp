@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "MaybeLeakRefPtr.h"
 #include "TaskController.h"
@@ -477,7 +480,13 @@ void NS_SetCurrentThreadName(const char* aName) {
   // Check nspr does the right thing on Android.
   char buffer[16] = {'\0'};
   prctl(PR_GET_NAME, buffer);
+#  ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_thread_name_prefix_eq(
+                 reinterpret_cast<const uint8_t*>(buffer),
+                 reinterpret_cast<const uint8_t*>(aName), 15) != 0);
+#  else
   MOZ_ASSERT(0 == strncmp(buffer, aName, 15));
+#  endif
 #endif
   if (nsThreadManager::get().IsNSThread()) {
     nsThread* thread = nsThreadManager::get().GetCurrentThread();

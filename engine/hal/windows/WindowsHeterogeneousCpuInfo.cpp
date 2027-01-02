@@ -3,6 +3,9 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 #include "Hal.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "HalTypes.h"
 #include "nsTArray.h"
 
@@ -50,10 +53,17 @@ static mozilla::Maybe<hal::HeterogeneousCpuInfo> CreateHeterogeneousCpuInfo() {
       continue;
     }
     info.mTotalNumCpus += 1;
+#ifdef MOZ_FIREBLOOD_GECKO
+    maxEfficiencyClass =
+        fb_mod_hal_max_u8(maxEfficiencyClass, set.CpuSet.EfficiencyClass);
+    minEfficiencyClass =
+        fb_mod_hal_min_u8(minEfficiencyClass, set.CpuSet.EfficiencyClass);
+#else
     maxEfficiencyClass =
         std::max(maxEfficiencyClass, set.CpuSet.EfficiencyClass);
     minEfficiencyClass =
         std::min(minEfficiencyClass, set.CpuSet.EfficiencyClass);
+#endif
   }
 
   if (!info.mTotalNumCpus) {

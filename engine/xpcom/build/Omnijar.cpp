@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "Omnijar.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/GeckoArgs.h"
 #include "mozilla/HelperMacros.h"
@@ -161,9 +164,20 @@ already_AddRefed<nsZipArchive> Omnijar::GetInnerReader(
     nsIFile* aPath, const nsACString& aEntry) {
   MOZ_ASSERT(IsInitialized(), "Omnijar not initialized");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  static constexpr char kOmnijarName[] = MOZ_STRINGIFY(OMNIJAR_NAME);
+  if (fb_mod_pref_is_same_cstr(
+          reinterpret_cast<const uint8_t*>(aEntry.BeginReading()),
+          static_cast<uint64_t>(aEntry.Length()),
+          reinterpret_cast<const uint8_t*>(kOmnijarName),
+          static_cast<uint64_t>(sizeof(kOmnijarName) - 1)) == 0) {
+    return nullptr;
+  }
+#else
   if (!aEntry.EqualsLiteral(MOZ_STRINGIFY(OMNIJAR_NAME))) {
     return nullptr;
   }
+#endif
 
   bool equals;
   nsresult rv;

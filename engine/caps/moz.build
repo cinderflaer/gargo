@@ -54,6 +54,7 @@ LOCAL_INCLUDES += [
     "/js/xpconnect/src",
     "/netwerk/base",
     "/netwerk/cookie",
+    "/third_party/fireblood_gecko/include",
     "/toolkit/components/jsoncpp/include",
 ]
 

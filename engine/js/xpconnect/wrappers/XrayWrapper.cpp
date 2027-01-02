@@ -3,6 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "XrayWrapper.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include <cstring>
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/dom/BindingUtils.h"
 #include "mozilla/dom/ObservableArrayProxyHandler.h"
@@ -1419,7 +1423,14 @@ JSObject* XrayTraits::attachExpandoObject(JSContext* cx, HandleObject target,
 
   // Create the expando object.
   const JSClass* expandoClass = getExpandoClass(cx, target);
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(expandoClass->name &&
+             fb_mod_xpc_is_xray_expando_name(
+                 reinterpret_cast<const uint8_t*>(expandoClass->name),
+                 static_cast<uint64_t>(strlen(expandoClass->name))) != 0);
+#else
   MOZ_ASSERT(!strcmp(expandoClass->name, "XrayExpandoObject"));
+#endif
   RootedObject expandoObject(
       cx, JS_NewObjectWithGivenProto(cx, expandoClass, nullptr));
   if (!expandoObject) {

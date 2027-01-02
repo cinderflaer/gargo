@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ProfilerChild.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "GeckoProfiler.h"
 #include "platform.h"
@@ -418,7 +421,14 @@ void ProfilerChild::GatherProfileThreadFunction(
                         writer->ChunkedWriteFunc()
                             .CopyDataIntoLazilyAllocatedBuffer(
                                 [&](size_t allocationSize) -> char* {
+#ifdef MOZ_FIREBLOOD_GECKO
+                                  MOZ_ASSERT(
+                                      fb_mod_prof_alloc_matches_len(
+                                          static_cast<uint64_t>(allocationSize),
+                                          static_cast<uint64_t>(len)) != 0);
+#else
                                   MOZ_ASSERT(allocationSize == len + 1);
+#endif
                                   profileHandle = ipc::shared_memory::Create(
                                       allocationSize);
                                   if (profileHandle) {

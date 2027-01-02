@@ -53,6 +53,10 @@
 #include "Crypto.h"
 #include "ExpandedPrincipal.h"
 #include "jsapi.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "js/String.h"
+#  include "fireblood_gecko.h"
+#endif
 #include "jsfriendapi.h"
 #include "nsContentUtils.h"
 #include "nsGlobalWindowInner.h"
@@ -957,6 +961,106 @@ bool xpc::GlobalProperties::Parse(JSContext* cx, JS::HandleObject obj) {
       return false;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t fb_prop_id = -1;
+    {
+      size_t propLen = JS::GetLinearStringLength(nameStr);
+      if (propLen >= 3 && propLen <= 25) {
+        JS::AutoCheckCannotGC nogc;
+        if (JS::LinearStringHasLatin1Chars(nameStr)) {
+          const JS::Latin1Char* chars =
+              JS::GetLatin1LinearStringChars(nogc, nameStr);
+          fb_prop_id = fb_mod_sandbox_global_prop_id(
+              reinterpret_cast<const uint8_t*>(chars),
+              static_cast<uint64_t>(propLen));
+        } else {
+          uint8_t asciiBuf[25];
+          const char16_t* chars =
+              JS::GetTwoByteLinearStringChars(nogc, nameStr);
+          bool allAscii = true;
+          for (size_t i = 0; i < propLen; ++i) {
+            if (chars[i] > 127) {
+              allAscii = false;
+              break;
+            }
+            asciiBuf[i] = static_cast<uint8_t>(chars[i]);
+          }
+          fb_prop_id = allAscii ? fb_mod_sandbox_global_prop_id(
+                                      asciiBuf, static_cast<uint64_t>(propLen))
+                                : 0;
+        }
+      } else {
+        fb_prop_id = 0;
+      }
+    }
+    switch (fb_prop_id) {
+      case 1: AbortController = true; break;
+      case 2: Blob = true; break;
+      case 3: ChromeUtils = true; break;
+      case 4: CSS = true; break;
+      case 5: CSSPositionTryDescriptors = true; break;
+      case 6: CSSRule = true; break;
+      case 7: CustomStateSet = true; break;
+      case 8: Document = true; break;
+      case 9: Directory = true; break;
+      case 10: DOMException = true; break;
+      case 11: DOMParser = true; break;
+      case 12: DOMTokenList = true; break;
+      case 13: Element = true; break;
+      case 14: Event = true; break;
+      case 15: File = true; break;
+      case 16: FileReader = true; break;
+      case 17: FormData = true; break;
+      case 18: Headers = true; break;
+      case 19: IOUtils = true; break;
+      case 20: InspectorCSSParser = true; break;
+      case 21: InspectorUtils = true; break;
+      case 22: MessageChannel = true; break;
+      case 23: MIDIInputMap = true; break;
+      case 24: MIDIOutputMap = true; break;
+      case 25: Node = true; break;
+      case 26: NodeFilter = true; break;
+      case 27: PathUtils = true; break;
+      case 28: Performance = true; break;
+      case 29: PromiseDebugging = true; break;
+      case 30: Range = true; break;
+      case 31: Selection = true; break;
+      case 32: TextDecoder = true; break;
+      case 33: TextEncoder = true; break;
+      case 34: TrustedHTML = true; break;
+      case 35: TrustedScript = true; break;
+      case 36: TrustedScriptURL = true; break;
+      case 37: URL = true; break;
+      case 38: URLSearchParams = true; break;
+      case 39: XMLHttpRequest = true; break;
+      case 40: WebSocket = true; break;
+      case 41: Window = true; break;
+      case 42: XMLSerializer = true; break;
+      case 43: ReadableStream = true; break;
+      case 44: atob = true; break;
+      case 45: btoa = true; break;
+      case 46: caches = true; break;
+      case 47: crypto = true; break;
+      case 48: fetch = true; break;
+      case 49: storage = true; break;
+      case 50: structuredClone = true; break;
+      case 51: locks = true; break;
+      case 52: indexedDB = true; break;
+      case 53: isSecureContext = true; break;
+#  ifdef MOZ_WEBRTC
+      case 54: rtcIdentityProvider = true; break;
+#  endif
+      default: {
+        RootedString unknownStr(cx, nameValue.toString());
+        JS::UniqueChars name = JS_EncodeStringToUTF8(cx, unknownStr);
+        if (!name) {
+          return false;
+        }
+        JS_ReportErrorUTF8(cx, "Unknown property name: %s", name.get());
+        return false;
+      }
+    }
+#else
     if (JS_LinearStringEqualsLiteral(nameStr, "AbortController")) {
       AbortController = true;
     } else if (JS_LinearStringEqualsLiteral(nameStr, "Blob")) {
@@ -1078,6 +1182,7 @@ bool xpc::GlobalProperties::Parse(JSContext* cx, JS::HandleObject obj) {
       JS_ReportErrorUTF8(cx, "Unknown property name: %s", name.get());
       return false;
     }
+#endif
   }
   return true;
 }

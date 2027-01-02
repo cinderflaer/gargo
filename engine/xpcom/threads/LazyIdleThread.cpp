@@ -3,6 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "LazyIdleThread.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include <cstring>
+#  include "fireblood_gecko.h"
+#endif
 
 #include "nsIObserverService.h"
 #include "nsServiceManagerUtils.h"
@@ -119,7 +123,14 @@ NS_IMETHODIMP
 LazyIdleThread::Observe(nsISupports* /* aSubject */, const char* aTopic,
                         const char16_t* /* aData */) {
   MOZ_ASSERT(NS_IsMainThread(), "Wrong thread!");
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(aTopic && fb_mod_thread_is_shutdown_topic(
+                           reinterpret_cast<const uint8_t*>(aTopic),
+                           static_cast<uint64_t>(strlen(aTopic))) != 0,
+             "Bad topic!");
+#else
   MOZ_ASSERT(!strcmp("xpcom-shutdown-threads", aTopic), "Bad topic!");
+#endif
 
   Shutdown();
   return NS_OK;

@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsJSPrincipals.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/BasePrincipal.h"
 #include "mozilla/StaticPtr.h"
@@ -20,7 +23,12 @@ using namespace mozilla::ipc;
 
 NS_IMETHODIMP_(MozExternalRefCountType)
 nsJSPrincipals::AddRef() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_mod_caps_refcnt_nonneg(static_cast<uint32_t>(refcount)) != 0,
+             "illegal refcnt");
+#else
   MOZ_ASSERT(int32_t(refcount) >= 0, "illegal refcnt");
+#endif
   nsrefcnt count = ++refcount;
   NS_LOG_ADDREF(this, count, "nsJSPrincipals", sizeof(*this));
   return count;

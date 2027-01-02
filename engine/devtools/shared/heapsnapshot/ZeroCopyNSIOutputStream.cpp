@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/devtools/ZeroCopyNSIOutputStream.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/DebugOnly.h"
 
@@ -54,7 +57,11 @@ bool ZeroCopyNSIOutputStream::Next(void** data, int* size) {
   }
 
   *data = buffer + amountUsed;
+#ifdef MOZ_FIREBLOOD_GECKO
+  *size = fb_mod_devtools_stream_avail(BUFFER_SIZE, amountUsed);
+#else
   *size = BUFFER_SIZE - amountUsed;
+#endif
   amountUsed = BUFFER_SIZE;
   return true;
 }
@@ -70,7 +77,12 @@ void ZeroCopyNSIOutputStream::BackUp(int count) {
 }
 
 ::google::protobuf::int64 ZeroCopyNSIOutputStream::ByteCount() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_devtools_stream_total_bytes(
+      static_cast<int64_t>(writtenCount), amountUsed);
+#else
   return writtenCount + amountUsed;
+#endif
 }
 
 }  // namespace devtools

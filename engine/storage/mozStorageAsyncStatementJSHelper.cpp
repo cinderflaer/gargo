@@ -14,6 +14,10 @@
 #include "mozStorageAsyncStatementParams.h"
 
 #include "jsapi.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "js/String.h"
+#  include "fireblood_gecko.h"
+#endif
 #include "js/PropertyAndElement.h"  // JS_DefineProperty, JS_DefinePropertyById
 
 #include "xpc_make_class.h"
@@ -107,7 +111,40 @@ AsyncStatementJSHelper::Resolve(nsIXPConnectWrappedNative* aWrapper,
   }
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fb_helper_prop = 0;
+  {
+    JSLinearString* str = id.toLinearString();
+    size_t propLen = JS::GetLinearStringLength(str);
+    if (propLen == 6) {
+      JS::AutoCheckCannotGC nogc;
+      if (JS::LinearStringHasLatin1Chars(str)) {
+        fb_helper_prop = fb_mod_storage_jshelper_prop(
+            reinterpret_cast<const uint8_t*>(
+                JS::GetLatin1LinearStringChars(nogc, str)),
+            static_cast<uint64_t>(propLen));
+      } else {
+        uint8_t asciiBuf[6];
+        const char16_t* chars = JS::GetTwoByteLinearStringChars(nogc, str);
+        bool allAscii = true;
+        for (size_t i = 0; i < propLen; ++i) {
+          if (chars[i] > 127) {
+            allAscii = false;
+            break;
+          }
+          asciiBuf[i] = static_cast<uint8_t>(chars[i]);
+        }
+        if (allAscii) {
+          fb_helper_prop = fb_mod_storage_jshelper_prop(
+              asciiBuf, static_cast<uint64_t>(propLen));
+        }
+      }
+    }
+  }
+  if (fb_helper_prop == 3) {
+#else
   if (::JS_LinearStringEqualsLiteral(id.toLinearString(), "params")) {
+#endif
     JS::Rooted<JS::Value> val(aCtx);
     nsresult rv = getParams(stmt, aCtx, scope, val.address());
     NS_ENSURE_SUCCESS(rv, rv);

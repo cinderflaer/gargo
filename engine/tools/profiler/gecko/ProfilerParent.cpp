@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ProfilerParent.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "nsProfiler.h"
 #include "platform.h"
@@ -513,7 +516,14 @@ void ProfileBufferGlobalController::HandleChunkManagerNonFinalUpdate(
         chunk.mDoneTimeStamp, chunk.mBufferBytes, aProcessId});
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mReleasedTotalBytes = static_cast<size_t>(fb_mod_prof_released_bytes(
+      static_cast<uint64_t>(mReleasedTotalBytes),
+      static_cast<uint64_t>(destroyedReleased),
+      static_cast<uint64_t>(newlyReleased)));
+#else
   mReleasedTotalBytes = mReleasedTotalBytes - destroyedReleased + newlyReleased;
+#endif
 
 #ifdef DEBUG
   size_t totalReleased = 0;
@@ -523,8 +533,15 @@ void ProfileBufferGlobalController::HandleChunkManagerNonFinalUpdate(
   MOZ_ASSERT(mReleasedTotalBytes == totalReleased);
 #endif  // DEBUG
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_mod_prof_over_mem_limit(static_cast<uint64_t>(mUnreleasedTotalBytes),
+                                    static_cast<uint64_t>(mReleasedTotalBytes),
+                                    static_cast<uint64_t>(mMaximumBytes)) != 0 &&
+         !mReleasedChunksByTime.IsEmpty()) {
+#else
   while (mUnreleasedTotalBytes + mReleasedTotalBytes > mMaximumBytes &&
          !mReleasedChunksByTime.IsEmpty()) {
+#endif
     // We have reached the global memory limit, and there *are* released chunks
     // that can be destroyed. Start with the first one, which is the oldest.
     const TimeStampAndBytesAndPid& oldest = mReleasedChunksByTime[0];

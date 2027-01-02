@@ -15,6 +15,10 @@
 #include "mozStorageStatementParams.h"
 
 #include "jsapi.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "js/String.h"
+#  include "fireblood_gecko.h"
+#endif
 #include "js/PropertyAndElement.h"  // JS_DefineFunction, JS_DefineProperty, JS_DefinePropertyById
 #include "js/Value.h"
 
@@ -199,7 +203,39 @@ StatementJSHelper::Resolve(nsIXPConnectWrappedNative* aWrapper, JSContext* aCtx,
       static_cast<mozIStorageStatement*>(aWrapper->Native()));
 
   JSLinearString* str = id.toLinearString();
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fb_helper_prop = 0;
+  {
+    size_t propLen = JS::GetLinearStringLength(str);
+    if (propLen >= 3 && propLen <= 6) {
+      JS::AutoCheckCannotGC nogc;
+      if (JS::LinearStringHasLatin1Chars(str)) {
+        fb_helper_prop = fb_mod_storage_jshelper_prop(
+            reinterpret_cast<const uint8_t*>(
+                JS::GetLatin1LinearStringChars(nogc, str)),
+            static_cast<uint64_t>(propLen));
+      } else {
+        uint8_t asciiBuf[6];
+        const char16_t* chars = JS::GetTwoByteLinearStringChars(nogc, str);
+        bool allAscii = true;
+        for (size_t i = 0; i < propLen; ++i) {
+          if (chars[i] > 127) {
+            allAscii = false;
+            break;
+          }
+          asciiBuf[i] = static_cast<uint8_t>(chars[i]);
+        }
+        if (allAscii) {
+          fb_helper_prop = fb_mod_storage_jshelper_prop(
+              asciiBuf, static_cast<uint64_t>(propLen));
+        }
+      }
+    }
+  }
+  if (fb_helper_prop == 1) {
+#else
   if (::JS_LinearStringEqualsLiteral(str, "step")) {
+#endif
     *_retval = ::JS_DefineFunction(aCtx, scope, "step", stepFunc, 0,
                                    JSPROP_RESOLVING) != nullptr;
     *aResolvedp = true;
@@ -208,7 +244,11 @@ StatementJSHelper::Resolve(nsIXPConnectWrappedNative* aWrapper, JSContext* aCtx,
 
   JS::Rooted<JS::Value> val(aCtx);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_helper_prop == 2) {
+#else
   if (::JS_LinearStringEqualsLiteral(str, "row")) {
+#endif
     nsresult rv = getRow(stmt, aCtx, scope, val.address());
     NS_ENSURE_SUCCESS(rv, rv);
     *_retval = ::JS_DefinePropertyById(aCtx, scope, id, val, JSPROP_RESOLVING);
@@ -216,7 +256,11 @@ StatementJSHelper::Resolve(nsIXPConnectWrappedNative* aWrapper, JSContext* aCtx,
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_helper_prop == 3) {
+#else
   if (::JS_LinearStringEqualsLiteral(str, "params")) {
+#endif
     nsresult rv = getParams(stmt, aCtx, scope, val.address());
     NS_ENSURE_SUCCESS(rv, rv);
     *_retval = ::JS_DefinePropertyById(aCtx, scope, id, val, JSPROP_RESOLVING);

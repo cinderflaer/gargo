@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozSpellChecker.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "nsIStringEnumerator.h"
 #include "nsICategoryManager.h"
 #include "nsISupportsPrimitives.h"
@@ -241,9 +244,15 @@ nsresult mozSpellChecker::Replace(const nsAString& aOldWord,
   }
   int32_t currOffset = 0;
   int32_t currentBlock = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t wordLengthDifference = fb_mod_spell_word_len_diff(
+      static_cast<uint64_t>(aNewWord.Length()),
+      static_cast<uint64_t>(aOldWord.Length()));
+#else
   int32_t wordLengthDifference =
       AssertedCast<int32_t>(static_cast<int64_t>(aNewWord.Length()) -
                             static_cast<int64_t>(aOldWord.Length()));
+#endif
   while (NS_SUCCEEDED(mTextServicesDocument->IsDone(&done)) && !done) {
     nsAutoString str;
     mTextServicesDocument->GetCurrentTextBlock(str);
@@ -252,10 +261,15 @@ nsresult mozSpellChecker::Replace(const nsAString& aOldWord,
         // if we are before the current selection point but in the same
         // block move the selection point forwards
         if (currentBlock == startBlock && begin < selOffset) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          selOffset =
+              fb_mod_spell_adjust_sel(selOffset, begin, wordLengthDifference);
+#else
           selOffset += wordLengthDifference;
           if (selOffset < begin) {
             selOffset = begin;
           }
+#endif
         }
         // Don't keep running if selecting or inserting text fails because
         // it may cause infinite loop.

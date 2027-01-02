@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "LulMain.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -311,7 +314,13 @@ RuleSet* SecMap::FindRuleSet(uintptr_t ia) {
       lo = mid + 1;
       continue;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    MOZ_ASSERT(fb_mod_lul_addr_in_range(static_cast<uint64_t>(ia),
+                                        static_cast<uint64_t>(mid_minAddr),
+                                        static_cast<uint64_t>(mid_len)) != 0);
+#else
     MOZ_ASSERT(mid_minAddr <= ia && ia <= mid_maxAddr);
+#endif
     uint32_t mid_extent_dictIx = mid_extent->dictIx();
     MOZ_RELEASE_ASSERT(mid_extent_dictIx < mExtents.size());
     return &mDictionary[mid_extent_dictIx];
@@ -332,9 +341,18 @@ void SecMap::AddRuleSet(const RuleSet* rs, uintptr_t avma, uintptr_t len) {
   // Ignore attempts to add RuleSets whose address range doesn't fall within
   // the declared address range for the SecMap.  Maybe we should print some
   // kind of error message rather than silently ignoring them.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_lul_range_within(static_cast<uint64_t>(avma),
+                              static_cast<uint64_t>(len),
+                              static_cast<uint64_t>(mMapMinAVMA),
+                              static_cast<uint64_t>(mMapMaxAVMA)) == 0) {
+    return;
+  }
+#else
   if (!(avma >= mMapMinAVMA && avma + len - 1 <= mMapMaxAVMA)) {
     return;
   }
+#endif
 
   // Because `mMapStartAVMA` .. `mMapEndAVMA` can specify at most a 2^32-1 byte
   // chunk of address space, the following must now hold.
@@ -817,7 +835,14 @@ class PriMap {
         lo = mid + 1;
         continue;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      MOZ_ASSERT(fb_mod_lul_range_within(static_cast<uint64_t>(ia), 1u,
+                                         static_cast<uint64_t>(mid_minAddr),
+                                         static_cast<uint64_t>(mid_maxAddr)) !=
+                 0);
+#else
       MOZ_ASSERT(mid_minAddr <= ia && ia <= mid_maxAddr);
+#endif
       return mid_secMap.get();
     }
     // NOTREACHED

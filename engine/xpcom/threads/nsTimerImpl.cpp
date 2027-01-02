@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsTimerImpl.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <algorithm>
 #include <bit>
@@ -394,7 +397,15 @@ TimeDuration nsTimerImpl::AcceptableFiringDelay() const {
       mozilla::StaticPrefs::timer_minimum_firing_delay_tolerance_ms());
   const TimeDuration maxDelay = TimeDuration::FromMilliseconds(
       mozilla::StaticPrefs::timer_maximum_firing_delay_tolerance_ms());
+#ifdef MOZ_FIREBLOOD_GECKO
+  const TimeDuration slackDelay = mDelay / slackDivider;
+  int32_t sel =
+      fb_mod_timer_clamp_select(slackDelay < minDelay ? 1 : 0,
+                                slackDelay > maxDelay ? 1 : 0);
+  return sel < 0 ? minDelay : (sel > 0 ? maxDelay : slackDelay);
+#else
   return std::clamp(mDelay / slackDivider, minDelay, maxDelay);
+#endif
 }
 
 // static

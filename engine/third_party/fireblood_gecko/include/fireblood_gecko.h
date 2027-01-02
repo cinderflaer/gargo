@@ -13378,6 +13378,97 @@ int32_t fb_mod_task_parse_threadcount(
     const uint8_t *ptr,
     uint64_t len);
 
+/* Wave 69 (21 exports -> 322 fb_mod_*) */
+int32_t fb_mod_sandbox_global_prop_id(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_storage_jshelper_prop(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_storage_is_win_verbatim_prefix(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_storage_is_drive_prefix(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_timer_clamp_select(
+    int32_t lt_min,
+    int32_t gt_max);
+
+int32_t fb_mod_thread_is_shutdown_topic(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_thread_name_prefix_eq(
+    const uint8_t *a_ptr,
+    const uint8_t *b_ptr,
+    uint64_t max_len);
+
+int32_t fb_mod_xpc_is_xray_expando_name(
+    const uint8_t *ptr,
+    uint64_t len);
+
+uint8_t fb_mod_hal_max_u8(
+    uint8_t a,
+    uint8_t b);
+
+uint8_t fb_mod_hal_min_u8(
+    uint8_t a,
+    uint8_t b);
+
+int32_t fb_mod_hal_is_google_soc(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_lul_addr_in_range(
+    uint64_t ia,
+    uint64_t min_addr,
+    uint64_t len);
+
+int32_t fb_mod_lul_range_within(
+    uint64_t avma,
+    uint64_t len,
+    uint64_t map_min,
+    uint64_t map_max);
+
+int32_t fb_mod_devtools_stream_avail(
+    int32_t buf_size,
+    int32_t amount_used);
+
+int64_t fb_mod_devtools_stream_total_bytes(
+    int64_t written,
+    int32_t used);
+
+int32_t fb_mod_spell_word_len_diff(
+    uint64_t new_len,
+    uint64_t old_len);
+
+int32_t fb_mod_spell_adjust_sel(
+    int32_t sel,
+    int32_t begin,
+    int32_t diff);
+
+uint64_t fb_mod_prof_released_bytes(
+    uint64_t cur,
+    uint64_t destroyed,
+    uint64_t added);
+
+int32_t fb_mod_prof_over_mem_limit(
+    uint64_t unreleased,
+    uint64_t released,
+    uint64_t max_bytes);
+
+int32_t fb_mod_prof_alloc_matches_len(
+    uint64_t alloc_size,
+    uint64_t len);
+
+int32_t fb_mod_caps_refcnt_nonneg(
+    uint32_t rc);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0
