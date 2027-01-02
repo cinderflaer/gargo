@@ -2095,7 +2095,11 @@ nsresult Http2Session::ResponseHeadersComplete() {
     nsHttpTransaction* httpTrans =
         trans ? trans->QueryHttpTransaction() : nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_h2s5_is_1xx_status(httpResponseCode) != 0) {
+#else
     if ((httpResponseCode / 100) == 1) {
+#endif
       mInputFrameDataStream->UnsetAllHeadersReceived();
       if (httpTrans && httpTrans->GetFirstInterimResponseStart().IsNull()) {
         auto now = TimeStamp::Now();
@@ -2121,6 +2125,14 @@ nsresult Http2Session::ResponseHeadersComplete() {
 nsresult Http2Session::RecvPriority(Http2Session* self) {
   MOZ_ASSERT(self->mInputFrameType == FRAME_TYPE_PRIORITY);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s5_recv_prio_valid(self->mInputFrameDataSize,
+                                   self->mInputFrameID) == 0) {
+    LOG3(("Http2Session::RecvPriority %p invalid frame len=%d id=0x%X\n", self,
+          self->mInputFrameDataSize, self->mInputFrameID));
+    return self->SessionError(PROTOCOL_ERROR);
+  }
+#else
   if (self->mInputFrameDataSize != 5) {
     LOG3(("Http2Session::RecvPriority %p wrong length data=%d\n", self,
           self->mInputFrameDataSize));
@@ -2131,6 +2143,7 @@ nsresult Http2Session::RecvPriority(Http2Session* self) {
     LOG3(("Http2Session::RecvPriority %p stream ID of 0.\n", self));
     return self->SessionError(PROTOCOL_ERROR);
   }
+#endif
 
   nsresult rv = self->SetInputFrameDataStream(self->mInputFrameID);
   if (NS_FAILED(rv)) return rv;
@@ -2156,6 +2169,14 @@ nsresult Http2Session::RecvPriority(Http2Session* self) {
 nsresult Http2Session::RecvRstStream(Http2Session* self) {
   MOZ_ASSERT(self->mInputFrameType == FRAME_TYPE_RST_STREAM);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s5_recv_rst_valid(self->mInputFrameDataSize,
+                                  self->mInputFrameID) == 0) {
+    LOG3(("Http2Session::RecvRstStream %p invalid frame len=%d id=0x%X\n", self,
+          self->mInputFrameDataSize, self->mInputFrameID));
+    return self->SessionError(PROTOCOL_ERROR);
+  }
+#else
   if (self->mInputFrameDataSize != 4) {
     LOG3(("Http2Session::RecvRstStream %p RST_STREAM wrong length data=%d",
           self, self->mInputFrameDataSize));
@@ -2166,6 +2187,7 @@ nsresult Http2Session::RecvRstStream(Http2Session* self) {
     LOG3(("Http2Session::RecvRstStream %p stream ID of 0.\n", self));
     return self->SessionError(PROTOCOL_ERROR);
   }
+#endif
 
   self->mDownstreamRstReason = NetworkEndian::readUint32(
       self->mInputFrameBuffer.get() + kFrameHeaderBytes);
@@ -2190,33 +2212,33 @@ nsresult Http2Session::RecvRstStream(Http2Session* self) {
 nsresult Http2Session::RecvSettings(Http2Session* self) {
   MOZ_ASSERT(self->mInputFrameType == FRAME_TYPE_SETTINGS);
 
-  if (self->mInputFrameID) {
-    LOG3(("Http2Session::RecvSettings %p needs stream ID of 0. 0x%X\n", self,
-          self->mInputFrameID));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s5_recv_settings_valid(
+          self->mInputFrameID, self->mInputFrameDataSize,
+          (self->mInputFrameFlags & kFlag_ACK) ? 1u : 0u) == 0) {
+    LOG3(("Http2Session::RecvSettings %p invalid frame len=%d id=0x%X\n", self,
+          self->mInputFrameDataSize, self->mInputFrameID));
     return self->SessionError(PROTOCOL_ERROR);
   }
-
-  if (self->mInputFrameDataSize % 6) {
-    // Number of Settings is determined by dividing by each 6 byte setting
-    // entry. So the payload must be a multiple of 6.
-    LOG3(("Http2Session::RecvSettings %p SETTINGS wrong length data=%d", self,
-          self->mInputFrameDataSize));
-    return self->SessionError(PROTOCOL_ERROR);
-  }
-
   self->mReceivedSettings = true;
-
   uint32_t numEntries = self->mInputFrameDataSize / 6;
   LOG3(
       ("Http2Session::RecvSettings %p SETTINGS Control Frame "
        "with %d entries ack=%X",
        self, numEntries, self->mInputFrameFlags & kFlag_ACK));
-
-  if ((self->mInputFrameFlags & kFlag_ACK) && self->mInputFrameDataSize) {
-    LOG3(("Http2Session::RecvSettings %p ACK with non zero payload is err\n",
-          self));
+#else
+  if (self->mInputFrameID) {
     return self->SessionError(PROTOCOL_ERROR);
   }
+  if (self->mInputFrameDataSize % 6) {
+    return self->SessionError(PROTOCOL_ERROR);
+  }
+  self->mReceivedSettings = true;
+  uint32_t numEntries = self->mInputFrameDataSize / 6;
+  if ((self->mInputFrameFlags & kFlag_ACK) && self->mInputFrameDataSize) {
+    return self->SessionError(PROTOCOL_ERROR);
+  }
+#endif
 
   for (uint32_t index = 0; index < numEntries; ++index) {
     uint8_t* setting =
@@ -2256,7 +2278,11 @@ nsresult Http2Session::RecvSettings(Http2Session* self) {
       } break;
 
       case SETTINGS_TYPE_MAX_FRAME_SIZE: {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_http_h2s5_settings_max_frame_valid(value, kMaxFrameData) == 0) {
+#else
         if ((value < kMaxFrameData) || (value >= 0x01000000)) {
+#endif
           LOG3(("Received invalid max frame size 0x%X", value));
           return self->SessionError(PROTOCOL_ERROR);
         }
@@ -2264,17 +2290,23 @@ nsresult Http2Session::RecvSettings(Http2Session* self) {
       } break;
 
       case SETTINGS_TYPE_ENABLE_CONNECT_PROTOCOL: {
-        if (value == 1) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        const uint32_t ecAct = fb_http_h2s5_settings_enable_connect_act(
+            value, self->mPeerAllowsExtendedCONNECT ? 1u : 0u);
+        if (ecAct == 1u) {
           LOG3(("Enabling extended CONNECT"));
           self->mPeerAllowsExtendedCONNECT = true;
-        } else if (value > 1) {
-          LOG3(("Peer sent invalid value for ENABLE_CONNECT_PROTOCOL %d",
-                value));
-          return self->SessionError(PROTOCOL_ERROR);
-        } else if (self->mPeerAllowsExtendedCONNECT) {
-          LOG3(("Peer tried to re-disable extended CONNECT"));
+        } else if (ecAct == 2u) {
+          LOG3(("Peer sent invalid ENABLE_CONNECT_PROTOCOL %d", value));
           return self->SessionError(PROTOCOL_ERROR);
         }
+#else
+        if (value == 1) {
+          self->mPeerAllowsExtendedCONNECT = true;
+        } else if (value > 1 || self->mPeerAllowsExtendedCONNECT) {
+          return self->SessionError(PROTOCOL_ERROR);
+        }
+#endif
         self->mHasTransactionWaitingForExtendedCONNECT = true;
       } break;
 
@@ -2357,17 +2389,23 @@ nsresult Http2Session::RecvPing(Http2Session* self) {
   LOG3(("Http2Session::RecvPing %p PING Flags 0x%X.", self,
         self->mInputFrameFlags));
 
-  if (self->mInputFrameDataSize != 8) {
-    LOG3(("Http2Session::RecvPing %p PING had wrong amount of data %d", self,
-          self->mInputFrameDataSize));
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t pingErr = fb_http_h2s5_recv_ping_valid(
+      self->mInputFrameDataSize, self->mInputFrameID);
+  if (pingErr == 1u) {
     return self->SessionError(FRAME_SIZE_ERROR);
   }
-
-  if (self->mInputFrameID) {
-    LOG3(("Http2Session::RecvPing %p PING needs stream ID of 0. 0x%X\n", self,
-          self->mInputFrameID));
+  if (pingErr == 2u) {
     return self->SessionError(PROTOCOL_ERROR);
   }
+#else
+  if (self->mInputFrameDataSize != 8) {
+    return self->SessionError(FRAME_SIZE_ERROR);
+  }
+  if (self->mInputFrameID) {
+    return self->SessionError(PROTOCOL_ERROR);
+  }
+#endif
 
   if (self->mInputFrameFlags & kFlag_ACK) {
     // presumably a reply to our timeout ping.. don't reply to it
@@ -2388,19 +2426,16 @@ nsresult Http2Session::RecvGoAway(Http2Session* self) {
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
   MOZ_ASSERT(self->mInputFrameType == FRAME_TYPE_GOAWAY);
 
-  if (self->mInputFrameDataSize < 8) {
-    // data > 8 is an opaque token that we can't interpret. NSPR Logs will
-    // have the hex of all packets so there is no point in separately logging.
-    LOG3(("Http2Session::RecvGoAway %p GOAWAY had wrong amount of data %d",
-          self, self->mInputFrameDataSize));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s5_recv_goaway_valid(self->mInputFrameDataSize,
+                                     self->mInputFrameID) == 0) {
     return self->SessionError(PROTOCOL_ERROR);
   }
-
-  if (self->mInputFrameID) {
-    LOG3(("Http2Session::RecvGoAway %p GOAWAY had non zero stream ID 0x%X\n",
-          self, self->mInputFrameID));
+#else
+  if (self->mInputFrameDataSize < 8 || self->mInputFrameID) {
     return self->SessionError(PROTOCOL_ERROR);
   }
+#endif
 
   self->mConnection->SetCloseReason(ConnectionCloseReason::GO_AWAY);
   self->mShouldGoAway = true;
@@ -2419,8 +2454,14 @@ nsresult Http2Session::RecvGoAway(Http2Session* self) {
     // Do that after the enumerator completes to avoid the risk of
     // a restart event re-entrantly modifying this hash. Be sure not to restart
     // a pushed (even numbered) stream
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_h2s5_goaway_should_restart(
+            stream->StreamID(), self->mGoAwayID,
+            stream->HasRegisteredID() ? 1u : 0u) != 0) {
+#else
     if ((stream->StreamID() > self->mGoAwayID && (stream->StreamID() & 1)) ||
         !stream->HasRegisteredID()) {
+#endif
       self->mGoAwayStreamsToRestart.Push(stream);
     }
   }
@@ -2504,7 +2545,12 @@ nsresult Http2Session::RecvWindowUpdate(Http2Session* self) {
 
     int64_t oldRemoteWindow = stream->ServerReceiveWindow();
     stream->UpdateServerReceiveWindow(delta);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_h2s5_window_update_overflow(stream->ServerReceiveWindow()) !=
+        0) {
+#else
     if (stream->ServerReceiveWindow() >= 0x80000000) {
+#endif
       // a window cannot reach 2^31 and be in compliance. Our calculations
       // are 64 bit safe though.
       LOG3(

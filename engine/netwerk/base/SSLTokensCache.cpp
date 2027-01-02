@@ -2152,7 +2152,13 @@ void SSLTokensCache::CollectAndWriteSnapshotIfLoaded() {
   bool hadPendingRemovals = false;
   {
     StaticMutexAutoLock lock(sLock);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_stkc5_collect_should_write(
+            gInstance ? 1u : 0u,
+            (gInstance && gInstance->mLoadComplete) ? 1u : 0u) == 0) {
+#else
     if (!gInstance || !gInstance->mLoadComplete) {
+#endif
       return;
     }
     gInstance->CollectRecordInfosLocked(snapshot,
@@ -2170,7 +2176,13 @@ void SSLTokensCache::DispatchOpenAndLoad(uint32_t aLoadGen) {
   nsCOMPtr<nsISerialEventTarget> queue;
   {
     StaticMutexAutoLock lock(sLock);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_stkc5_dispatch_open_ok(
+            gInstance ? 1u : 0u,
+            (gInstance && gInstance->mDBActive) ? 1u : 0u) == 0) {
+#else
     if (!gInstance || !gInstance->mDBActive) {
+#endif
       return;
     }
     queue = gInstance->mDBQueue;
@@ -2237,7 +2249,13 @@ bool SSLTokensCache::PutFromPersisted(const SSLTokensCacheRecordInfo& aRec,
                                       const CertDERByFingerprint& aCerts,
                                       uint32_t aExpectedGen, bool aRestored) {
   StaticMutexAutoLock lock(sLock);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_stkc5_put_persisted_ok(gInstance ? 1u : 0u,
+                                    gInstance ? gInstance->mLoadGeneration : 0u,
+                                    aExpectedGen) == 0) {
+#else
   if (!gInstance || gInstance->mLoadGeneration != aExpectedGen) {
+#endif
     return false;
   }
   if (MatchesAny(gInstance->mRemovalsBeforeLoad, aRec.key)) {
@@ -2274,11 +2292,15 @@ void SSLTokensCache::AssertOnDBThread() {
 // static
 bool SSLTokensCache::IsPersistenceStillActive() {
   // Re-checked so a task queued before the pref flipped off can't write.
-  if (!StaticPrefs::network_ssl_tokens_cache_persistence()) {
-    return false;
-  }
+  const bool prefOn = StaticPrefs::network_ssl_tokens_cache_persistence();
   StaticMutexAutoLock lock(sLock);
-  return gInstance && gInstance->mDBActive;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_stkc5_is_persist_still_active(
+             prefOn ? 1u : 0u, gInstance ? 1u : 0u,
+             (gInstance && gInstance->mDBActive) ? 1u : 0u) != 0;
+#else
+  return prefOn && gInstance && gInstance->mDBActive;
+#endif
 }
 
 // static
@@ -2306,9 +2328,15 @@ static bool DBFileIsUnusable(nsresult aRv) {
     case NS_ERROR_FILE_READ_ONLY:
     case NS_ERROR_OUT_OF_MEMORY:
     case NS_ERROR_NOT_INITIALIZED:
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_net_stkc5_db_file_unusable(1u) != 0;
+    default:
+      return fb_net_stkc5_db_file_unusable(0u) != 0;
+#else
       return false;
     default:
       return true;
+#endif
   }
 }
 
@@ -2339,7 +2367,13 @@ bool SSLTokensCache::OpenDB(nsCOMPtr<mozIStorageConnection>& aConn) {
 
   nsresult rv = OpenUnsharedDatabaseAt(dbFile, getter_AddRefs(aConn));
   // Corruption or a missing encryption key never opens again; retry once.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_stkc5_open_db_retry(
+          NS_FAILED(rv) ? 1u : 0u,
+          (NS_FAILED(rv) && DBFileIsUnusable(rv)) ? 1u : 0u) != 0) {
+#else
   if (NS_FAILED(rv) && DBFileIsUnusable(rv)) {
+#endif
     LOG(("SSLTokensCache::OpenDB: unopenable (0x%" PRIx32 "), removing",
          static_cast<uint32_t>(rv)));
     mozilla::glean::network::ssl_token_cache_db_errors.Get("open"_ns).Add(1);
@@ -2380,8 +2414,14 @@ already_AddRefed<mozIStorageConnection> SSLTokensCache::OpenActiveDB() {
   }
 #ifdef ENABLE_TESTS
   uint32_t failOpens = sFailDBOpensForTest;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (failOpens &&
+      sFailDBOpensForTest.compareExchange(
+          failOpens, fb_net_stkc5_open_active_decrement_fail(failOpens))) {
+#else
   if (failOpens &&
       sFailDBOpensForTest.compareExchange(failOpens, failOpens - 1)) {
+#endif
     return nullptr;
   }
 #endif
@@ -2404,7 +2444,12 @@ uint32_t SSLTokensCache::LoadFromDB(uint32_t aLoadGen) {
   if (corrupted) {
     mozilla::glean::network::ssl_token_cache_db_errors.Get("read"_ns).Add(1);
     nsCOMPtr<nsIFile> dbFile = GetCachedDBFile();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_stkc5_load_from_db_remove_corrupt(corrupted ? 1u : 0u,
+                                                 dbFile ? 1u : 0u) != 0) {
+#else
     if (dbFile) {
+#endif
       RemoveDBFile(dbFile);
     }
   }
@@ -2524,7 +2569,12 @@ uint64_t SSLTokensCache::InsertRecordLocked(UniquePtr<TokenCacheRecord> aRec) {
 
   // aRec->mKey must be read before AddRecord() moves aRec.
   TokenCacheEntry* cacheEntry = mTokenCacheRecords.GetOrInsertNew(aRec->mKey);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_stkc5_insert_had_entries(
+          static_cast<uint32_t>(cacheEntry->RecordCount())) != 0) {
+#else
   if (cacheEntry->RecordCount() > 0) {
+#endif
     mCacheSize -= cacheEntry->Size();
   }
   cacheEntry->AddRecord(std::move(aRec), mExpirationArray);
@@ -2543,7 +2593,16 @@ bool SSLTokensCache::MatchesAny(const nsTArray<StringPredicate>& aPredicates,
 
 // static
 bool SSLTokensCache::ShouldPersist(const TokenCacheRecord& aRec, PRTime aNow) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_stkc5_should_persist(
+             aRec.mPlaintextSecret ? 1u : 0u,
+             (aRec.mPlaintextSecret &&
+              ShouldPersistIgnoringPlaintext(aRec, aNow))
+                 ? 1u
+                 : 0u) != 0;
+#else
   return aRec.mPlaintextSecret && ShouldPersistIgnoringPlaintext(aRec, aNow);
+#endif
 }
 
 // static

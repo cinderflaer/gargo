@@ -2191,9 +2191,18 @@ nsresult nsHttpConnection::OnSocketWritable() {
   // Only the connection that issues the CONNECT, once the real transaction
   // rides it. An H2 outer proxy connection and an inner connection's setup
   // driver still have work to do, and closing them here would fail the attempt.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcon5_connect_only_act(
+          (mTransactionCaps & NS_HTTP_CONNECT_ONLY) ? 1u : 0u,
+          (mUsingSpdyVersion == SpdyVersion::NONE) ? 1u : 0u,
+          mTransaction ? 1u : 0u,
+          (mTransaction && mTransaction->QueryHttpTransaction()) ? 1u : 0u) !=
+      0) {
+#else
   if ((mTransactionCaps & NS_HTTP_CONNECT_ONLY) &&
       mUsingSpdyVersion == SpdyVersion::NONE && mTransaction &&
       mTransaction->QueryHttpTransaction()) {
+#endif
     if (!mConnInfo->UsingConnect()) {
       // A CONNECT has been requested for this connection but will never
       // be performed. This should never happen.
@@ -2234,19 +2243,29 @@ nsresult nsHttpConnection::OnSocketWritable() {
         // transaction->readsegments() processing can proceed because we need to
         // know how to format the request differently for http/1, http/2, spdy,
         // etc.. and that is negotiated with NPN/ALPN in the SSL handshake.
+#ifdef MOZ_FIREBLOOD_GECKO
+        const bool npnOk = mTlsHandshaker->EnsureNPNComplete();
+        if (fb_http_hcon5_writable_wait_npn(
+                npnOk ? 1u : 0u, mTlsHandshaker->EarlyDataUsed() ? 1u : 0u,
+                mTlsHandshaker->TlsHandshakeComplitionPending() ? 1u : 0u,
+                mTlsHandshaker->EarlyDataLimitReached() ? 1u : 0u) != 0) {
+          mSocketOutCondition = NS_BASE_STREAM_WOULD_BLOCK;
+        } else if (!mTransaction) {
+          rv = fb_http_hcon5_writable_no_tx_is_block(mTransactionCaps,
+                                                     NS_HTTP_CONNECT_ONLY) != 0
+                   ? NS_BASE_STREAM_WOULD_BLOCK
+                   : NS_ERROR_FAILURE;
+#else
         if (!mTlsHandshaker->EnsureNPNComplete() &&
             (!mTlsHandshaker->EarlyDataUsed() ||
              mTlsHandshaker->TlsHandshakeComplitionPending() ||
              mTlsHandshaker->EarlyDataLimitReached())) {
-          // The handshake is not done and we cannot write 0RTT data, nss has
-          // already finished 0RTT data, or the early data limit is reached.
           mSocketOutCondition = NS_BASE_STREAM_WOULD_BLOCK;
         } else if (!mTransaction) {
-          // A connect-only connection waits for the consumer to take the
-          // transport; failing here would close the tunnel under the handover.
           rv = (mTransactionCaps & NS_HTTP_CONNECT_ONLY)
                    ? NS_BASE_STREAM_WOULD_BLOCK
                    : NS_ERROR_FAILURE;
+#endif
           LOG(("  No Transaction In OnSocketWritable\n"));
         } else if (NS_SUCCEEDED(rv)) {
           // for non spdy sessions let the connection manager know
@@ -2283,8 +2302,14 @@ nsresult nsHttpConnection::OnSocketWritable() {
          static_cast<uint32_t>(mSocketOutCondition), again));
 
     // XXX some streams return NS_BASE_STREAM_CLOSED to indicate EOF.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_hcon5_writable_eof_mask(
+            (rv == NS_BASE_STREAM_CLOSED) ? 1u : 0u, mTransaction ? 1u : 0u,
+            (mTransaction && mTransaction->IsDone()) ? 1u : 0u) != 0) {
+#else
     if (rv == NS_BASE_STREAM_CLOSED &&
         (mTransaction && !mTransaction->IsDone())) {
+#endif
       rv = NS_OK;
       transactionBytes = 0;
     }
@@ -2330,7 +2355,12 @@ nsresult nsHttpConnection::OnSocketWritable() {
       }
 
       again = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_http_hcon5_writable_should_yield(writeAttempts,
+                                                   maxWriteAttempts) != 0) {
+#else
     } else if (writeAttempts >= maxWriteAttempts) {
+#endif
       LOG(("  yield for other transactions\n"));
       rv = mSocketOut->AsyncWait(this, 0, 0, nullptr);  // continue writing
       again = false;
@@ -2387,7 +2417,12 @@ nsresult nsHttpConnection::OnSocketReadable() {
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcon5_readable_hang_exceeded(mKeepAliveMask ? 1u : 0u, delta,
+                                           mMaxHangTime) != 0) {
+#else
   if (mKeepAliveMask && (delta >= mMaxHangTime)) {
+#endif
     LOG(("max hang time exceeded!\n"));
     // give the handler a chance to create a new persistent connection to
     // this host if we've been busy for too long.
@@ -2403,7 +2438,13 @@ nsresult nsHttpConnection::OnSocketReadable() {
   bool again = true;
 
   do {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_hcon5_readable_block_before_npn(
+            TunnelSetupInProgress() ? 1u : 0u,
+            mTlsHandshaker->EnsureNPNComplete() ? 1u : 0u) != 0) {
+#else
     if (!TunnelSetupInProgress() && !mTlsHandshaker->EnsureNPNComplete()) {
+#endif
       // Unless we are setting up a tunnel via CONNECT, prevent reading
       // from the socket until the results of NPN
       // negotiation are known (which is determined from the write path).
@@ -2441,7 +2482,12 @@ nsresult nsHttpConnection::OnSocketReadable() {
     if (NS_FAILED(rv)) {
       // if the transaction didn't want to take any more data, then
       // wait for the transaction to call ResumeRecv.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_http_hcon5_readable_eof_mask(
+              (rv == NS_BASE_STREAM_WOULD_BLOCK) ? 1u : 0u) != 0) {
+#else
       if (rv == NS_BASE_STREAM_WOULD_BLOCK) {
+#endif
         rv = NS_OK;
       }
       again = false;
@@ -2479,6 +2525,30 @@ void nsHttpConnection::SetupSecondaryTLS() {
   }
   MOZ_ASSERT(ci);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool wantCons =
+      ((mTransactionCaps & NS_HTTP_BE_CONSERVATIVE) ||
+       ci->GetBeConservative()) &&
+      gHttpHandler->ConnMgr()->BeConservativeIfProxied(ci->ProxyInfo());
+  const uint32_t secMask = fb_http_hcon5_secondary_tls_flags(
+      (mTransactionCaps & NS_HTTP_LOAD_ANONYMOUS) ? 1u : 0u,
+      ((mTransactionCaps & NS_HTTP_LOAD_ANONYMOUS_CONNECT_ALLOW_CLIENT_CERT) ||
+       ci->GetAnonymousAllowClientCert())
+          ? 1u
+          : 0u,
+      ci->GetPrivate() ? 1u : 0u,
+      (mTransactionCaps & NS_HTTP_DISALLOW_ECH) ? 1u : 0u,
+      (mTransactionCaps & NS_HTTP_IS_RETRY) ? 1u : 0u, wantCons ? 1u : 0u);
+  uint32_t controlFlags = 0;
+  if (secMask & 1u) controlFlags |= nsISocketProvider::ANONYMOUS_CONNECT;
+  if (secMask & 2u) {
+    controlFlags |= nsISocketProvider::ANONYMOUS_CONNECT_ALLOW_CLIENT_CERT;
+  }
+  if (secMask & 4u) controlFlags |= nsISocketProvider::NO_PERMANENT_STORAGE;
+  if (secMask & 8u) controlFlags |= nsISocketProvider::DONT_TRY_ECH;
+  if (secMask & 16u) controlFlags |= nsISocketProvider::IS_RETRY;
+  if (secMask & 32u) controlFlags |= nsISocketProvider::BE_CONSERVATIVE;
+#else
   uint32_t controlFlags = 0;
   if (mTransactionCaps & NS_HTTP_LOAD_ANONYMOUS) {
     controlFlags |= nsISocketProvider::ANONYMOUS_CONNECT;
@@ -2501,6 +2571,7 @@ void nsHttpConnection::SetupSecondaryTLS() {
       gHttpHandler->ConnMgr()->BeConservativeIfProxied(ci->ProxyInfo())) {
     controlFlags |= nsISocketProvider::BE_CONSERVATIVE;
   }
+#endif
 
   RefPtr<TLSTransportLayer> transportLayer =
       new TLSTransportLayer(mSocketTransport, mSocketIn, mSocketOut, this);
@@ -2646,7 +2717,12 @@ nsresult nsHttpConnection::StartShortLivedTCPKeepalives() {
         return NS_ERROR_UNEXPECTED;
       }
       // Add time for final keepalive probes, and 2 seconds for a buffer.
+#ifdef MOZ_FIREBLOOD_GECKO
+      time = fb_http_hcon5_keepalive_timer_adjust(time, probeCount,
+                                                  retryIntervalS, idleTimeS);
+#else
       time += ((probeCount)*retryIntervalS) - (time % idleTimeS) + 2;
+#endif
     }
     mTCPKeepaliveTransitionTimer->InitWithNamedFuncCallback(
         nsHttpConnection::UpdateTCPKeepalive, this, (uint32_t)time * 1000,

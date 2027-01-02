@@ -2287,9 +2287,13 @@ void nsProtocolProxyService::LoadHostFilters(const nsACString& aFilters) {
     hinfo->port = port;
 
     int32_t maskLen = maskStr.ToInteger(&rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+    maskLen = fb_net_pps5_mask_len_default(NS_FAILED(rv) ? 1u : 0u, maskLen);
+#else
     if (NS_FAILED(rv)) {
       maskLen = 128;
     }
+#endif
 
     // PR_StringToNetAddr can't parse brackets enclosed IPv6
     nsAutoCString addrString = hostStr;
@@ -2312,7 +2316,11 @@ void nsProtocolProxyService::LoadHostFilters(const nsACString& aFilters) {
         // convert to IPv4-mapped address
         PR_ConvertIPv4AddrToIPv6(addr.inet.ip, &hinfo->ip.addr);
         // adjust mask_len accordingly
+#ifdef MOZ_FIREBLOOD_GECKO
+        hinfo->ip.mask_len = fb_net_pps5_ipv4_mapped_mask(hinfo->ip.mask_len);
+#else
         if (hinfo->ip.mask_len <= 32) hinfo->ip.mask_len += 96;
+#endif
       } else if (addr.raw.family == PR_AF_INET6) {
         // copy the address
         memcpy(&hinfo->ip.addr, &addr.ipv6.ip, sizeof(PRIPv6Addr));
@@ -2402,7 +2410,11 @@ nsresult nsProtocolProxyService::NewProxyInfo_Internal(
     const nsACString& aConnectionIsolationKey, uint32_t aFlags,
     uint32_t aFailoverTimeout, nsIProxyInfo* aFailoverProxy,
     uint32_t aResolveFlags, nsIProxyInfo** aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  aPort = fb_net_pps5_new_pi_norm_port(aPort);
+#else
   if (aPort <= 0) aPort = -1;
+#endif
 
   nsCOMPtr<nsProxyInfo> failover;
   if (aFailoverProxy) {
@@ -2420,11 +2432,19 @@ nsresult nsProtocolProxyService::NewProxyInfo_Internal(
   proxyInfo->mPassword = aPassword;
   proxyInfo->mFlags = aFlags;
   proxyInfo->mResolveFlags = aResolveFlags;
+#ifdef MOZ_FIREBLOOD_GECKO
+  proxyInfo->mResolveFlags = fb_net_pps5_new_pi_always_tunnel(
+      aFlags, nsIProxyInfo::ALWAYS_TUNNEL_VIA_PROXY, proxyInfo->mResolveFlags,
+      nsIProtocolProxyService::RESOLVE_ALWAYS_TUNNEL);
+  proxyInfo->mTimeout =
+      fb_net_pps5_new_pi_timeout(aFailoverTimeout, mFailedProxyTimeout);
+#else
   if (aFlags & nsIProxyInfo::ALWAYS_TUNNEL_VIA_PROXY) {
     proxyInfo->mResolveFlags |= nsIProtocolProxyService::RESOLVE_ALWAYS_TUNNEL;
   }
   proxyInfo->mTimeout =
       aFailoverTimeout == UINT32_MAX ? mFailedProxyTimeout : aFailoverTimeout;
+#endif
   proxyInfo->mProxyAuthorizationHeader = aProxyAuthorizationHeader;
   proxyInfo->mConnectionIsolationKey = aConnectionIsolationKey;
   failover.swap(proxyInfo->mNext);
@@ -2434,17 +2454,29 @@ nsresult nsProtocolProxyService::NewProxyInfo_Internal(
 }
 
 const char* nsProtocolProxyService::SOCKSProxyType() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pps5_socks_is_v4(mSOCKSProxyVersion, nsIProxyInfo::SOCKS_V4) !=
+      0) {
+#else
   if (mSOCKSProxyVersion == nsIProxyInfo::SOCKS_V4) {
+#endif
     return kProxyType_SOCKS4;
   }
   return kProxyType_SOCKS;
 }
 
 bool nsProtocolProxyService::SOCKSRemoteDNS() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_pps5_socks_remote_dns(
+             mSOCKSProxyVersion, nsIProxyInfo::SOCKS_V4,
+             mSOCKS4ProxyRemoteDNS ? 1u : 0u, nsIProxyInfo::SOCKS_V5,
+             mSOCKS5ProxyRemoteDNS ? 1u : 0u) != 0;
+#else
   return (mSOCKSProxyVersion == nsIProxyInfo::SOCKS_V4 &&
           mSOCKS4ProxyRemoteDNS) ||
          (mSOCKSProxyVersion == nsIProxyInfo::SOCKS_V5 &&
           mSOCKS5ProxyRemoteDNS);
+#endif
 }
 
 nsresult nsProtocolProxyService::Resolve_Internal(nsIChannel* channel,
@@ -2458,7 +2490,12 @@ nsresult nsProtocolProxyService::Resolve_Internal(nsIChannel* channel,
   *usePACThread = false;
   *result = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pps5_resolve_allows_proxy(info.flags,
+                                       nsIProtocolHandler::ALLOWS_PROXY) == 0) {
+#else
   if (!(info.flags & nsIProtocolHandler::ALLOWS_PROXY)) {
+#endif
     return NS_OK;  // Can't proxy this (filters may not override)
   }
 
@@ -2473,8 +2510,14 @@ nsresult nsProtocolProxyService::Resolve_Internal(nsIChannel* channel,
 
   // if proxies are enabled and this host:port combo is supposed to use a
   // proxy, check for a proxy.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pps5_resolve_is_direct_or_blocked(
+          mProxyConfig, PROXYCONFIG_DIRECT,
+          CanUseProxy(uri, info.defaultPort) ? 1u : 0u) != 0) {
+#else
   if ((mProxyConfig == PROXYCONFIG_DIRECT) ||
       !CanUseProxy(uri, info.defaultPort)) {
+#endif
     return NS_OK;
   }
 
@@ -2576,8 +2619,14 @@ nsresult nsProtocolProxyService::Resolve_Internal(nsIChannel* channel,
   }
 
   // Proxy auto config magic...
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pps5_resolve_use_pac_thread(
+          mProxyConfig, PROXYCONFIG_PAC, PROXYCONFIG_WPAD,
+          StaticPrefs::network_proxy_system_wpad() ? 1u : 0u) != 0) {
+#else
   if (mProxyConfig == PROXYCONFIG_PAC || mProxyConfig == PROXYCONFIG_WPAD ||
       StaticPrefs::network_proxy_system_wpad()) {
+#endif
     // Do not query PAC now.
     *usePACThread = true;
     return NS_OK;

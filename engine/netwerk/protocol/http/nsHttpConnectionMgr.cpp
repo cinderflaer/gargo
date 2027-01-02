@@ -3512,6 +3512,18 @@ void nsHttpConnectionMgr::OnMsgDoShiftReloadConnectionCleanup(int32_t aIdleOnly,
 
   bool preserveTRR = StaticPrefs::network_trr_preserve_on_background();
   for (const auto& entry : mCT.Values()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_cmgr7_shift_cleanup_skip_entry(
+            preserveTRR ? 1u : 0u,
+            entry->mConnInfo->GetIsTrrServiceChannel() ? 1u : 0u,
+            ci ? 1u : 0u,
+            (ci && entry->mConnInfo->GetOriginAttributes() ==
+                       ci->GetOriginAttributes())
+                ? 1u
+                : 0u) != 0) {
+      continue;
+    }
+#else
     if (preserveTRR && entry->mConnInfo->GetIsTrrServiceChannel()) {
       continue;
     }
@@ -3519,6 +3531,7 @@ void nsHttpConnectionMgr::OnMsgDoShiftReloadConnectionCleanup(int32_t aIdleOnly,
         entry->mConnInfo->GetOriginAttributes() != ci->GetOriginAttributes()) {
       continue;
     }
+#endif
     if (aIdleOnly) {
       entry->CloseIdleConnections();
     } else {
@@ -3587,22 +3600,20 @@ void nsHttpConnectionMgr::OnMsgReclaimConnection(HttpConnectionBase* conn) {
   // is also holding one that is released at the end of this function.
 
   RefPtr<nsHttpConnection> connTCP = do_QueryObject(conn);
-  if (!connTCP || connTCP->EverUsedSpdy()) {
-    // Spdyand Http3 connections aren't reused in the traditional HTTP way in
-    // the idleconns list, they are actively multplexed as active
-    // conns. Even when they have 0 transactions on them they are
-    // considered active connections. So when one is reclaimed it
-    // is really complete and is meant to be shut down and not
-    // reused.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr7_reclaim_dont_reuse(
+          connTCP ? 1u : 0u, (connTCP && connTCP->EverUsedSpdy()) ? 1u : 0u,
+          conn->Transaction() ? 1u : 0u) != 0) {
     conn->DontReuse();
   }
-
-  // a connection that still holds a reference to a transaction was
-  // not closed naturally (i.e. it was reset or aborted) and is
-  // therefore not something that should be reused.
+#else
+  if (!connTCP || connTCP->EverUsedSpdy()) {
+    conn->DontReuse();
+  }
   if (conn->Transaction()) {
     conn->DontReuse();
   }
+#endif
 
   if (NS_SUCCEEDED(ent->RemoveActiveConnection(conn)) ||
       NS_SUCCEEDED(ent->RemovePendingConnection(conn))) {
@@ -3619,7 +3630,12 @@ void nsHttpConnectionMgr::OnMsgReclaimConnection(HttpConnectionBase* conn) {
 
   MOZ_ASSERT(conn->OwnerEntry() == nullptr);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr7_reclaim_can_idle(
+          connTCP ? 1u : 0u, (connTCP && connTCP->CanReuse()) ? 1u : 0u) != 0) {
+#else
   if (connTCP && connTCP->CanReuse()) {
+#endif
     LOG(("  adding connection to idle list\n"));
     // Keep The idle connection list sorted with the connections that
     // have moved the largest data pipelines at the front because these
@@ -3685,7 +3701,11 @@ void nsHttpConnectionMgr::OnMsgCompleteUpgrade(int32_t, ARefBase* param) {
     uint32_t segsize = 0;
     uint32_t segcount = 0;
     net_ResolveSegmentParams(segsize, segcount);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_cmgr7_upgrade_js_pipe_ok(NS_SUCCEEDED(rv) ? 1u : 0u) != 0) {
+#else
     if (NS_SUCCEEDED(rv)) {
+#endif
       NS_NewPipe2(getter_AddRefs(pipeIn), getter_AddRefs(socketOut), true, true,
                   segsize, segcount);
       rv = NS_AsyncCopy(pipeIn, data->mSocketOut, gSocketTransportService,
@@ -3747,8 +3767,13 @@ void nsHttpConnectionMgr::OnMsgCompleteUpgrade(int32_t, ARefBase* param) {
 void nsHttpConnectionMgr::OnMsgUpdateParam(int32_t inParam, ARefBase*) {
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
   uint32_t param = static_cast<uint32_t>(inParam);
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint16_t name = static_cast<uint16_t>(fb_http_cmgr7_param_name(param));
+  uint16_t value = static_cast<uint16_t>(fb_http_cmgr7_param_value(param));
+#else
   uint16_t name = ((param) & 0xFFFF0000) >> 16;
   uint16_t value = param & 0x0000FFFF;
+#endif
 
   switch (name) {
     case MAX_CONNECTIONS:
@@ -3802,14 +3827,25 @@ void nsHttpConnectionMgr::ActivateTimeoutTick() {
   // Upon running the tick will rearm itself if there are active
   // connections available.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t rearmAct = fb_http_cmgr7_activate_tick_rearm(
+      mTimeoutTick ? 1u : 0u, mTimeoutTickArmed ? 1u : 0u, mTimeoutTickNext);
+  if (rearmAct != 0u) {
+    if (rearmAct == 2u) {
+      mTimeoutTickNext = 1;
+      mTimeoutTick->SetDelay(1000);
+    }
+    return;
+  }
+#else
   if (mTimeoutTick && mTimeoutTickArmed) {
-    // make sure we get one iteration on a quick tick
     if (mTimeoutTickNext > 1) {
       mTimeoutTickNext = 1;
       mTimeoutTick->SetDelay(1000);
     }
     return;
   }
+#endif
 
   if (!mTimeoutTick) {
     mTimeoutTick = NS_NewTimer();
@@ -3875,10 +3911,19 @@ void nsHttpConnectionMgr::SetThrottlingEnabled(bool aEnable) {
 bool nsHttpConnectionMgr::InThrottlingTimeWindow() {
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool endNull = mThrottlingWindowEndsAt.IsNull();
+  return fb_http_cmgr7_in_throttle_window(
+             endNull ? 1u : 0u,
+             (!endNull && TimeStamp::NowLoRes() <= mThrottlingWindowEndsAt)
+                 ? 1u
+                 : 0u) != 0;
+#else
   if (mThrottlingWindowEndsAt.IsNull()) {
     return true;
   }
   return TimeStamp::NowLoRes() <= mThrottlingWindowEndsAt;
+#endif
 }
 
 void nsHttpConnectionMgr::TouchThrottlingTimeWindow(bool aEnsureTicker) {
@@ -3888,8 +3933,14 @@ void nsHttpConnectionMgr::TouchThrottlingTimeWindow(bool aEnsureTicker) {
 
   mThrottlingWindowEndsAt = TimeStamp::NowLoRes() + mThrottleMaxTime;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr7_touch_throttle_ensure(
+          mThrottleTicker ? 1u : 0u, aEnsureTicker ? 1u : 0u,
+          mThrottleEnabled ? 1u : 0u) != 0) {
+#else
   if (!mThrottleTicker && MOZ_LIKELY(aEnsureTicker) &&
       MOZ_LIKELY(mThrottleEnabled)) {
+#endif
     EnsureThrottleTickerIfNeeded();
   }
 }
@@ -3942,7 +3993,11 @@ void nsHttpConnectionMgr::AddActiveTransaction(nsHttpTransaction* aTrans) {
        aTrans, tabId, tabId == mCurrentBrowserId, throttled));
   LogActiveTransactions('+');
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr7_add_active_is_current_tab(tabId, mCurrentBrowserId) != 0) {
+#else
   if (tabId == mCurrentBrowserId) {
+#endif
     mActiveTabTransactionsExist = true;
     if (!throttled) {
       mActiveTabUnthrottledTransactionsExist = true;
