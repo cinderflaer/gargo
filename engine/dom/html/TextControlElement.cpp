@@ -4,6 +4,10 @@
 
 #include "TextControlElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/ContentEvents.h"
 #include "mozilla/EventDispatcher.h"
 #include "mozilla/IMEContentObserver.h"
@@ -250,6 +254,13 @@ void TextControlElement::SetupShadowTree(ShadowRoot& aShadow, bool aNotify) {
 }
 
 bool TextControlElement::IsButtonPseudoElement(PseudoStyleType aType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_tce_is_button_pseudo(
+      static_cast<uint32_t>(aType),
+      static_cast<uint32_t>(PseudoStyleType::MozSearchClearButton),
+      static_cast<uint32_t>(PseudoStyleType::MozNumberSpinBox),
+      static_cast<uint32_t>(PseudoStyleType::MozReveal));
+#else
   switch (aType) {
     case PseudoStyleType::MozSearchClearButton:
     case PseudoStyleType::MozNumberSpinBox:
@@ -259,6 +270,7 @@ bool TextControlElement::IsButtonPseudoElement(PseudoStyleType aType) {
       break;
   }
   return false;
+#endif
 }
 
 Element* TextControlElement::GetTextEditorRoot() const {

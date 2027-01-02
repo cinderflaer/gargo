@@ -19,6 +19,10 @@ UNIFIED_SOURCES += [
     "FormatZstd.cpp",
 ]
 
+LOCAL_INCLUDES += [
+    "/third_party/fireblood_gecko/include",
+]
+
 FINAL_LIBRARY = "xul"
 
 SOURCE_HEADERS += [

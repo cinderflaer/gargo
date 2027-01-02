@@ -4,6 +4,10 @@
 
 #include <utility>
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/HashFunctions.h"
 #include "nsGkAtoms.h"
 #include "nsReadableUtils.h"
@@ -96,7 +100,14 @@ nsresult txKeyFunctionCall::evaluate(txIEvalContext* aContext,
 Expr::ResultType txKeyFunctionCall::getReturnType() { return NODESET_RESULT; }
 
 bool txKeyFunctionCall::isSensitiveTo(ContextSensitivity aContext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_txkfc_is_node_sensitive(
+             static_cast<uint32_t>(aContext),
+             static_cast<uint32_t>(NODE_CONTEXT)) ||
+         argsSensitiveTo(aContext);
+#else
   return (aContext & NODE_CONTEXT) || argsSensitiveTo(aContext);
+#endif
 }
 
 #ifdef TX_TO_STRING

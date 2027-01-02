@@ -3,6 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsGkAtoms.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "txExecutionState.h"
 #include "txXSLTFunctions.h"
 
@@ -40,7 +44,11 @@ nsresult CurrentFunctionCall::evaluate(txIEvalContext* aContext,
 Expr::ResultType CurrentFunctionCall::getReturnType() { return NODESET_RESULT; }
 
 bool CurrentFunctionCall::isSensitiveTo(ContextSensitivity aContext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_txcfc_is_sensitive(static_cast<uint32_t>(aContext), static_cast<uint32_t>(PRIVATE_CONTEXT));
+#else
   return !!(aContext & PRIVATE_CONTEXT);
+#endif
 }
 
 #ifdef TX_TO_STRING

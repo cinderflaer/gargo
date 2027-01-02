@@ -4,6 +4,10 @@
 
 #include "FormatZlib.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "BaseAlgorithms.h"
 #include "mozilla/dom/CompressionStreamBinding.h"
 #include "mozilla/dom/TransformStreamDefaultController.h"
@@ -29,6 +33,12 @@ NS_INTERFACE_MAP_BEGIN_CYCLE_COLLECTION(ZLibDecompressionStreamAlgorithms)
 NS_INTERFACE_MAP_END_INHERITING(TransformerAlgorithmsBase)
 
 inline uint8_t intoZLibFlush(Flush aFlush) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_zlib_flush_mode(static_cast<uint32_t>(aFlush),
+                                static_cast<uint32_t>(Flush::Yes),
+                                static_cast<uint8_t>(Z_NO_FLUSH),
+                                static_cast<uint8_t>(Z_FINISH));
+#else
   switch (aFlush) {
     case Flush::No: {
       return Z_NO_FLUSH;
@@ -41,11 +51,19 @@ inline uint8_t intoZLibFlush(Flush aFlush) {
       return Z_NO_FLUSH;
     }
   }
+#endif
 }
 
 // From the docs in
 // https://searchfox.org/firefox-main/source/modules/zlib/src/zlib.h
 inline int8_t ZLibWindowBits(CompressionFormat format) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_zlib_window_bits(
+      static_cast<uint32_t>(format),
+      static_cast<uint32_t>(CompressionFormat::Deflate),
+      static_cast<uint32_t>(CompressionFormat::Deflate_raw),
+      static_cast<uint32_t>(CompressionFormat::Gzip));
+#else
   switch (format) {
     case CompressionFormat::Deflate:
       // The windowBits parameter is the base two logarithm of the window size
@@ -66,6 +84,7 @@ inline int8_t ZLibWindowBits(CompressionFormat format) {
       MOZ_ASSERT_UNREACHABLE("Unknown compression format");
       return 0;
   }
+#endif
 }
 
 Result<already_AddRefed<ZLibCompressionStreamAlgorithms>, nsresult>

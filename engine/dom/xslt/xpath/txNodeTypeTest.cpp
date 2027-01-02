@@ -3,6 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsAtom.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "txExpr.h"
 #include "txIXPathContext.h"
 #include "txXPathTreeWalker.h"
@@ -59,7 +63,11 @@ txNodeTest::NodeTestType txNodeTypeTest::getType() { return NODETYPE_TEST; }
 double txNodeTypeTest::getDefaultPriority() { return mNodeName ? 0 : -0.5; }
 
 bool txNodeTypeTest::isSensitiveTo(Expr::ContextSensitivity aContext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_txntt_is_sensitive(static_cast<uint32_t>(aContext), static_cast<uint32_t>(Expr::NODE_CONTEXT));
+#else
   return !!(aContext & Expr::NODE_CONTEXT);
+#endif
 }
 
 #ifdef TX_TO_STRING

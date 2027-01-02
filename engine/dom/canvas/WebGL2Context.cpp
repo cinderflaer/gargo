@@ -4,6 +4,10 @@
 
 #include "WebGL2Context.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "GLContext.h"
 #include "WebGLBuffer.h"
 #include "WebGLFormats.h"
@@ -151,6 +155,17 @@ bool WebGLContext::InitWebGL2(FailureReason* const out_failReason) {
 
 /*virtual*/
 bool WebGL2Context::IsTexParamValid(GLenum pname) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wgl2_is_tex_param_valid(
+          pname, LOCAL_GL_TEXTURE_BASE_LEVEL, LOCAL_GL_TEXTURE_COMPARE_FUNC,
+          LOCAL_GL_TEXTURE_COMPARE_MODE, LOCAL_GL_TEXTURE_IMMUTABLE_FORMAT,
+          LOCAL_GL_TEXTURE_IMMUTABLE_LEVELS, LOCAL_GL_TEXTURE_MAX_LEVEL,
+          LOCAL_GL_TEXTURE_WRAP_R, LOCAL_GL_TEXTURE_MAX_LOD,
+          LOCAL_GL_TEXTURE_MIN_LOD)) {
+    return true;
+  }
+  return WebGLContext::IsTexParamValid(pname);
+#else
   switch (pname) {
     case LOCAL_GL_TEXTURE_BASE_LEVEL:
     case LOCAL_GL_TEXTURE_COMPARE_FUNC:
@@ -166,6 +181,7 @@ bool WebGL2Context::IsTexParamValid(GLenum pname) const {
     default:
       return WebGLContext::IsTexParamValid(pname);
   }
+#endif
 }
 
 }  // namespace mozilla

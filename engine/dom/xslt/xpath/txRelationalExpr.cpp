@@ -3,6 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "txExpr.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "txIXPathContext.h"
 #include "txNodeSet.h"
 #include "txXPathTreeWalker.h"
@@ -149,8 +153,14 @@ nsresult RelationalExpr::evaluate(txIEvalContext* aContext,
 TX_IMPL_EXPR_STUBS_2(RelationalExpr, BOOLEAN_RESULT, mLeftExpr, mRightExpr)
 
 bool RelationalExpr::isSensitiveTo(ContextSensitivity aContext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_txrelex_or_sensitive(
+      mLeftExpr->isSensitiveTo(aContext) ? 1u : 0u,
+      mRightExpr->isSensitiveTo(aContext) ? 1u : 0u);
+#else
   return mLeftExpr->isSensitiveTo(aContext) ||
          mRightExpr->isSensitiveTo(aContext);
+#endif
 }
 
 #ifdef TX_TO_STRING

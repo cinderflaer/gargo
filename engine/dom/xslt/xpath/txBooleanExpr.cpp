@@ -8,6 +8,10 @@
  **/
 
 #include "txExpr.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "txIXPathContext.h"
 
 /**
@@ -50,8 +54,14 @@ nsresult BooleanExpr::evaluate(txIEvalContext* aContext,
 TX_IMPL_EXPR_STUBS_2(BooleanExpr, BOOLEAN_RESULT, leftExpr, rightExpr)
 
 bool BooleanExpr::isSensitiveTo(ContextSensitivity aContext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_txbe_or_sensitive(
+      leftExpr->isSensitiveTo(aContext) ? 1u : 0u,
+      rightExpr->isSensitiveTo(aContext) ? 1u : 0u);
+#else
   return leftExpr->isSensitiveTo(aContext) ||
          rightExpr->isSensitiveTo(aContext);
+#endif
 }
 
 #ifdef TX_TO_STRING

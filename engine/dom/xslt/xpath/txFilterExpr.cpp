@@ -3,6 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "txExpr.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "txIXPathContext.h"
 #include "txNodeSet.h"
 
@@ -71,8 +75,14 @@ void FilterExpr::setSubExprAt(uint32_t aPos, Expr* aExpr) {
 }
 
 bool FilterExpr::isSensitiveTo(ContextSensitivity aContext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_txfe_or_sensitive(
+      expr->isSensitiveTo(aContext) ? 1u : 0u,
+      PredicateList::isSensitiveTo(aContext) ? 1u : 0u);
+#else
   return expr->isSensitiveTo(aContext) ||
          PredicateList::isSensitiveTo(aContext);
+#endif
 }
 
 #ifdef TX_TO_STRING

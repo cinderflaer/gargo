@@ -3,6 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsGkAtoms.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "txExecutionState.h"
 #include "txIXPathContext.h"
 #include "txNodeSet.h"
@@ -80,6 +84,18 @@ Expr::ResultType GenerateIdFunctionCall::getReturnType() {
 }
 
 bool GenerateIdFunctionCall::isSensitiveTo(ContextSensitivity aContext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_txgid_is_private_sensitive(
+          static_cast<uint32_t>(aContext),
+          static_cast<uint32_t>(PRIVATE_CONTEXT))) {
+    return true;
+  }
+
+  if (mParams.IsEmpty()) {
+    return fb_dom_txgid_is_node_sensitive(
+        static_cast<uint32_t>(aContext), static_cast<uint32_t>(NODE_CONTEXT));
+  }
+#else
   if (aContext & PRIVATE_CONTEXT) {
     return true;
   }
@@ -87,6 +103,7 @@ bool GenerateIdFunctionCall::isSensitiveTo(ContextSensitivity aContext) {
   if (mParams.IsEmpty()) {
     return !!(aContext & NODE_CONTEXT);
   }
+#endif
 
   return argsSensitiveTo(aContext);
 }

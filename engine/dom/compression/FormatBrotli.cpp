@@ -4,6 +4,10 @@
 
 #include "FormatBrotli.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <memory>
 
 #include "BaseAlgorithms.h"
@@ -32,6 +36,12 @@ NS_INTERFACE_MAP_BEGIN_CYCLE_COLLECTION(BrotliDecompressionStreamAlgorithms)
 NS_INTERFACE_MAP_END_INHERITING(TransformerAlgorithmsBase)
 
 inline BrotliEncoderOperation intoBrotliOp(Flush aFlush) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<BrotliEncoderOperation>(fb_dom_brotli_op_from_flush(
+      static_cast<uint32_t>(aFlush), static_cast<uint32_t>(Flush::Yes),
+      static_cast<uint32_t>(BROTLI_OPERATION_PROCESS),
+      static_cast<uint32_t>(BROTLI_OPERATION_FINISH)));
+#else
   switch (aFlush) {
     case Flush::No: {
       return BROTLI_OPERATION_PROCESS;
@@ -44,6 +54,7 @@ inline BrotliEncoderOperation intoBrotliOp(Flush aFlush) {
       return BROTLI_OPERATION_PROCESS;
     }
   }
+#endif
 }
 
 Result<already_AddRefed<BrotliCompressionStreamAlgorithms>, nsresult>

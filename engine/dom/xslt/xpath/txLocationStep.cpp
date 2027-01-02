@@ -7,6 +7,10 @@
 */
 
 #include "txExpr.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "txIXPathContext.h"
 #include "txNodeSet.h"
 #include "txXPathTreeWalker.h"
@@ -253,8 +257,16 @@ void LocationStep::setSubExprAt(uint32_t aPos, Expr* aExpr) {
 }
 
 bool LocationStep::isSensitiveTo(ContextSensitivity aContext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_txls_any_sensitive(
+      fb_dom_txls_is_node_sensitive(static_cast<uint32_t>(aContext),
+                                    static_cast<uint32_t>(NODE_CONTEXT)),
+      mNodeTest->isSensitiveTo(aContext) ? 1u : 0u,
+      PredicateList::isSensitiveTo(aContext) ? 1u : 0u);
+#else
   return (aContext & NODE_CONTEXT) || mNodeTest->isSensitiveTo(aContext) ||
          PredicateList::isSensitiveTo(aContext);
+#endif
 }
 
 #ifdef TX_TO_STRING

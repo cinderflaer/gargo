@@ -3,6 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "CanvasUtils.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "GLContext.h"
 #include "WebGLBuffer.h"
 #include "WebGLContext.h"
@@ -33,6 +37,13 @@ namespace mozilla {
 
 /*virtual*/
 bool WebGLContext::IsTexParamValid(GLenum pname) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wglt_is_base_tex_param(
+          pname, LOCAL_GL_TEXTURE_MIN_FILTER, LOCAL_GL_TEXTURE_MAG_FILTER,
+          LOCAL_GL_TEXTURE_WRAP_S, LOCAL_GL_TEXTURE_WRAP_T)) {
+    return true;
+  }
+#endif
   switch (pname) {
     case LOCAL_GL_TEXTURE_MIN_FILTER:
     case LOCAL_GL_TEXTURE_MAG_FILTER:

@@ -8,6 +8,10 @@
  */
 
 #include "nsGkAtoms.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "txExecutionState.h"
 #include "txIXPathContext.h"
 #include "txURIUtils.h"
@@ -139,7 +143,14 @@ Expr::ResultType DocumentFunctionCall::getReturnType() {
 }
 
 bool DocumentFunctionCall::isSensitiveTo(ContextSensitivity aContext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_txdfc_is_private_sensitive(
+             static_cast<uint32_t>(aContext),
+             static_cast<uint32_t>(PRIVATE_CONTEXT)) ||
+         argsSensitiveTo(aContext);
+#else
   return (aContext & PRIVATE_CONTEXT) || argsSensitiveTo(aContext);
+#endif
 }
 
 #ifdef TX_TO_STRING

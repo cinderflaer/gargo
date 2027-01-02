@@ -3,6 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "txExpr.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "txExprResult.h"
 #include "txSingleNodeContext.h"
 
@@ -35,8 +39,14 @@ nsresult txPredicatedNodeTest::matches(const txXPathNode& aNode,
 double txPredicatedNodeTest::getDefaultPriority() { return 0.5; }
 
 bool txPredicatedNodeTest::isSensitiveTo(Expr::ContextSensitivity aContext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_txpnt_or_sensitive(
+      mNodeTest->isSensitiveTo(aContext) ? 1u : 0u,
+      mPredicate->isSensitiveTo(aContext) ? 1u : 0u);
+#else
   return mNodeTest->isSensitiveTo(aContext) ||
          mPredicate->isSensitiveTo(aContext);
+#endif
 }
 
 #ifdef TX_TO_STRING

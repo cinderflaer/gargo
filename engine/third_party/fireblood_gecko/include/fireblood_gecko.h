@@ -26053,6 +26053,35 @@ uint32_t fb_dom_kbe_select_upper_if_lower(uint32_t ch, uint32_t lower_ch, uint32
 uint32_t fb_dom_txep_is_brace(uint32_t ch);
 uint32_t fb_dom_wl_is_screen(uint32_t t, uint32_t screen_t);
 uint32_t fb_dom_svgu_at_clone_limit(uint32_t count, uint32_t limit);
+/* GARGO DOM Milestone Wave 40 (873 -> 901): */
+uint8_t fb_dom_wglb_index_byte_size(uint32_t t, uint32_t u8_t, uint32_t u16_t, uint32_t u32_t);
+uint32_t fb_dom_wgl2_is_tex_param_valid(uint32_t p, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t p4, uint32_t p5, uint32_t p6, uint32_t p7, uint32_t p8, uint32_t p9);
+uint32_t fb_dom_wglt_is_base_tex_param(uint32_t p, uint32_t p1, uint32_t p2, uint32_t p3, uint32_t p4);
+uint32_t fb_dom_nsm_has_element_creator(int32_t id, int32_t xhtml, int32_t xul, int32_t mathml, int32_t svg);
+uint32_t fb_dom_tce_is_button_pseudo(uint32_t t, uint32_t c1, uint32_t c2, uint32_t c3);
+uint8_t fb_dom_zlib_flush_mode(uint32_t flush, uint32_t flush_yes, uint8_t z_no, uint8_t z_fin);
+int8_t fb_dom_zlib_window_bits(uint32_t fmt, uint32_t f_deflate, uint32_t f_raw, uint32_t f_gzip);
+uint32_t fb_dom_brotli_op_from_flush(uint32_t flush, uint32_t flush_yes, uint32_t op_proc, uint32_t op_fin);
+uint32_t fb_dom_txnt_is_sensitive(uint32_t ctx, uint32_t mask);
+uint32_t fb_dom_txnas_is_sensitive(uint32_t ctx, uint32_t mask);
+uint32_t fb_dom_txntt_is_sensitive(uint32_t ctx, uint32_t mask);
+uint32_t fb_dom_txre_is_sensitive(uint32_t ctx, uint32_t mask);
+uint32_t fb_dom_txvre_is_sensitive(uint32_t ctx, uint32_t mask);
+uint32_t fb_dom_txcfc_is_sensitive(uint32_t ctx, uint32_t mask);
+uint32_t fb_dom_txls_is_node_sensitive(uint32_t ctx, uint32_t mask);
+uint32_t fb_dom_txdfc_is_private_sensitive(uint32_t ctx, uint32_t mask);
+uint32_t fb_dom_txgid_is_private_sensitive(uint32_t ctx, uint32_t mask);
+uint32_t fb_dom_txgid_is_node_sensitive(uint32_t ctx, uint32_t mask);
+uint32_t fb_dom_txkfc_is_node_sensitive(uint32_t ctx, uint32_t mask);
+uint32_t fb_dom_txpe_mask_non_node_ctx(uint32_t ctx, uint32_t node_mask, uint32_t nodeset_mask);
+uint32_t fb_dom_txpl_mask_non_node_ctx(uint32_t ctx, uint32_t node_mask, uint32_t nodeset_mask);
+uint32_t fb_dom_txbe_or_sensitive(uint32_t a, uint32_t b);
+uint32_t fb_dom_txfe_or_sensitive(uint32_t a, uint32_t b);
+uint32_t fb_dom_txrelex_or_sensitive(uint32_t a, uint32_t b);
+uint32_t fb_dom_txpnt_or_sensitive(uint32_t a, uint32_t b);
+uint32_t fb_dom_txpe_is_ctx_empty(uint32_t ctx, uint32_t empty_val);
+uint32_t fb_dom_txpl_is_ctx_empty(uint32_t ctx, uint32_t empty_val);
+uint32_t fb_dom_txls_any_sensitive(uint32_t ctx_hit, uint32_t node_hit, uint32_t pred_hit);
 
 /* GARGO Wave 21 (xpcom/base, xpcom/io, intl/locale): */
 uint8_t fb_xpcom_log_level_byte(int32_t level);

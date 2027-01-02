@@ -3,6 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsAtom.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "txExpr.h"
 #include "txIXPathContext.h"
 #include "txNodeSet.h"
@@ -33,7 +37,11 @@ nsresult txNamedAttributeStep::evaluate(txIEvalContext* aContext,
 TX_IMPL_EXPR_STUBS_0(txNamedAttributeStep, NODESET_RESULT)
 
 bool txNamedAttributeStep::isSensitiveTo(ContextSensitivity aContext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_txnas_is_sensitive(static_cast<uint32_t>(aContext), static_cast<uint32_t>(NODE_CONTEXT));
+#else
   return !!(aContext & NODE_CONTEXT);
+#endif
 }
 
 #ifdef TX_TO_STRING

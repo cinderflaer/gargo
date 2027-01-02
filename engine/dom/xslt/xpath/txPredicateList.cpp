@@ -3,6 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "txExpr.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "txNodeSet.h"
 #include "txNodeSetContext.h"
 
@@ -50,9 +54,18 @@ nsresult PredicateList::evaluatePredicates(txNodeSet* nodes,
 
 bool PredicateList::isSensitiveTo(Expr::ContextSensitivity aContext) {
   // We're creating a new node/nodeset so we can ignore those bits.
+#ifdef MOZ_FIREBLOOD_GECKO
+  Expr::ContextSensitivity context = static_cast<Expr::ContextSensitivity>(
+      fb_dom_txpl_mask_non_node_ctx(static_cast<uint32_t>(aContext),
+                                    static_cast<uint32_t>(Expr::NODE_CONTEXT),
+                                    static_cast<uint32_t>(Expr::NODESET_CONTEXT)));
+  if (fb_dom_txpl_is_ctx_empty(static_cast<uint32_t>(context),
+                               static_cast<uint32_t>(Expr::NO_CONTEXT))) {
+#else
   Expr::ContextSensitivity context =
       aContext & ~(Expr::NODE_CONTEXT | Expr::NODESET_CONTEXT);
   if (context == Expr::NO_CONTEXT) {
+#endif
     return false;
   }
 

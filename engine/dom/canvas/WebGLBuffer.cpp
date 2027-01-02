@@ -4,6 +4,10 @@
 
 #include "WebGLBuffer.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "GLContext.h"
 #include "WebGLContext.h"
 #include "mozilla/dom/WebGLRenderingContextBinding.h"
@@ -244,6 +248,15 @@ bool WebGLBuffer::ValidateRange(size_t byteOffset, size_t byteLen) const {
 ////////////////////////////////////////
 
 static uint8_t IndexByteSizeByType(GLenum type) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t sz = fb_dom_wglb_index_byte_size(
+      type, LOCAL_GL_UNSIGNED_BYTE, LOCAL_GL_UNSIGNED_SHORT,
+      LOCAL_GL_UNSIGNED_INT);
+  if (sz == 0) {
+    MOZ_CRASH();
+  }
+  return sz;
+#else
   switch (type) {
     case LOCAL_GL_UNSIGNED_BYTE:
       return 1;
@@ -254,6 +267,7 @@ static uint8_t IndexByteSizeByType(GLenum type) {
     default:
       MOZ_CRASH();
   }
+#endif
 }
 
 void WebGLBuffer::InvalidateCacheRange(uint64_t byteOffset,

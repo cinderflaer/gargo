@@ -9,6 +9,10 @@
 
 #include "nsNameSpaceManager.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/ClearOnShutdown.h"
 #include "mozilla/Preferences.h"
 #include "mozilla/StaticPrefs_dom.h"
@@ -259,10 +263,16 @@ nsresult NS_NewElement(
 }
 
 bool nsNameSpaceManager::HasElementCreator(int32_t aNameSpaceID) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_nsm_has_element_creator(aNameSpaceID, kNameSpaceID_XHTML,
+                                        kNameSpaceID_XUL, kNameSpaceID_MathML,
+                                        kNameSpaceID_SVG);
+#else
   return aNameSpaceID == kNameSpaceID_XHTML ||
          aNameSpaceID == kNameSpaceID_XUL ||
          aNameSpaceID == kNameSpaceID_MathML ||
          aNameSpaceID == kNameSpaceID_SVG || false;
+#endif
 }
 
 nsresult nsNameSpaceManager::AddNameSpace(already_AddRefed<nsAtom> aURI,
