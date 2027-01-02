@@ -147,6 +147,26 @@ int32_t nsTStringRepr<T>::RFind(const string_view& aString) const {
 template <typename T>
 typename nsTStringRepr<T>::size_type nsTStringRepr<T>::CountChar(
     char_type aChar) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t fbCount = 0;
+    int32_t fbRc = -1;
+    if constexpr (std::is_same_v<T, char>) {
+      fbRc = fb_str_count_char(
+          reinterpret_cast<const uint8_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength), static_cast<uint8_t>(aChar),
+          &fbCount);
+    } else if constexpr (std::is_same_v<T, char16_t>) {
+      fbRc = fb_str_count_char_u16(
+          reinterpret_cast<const uint16_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength), static_cast<uint16_t>(aChar),
+          &fbCount);
+    }
+    if (fbRc == 0) {
+      return static_cast<size_type>(fbCount);
+    }
+  }
+#endif
   return std::count(BeginReading(), EndReading(), aChar);
 }
 
@@ -158,6 +178,29 @@ int32_t nsTStringRepr<T>::FindChar(char_type aChar, index_type aOffset) const {
 
 template <typename T>
 int32_t nsTStringRepr<T>::RFindChar(char_type aChar, int32_t aOffset) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t fbPos = 0;
+    int32_t fbRc = -1;
+    if constexpr (std::is_same_v<T, char>) {
+      fbRc = fb_str_rfind_char(
+          reinterpret_cast<const uint8_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength), static_cast<uint8_t>(aChar),
+          aOffset, &fbPos);
+    } else if constexpr (std::is_same_v<T, char16_t>) {
+      fbRc = fb_str_rfind_char_u16(
+          reinterpret_cast<const uint16_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength), static_cast<uint16_t>(aChar),
+          aOffset, &fbPos);
+    }
+    if (fbRc == 1) {
+      return static_cast<int32_t>(fbPos);
+    }
+    if (fbRc == 0) {
+      return kNotFound;
+    }
+  }
+#endif
   auto idx = View().rfind(aChar, aOffset != -1 ? aOffset : string_view::npos);
   return idx == string_view::npos ? kNotFound : idx;
 }
@@ -165,6 +208,23 @@ int32_t nsTStringRepr<T>::RFindChar(char_type aChar, int32_t aOffset) const {
 template <typename T>
 int32_t nsTStringRepr<T>::FindCharInSet(const string_view& aSet,
                                         index_type aOffset) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if constexpr (std::is_same_v<T, char>) {
+    uint64_t fbPos = 0;
+    const int32_t fbRc = fb_str_find_char_in_set(
+        reinterpret_cast<const uint8_t*>(this->mData),
+        static_cast<uint64_t>(this->mLength),
+        reinterpret_cast<const uint8_t*>(aSet.data()),
+        static_cast<uint64_t>(aSet.size()), static_cast<uint64_t>(aOffset),
+        &fbPos);
+    if (fbRc == 1) {
+      return static_cast<int32_t>(fbPos);
+    }
+    if (fbRc == 0) {
+      return kNotFound;
+    }
+  }
+#endif
   auto idx = View().find_first_of(aSet, aOffset);
   return idx == string_view::npos ? kNotFound : idx;
 }

@@ -10372,6 +10372,49 @@ int32_t fb_str_find_in_readable_ci_u16(
     uint64_t ndl_len,
     uint64_t *out_off);
 
+/* ---------- Wave 32: nsTStringComparator / nsTStringRepr (CmpCI, CountChar, RFindChar, FindCharInSet) ---------- */
+
+int32_t fb_str_cmp_ascii_ci(
+    const uint8_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len,
+    int32_t *out_cmp);
+
+int32_t fb_str_count_char(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t ch,
+    uint64_t *out_count);
+
+int32_t fb_str_count_char_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len,
+    uint16_t ch,
+    uint64_t *out_count);
+
+int32_t fb_str_rfind_char(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t ch,
+    int32_t offset,
+    uint64_t *out_pos);
+
+int32_t fb_str_rfind_char_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len,
+    uint16_t ch,
+    int32_t offset,
+    uint64_t *out_pos);
+
+int32_t fb_str_find_char_in_set(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    const uint8_t *set_ptr,
+    uint64_t set_len,
+    uint64_t offset,
+    uint64_t *out_pos);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

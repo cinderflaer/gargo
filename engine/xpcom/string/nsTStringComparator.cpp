@@ -4,6 +4,9 @@
 
 #include "nsString.h"
 #include "plstr.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 template <typename T>
 int NS_FASTCALL Compare(const mozilla::detail::nsTStringRepr<T>& aLhs,
@@ -75,6 +78,18 @@ int nsCaseInsensitiveCStringComparator(const char* aLhs, const char* aRhs,
     return (aLhsLength > aRhsLength) ? 1 : -1;
   }
 #else
+#  ifdef MOZ_FIREBLOOD_GECKO
+  {
+    int32_t fbCmp = 0;
+    if (fb_str_cmp_ascii_ci(reinterpret_cast<const uint8_t*>(aLhs),
+                            static_cast<uint64_t>(aLhsLength),
+                            reinterpret_cast<const uint8_t*>(aRhs),
+                            static_cast<uint64_t>(aRhsLength),
+                            &fbCmp) == FB_OK) {
+      return fbCmp;
+    }
+  }
+#  endif
   if (aLhsLength != aRhsLength) {
     return (aLhsLength > aRhsLength) ? 1 : -1;
   }
