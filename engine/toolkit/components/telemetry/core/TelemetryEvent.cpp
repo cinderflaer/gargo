@@ -861,14 +861,24 @@ void TelemetryEvent::RecordEventNative(
       res = ::ShouldRecordChildEvent(lock, category, method, object);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_te_is_ok_res(static_cast<int32_t>(res),
+                              static_cast<int32_t>(RecordEventResult::Ok)) !=
+        0) {
+#else
     if (res == RecordEventResult::Ok) {
+#endif
       TelemetryIPCAccumulator::RecordChildEvent(TimeStamp::NowLoRes(), category,
                                                 method, object, value, extra);
     }
   } else {
     StaticMutexAutoLock lock(gTelemetryEventsMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_te_init_not_done(gTelemetryEventInitDone ? 1 : 0) != 0) {
+#else
     if (!gTelemetryEventInitDone) {
+#endif
       return;
     }
 
@@ -905,7 +915,11 @@ void TelemetryEvent::RecordEventNative(
     case RecordEventResult::StorageLimitReached: {
       LogToBrowserConsole(nsIScriptError::warningFlag,
                           u"Event storage limit reached."_ns);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_te_is_main_thread(NS_IsMainThread() ? 1 : 0) != 0) {
+#else
       if (NS_IsMainThread()) {
+#endif
         nsCOMPtr<nsIObserverService> serv =
             mozilla::services::GetObserverService();
         if (serv) {
@@ -931,7 +945,12 @@ static bool GetArrayPropertyValues(JSContext* cx, JS::Handle<JSObject*> obj,
   }
 
   bool isArray = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_te_not_array((JS::IsArrayObject(cx, value, &isArray) && isArray) ? 1 : 0) !=
+      0) {
+#else
   if (!JS::IsArrayObject(cx, value, &isArray) || !isArray) {
+#endif
     JS_ReportErrorASCII(cx, R"(Property "%s" for event should be an array)",
                         property);
     return false;
@@ -949,7 +968,11 @@ static bool GetArrayPropertyValues(JSContext* cx, JS::Handle<JSObject*> obj,
       return false;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_te_not_string(element.isString() ? 1 : 0) != 0) {
+#else
     if (!element.isString()) {
+#endif
       JS_ReportErrorASCII(
           cx, R"(Array entries for event property "%s" should be strings)",
           property);
@@ -983,7 +1006,11 @@ nsresult TelemetryEvent::RegisterBuiltinEvents(const nsACString& aCategory,
     return NS_ERROR_INVALID_ARG;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_te_not_obj(aEventData.isObject() ? 1 : 0) != 0) {
+#else
   if (!aEventData.isObject()) {
+#endif
     JS_ReportErrorASCII(cx, "Event data parameter should be an object");
     mozilla::glean::telemetry::event_registration_error
         .EnumGet(mozilla::glean::telemetry::EventRegistrationErrorLabel::eOther)
@@ -1064,8 +1091,13 @@ nsresult TelemetryEvent::RegisterBuiltinEvents(const nsACString& aCategory,
 
     // extra_keys is optional.
     bool hasProperty = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (JS_HasProperty(cx, eventObj, "extra_keys", &hasProperty) &&
+        fb_media_te_need_prop_check(hasProperty ? 1 : 0) != 0) {
+#else
     if (JS_HasProperty(cx, eventObj, "extra_keys", &hasProperty) &&
         hasProperty) {
+#endif
       if (!GetArrayPropertyValues(cx, eventObj, "extra_keys", &extra_keys)) {
         mozilla::glean::telemetry::event_registration_error
             .EnumGet(
@@ -1135,7 +1167,13 @@ nsresult TelemetryEvent::RegisterBuiltinEvents(const nsACString& aCategory,
     }
 
     // Validate extra keys.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_te_too_many_extra_keys(
+            static_cast<uint64_t>(extra_keys.Length()), kMaxExtraKeyCount) !=
+        0) {
+#else
     if (extra_keys.Length() > kMaxExtraKeyCount) {
+#endif
       JS_ReportErrorASCII(cx, "No more than 10 extra keys can be registered.");
       mozilla::glean::telemetry::event_registration_error
           .EnumGet(mozilla::glean::telemetry::EventRegistrationErrorLabel::

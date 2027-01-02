@@ -667,8 +667,14 @@ nsNavHistory::ExecuteQuery(nsINavHistoryQuery* aQuery,
     nsresult rv =
         FetchInfo(mDB, *targetFolderGuid, targetFolderType, targetFolderId,
                   targetFolderTitle, dateAdded, lastModified);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_SUCCEEDED(rv) &&
+        fb_media_nh_is_folder_type(
+            targetFolderType, nsINavBookmarksService::TYPE_FOLDER) != 0) {
+#else
     if (NS_SUCCEEDED(rv) &&
         targetFolderType == nsINavBookmarksService::TYPE_FOLDER) {
+#endif
       options->SetResultType(nsINavHistoryQueryOptions::RESULTS_AS_URI);
       auto* node = new nsNavHistoryFolderResultNode(
           targetFolderId, *targetFolderGuid, targetFolderId, *targetFolderGuid,
@@ -711,6 +717,56 @@ nsNavHistory::ExecuteQuery(nsINavHistoryQuery* aQuery,
 static bool IsOptimizableHistoryQuery(
     const RefPtr<nsNavHistoryQuery>& aQuery,
     const RefPtr<nsNavHistoryQueryOptions>& aOptions, uint16_t aSortMode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nh_opt_qtype_bad(
+          aOptions->QueryType(),
+          nsINavHistoryQueryOptions::QUERY_TYPE_HISTORY) != 0)
+    return false;
+
+  if (fb_media_nh_opt_rtype_bad(
+          aOptions->ResultType(),
+          nsINavHistoryQueryOptions::RESULTS_AS_URI) != 0)
+    return false;
+
+  if (fb_media_nh_opt_sort_bad(aOptions->SortingMode(), aSortMode) != 0)
+    return false;
+
+  if (fb_media_nh_opt_maxres_bad(static_cast<int32_t>(aOptions->MaxResults())) !=
+      0)
+    return false;
+
+  if (aOptions->ExcludeItems()) return false;
+
+  if (aOptions->IncludeHidden()) return false;
+
+  if (fb_media_nh_visits_range_set(aQuery->MinVisits(), aQuery->MaxVisits()) !=
+      0)
+    return false;
+
+  if (fb_media_nh_time_pair_set(aQuery->BeginTime(),
+                                aQuery->BeginTimeReference()) != 0)
+    return false;
+
+  if (fb_media_nh_time_pair_set(aQuery->EndTime(),
+                                aQuery->EndTimeReference()) != 0)
+    return false;
+
+  if (!aQuery->SearchTerms().IsEmpty()) return false;
+
+  if (aQuery->DomainIsHost() || !aQuery->Domain().IsEmpty()) return false;
+
+  if (fb_media_nh_has_elems(static_cast<uint64_t>(aQuery->Parents().Length())) !=
+      0)
+    return false;
+
+  if (fb_media_nh_has_elems(static_cast<uint64_t>(aQuery->Tags().Length())) !=
+      0)
+    return false;
+
+  if (fb_media_nh_has_elems(
+          static_cast<uint64_t>(aQuery->Transitions().Length())) != 0)
+    return false;
+#else
   if (aOptions->QueryType() != nsINavHistoryQueryOptions::QUERY_TYPE_HISTORY)
     return false;
 
@@ -740,6 +796,7 @@ static bool IsOptimizableHistoryQuery(
   if (aQuery->Tags().Length() > 0) return false;
 
   if (aQuery->Transitions().Length() > 0) return false;
+#endif
 
   return true;
 }
@@ -814,6 +871,17 @@ PlacesSQLQueryBuilder::PlacesSQLQueryBuilder(
       mMaxResults(aOptions->MaxResults()),
       mSkipOrderBy(false),
       mAddParams(aAddParams) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  mHasDateColumns =
+      fb_media_nh_is_bookmark_qtype(
+          mQueryType, nsINavHistoryQueryOptions::QUERY_TYPE_BOOKMARKS) != 0;
+  // Force the default sorting mode for tag queries.
+  if (fb_media_nh_force_tag_sort(
+          mSortingMode, nsINavHistoryQueryOptions::SORT_BY_NONE,
+          static_cast<uint64_t>(aQuery->Tags().Length())) != 0) {
+    mSortingMode = nsINavHistoryQueryOptions::SORT_BY_TITLE_ASCENDING;
+  }
+#else
   mHasDateColumns =
       (mQueryType == nsINavHistoryQueryOptions::QUERY_TYPE_BOOKMARKS);
   // Force the default sorting mode for tag queries.
@@ -821,6 +889,7 @@ PlacesSQLQueryBuilder::PlacesSQLQueryBuilder(
       aQuery->Tags().Length() > 0) {
     mSortingMode = nsINavHistoryQueryOptions::SORT_BY_TITLE_ASCENDING;
   }
+#endif
 }
 
 nsresult PlacesSQLQueryBuilder::GetQueryString(nsCString& aQueryString) {
@@ -961,6 +1030,17 @@ nsresult PlacesSQLQueryBuilder::SelectAsDay() {
 
   // Sort child queries based on sorting mode if it's provided, otherwise
   // fallback to default sort by title ascending.
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint16_t sortingMode = fb_media_nh_day_sort_mode(
+      mSortingMode, nsINavHistoryQueryOptions::SORT_BY_NONE, mResultType,
+      nsINavHistoryQueryOptions::RESULTS_AS_DATE_QUERY,
+      nsINavHistoryQueryOptions::SORT_BY_TITLE_ASCENDING);
+
+  uint16_t resultType = fb_media_nh_day_result_type(
+      mResultType, nsINavHistoryQueryOptions::RESULTS_AS_DATE_QUERY,
+      static_cast<uint16_t>(nsINavHistoryQueryOptions::RESULTS_AS_URI),
+      static_cast<uint16_t>(nsINavHistoryQueryOptions::RESULTS_AS_SITE_QUERY));
+#else
   uint16_t sortingMode = nsINavHistoryQueryOptions::SORT_BY_TITLE_ASCENDING;
   if (mSortingMode != nsINavHistoryQueryOptions::SORT_BY_NONE &&
       mResultType == nsINavHistoryQueryOptions::RESULTS_AS_DATE_QUERY)
@@ -970,6 +1050,7 @@ nsresult PlacesSQLQueryBuilder::SelectAsDay() {
       mResultType == nsINavHistoryQueryOptions::RESULTS_AS_DATE_QUERY
           ? (uint16_t)nsINavHistoryQueryOptions::RESULTS_AS_URI
           : (uint16_t)nsINavHistoryQueryOptions::RESULTS_AS_SITE_QUERY;
+#endif
 
   // beginTime will become the node's time property, we don't use endTime
   // because it could overlap, and we use time to sort containers and find

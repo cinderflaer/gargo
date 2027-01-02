@@ -27990,6 +27990,39 @@ uint8_t fb_xpcom_ucv2_is_decode_err(uint32_t rv, uint32_t empty, uint32_t full);
 uint8_t fb_xpcom_ucv2_has_line_buf(uint8_t has);
 uint64_t fb_xpcom_ucv2_sub_leftover(uint64_t blen, uint64_t read);
 
+
+/* === GARGO Media/Toolkit/Docshell Wave 43 (fb_media_*, 30 exports -> 705+) === */
+int32_t fb_media_nh_is_folder_type(int32_t t, int32_t folder_t);
+int32_t fb_media_nh_opt_qtype_bad(uint16_t qt, uint16_t hist_qt);
+int32_t fb_media_nh_opt_rtype_bad(uint16_t rt, uint16_t uri_rt);
+int32_t fb_media_nh_opt_sort_bad(uint16_t sm, uint16_t target);
+int32_t fb_media_nh_opt_maxres_bad(int32_t max_res);
+int32_t fb_media_nh_visits_range_set(int32_t min_v, int32_t max_v);
+int32_t fb_media_nh_time_pair_set(int64_t t, uint32_t tref);
+int32_t fb_media_nh_has_elems(uint64_t len);
+int32_t fb_media_nh_is_bookmark_qtype(uint16_t qt, uint16_t bm_qt);
+int32_t fb_media_nh_force_tag_sort(uint16_t sm, uint16_t none_sm, uint64_t tags_len);
+uint16_t fb_media_nh_day_sort_mode(uint16_t sm, uint16_t none_sm, uint16_t rt, uint16_t date_rt, uint16_t default_sm);
+uint16_t fb_media_nh_day_result_type(uint16_t rt, uint16_t date_rt, uint16_t uri_rt, uint16_t site_rt);
+int32_t fb_media_v4_is_aligned(uint64_t len, uint32_t sz);
+int32_t fb_media_v4_has_rem(uint32_t rem);
+int32_t fb_media_v4_has_full_prefix(uint32_t rem, uint32_t sz);
+uint32_t fb_media_v4_advance_pos(uint32_t pos, uint32_t sz);
+int32_t fb_media_v4_len_zero(uint32_t len);
+int32_t fb_media_v4_len_in_range(uint32_t len, uint32_t min_sz, uint32_t max_sz);
+int32_t fb_media_v4_not_primed(int32_t primed);
+int32_t fb_media_v4_file_exists(int32_t exists);
+int32_t fb_media_v4_missing_legacy(int32_t exists);
+int32_t fb_media_v4_filesize_invalid(int64_t sz, int64_t max_u32);
+int32_t fb_media_te_init_not_done(int32_t init_done);
+int32_t fb_media_te_is_ok_res(int32_t res, int32_t ok_res);
+int32_t fb_media_te_not_obj(int32_t is_obj);
+int32_t fb_media_te_not_array(int32_t is_arr);
+int32_t fb_media_te_not_string(int32_t is_str);
+int32_t fb_media_te_too_many_extra_keys(uint64_t len, uint32_t max_cnt);
+int32_t fb_media_te_is_main_thread(int32_t is_main);
+int32_t fb_media_te_need_prop_check(int32_t has_prop);
+
 /* GARGO Wave 42 (xpcom/io, xpcom/base, intl/lwbrk): */
 uint8_t fb_xpcom_lb2_has_src(uint8_t has);
 uint8_t fb_xpcom_lb2_is_ignore_len(int32_t src_len, int32_t ignore_len);

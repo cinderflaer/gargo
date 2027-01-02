@@ -54,19 +54,33 @@ class VLPrefixSet {
   struct PrefixString {
     PrefixString(const nsACString& aStr, uint32_t aSize)
         : data(aStr), pos(0), size(aSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      MOZ_ASSERT(fb_media_v4_is_aligned(static_cast<uint64_t>(data.Length()),
+                                        size) != 0,
+                 "PrefixString length must be a multiple of the prefix size.");
+#else
       MOZ_ASSERT(data.Length() % size == 0,
                  "PrefixString length must be a multiple of the prefix size.");
+#endif
     }
 
     void getRemainingString(nsACString& out) {
       MOZ_ASSERT(out.IsEmpty());
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_v4_has_rem(remaining()) != 0) {
+#else
       if (remaining() > 0) {
+#endif
         out = Substring(data, pos);
       }
     }
     void getPrefix(nsACString& out) {
       MOZ_ASSERT(out.IsEmpty());
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_v4_has_full_prefix(remaining(), size) != 0) {
+#else
       if (remaining() >= size) {
+#endif
         out = Substring(data, pos, size);
       } else {
         MOZ_ASSERT(remaining() == 0,
@@ -74,7 +88,11 @@ class VLPrefixSet {
       }
     }
     void next() {
+#ifdef MOZ_FIREBLOOD_GECKO
+      pos = fb_media_v4_advance_pos(pos, size);
+#else
       pos += size;
+#endif
       MOZ_ASSERT(pos <= data.Length());
     }
     uint32_t remaining() {
@@ -117,11 +135,19 @@ nsresult LookupCacheV4::Has(const Completion& aCompletion, bool* aHas,
   nsresult rv = mVLPrefixSet->Matches(prefix, fullhash, &length);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_v4_len_zero(length) != 0) {
+#else
   if (length == 0) {
+#endif
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_media_v4_len_in_range(length, PREFIX_SIZE, COMPLETE_SIZE) != 0);
+#else
   MOZ_ASSERT(length >= PREFIX_SIZE && length <= COMPLETE_SIZE);
+#endif
 
   // For V4, We don't set |aConfirmed| to true even if we found a match
   // for 32-bytes prefix. |aConfirmed| is only set if a match is found in cache.
@@ -146,7 +172,11 @@ nsresult LookupCacheV4::Build(PrefixStringMap& aPrefixMap) {
 }
 
 nsresult LookupCacheV4::GetPrefixes(PrefixStringMap& aPrefixMap) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_v4_not_primed(mPrimed ? 1 : 0) != 0) {
+#else
   if (!mPrimed) {
+#endif
     // This can happen if its a new table, so no error.
     LOG(("GetPrefixes from empty LookupCache"));
     return NS_OK;
@@ -184,7 +214,11 @@ nsresult LookupCacheV4::ClearLegacyFile() {
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_v4_file_exists(exists ? 1 : 0) != 0) {
+#else
   if (exists) {
+#endif
     rv = file->Remove(false);
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
@@ -212,7 +246,11 @@ nsresult LookupCacheV4::LoadLegacyFile() {
   rv = file->Exists(&exists);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_v4_missing_legacy(exists ? 1 : 0) != 0) {
+#else
   if (!exists) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -231,7 +269,12 @@ nsresult LookupCacheV4::LoadLegacyFile() {
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_v4_filesize_invalid(fileSize,
+                                   static_cast<int64_t>(UINT32_MAX)) != 0) {
+#else
   if (fileSize < 0 || fileSize > UINT32_MAX) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
