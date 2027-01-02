@@ -1110,7 +1110,13 @@ static void AnnotateMemoryStatus(AnnotationWriter& aWriter) {
       if (!unit.asMultiplier(&unitAsMultiplier)) {
         return false;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_cr_mul_no_ovf(static_cast<uint64_t>(numberAsSize),
+                                 static_cast<uint64_t>(unitAsMultiplier)) !=
+          0) {
+#else
       if (numberAsSize * unitAsMultiplier >= numberAsSize) {
+#endif
         *result = numberAsSize * unitAsMultiplier;
       } else {
         // Overflow. Unlikely, but just in case, let's return
@@ -1152,6 +1158,32 @@ static void AnnotateMemoryStatus(AnnotationWriter& aWriter) {
   for (size_t pos = 0; pos < size_t(bufferLen); ++pos) {
     const char c = buffer[pos];
     switch (measure.state) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      case State::Label:
+        if (fb_media_cr_is_colon_u8(static_cast<uint8_t>(c)) != 0) {
+          // We have finished reading the label.
+          measure.state = State::Number;
+        } else {
+          measure.label.append(c);
+        }
+        break;
+      case State::Number:
+        if (fb_media_cr_is_space_u8(static_cast<uint8_t>(c)) != 0) {
+          // Ignore whitespace
+        } else if (fb_media_cr_is_digit_u8(static_cast<uint8_t>(c)) != 0) {
+          // Accumulate numbers.
+          measure.number.append(c);
+        } else {
+          // We have jumped to the unit.
+          measure.unit.append(c);
+          measure.state = State::Unit;
+        }
+        break;
+      case State::Unit:
+        if (fb_media_cr_is_space_u8(static_cast<uint8_t>(c)) != 0) {
+          // Ignore whitespace
+        } else if (fb_media_cr_is_lf_u8(static_cast<uint8_t>(c)) != 0) {
+#else
       case State::Label:
         if (c == ':') {
           // We have finished reading the label.
@@ -1176,6 +1208,7 @@ static void AnnotateMemoryStatus(AnnotationWriter& aWriter) {
         if (c == ' ') {
           // Ignore whitespace
         } else if (c == '\n') {
+#endif
           // Flush line.
           // - If this one of the measures we're interested in, write it.
           // - Once we're done, reset the parser.
@@ -1207,7 +1240,13 @@ static void AnnotateMemoryStatus(AnnotationWriter& aWriter) {
                   pointOfInterest.dest->found = true;
                   pointOfInterest.dest->value = value;
                 }
+#ifdef MOZ_FIREBLOOD_GECKO
+                if (fb_media_cr_has_annot(
+                        static_cast<uint32_t>(pointOfInterest.annotation),
+                        static_cast<uint32_t>(Annotation::Count)) != 0) {
+#else
                 if (pointOfInterest.annotation != Annotation::Count) {
+#endif
                   aWriter.Write(pointOfInterest.annotation,
                                 static_cast<uint64_t>(value));
                 }
@@ -1298,15 +1337,25 @@ static bool LaunchProgram(const XP_CHAR* aProgramPath,
 
   int rv = posix_spawnp(&pid, my_argv[0], nullptr, nullptr, my_argv, env);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cr_spawn_failed(rv) != 0) {
+#else
   if (rv != 0) {
+#endif
     return false;
   }
 #  else   // !XP_MACOSX
   pid_t pid = sys_fork();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cr_pid_is_err(static_cast<int64_t>(pid)) != 0) {
+    return false;
+  } else if (fb_media_cr_pid_is_child(static_cast<int64_t>(pid)) != 0) {
+#else
   if (pid == -1) {
     return false;
   } else if (pid == 0) {
+#endif
     (void)execl(aProgramPath, aProgramPath, aMinidumpPath, nullptr);
     _exit(1);
   }
@@ -1500,7 +1549,11 @@ static void WriteAnnotationsForMainProcessCrash(PlatformWriter& pw,
     size_t len = 0;
     size_t address =
         mozannotation_get_contents(static_cast<uint32_t>(key), &contents, &len);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_cr_addr_nonzero(static_cast<uint64_t>(address)) != 0) {
+#else
     if (address != 0) {
+#endif
       switch (TypeOfAnnotation(key)) {
         case AnnotationType::String:
           switch (contents) {
@@ -1511,7 +1564,11 @@ static void WriteAnnotationsForMainProcessCrash(PlatformWriter& pw,
             } break;
             case ANNOTATION_CONTENTS_CSTRINGPOINTER:
               address = *(reinterpret_cast<size_t*>(address));
+#ifdef MOZ_FIREBLOOD_GECKO
+              if (fb_media_cr_addr_zero(static_cast<uint64_t>(address)) != 0) {
+#else
               if (address == 0) {
+#endif
                 break;
               }
               // FALLTHROUGH
@@ -1570,8 +1627,14 @@ static void WriteAnnotationsForMainProcessCrash(PlatformWriter& pw,
   writer.Write(Annotation::UptimeTS, uptimeTSString);
 
   // calculate time since last crash (if possible).
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (lastCrashTime != 0) {
+    uint64_t timeSinceLastCrash = fb_media_cr_time_since(
+        static_cast<uint64_t>(crashTime), static_cast<uint64_t>(lastCrashTime));
+#else
   if (lastCrashTime != 0) {
     uint64_t timeSinceLastCrash = crashTime - lastCrashTime;
+#endif
 
     writer.Write(Annotation::SecondsSinceLastCrash, timeSinceLastCrash);
   }

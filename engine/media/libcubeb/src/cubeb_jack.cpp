@@ -15,6 +15,10 @@
 #include "cubeb/cubeb.h"
 #include "cubeb_resampler.h"
 #include "cubeb_utils.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include <dlfcn.h>
 #include <limits.h>
 #include <math.h>
@@ -87,11 +91,18 @@ static void
 float_to_s16ne(int16_t * dst, float * src, size_t n)
 {
   for (size_t i = 0; i < n; i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    float clamped = fb_media_jack_clamp_f32(*src);
+    *src = clamped;
+    *(dst++) = fb_media_jack_f32_to_s16(clamped);
+    src++;
+#else
     if (*src > 1.f)
       *src = 1.f;
     if (*src < -1.f)
       *src = -1.f;
     *(dst++) = (int16_t)((int16_t)(*(src++) * 32767));
+#endif
   }
 }
 
@@ -372,6 +383,20 @@ cbjack_graph_order_callback(void * arg)
   for (int j = 0; j < MAX_STREAMS; j++) {
     cubeb_stream * stm = &ctx->streams[j];
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_jack_is_active(stm->in_use ? 1 : 0,
+                                stm->ports_ready ? 1 : 0) == 0)
+      continue;
+
+    for (i = 0; i < (int)stm->out_params.channels; ++i) {
+      WRAP(jack_port_get_latency_range)
+      (stm->output_ports[i], JackPlaybackLatency, &latency_range);
+      port_latency = latency_range.max;
+      max_latency = fb_media_jack_max_latency(max_latency, port_latency);
+    }
+    /* Cap minimum latency to 128 frames */
+    max_latency = fb_media_jack_min_latency(max_latency);
+#else
     if (!stm->in_use)
       continue;
     if (!stm->ports_ready)
@@ -387,6 +412,7 @@ cbjack_graph_order_callback(void * arg)
     /* Cap minimum latency to 128 frames */
     if (max_latency < 128)
       max_latency = 128;
+#endif
   }
 
   ctx->jack_latency = max_latency;
@@ -420,6 +446,22 @@ cbjack_process(jack_nframes_t nframes, void * arg)
     if (!stm->ports_ready)
       continue;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_jack_has_out(static_cast<uint32_t>(stm->devs),
+                              static_cast<uint32_t>(OUT_ONLY)) != 0) {
+      // get jack output buffers
+      for (i = 0; i < (int)stm->out_params.channels; i++)
+        bufs_out[i] =
+            (float *)WRAP(jack_port_get_buffer)(stm->output_ports[i], nframes);
+    }
+    if (fb_media_jack_has_in(static_cast<uint32_t>(stm->devs),
+                             static_cast<uint32_t>(IN_ONLY)) != 0) {
+      // get jack input buffers
+      for (i = 0; i < (int)stm->in_params.channels; i++)
+        bufs_in[i] =
+            (float *)WRAP(jack_port_get_buffer)(stm->input_ports[i], nframes);
+    }
+#else
     if (stm->devs & OUT_ONLY) {
       // get jack output buffers
       for (i = 0; i < (int)stm->out_params.channels; i++)
@@ -432,6 +474,7 @@ cbjack_process(jack_nframes_t nframes, void * arg)
         bufs_in[i] =
             (float *)WRAP(jack_port_get_buffer)(stm->input_ports[i], nframes);
     }
+#endif
     if (stm->pause) {
       // paused, play silence on output
       if (stm->devs & OUT_ONLY) {
@@ -458,6 +501,33 @@ cbjack_process(jack_nframes_t nframes, void * arg)
     } else {
 
       // try to lock stream mutex
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_jack_lock_ok(pthread_mutex_trylock(&stm->mutex)) != 0) {
+
+        int16_t * in_s16ne =
+            stm->context->in_resampled_interleaved_buffer_s16ne;
+        float * in_float = stm->context->in_resampled_interleaved_buffer_float;
+
+        // unpaused, play audio
+        if (fb_media_jack_is_duplex(static_cast<uint32_t>(stm->devs),
+                                    static_cast<uint32_t>(DUPLEX)) != 0) {
+          if (fb_media_jack_is_s16(
+                  static_cast<uint32_t>(stm->out_params.format),
+                  static_cast<uint32_t>(CUBEB_SAMPLE_S16NE)) != 0) {
+            cbjack_interleave_capture(stm, bufs_in, nframes, true);
+            cbjack_deinterleave_playback_refill_s16ne(stm, &in_s16ne, bufs_out,
+                                                      nframes);
+          } else if (fb_media_jack_is_f32(
+                         static_cast<uint32_t>(stm->out_params.format),
+                         static_cast<uint32_t>(CUBEB_SAMPLE_FLOAT32NE)) != 0) {
+            cbjack_interleave_capture(stm, bufs_in, nframes, false);
+            cbjack_deinterleave_playback_refill_float(stm, &in_float, bufs_out,
+                                                      nframes);
+          }
+        } else if (fb_media_jack_is_in_only(static_cast<uint32_t>(stm->devs),
+                                            static_cast<uint32_t>(IN_ONLY)) !=
+                   0) {
+#else
       if (pthread_mutex_trylock(&stm->mutex) == 0) {
 
         int16_t * in_s16ne =
@@ -476,6 +546,7 @@ cbjack_process(jack_nframes_t nframes, void * arg)
                                                       nframes);
           }
         } else if (stm->devs == IN_ONLY) {
+#endif
           if (stm->in_params.format == CUBEB_SAMPLE_S16NE) {
             cbjack_interleave_capture(stm, bufs_in, nframes, true);
             cbjack_deinterleave_playback_refill_s16ne(stm, &in_s16ne, nullptr,

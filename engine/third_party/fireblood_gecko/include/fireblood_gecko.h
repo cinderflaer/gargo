@@ -25186,6 +25186,32 @@ uint8_t fb_xpcom_atom2_hash_eq(uint32_t h1, uint32_t h2);
 uint8_t fb_xpcom_atom2_cache_match(uint8_t hash_eq, uint8_t key_eq);
 uint32_t fb_xpcom_atom2_init_refcnt(void);
 
+/* --- GARGO Media/Toolkit/Docshell Wave 36 (24 O(1) pure helpers — 525 total!) --- */
+float fb_media_jack_clamp_f32(float v);
+int16_t fb_media_jack_f32_to_s16(float v);
+uint32_t fb_media_jack_max_latency(uint32_t cur, uint32_t port_lat);
+uint32_t fb_media_jack_min_latency(uint32_t max_lat);
+int32_t fb_media_jack_has_out(uint32_t devs, uint32_t out_mask);
+int32_t fb_media_jack_has_in(uint32_t devs, uint32_t in_mask);
+int32_t fb_media_jack_lock_ok(int32_t rc);
+int32_t fb_media_jack_is_duplex(uint32_t devs, uint32_t duplex);
+int32_t fb_media_jack_is_in_only(uint32_t devs, uint32_t in_only);
+int32_t fb_media_jack_is_s16(uint32_t fmt, uint32_t s16_fmt);
+int32_t fb_media_jack_is_f32(uint32_t fmt, uint32_t f32_fmt);
+int32_t fb_media_jack_is_active(int32_t in_use, int32_t ports_ready);
+int32_t fb_media_cr_mul_no_ovf(uint64_t num, uint64_t mult);
+int32_t fb_media_cr_is_colon_u8(uint8_t ch);
+int32_t fb_media_cr_is_space_u8(uint8_t ch);
+int32_t fb_media_cr_is_digit_u8(uint8_t ch);
+int32_t fb_media_cr_is_lf_u8(uint8_t ch);
+int32_t fb_media_cr_has_annot(uint32_t annot, uint32_t count_annot);
+int32_t fb_media_cr_spawn_failed(int32_t rv);
+int32_t fb_media_cr_pid_is_err(int64_t pid);
+int32_t fb_media_cr_pid_is_child(int64_t pid);
+int32_t fb_media_cr_addr_nonzero(uint64_t addr);
+int32_t fb_media_cr_addr_zero(uint64_t addr);
+uint64_t fb_media_cr_time_since(uint64_t crash_t, uint64_t last_t);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
