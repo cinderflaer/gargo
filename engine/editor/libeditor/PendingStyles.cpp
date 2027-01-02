@@ -26,6 +26,9 @@
 #include "nsReadableUtils.h"
 #include "nsString.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 // from vs/Windows Kits/10/.../rpcndr.h
 #ifdef small
@@ -144,6 +147,19 @@ void PendingStyles::PostHandleSelectionChangeCommand(
 
   // If all styles are cleared or link style is explicitly set, we
   // shouldn't reset them without caret move.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t edgeAction = fb_widget_editor_pending_edge_action(
+      AreAllStylesCleared() ? 1 : 0, IsLinkStyleSet() ? 1 : 0,
+      AreSomeStylesSet() ? 1 : 0, AreSomeStylesCleared() ? 1 : 0,
+      IsOnlyLinkStyleCleared() ? 1 : 0);
+  if (edgeAction == 0) {
+    return;
+  }
+  if (edgeAction == 1) {
+    ClearLinkAndItsSpecifiedStyle();
+    return;
+  }
+#else
   if (AreAllStylesCleared() || IsLinkStyleSet()) {
     return;
   }
@@ -155,6 +171,7 @@ void PendingStyles::PostHandleSelectionChangeCommand(
     ClearLinkAndItsSpecifiedStyle();
     return;
   }
+#endif
 
   Reset();
   ClearLinkAndItsSpecifiedStyle();
@@ -209,6 +226,18 @@ void PendingStyles::OnSelectionChange(const HTMLEditor& aHTMLEditor,
     }
 
     if (mLastSelectionPoint == selectionStartPoint) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      const uint8_t samePtAction = fb_widget_editor_pending_same_pt_action(
+          AreAllStylesCleared() ? 1 : 0, IsLinkStyleSet() ? 1 : 0,
+          AreSomeStylesSet() ? 1 : 0, AreSomeStylesCleared() ? 1 : 0,
+          IsOnlyLinkStyleCleared() ? 1 : 0);
+      if (samePtAction == 0) {
+        return;
+      }
+      if (samePtAction == 1) {
+        resetAllStyles = false;
+      }
+#else
       // If all styles are cleared or link style is explicitly set, we
       // shouldn't reset them without caret move.
       if (AreAllStylesCleared() || IsLinkStyleSet()) {
@@ -221,6 +250,7 @@ void PendingStyles::OnSelectionChange(const HTMLEditor& aHTMLEditor,
           (AreSomeStylesCleared() && !IsOnlyLinkStyleCleared())) {
         resetAllStyles = false;
       }
+#endif
     }
 
     RefPtr<Element> linkElement;
@@ -327,6 +357,21 @@ void PendingStyles::OnSelectionChange(const HTMLEditor& aHTMLEditor,
     mLastSelectionPoint.Clear();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t fin = fb_widget_editor_pending_unlink_finalize(
+      resetAllStyles ? 1 : 0, unlink ? 1 : 0,
+      IsExplicitlyLinkStyleCleared() ? 1 : 0);
+  if (fin == 0) {
+    Reset();
+  } else if (fin == 1) {
+    Reset();
+    ClearLinkAndItsSpecifiedStyle();
+  } else if (fin == 3) {
+    ClearLinkAndItsSpecifiedStyle();
+  } else if (fin == 4) {
+    CancelClearingStyle(*nsGkAtoms::a, nullptr);
+  }
+#else
   if (resetAllStyles) {
     Reset();
     if (unlink) {
@@ -346,6 +391,7 @@ void PendingStyles::OnSelectionChange(const HTMLEditor& aHTMLEditor,
     return;
   }
   CancelClearingStyle(*nsGkAtoms::a, nullptr);
+#endif
 }
 
 void PendingStyles::PreserveStyles(
@@ -360,6 +406,16 @@ void PendingStyles::PreserveStyle(nsStaticAtom& aHTMLProperty,
                                   nsAtom* aAttribute,
                                   const nsAString& aAttributeValueOrCSSValue) {
   // special case for big/small, these nest
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t nextRel = mRelativeFontSize;
+  if (fb_widget_editor_pending_font_step(
+          nsGkAtoms::big == &aHTMLProperty ? 1 : 0,
+          nsGkAtoms::small == &aHTMLProperty ? 1 : 0, mRelativeFontSize,
+          &nextRel)) {
+    mRelativeFontSize = nextRel;
+    return;
+  }
+#else
   if (nsGkAtoms::big == &aHTMLProperty) {
     mRelativeFontSize++;
     return;
@@ -368,6 +424,7 @@ void PendingStyles::PreserveStyle(nsStaticAtom& aHTMLProperty,
     mRelativeFontSize--;
     return;
   }
+#endif
 
   Maybe<size_t> index = IndexOfPreservingStyle(aHTMLProperty, aAttribute);
   if (index.isSome()) {
@@ -383,7 +440,13 @@ void PendingStyles::PreserveStyle(nsStaticAtom& aHTMLProperty,
   // need to apply the font styles first.
   auto style = std::make_unique<PendingStyle>(&aHTMLProperty, aAttribute,
                                               aAttributeValueOrCSSValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_editor_pending_font_insert_front(
+          &aHTMLProperty == nsGkAtoms::font ? 1 : 0,
+          aAttribute == nsGkAtoms::bgcolor ? 1 : 0)) {
+#else
   if (&aHTMLProperty == nsGkAtoms::font && aAttribute != nsGkAtoms::bgcolor) {
+#endif
     MOZ_ASSERT(aAttribute == nsGkAtoms::color ||
                aAttribute == nsGkAtoms::face || aAttribute == nsGkAtoms::size);
     mPreservingStyles.InsertElementAt(0, std::move(style));
@@ -451,6 +514,25 @@ int32_t PendingStyles::TakeRelativeFontSize() {
 PendingStyleState PendingStyles::GetStyleState(
     nsStaticAtom& aHTMLProperty, nsAtom* aAttribute /* = nullptr */,
     nsString* aOutNewAttributeValueOrCSSValue /* = nullptr */) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t hasPreserved =
+      IndexOfPreservingStyle(aHTMLProperty, aAttribute,
+                             aOutNewAttributeValueOrCSSValue)
+              .isSome()
+          ? 1
+          : 0;
+  const uint8_t hasCleared =
+      (!hasPreserved && IsStyleCleared(&aHTMLProperty, aAttribute)) ? 1 : 0;
+  const uint8_t st =
+      fb_widget_editor_pending_state_from_idx(hasPreserved, hasCleared);
+  if (st == 1) {
+    return PendingStyleState::BeingPreserved;
+  }
+  if (st == 2) {
+    return PendingStyleState::BeingCleared;
+  }
+  return PendingStyleState::NotUpdated;
+#else
   if (IndexOfPreservingStyle(aHTMLProperty, aAttribute,
                              aOutNewAttributeValueOrCSSValue)
           .isSome()) {
@@ -462,6 +544,7 @@ PendingStyleState PendingStyles::GetStyleState(
   }
 
   return PendingStyleState::NotUpdated;
+#endif
 }
 
 void PendingStyles::CancelPreservingStyle(nsStaticAtom* aHTMLProperty,

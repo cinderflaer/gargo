@@ -9,6 +9,10 @@
 #include "ShmemMessageUtils.h"
 #include "chrome/common/ipc_message_utils.h"
 #include "mozilla/ipc/SharedMemoryHandle.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include <limits>
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace ipc {
@@ -207,9 +211,17 @@ bool ParamTraits<mozilla::ipc::Shmem>::Read(IPC::MessageReader* aReader,
 
   auto* segment = aReader->GetActor()->LookupSharedMemory(id);
   if (segment) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_widget_ipc_shmem_size_fits(
+            size, static_cast<uint64_t>(std::numeric_limits<size_t>::max()),
+            static_cast<uint64_t>(segment->Size()))) {
+      return false;
+    }
+#else
     if (checkedSize.value() > segment->Size()) {
       return false;
     }
+#endif
 
     *aResult = mozilla::ipc::Shmem(segment, id, checkedSize.value(), unsafe);
     return true;

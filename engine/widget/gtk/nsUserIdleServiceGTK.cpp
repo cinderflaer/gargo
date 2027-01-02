@@ -18,6 +18,9 @@
 #include "mozilla/SpinEventLoopUntil.h"
 #include "nsITimer.h"
 #include "prlink.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef MOZ_ENABLE_DBUS
 #  include "AsyncDBus.h"
@@ -157,6 +160,31 @@ class UserIdleServiceMutter : public UserIdleServiceImpl {
     }
 
     // Check cache freshness
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!mCacheTimestamp.IsNull()) {
+      const double elapsedMs =
+          (TimeStamp::Now() - mCacheTimestamp).ToMilliseconds();
+      uint32_t servedIdle = 0;
+      const uint8_t action = fb_widget_gtk_idle_cache_action(
+          1, elapsedMs, kCacheFreshMs, kCacheStaleMs, mCachedIdleTime,
+          &servedIdle);
+      if (action == 1 || action == 2) {
+        *aIdleTime = servedIdle;
+        if (action == 1) {
+          MOZ_LOG(sIdleLog, LogLevel::Info,
+                  ("PollIdleTime() returns cached (fresh) %d\n", *aIdleTime));
+        } else {
+          MOZ_LOG(sIdleLog, LogLevel::Info,
+                  ("PollIdleTime() returns cached (stale) %d, refreshing\n",
+                   *aIdleTime));
+          if (!mPollRequest.Exists()) {
+            StartAsyncPoll();
+          }
+        }
+        return true;
+      }
+    }
+#else
     if (!mCacheTimestamp.IsNull()) {
       TimeDuration elapsed = TimeStamp::Now() - mCacheTimestamp;
 
@@ -189,6 +217,7 @@ class UserIdleServiceMutter : public UserIdleServiceImpl {
       }
       // Cache is very stale, fall through to synchronous wait
     }
+#endif
 
     // Cache is null or older than kCacheStaleMs. Wait for a fresh value.
     // If a poll is already in flight — a stale-cache background refresh, or
@@ -282,10 +311,14 @@ class UserIdleServiceMutter : public UserIdleServiceImpl {
                 return;
               }
               uint64_t idleTime = g_variant_get_uint64(iTime);
+#ifdef MOZ_FIREBLOOD_GECKO
+              mCachedIdleTime = fb_widget_gtk_idle_clamp_u32(idleTime);
+#else
               if (idleTime > std::numeric_limits<uint32_t>::max()) {
                 idleTime = std::numeric_limits<uint32_t>::max();
               }
               mCachedIdleTime = idleTime;
+#endif
               mCacheTimestamp = TimeStamp::Now();
               MOZ_LOG(sIdleLog, LogLevel::Info,
                       ("Async handler got %d, cached\n", mCachedIdleTime));

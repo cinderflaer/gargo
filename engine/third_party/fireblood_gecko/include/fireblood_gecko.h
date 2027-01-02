@@ -15167,6 +15167,91 @@ uint8_t fb_widget_appshell_native_policy(
     uint32_t last_native,
     uint32_t limit);
 
+/* Wave 22: UserIdleServiceGTK, PendingStyles, HTMLSelect/Summary a11y & ipc Shmem */
+uint8_t fb_widget_gtk_idle_cache_action(
+    uint8_t has_ts,
+    double elapsed_ms,
+    uint32_t fresh_ms,
+    uint32_t stale_ms,
+    uint32_t cached_idle,
+    uint32_t *out_idle);
+
+uint32_t fb_widget_gtk_idle_clamp_u32(
+    uint64_t idle_ms);
+
+uint8_t fb_widget_editor_pending_font_step(
+    uint8_t is_big,
+    uint8_t is_small,
+    int32_t cur_rel,
+    int32_t *out_rel);
+
+uint8_t fb_widget_editor_pending_edge_action(
+    uint8_t all_cleared,
+    uint8_t link_set,
+    uint8_t some_set,
+    uint8_t some_cleared,
+    uint8_t only_link_cleared);
+
+uint8_t fb_widget_editor_pending_same_pt_action(
+    uint8_t all_cleared,
+    uint8_t link_set,
+    uint8_t some_set,
+    uint8_t some_cleared,
+    uint8_t only_link_cleared);
+
+uint8_t fb_widget_editor_pending_state_from_idx(
+    uint8_t has_preserved,
+    uint8_t has_cleared);
+
+uint8_t fb_widget_editor_pending_font_insert_front(
+    uint8_t is_font,
+    uint8_t is_bgcolor);
+
+uint8_t fb_widget_editor_pending_unlink_finalize(
+    uint8_t reset_all,
+    uint8_t unlink,
+    uint8_t explicitly_cleared);
+
+uint64_t fb_widget_a11y_select_list_state(
+    uint64_t base_state,
+    uint8_t is_multiple,
+    uint64_t multiselect_bit,
+    uint64_t extselect_bit);
+
+uint64_t fb_widget_a11y_select_opt_state(
+    uint64_t base_state,
+    uint8_t is_selected,
+    uint64_t selected_bit);
+
+uint64_t fb_widget_a11y_select_opt_inter_state(
+    uint8_t unavailable,
+    uint64_t unavailable_bit,
+    uint64_t focusable_bit,
+    uint64_t selectable_bit);
+
+uint64_t fb_widget_a11y_combobox_state(
+    uint64_t base_state,
+    uint8_t is_open,
+    uint64_t expanded_bit,
+    uint64_t haspopup_bit,
+    uint64_t expandable_bit);
+
+uint32_t fb_widget_a11y_combobox_post_flags(
+    uint32_t subtree_flags,
+    uint32_t invalid_flag,
+    uint8_t *out_is_dialog);
+
+uint64_t fb_widget_a11y_summary_state(
+    uint64_t base_state,
+    uint8_t is_open,
+    uint64_t expandable_bit,
+    uint64_t expanded_bit);
+
+uint8_t fb_widget_ipc_shmem_size_fits(
+    uint64_t req_size,
+    uint64_t max_size_t,
+    uint64_t seg_size);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,

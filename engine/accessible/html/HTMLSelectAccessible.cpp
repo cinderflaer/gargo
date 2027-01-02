@@ -21,6 +21,9 @@
 #include "nsContentUtils.h"
 #include "nsListControlFrame.h"
 #include "nsTextEquivUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::a11y;
 using namespace mozilla::dom;
@@ -40,11 +43,17 @@ HTMLSelectListAccessible::HTMLSelectListAccessible(nsIContent* aContent,
 
 uint64_t HTMLSelectListAccessible::NativeState() const {
   uint64_t state = AccessibleWrap::NativeState();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_a11y_select_list_state(
+      state, mContent->AsElement()->HasAttr(nsGkAtoms::multiple) ? 1 : 0,
+      states::MULTISELECTABLE, states::EXTSELECTABLE);
+#else
   if (mContent->AsElement()->HasAttr(nsGkAtoms::multiple)) {
     state |= states::MULTISELECTABLE | states::EXTSELECTABLE;
   }
 
   return state;
+#endif
 }
 
 role HTMLSelectListAccessible::NativeRole() const { return roles::LISTBOX; }
@@ -169,14 +178,25 @@ uint64_t HTMLSelectOptionAccessible::NativeState() const {
   // Are we selected?
   HTMLOptionElement* option = HTMLOptionElement::FromNode(mContent);
   bool selected = option && option->Selected();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_a11y_select_opt_state(state, selected ? 1 : 0,
+                                         states::SELECTED);
+#else
   if (selected) state |= states::SELECTED;
 
   return state;
+#endif
 }
 
 uint64_t HTMLSelectOptionAccessible::NativeInteractiveState() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_a11y_select_opt_inter_state(
+      NativelyUnavailable() ? 1 : 0, states::UNAVAILABLE, states::FOCUSABLE,
+      states::SELECTABLE);
+#else
   return NativelyUnavailable() ? states::UNAVAILABLE
                                : states::FOCUSABLE | states::SELECTABLE;
+#endif
 }
 
 void HTMLSelectOptionAccessible::ActionNameAt(uint8_t aIndex,
@@ -257,12 +277,18 @@ uint64_t HTMLComboboxAccessible::NativeState() const {
   // Get focus status from base class
   uint64_t state = LocalAccessible::NativeState();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_a11y_combobox_state(state, IsOpen() ? 1 : 0,
+                                       states::EXPANDED, states::HASPOPUP,
+                                       states::EXPANDABLE);
+#else
   if (IsOpen()) {
     state |= states::EXPANDED;
   }
 
   state |= states::HASPOPUP | states::EXPANDABLE;
   return state;
+#endif
 }
 
 void HTMLComboboxAccessible::Value(nsString& aValue) const {
@@ -410,6 +436,15 @@ uint32_t HTMLComboboxListAccessible::PreprocessSubtreeCreation(
 
 uint32_t HTMLComboboxListAccessible::PostprocessSubtreeCreation(
     uint32_t aSubtreeFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t isDialog = 0;
+  const uint32_t clearedFlags = fb_widget_a11y_combobox_post_flags(
+      aSubtreeFlags, eSubtreeInvalidSelectPickerContent, &isDialog);
+  if (isDialog) {
+    mRole = roles::DIALOG;
+  }
+  return LocalAccessible::PostprocessSubtreeCreation(clearedFlags);
+#else
   if (aSubtreeFlags & eSubtreeInvalidSelectPickerContent) {
     mRole = roles::DIALOG;
   }
@@ -417,6 +452,7 @@ uint32_t HTMLComboboxListAccessible::PostprocessSubtreeCreation(
   // We consumed the flag, now unset it.
   return LocalAccessible::PostprocessSubtreeCreation(
       aSubtreeFlags & ~eSubtreeInvalidSelectPickerContent);
+#endif
 }
 
 ////////////////////////////////////////////////////////////////////////////////

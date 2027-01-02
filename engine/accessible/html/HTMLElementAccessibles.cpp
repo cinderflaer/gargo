@@ -13,6 +13,9 @@
 #include "mozilla/dom/HTMLSummaryElement.h"
 #include "nsCoreUtils.h"
 #include "nsTextEquivUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::a11y;
 
@@ -154,6 +157,10 @@ uint64_t HTMLSummaryAccessible::NativeState() const {
     return state;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_a11y_summary_state(state, details->Open() ? 1 : 0,
+                                      states::EXPANDABLE, states::EXPANDED);
+#else
   state |= states::EXPANDABLE;
 
   if (details->Open()) {
@@ -161,6 +168,7 @@ uint64_t HTMLSummaryAccessible::NativeState() const {
   }
 
   return state;
+#endif
 }
 
 HTMLSummaryAccessible* HTMLSummaryAccessible::FromDetails(
