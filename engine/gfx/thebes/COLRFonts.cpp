@@ -2584,6 +2584,9 @@ const COLRFonts::GlyphLayers* COLRFonts::GetGlyphLayers(hb_blob_t* aCOLR,
     if (baseGlyphId == glyphId) {
       return 0;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_colr0_glyph_cmp_layers(baseGlyphId, glyphId);
+#endif
     return baseGlyphId > glyphId ? -1 : 1;
   };
   return reinterpret_cast<const GlyphLayers*>(

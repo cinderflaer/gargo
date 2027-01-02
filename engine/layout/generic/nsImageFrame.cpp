@@ -2779,6 +2779,10 @@ nsImageFrame::DisplayType nsImageFrame::GetDisplayType() const {
     // XXX(seth): The SizeIsAvailable check here should not be necessary - the
     // intention is that a non-null mImage means we have a size, but there is
     // currently some code that violates this invariant.
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_imfr0_missing_img_or_sz(
+               mImage ? 1 : 0, (mImage && SizeIsAvailable(currentRequest)) ? 1 : 0) != 0;
+#endif
     return !mImage || !SizeIsAvailable(currentRequest);
   }();
 

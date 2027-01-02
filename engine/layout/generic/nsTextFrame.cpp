@@ -9146,6 +9146,11 @@ bool nsTextFrame::IsFrameSelected() const {
 #endif
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txtf0_is_selected(
+             static_cast<int32_t>(mIsSelected),
+             static_cast<int32_t>(nsTextFrame::SelectionState::Selected)) != 0;
+#endif
   return mIsSelected == nsTextFrame::SelectionState::Selected;
 }
 

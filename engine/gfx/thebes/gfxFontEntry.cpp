@@ -186,6 +186,9 @@ bool gfxFontEntry::TrySetShmemCharacterMap() {
   auto* list = pfl->SharedFontList();
   const auto* shmemCmap = face->mCharacterMap.ToPtr<const SharedBitSet>(list);
   mShmemCharacterMap.exchange(shmemCmap);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gfne0_cmap_nonnull(shmemCmap != nullptr ? 1 : 0) != 0;
+#endif
   return shmemCmap != nullptr;
 }
 
@@ -518,6 +521,9 @@ bool gfxFontEntry::TryGetColorGlyphs() {
   }
 
   mCheckedForColorGlyph = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gfne0_colr_and_cpal(mCOLR ? 1 : 0, mCPAL ? 1 : 0) != 0;
+#endif
   return mCOLR && mCPAL;
 }
 
@@ -855,6 +861,11 @@ tainted_boolean_hint gfxFontEntry::HasGraphiteSpaceContextuals() {
     mHasGraphiteSpaceContextuals = flag;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return tainted_boolean_hint(
+      fb_gfx_gfne0_lazy_flag_yes(static_cast<int32_t>(flag),
+                                 static_cast<int32_t>(LazyFlag::Yes)) != 0);
+#endif
   return tainted_boolean_hint(flag == LazyFlag::Yes);
 }
 
@@ -1489,6 +1500,9 @@ void gfxFontEntry::GetVariationsForStyle(nsTArray<gfxFontVariation>& aResult,
 
   struct TagEquals {
     bool Equals(const gfxFontVariation& aIter, uint32_t aTag) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_gfne0_var_tag_eq(aIter.tag, aTag) != 0;
+#endif
       return aIter.tag == aTag;
     }
   };
@@ -1612,6 +1626,11 @@ size_t gfxFontEntry::ComputedSizeOfExcludingThis(MallocSizeOf aMallocSizeOf) {
   // But for downloaded user fonts, the actual resource data (added by the
   // subclass) will dominate, and the minor overhead of these pieces isn't
   // worth splitting out for an individual font.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return size_t(fb_gfx_gfne0_sum_sizes(uint64_t(s.mFontListSize),
+                                       uint64_t(s.mFontTableCacheSize),
+                                       uint64_t(s.mCharMapsSize)));
+#endif
   return s.mFontListSize + s.mFontTableCacheSize + s.mCharMapsSize;
 }
 

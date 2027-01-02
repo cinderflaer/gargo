@@ -664,6 +664,9 @@ bool nsSplitterFrameInner::CollectChildInfos() {
         case ResizeType::Sibling:
           return false;
         case ResizeType::Flex:
+#ifdef MOZ_FIREBLOOD_GECKO
+          return fb_gfx_splt0_flex_pos(flex) != 0;
+#endif
           return flex > 0;
         case ResizeType::Closest:
         case ResizeType::Farthest:
@@ -731,6 +734,9 @@ bool nsSplitterFrameInner::CollectChildInfos() {
         mParentBox->StyleVisibility()->mDirection == StyleDirection::Rtl;
 
     if (mParentBox->IsGridContainerFrame()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_splt0_horiz_and_rtl(isHorizontal ? 1 : 0, rtl ? 1 : 0) != 0;
+#endif
       return isHorizontal && rtl;
     }
 
@@ -740,6 +746,10 @@ bool nsSplitterFrameInner::CollectChildInfos() {
       return info.mIsMainAxisReversed;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_splt0_rev_ne_rtl(info.mIsMainAxisReversed ? 1 : 0,
+                                   rtl ? 1 : 0) != 0;
+#endif
     return info.mIsMainAxisReversed != rtl;
   }();
 
@@ -957,8 +967,16 @@ bool nsSplitterFrameInner::SupportsCollapseDirection(
   switch (SplitterElement()->FindAttrValueIn(
       kNameSpaceID_None, nsGkAtoms::collapse, strings, eCaseMatters)) {
     case 0:
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_splt0_dir_is_before(static_cast<int32_t>(aDirection),
+                                        static_cast<int32_t>(Before)) != 0;
+#endif
       return (aDirection == Before);
     case 1:
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_splt0_dir_is_after(static_cast<int32_t>(aDirection),
+                                       static_cast<int32_t>(After)) != 0;
+#endif
       return (aDirection == After);
     case 2:
       return true;

@@ -2149,14 +2149,24 @@ double StyleDistance(const mozilla::SlantStyleRange& aRange,
       return 0.0;
     }
     if (maxAngle > 0.0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_gfu0_rev_target_minus_max(kReverse, targetAngle, maxAngle);
+#endif
       return kReverse + (targetAngle - maxAngle);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_gfu0_rev_neg_target_minus_max(kReverse, kNegate, targetAngle,
+                                                maxAngle);
+#endif
     return kReverse + kNegate + (targetAngle - maxAngle);
   }
 
   if (targetAngle <= -kDefaultAngle) {
     const double maxAngle = maxStyle.ObliqueAngle();
     if (maxAngle <= targetAngle) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_gfu0_target_minus_max(targetAngle, maxAngle);
+#endif
       return targetAngle - maxAngle;
     }
     const double minAngle = minStyle.ObliqueAngle();
@@ -2164,14 +2174,24 @@ double StyleDistance(const mozilla::SlantStyleRange& aRange,
       return 0.0;
     }
     if (minAngle < 0.0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_gfu0_rev_min_minus_target(kReverse, minAngle, targetAngle);
+#endif
       return kReverse + (minAngle - targetAngle);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_gfu0_rev_neg_min_minus_target(kReverse, kNegate, minAngle,
+                                                targetAngle);
+#endif
     return kReverse + kNegate + (minAngle - targetAngle);
   }
 
   if (targetAngle >= 0.0) {
     const double minAngle = minStyle.ObliqueAngle();
     if (minAngle > targetAngle) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_gfu0_pos_rev_min_delta(kReverse, minAngle, targetAngle);
+#endif
       return kReverse + (minAngle - targetAngle);
     }
     const double maxAngle = maxStyle.ObliqueAngle();
@@ -2179,14 +2199,24 @@ double StyleDistance(const mozilla::SlantStyleRange& aRange,
       return 0.0;
     }
     if (maxAngle > 0.0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_gfu0_pos_target_minus_max(targetAngle, maxAngle);
+#endif
       return targetAngle - maxAngle;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_gfu0_pos_rev_neg_max_delta(kReverse, kNegate, targetAngle,
+                                             maxAngle);
+#endif
     return kReverse + kNegate + (targetAngle - maxAngle);
   }
 
   // last case: (targetAngle < 0.0 && targetAngle > kDefaultAngle)
   const double maxAngle = maxStyle.ObliqueAngle();
   if (maxAngle < targetAngle) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_gfu0_neg_rev_max_delta(kReverse, targetAngle, maxAngle);
+#endif
     return kReverse + (targetAngle - maxAngle);
   }
   const double minAngle = minStyle.ObliqueAngle();
@@ -2194,8 +2224,15 @@ double StyleDistance(const mozilla::SlantStyleRange& aRange,
     return 0.0;
   }
   if (minAngle < 0.0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_gfu0_neg_min_minus_target(minAngle, targetAngle);
+#endif
     return minAngle - targetAngle;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gfu0_neg_rev_neg_min_delta(kReverse, kNegate, minAngle,
+                                           targetAngle);
+#endif
   return kReverse + kNegate + (minAngle - targetAngle);
 }
 

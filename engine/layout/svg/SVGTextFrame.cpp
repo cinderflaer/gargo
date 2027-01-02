@@ -1592,6 +1592,11 @@ class MOZ_STACK_CLASS TextFrameIterator {
    * Returns whether the iterator is within the subtree.
    */
   bool IsWithinSubtree() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_svgt0_within_subtree(
+               static_cast<int32_t>(mSubtreePosition),
+               static_cast<int32_t>(SubtreePosition::Within)) != 0;
+#endif
     return mSubtreePosition == SubtreePosition::Within;
   }
 
@@ -1599,6 +1604,11 @@ class MOZ_STACK_CLASS TextFrameIterator {
    * Returns whether the iterator is past the subtree.
    */
   bool IsAfterSubtree() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_svgt0_after_subtree(
+               static_cast<int32_t>(mSubtreePosition),
+               static_cast<int32_t>(SubtreePosition::After)) != 0;
+#endif
     return mSubtreePosition == SubtreePosition::After;
   }
 
@@ -5091,6 +5101,12 @@ gfxFloat SVGTextFrame::GetStartOffset(nsIFrame* aTextPathFrame) {
   }
   float lengthValue = length->GetAnimValueWithZoom(tp);
   // If offsetScale is infinity we want to return 0 not NaN
+#ifdef MOZ_FIREBLOOD_GECKO
+  return lengthValue == 0
+             ? 0.0
+             : fb_gfx_svgt0_offset_scale_mul(lengthValue,
+                                             GetOffsetScale(aTextPathFrame));
+#endif
   return lengthValue == 0 ? 0.0 : lengthValue * GetOffsetScale(aTextPathFrame);
 }
 
@@ -5758,6 +5774,10 @@ bool SVGTextFrame::UpdateFontSizeScaleFactor() {
     mFontSizeScaleFactor = CLAMP_MAX_SIZE / max;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_svgt0_scale_chg_clamp(mFontSizeScaleFactor,
+                                      oldFontSizeScaleFactor) != 0;
+#endif
   return mFontSizeScaleFactor != oldFontSizeScaleFactor;
 }
 

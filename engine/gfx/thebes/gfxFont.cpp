@@ -590,9 +590,15 @@ void gfxFontShaper::MergeFontFeatures(
 
   struct FeatureTagCmp {
     bool Equals(const gfxFontFeature& a, const gfxFontFeature& b) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_gfnt0_feat_tag_eq(a.tag, b.tag) != 0;
+#endif
       return a.tag == b.tag;
     }
     bool LessThan(const gfxFontFeature& a, const gfxFontFeature& b) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_gfnt0_feat_tag_lt(a.tag, b.tag) != 0;
+#endif
       return a.tag < b.tag;
     }
   } cmp;
@@ -1219,6 +1225,11 @@ gfxFont::RoundingFlags gfxFont::GetRoundOffsetsToPixels(
   }
 
   if (ShouldRoundXOffset()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<RoundingFlags>(fb_gfx_gfnt0_round_xy(
+        static_cast<uint32_t>(RoundingFlags::kRoundX),
+        static_cast<uint32_t>(RoundingFlags::kRoundY)));
+#endif
     return RoundingFlags::kRoundX | RoundingFlags::kRoundY;
   } else {
     return RoundingFlags::kRoundY;
@@ -3233,6 +3244,11 @@ bool gfxFont::IsSpaceGlyphInvisible(DrawTarget* aRefDrawTarget,
                : gfxFontEntry::LazyFlag::No;
     mFontEntry->mSpaceGlyphIsInvisible = flag;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gfnt0_lazy_is_yes(
+             static_cast<int32_t>(flag),
+             static_cast<int32_t>(gfxFontEntry::LazyFlag::Yes)) != 0;
+#endif
   return flag == gfxFontEntry::LazyFlag::Yes;
 }
 

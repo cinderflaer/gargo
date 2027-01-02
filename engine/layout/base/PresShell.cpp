@@ -11940,6 +11940,11 @@ void PresShell::CollectAnchorNames(const nsIFrame* aPositionedFrame,
 
 struct AnchorPosAnchorInfoComparator {
   bool Equals(const AnchorPosAnchorInfo& aEntry, const nsIFrame* aFrame) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_pshl0_anchor_ptr_eq(
+               reinterpret_cast<uint64_t>(aFrame),
+               reinterpret_cast<uint64_t>(aEntry.mAnchor)) != 0;
+#endif
     return aFrame == aEntry.mAnchor;
   }
 };
@@ -12026,6 +12031,11 @@ void PresShell::RemoveAnchorPosAnchor(const nsAtom* aName, nsIFrame* aFrame) {
   if (!mLazyAnchorPosAnchorChanges.IsEmpty()) {
     mLazyAnchorPosAnchorChanges.RemoveElementsBy(
         [&](const AnchorPosAnchorChange& change) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          return fb_gfx_pshl0_change_frame_eq(
+                     reinterpret_cast<uint64_t>(change.mFrame),
+                     reinterpret_cast<uint64_t>(aFrame)) != 0;
+#endif
           return change.mFrame == aFrame;
         });
   }

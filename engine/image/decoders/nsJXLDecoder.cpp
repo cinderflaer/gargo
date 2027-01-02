@@ -854,6 +854,27 @@ static float F16ToF32(uint16_t h) {
 static uint16_t F32ToF16(float aValue) {
   uint32_t f;
   memcpy(&f, &aValue, sizeof(f));
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t sign = fb_gfx_jxld0_f16_sign(f);
+  uint32_t exp = fb_gfx_jxld0_f16_exp(f);
+  uint32_t mantissa = fb_gfx_jxld0_f16_mant(f);
+  if (exp == 0xff) {
+    return uint16_t(fb_gfx_jxld0_f16_inf_nan(sign, mantissa));
+  }
+  int32_t halfExp = fb_gfx_jxld0_f16_half_exp(exp);
+  if (halfExp <= 0) {
+    return uint16_t(sign);
+  }
+  uint32_t rounded = fb_gfx_jxld0_f16_round_mant(mantissa);
+  if (rounded & 0x800000u) {
+    rounded = 0;
+    ++halfExp;
+  }
+  if (halfExp >= 31) {
+    return uint16_t(fb_gfx_jxld0_f16_overflow(sign));
+  }
+  return uint16_t(fb_gfx_jxld0_f16_normal(sign, halfExp, rounded));
+#else
   uint32_t sign = (f >> 16) & 0x8000u;
   uint32_t exp = (f >> 23) & 0xffu;
   uint32_t mantissa = f & 0x7fffffu;
@@ -875,6 +896,7 @@ static uint16_t F32ToF16(float aValue) {
     return uint16_t(sign | 0x7c00u);
   }
   return uint16_t(sign | (uint32_t(halfExp) << 10) | (rounded >> 13));
+#endif
 }
 
 bool nsJXLDecoder::MustUnpremultiplyJxlrsOutput() const {

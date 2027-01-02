@@ -740,10 +740,19 @@ double gfxFontconfigFontEntry::GetAspect(uint8_t aSizeAdjustBasis) {
     }
     switch (FontSizeAdjust::Tag(aSizeAdjustBasis)) {
       case FontSizeAdjust::Tag::ExHeight:
+#ifdef MOZ_FIREBLOOD_GECKO
+        return fb_gfx_fcpl0_ex_ratio(metrics.xHeight, metrics.emHeight);
+#endif
         return metrics.xHeight / metrics.emHeight;
       case FontSizeAdjust::Tag::CapHeight:
+#ifdef MOZ_FIREBLOOD_GECKO
+        return fb_gfx_fcpl0_cap_ratio(metrics.capHeight, metrics.emHeight);
+#endif
         return metrics.capHeight / metrics.emHeight;
       case FontSizeAdjust::Tag::ChWidth:
+#ifdef MOZ_FIREBLOOD_GECKO
+        return fb_gfx_fcpl0_ch_ratio(metrics.zeroWidth, metrics.emHeight);
+#endif
         return metrics.zeroWidth > 0 ? metrics.zeroWidth / metrics.emHeight
                                      : 0.5;
       case FontSizeAdjust::Tag::IcWidth:
@@ -752,6 +761,9 @@ double gfxFontconfigFontEntry::GetAspect(uint8_t aSizeAdjustBasis) {
                         FontSizeAdjust::Tag::IcHeight;
         gfxFloat advance =
             font->GetCharAdvance(gfxFont::kWaterIdeograph, vertical);
+#ifdef MOZ_FIREBLOOD_GECKO
+        return fb_gfx_fcpl0_ic_ratio(advance, metrics.emHeight);
+#endif
         return advance > 0 ? advance / metrics.emHeight : 1.0;
       }
       default:
@@ -2141,6 +2153,11 @@ void gfxFcPlatformFontList::InitSharedFontListForPlatform() {
       MOZ_POP_THREAD_SAFETY
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_fcpl0_vis_is_base(
+               static_cast<int32_t>(visibility),
+               static_cast<int32_t>(FontVisibility::Base)) != 0;
+#endif
     return visibility == FontVisibility::Base;
   };
 

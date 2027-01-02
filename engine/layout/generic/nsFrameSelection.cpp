@@ -882,6 +882,11 @@ nsresult nsFrameSelection::MoveCaret(nsDirection aDirection,
       return false;
     }
     int32_t caretStyle = StaticPrefs::layout_selection_caret_style();
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_fsel0_collapse_caret(
+               caretStyle, static_cast<int32_t>(aAmount),
+               static_cast<int32_t>(eSelectLine)) != 0;
+#endif
     return caretStyle == 2 || (caretStyle == 0 && aAmount != eSelectLine);
   }();
 

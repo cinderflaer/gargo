@@ -11631,6 +11631,10 @@ bool nsIFrame::SetOverflowAreas(const OverflowAreas& aOverflowAreas) {
     mOverflow.mInkOverflowDeltas.mRight = r;
     mOverflow.mInkOverflowDeltas.mBottom = b;
     // There was no scrollable overflow before, and there isn't now.
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_ifrm0_deltas_changed(
+               oldDeltas == mOverflow.mInkOverflowDeltas ? 1 : 0) != 0;
+#endif
     return oldDeltas != mOverflow.mInkOverflowDeltas;
   } else {
     bool changed =

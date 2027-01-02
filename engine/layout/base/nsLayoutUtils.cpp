@@ -1717,6 +1717,9 @@ bool nsLayoutUtils::HasPseudoStyle(nsIContent* aContent,
     pseudoContext = aPresContext->StyleSet()->ProbePseudoElementStyle(
         *aContent->AsElement(), aPseudoElement, nullptr, aComputedStyle);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_lytu0_pseudo_nonnull(pseudoContext != nullptr ? 1 : 0) != 0;
+#endif
   return pseudoContext != nullptr;
 }
 

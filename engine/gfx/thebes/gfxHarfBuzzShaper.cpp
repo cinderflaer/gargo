@@ -1452,6 +1452,9 @@ bool gfxHarfBuzzShaper::ShapeText(const void* aText, TextEncoding aEncoding,
                                      : HB_TAG('p', 'a', 'l', 't');
     struct Cmp {
       bool Equals(const hb_feature_t& a, const hb_tag_t& b) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+        return fb_gfx_hbsh0_hb_tag_eq(a.tag, b) != 0;
+#endif
         return a.tag == b;
       }
     };
