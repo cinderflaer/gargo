@@ -4,6 +4,10 @@
 
 #include "CanvasContext.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <memory>
 
 #include "LayerUserData.h"
@@ -117,7 +121,13 @@ void CanvasContext::Configure(const dom::GPUCanvasConfiguration& aConfig,
       return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wgpuc_has_transient_usage(
+          aConfig.mUsage,
+          dom::GPUTextureUsage_Binding::TRANSIENT_ATTACHMENT)) {
+#else
   if (aConfig.mUsage & dom::GPUTextureUsage_Binding::TRANSIENT_ATTACHMENT) {
+#endif
     aRv.ThrowTypeError(
         "`GPUTextureUsage.TRANSIENT_ATTACHMENT` may not be used "
         "with canvas textures.");

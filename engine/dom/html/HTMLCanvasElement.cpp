@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLCanvasElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "ActiveLayerTracker.h"
 #include "CanvasUtils.h"
 #include "ClientWebGLContext.h"
@@ -764,10 +768,22 @@ nsChangeHint HTMLCanvasElement::GetAttributeChangeHint(
   if (aAttribute == nsGkAtoms::width || aAttribute == nsGkAtoms::height) {
     // With OffscreenCanvas, use the placeholder size, not the attributes.
     if (!mOffscreenDisplay) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      retval = static_cast<nsChangeHint>(fb_dom_hce_add_reflow(
+          static_cast<uint32_t>(retval),
+          static_cast<uint32_t>(NS_STYLE_HINT_REFLOW)));
+#else
       retval |= NS_STYLE_HINT_REFLOW;
+#endif
     }
   } else if (aAttribute == nsGkAtoms::moz_opaque) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    retval = static_cast<nsChangeHint>(fb_dom_hce_add_visual(
+        static_cast<uint32_t>(retval),
+        static_cast<uint32_t>(NS_STYLE_HINT_VISUAL)));
+#else
     retval |= NS_STYLE_HINT_VISUAL;
+#endif
   }
   return retval;
 }

@@ -4,6 +4,10 @@
 
 #include "HTMLDNSPrefetch.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "base/basictypes.h"
 #include "mozilla/Components.h"
 #include "mozilla/OriginAttributes.h"
@@ -680,8 +684,13 @@ DeferredDNSPrefetches::OnStateChange(nsIWebProgress* aWebProgress,
   NS_ASSERTION(NS_IsMainThread(),
                "DeferredDNSPrefetches::OnStateChange must be on main thread");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dns_state_is_doc(progressStateFlags, STATE_IS_DOCUMENT)) {
+    if (fb_dom_dns_state_is_stop(progressStateFlags, STATE_STOP)) {
+#else
   if (progressStateFlags & STATE_IS_DOCUMENT) {
     if (progressStateFlags & STATE_STOP) {
+#endif
       // Initialization may have missed a STATE_START notification, so do
       // not go negative
       if (mActiveLoaderCount) mActiveLoaderCount--;
@@ -689,7 +698,11 @@ DeferredDNSPrefetches::OnStateChange(nsIWebProgress* aWebProgress,
       if (!mActiveLoaderCount) {
         SubmitQueue();
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_dns_state_is_start(progressStateFlags, STATE_START))
+#else
     } else if (progressStateFlags & STATE_START)
+#endif
       mActiveLoaderCount++;
   }
 

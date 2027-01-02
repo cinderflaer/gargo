@@ -27240,6 +27240,23 @@ uint32_t fb_dom_ff_set_scrolllock(uint32_t mods, uint32_t on, uint32_t mask);
 uint32_t fb_dom_ff_set_symbol(uint32_t mods, uint32_t on, uint32_t mask);
 uint32_t fb_dom_ff_set_symbollock(uint32_t mods, uint32_t on, uint32_t mask);
 uint32_t fb_dom_ff_add_key_keep_zero(uint32_t flags, uint32_t mask);
+/* GARGO DOM Wave 44 (1,021 -> 1,037): */
+uint32_t fb_dom_gwi_focus_method_mask(uint32_t method, uint32_t mask);
+uint32_t fb_dom_gwi_focus_by_key(uint32_t method, uint32_t flag);
+uint32_t fb_dom_gwi_focus_no_ring(uint32_t method, uint32_t flag);
+uint32_t fb_dom_dns_state_is_doc(uint32_t flags, uint32_t mask);
+uint32_t fb_dom_dns_state_is_stop(uint32_t flags, uint32_t mask);
+uint32_t fb_dom_dns_state_is_start(uint32_t flags, uint32_t mask);
+uint32_t fb_dom_wsl_add_force_inherit(uint32_t flags, uint32_t mask);
+uint32_t fb_dom_wsl_add_allow_chrome(uint32_t flags, uint32_t mask);
+uint32_t fb_dom_sced_is_js_reason(int32_t reason, int32_t mask);
+uint32_t fb_dom_so_is_access_session(uint32_t cap, uint32_t mask);
+uint32_t fb_dom_ml_add_allow_chrome(uint32_t flags, uint32_t mask);
+uint32_t fb_dom_opt_add_reconstruct(uint32_t hint, uint32_t mask);
+uint32_t fb_dom_opt_add_reflow(uint32_t hint, uint32_t mask);
+uint32_t fb_dom_hce_add_reflow(uint32_t hint, uint32_t mask);
+uint32_t fb_dom_hce_add_visual(uint32_t hint, uint32_t mask);
+uint32_t fb_dom_wgpuc_has_transient_usage(uint32_t usage, uint32_t mask);
 
 /* GARGO Wave 21 (xpcom/base, xpcom/io, intl/locale): */
 uint8_t fb_xpcom_log_level_byte(int32_t level);

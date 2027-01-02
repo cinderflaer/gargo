@@ -4,6 +4,10 @@
 
 #include "StorageObserver.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "LocalStorageCache.h"
 #include "StorageCommon.h"
 #include "StorageDBThread.h"
@@ -279,7 +283,12 @@ StorageObserver::Observe(nsISupports* aSubject, const char* aTopic,
 
     uint32_t cap = 0;
     perm->GetCapability(&cap);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_dom_so_is_access_session(cap,
+                                     nsICookiePermission::ACCESS_SESSION) ||
+#else
     if (!(cap & nsICookiePermission::ACCESS_SESSION) ||
+#endif
         !u"deleted"_ns.Equals(nsDependentString(aData))) {
       return NS_OK;
     }

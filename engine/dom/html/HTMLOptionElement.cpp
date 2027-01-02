@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLOptionElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "BindContext.h"
 #include "HTMLOptGroupElement.h"
 #include "mozilla/dom/HTMLOptionElementBinding.h"
@@ -142,9 +146,21 @@ nsChangeHint HTMLOptionElement::GetAttributeChangeHint(
       nsGenericHTMLElement::GetAttributeChangeHint(aAttribute, aModType);
 
   if (aAttribute == nsGkAtoms::label) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    retval = static_cast<nsChangeHint>(fb_dom_opt_add_reconstruct(
+        static_cast<uint32_t>(retval),
+        static_cast<uint32_t>(nsChangeHint_ReconstructFrame)));
+#else
     retval |= nsChangeHint_ReconstructFrame;
+#endif
   } else if (aAttribute == nsGkAtoms::text) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    retval = static_cast<nsChangeHint>(fb_dom_opt_add_reflow(
+        static_cast<uint32_t>(retval),
+        static_cast<uint32_t>(NS_STYLE_HINT_REFLOW)));
+#else
     retval |= NS_STYLE_HINT_REFLOW;
+#endif
   }
   return retval;
 }

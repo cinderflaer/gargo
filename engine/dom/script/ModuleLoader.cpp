@@ -4,6 +4,10 @@
 
 #include "ModuleLoader.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <type_traits>
 
 #include "GeckoProfiler.h"
@@ -143,7 +147,12 @@ nsresult ModuleLoader::StartFetch(ModuleLoadRequest* aRequest) {
       nsContentSecurityManager::ComputeSecurityFlags(aRequest->CORSMode(),
                                                      corsMapping);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  securityFlags = fb_dom_ml_add_allow_chrome(
+      securityFlags, nsILoadInfo::SEC_ALLOW_CHROME);
+#else
   securityFlags |= nsILoadInfo::SEC_ALLOW_CHROME;
+#endif
 
   // Delegate Shared Behavior to base ScriptLoader
   nsresult rv = GetScriptLoader()->StartLoadInternal(aRequest, securityFlags);

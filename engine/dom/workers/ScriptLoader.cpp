@@ -4,6 +4,10 @@
 
 #include "ScriptLoader.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <algorithm>
 
 #include "WorkerRunnable.h"
@@ -373,7 +377,12 @@ nsresult GetCommonSecFlags(bool aIsMainScript, nsIURI* uri,
 
   bool isData = uri->SchemeIs("data");
   if (inheritAttrs && !isData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    secFlags = fb_dom_wsl_add_force_inherit(
+        secFlags, nsILoadInfo::SEC_FORCE_INHERIT_PRINCIPAL);
+#else
     secFlags |= nsILoadInfo::SEC_FORCE_INHERIT_PRINCIPAL;
+#endif
   }
 
   if (aWorkerScriptType == DebuggerScript) {
@@ -385,7 +394,12 @@ nsresult GetCommonSecFlags(bool aIsMainScript, nsIURI* uri,
       return NS_ERROR_DOM_SECURITY_ERR;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    secFlags = fb_dom_wsl_add_allow_chrome(secFlags,
+                                         nsILoadInfo::SEC_ALLOW_CHROME);
+#else
     secFlags |= nsILoadInfo::SEC_ALLOW_CHROME;
+#endif
   }
 
   // Note: this is for backwards compatibility and goes against spec.

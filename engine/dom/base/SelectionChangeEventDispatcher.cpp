@@ -8,6 +8,10 @@
 
 #include "SelectionChangeEventDispatcher.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/AsyncEventDispatcher.h"
 #include "mozilla/BasePrincipal.h"
 #include "mozilla/IntegerRange.h"
@@ -133,7 +137,11 @@ void SelectionChangeEventDispatcher::OnSelectionChange(Document* aDoc,
   // run script because selection limit may have already been changed by it.
   const RefPtr<Element> textControlElement = [&]() -> Element* {
     if (!(maybeHasFormSelectEventListeners &&
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_dom_sced_is_js_reason(aReason, nsISelectionListener::JS_REASON)) &&
+#else
           (aReason & nsISelectionListener::JS_REASON)) &&
+#endif
         !maybeHasSelectionChangeEventListeners) {
       return nullptr;
     }
@@ -150,7 +158,11 @@ void SelectionChangeEventDispatcher::OnSelectionChange(Document* aDoc,
   // Selection changes with non-JS reason only cares about whether the new
   // selection is collapsed or not. See TextInputListener::OnSelectionChange.
   if (textControlElement && maybeHasFormSelectEventListeners &&
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_sced_is_js_reason(aReason, nsISelectionListener::JS_REASON)) {
+#else
       (aReason & nsISelectionListener::JS_REASON)) {
+#endif
     RefPtr<AsyncEventDispatcher> asyncDispatcher = new AsyncEventDispatcher(
         textControlElement, eFormSelect, CanBubble::eYes);
     asyncDispatcher->PostDOMEvent();

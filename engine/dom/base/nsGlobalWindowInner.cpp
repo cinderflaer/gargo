@@ -4,6 +4,10 @@
 
 #include "nsGlobalWindowInner.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -4668,19 +4672,33 @@ void nsGlobalWindowInner::SetFocusedElement(Element* aElement,
   if (mFocusedElement != aElement) {
     mFocusedElement = aElement;
     // TODO: Maybe this should be set on refocus too?
+#ifdef MOZ_FIREBLOOD_GECKO
+    mFocusMethod = fb_dom_gwi_focus_method_mask(
+        aFocusMethod, nsIFocusManager::METHOD_MASK);
+#else
     mFocusMethod = aFocusMethod & nsIFocusManager::METHOD_MASK;
+#endif
   }
 
   if (mFocusedElement) {
     // if a node was focused by a keypress, turn on focus rings for the
     // window.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_gwi_focus_by_key(mFocusMethod, nsIFocusManager::FLAG_BYKEY)) {
+#else
     if (mFocusMethod & nsIFocusManager::FLAG_BYKEY) {
+#endif
       mUnknownFocusMethodShouldShowOutline = true;
       mFocusByKeyOccurred = true;
     } else if (nsFocusManager::GetFocusMoveActionCause(mFocusMethod) !=
                widget::InputContextAction::CAUSE_UNKNOWN) {
       mUnknownFocusMethodShouldShowOutline = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_gwi_focus_no_ring(aFocusMethod,
+                                       nsIFocusManager::FLAG_NOSHOWRING)) {
+#else
     } else if (aFocusMethod & nsIFocusManager::FLAG_NOSHOWRING) {
+#endif
       // If we get focused via script, and script has explicitly opted out of
       // outlines via FLAG_NOSHOWRING, we don't want to make a refocus start
       // showing outlines.
