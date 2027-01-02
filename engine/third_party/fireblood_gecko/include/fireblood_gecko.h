@@ -31192,6 +31192,58 @@ int32_t fb_net_css3_oa_empty(uint32_t is_empty);
 int32_t fb_net_css3_pinning_disabled(uint32_t use_disk);
 int32_t fb_net_css3_rm_entry_forced_valid(uint32_t only_unref, uint32_t using_disk, uint32_t forced_valid);
 
+/* ---------- Wave 118: HttpBaseChannel / nsSocketTransport2 / CacheFile / CacheStorageService / nsStandardURL ---------- */
+int32_t fb_net_hbc4_coop_cmp_both_unsafe(uint32_t doc_unsafe, uint32_t res_unsafe);
+int32_t fb_net_hbc4_coop_cmp_one_unsafe(uint32_t doc_unsafe, uint32_t res_unsafe);
+int32_t fb_net_hbc4_coop_cmp_match(uint32_t policy_eq, uint32_t origin_eq);
+int32_t fb_net_hbc4_coop_sandbox_err(uint32_t res_non_null, uint32_t has_sandbox);
+int32_t fb_net_hbc4_xcto_missing_arg(uint32_t has_uri, uint32_t has_head, uint32_t has_loadinfo);
+int32_t fb_net_hbc4_xcto_is_browsing_ctx(uint32_t is_doc, uint32_t is_subdoc, uint32_t is_obj);
+int32_t fb_net_hbc4_corp_coep_default_same_origin(uint32_t req_creds, uint32_t is_subdoc);
+int32_t fb_net_hbc4_corp_same_site_downgrade(uint32_t loading_https, uint32_t res_https);
+int32_t fb_net_hbc4_coop_mismatch_no_initial(uint32_t has_win_global, uint32_t is_initial);
+int32_t fb_net_hbc4_script_static_mod_json(uint32_t is_worker_static_mod, uint32_t is_json_mime);
+int32_t fb_net_st5_keepalive_enable_eff(uint32_t a_enable, uint32_t global_enable);
+int32_t fb_net_st5_keepalive_same(uint32_t a_enable, uint32_t cur_enable);
+int32_t fb_net_st5_keepalive_val_invalid(int32_t val, int32_t max_val);
+int32_t fb_net_st5_keepalive_vals_unchanged(int32_t a_idle, int32_t cur_idle, int32_t a_retry, int32_t cur_retry);
+int32_t fb_net_st5_keepalive_global_guard(uint32_t a_enable, uint32_t global_enable);
+int32_t fb_net_st5_val_uninit(int32_t val);
+int32_t fb_net_st5_get_iface_dns(uint32_t is_dns, uint32_t is_dns_addr);
+int32_t fb_net_st5_status_failed(uint32_t failed);
+int32_t fb_net_st5_pr_failed(uint32_t is_success);
+int32_t fb_net_st5_sock_invalid(int64_t sock);
+int32_t fb_net_cf5_notify_err_first(uint32_t failed_rv2, uint32_t succeeded_rv);
+int64_t fb_net_cf5_data_size_select(int64_t alt_offset, int64_t data_size);
+int64_t fb_net_cf5_alt_data_size(int64_t data_size, int64_t alt_offset);
+int32_t fb_net_cf5_alt_missing(int64_t alt_offset);
+int32_t fb_net_cf5_exceed_skip(uint32_t skip_check, int64_t size);
+int32_t fb_net_cf5_is_dirty(uint32_t data_dirty, uint32_t meta_dirty);
+int32_t fb_net_cf5_skip_meta_write(uint32_t is_dirty, uint32_t has_output, uint64_t inputs_len, uint64_t chunks_cnt, uint32_t writing_meta, uint32_t opening, uint32_t kill);
+int32_t fb_net_cf5_enc_skip(uint32_t mem_only, uint32_t has_meta, uint32_t is_enc, int64_t meta_offset);
+int32_t fb_net_cf5_ctid_invalid(uint32_t failed, int64_t val, int64_t min_val, int64_t max_val);
+uint32_t fb_net_cf5_hole_pad_len(uint32_t chunk_sz, uint32_t offset);
+int32_t fb_net_css4_mem_skip_purge(uint32_t cur, uint32_t saved);
+int32_t fb_net_css4_mem_over_limit(uint32_t mem_size, uint32_t limit);
+int32_t fb_net_css4_mem_same_size(uint32_t saved, uint32_t cur);
+uint64_t fb_net_css4_minprogress_rem(uint64_t minprogress, uint64_t num_expired);
+int32_t fb_net_css4_yield_after_expired(uint64_t minprogress, uint32_t should_yield);
+int32_t fb_net_css4_expired_entry(uint32_t exp_time, uint32_t now);
+int32_t fb_net_css4_expired_yield_ok(uint64_t num_purged, uint64_t minprogress, uint32_t mem_size, uint32_t limit, uint32_t should_yield);
+int32_t fb_net_css4_frecency_yield_ok(uint64_t num_purged, uint64_t minprogress, uint32_t should_yield);
+int32_t fb_net_css4_ro_secret_miss(uint32_t entry_exists, uint32_t flags, uint32_t readonly_flag, uint32_t secretly_flag, uint32_t pref_on);
+int32_t fb_net_css4_nvs_eligible(uint32_t pref_on, uint32_t entry_exists, uint32_t flags, uint32_t truncate_flag);
+int32_t fb_net_surl_port_unchanged(int32_t port, int32_t cur_port, int32_t default_port);
+int32_t fb_net_surl_port_invalid(int32_t port, int32_t max_port);
+int32_t fb_net_surl_port_norm_default(int32_t port, int32_t default_port);
+int32_t fb_net_surl_host_allow_ip(uint32_t is_resource, uint32_t is_chrome);
+int32_t fb_net_surl_host_len_bad(uint32_t len, uint32_t is_auth, int32_t port, uint32_t userpass_len);
+uint32_t fb_net_surl_host_shift_len(int32_t host_len);
+int32_t fb_net_surl_spec_too_long(uint64_t spec_len, uint64_t input_len, uint64_t old_len, uint64_t max_len);
+int32_t fb_net_surl_eq_parts_mismatch(uint32_t s_eq, uint32_t h_eq, uint32_t q_eq, uint32_t u_eq, uint32_t p_eq, uint32_t port_eq);
+int32_t fb_net_surl_eq_path_all(uint32_t dir_eq, uint32_t base_eq, uint32_t ext_eq);
+int32_t fb_net_surl_resolve_backslash(uint32_t proto_empty, uint32_t base_special, uint32_t proto_special);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

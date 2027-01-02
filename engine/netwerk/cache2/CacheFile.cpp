@@ -2584,7 +2584,13 @@ nsresult CacheFile::NotifyChunkListeners(uint32_t aIndex, nsresult aResult,
     ChunkListenerItem* item = listeners->mItems[i];
     rv2 = NotifyChunkListener(item->mCallback, item->mTarget, aResult, aIndex,
                               aChunk);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cf5_notify_err_first(NS_FAILED(rv2) ? 1u : 0u,
+                                    NS_SUCCEEDED(rv) ? 1u : 0u) != 0)
+      rv = rv2;
+#else
     if (NS_FAILED(rv2) && NS_SUCCEEDED(rv)) rv = rv2;
+#endif
     delete item;
   }
 
@@ -2657,11 +2663,15 @@ bool CacheFile::DataSize(int64_t* aSize) {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aSize = fb_net_cf5_data_size_select(mAltDataOffset, mDataSize);
+#else
   if (mAltDataOffset == -1) {
     *aSize = mDataSize;
   } else {
     *aSize = mAltDataOffset;
   }
+#endif
 
   return true;
 }
@@ -2672,11 +2682,19 @@ nsresult CacheFile::GetAltDataSize(int64_t* aSize) {
     return NS_ERROR_IN_PROGRESS;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cf5_alt_missing(mAltDataOffset) != 0) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+
+  *aSize = fb_net_cf5_alt_data_size(mDataSize, mAltDataOffset);
+#else
   if (mAltDataOffset == -1) {
     return NS_ERROR_NOT_AVAILABLE;
   }
 
   *aSize = mDataSize - mAltDataOffset;
+#endif
   return NS_OK;
 }
 
@@ -2725,7 +2743,11 @@ bool CacheFile::EntryWouldExceedLimit(int64_t aOffset, int64_t aSize,
                                       bool aIsAltData) {
   CacheFileAutoLock lock(this);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cf5_exceed_skip(mSkipSizeCheck ? 1u : 0u, aSize) != 0) {
+#else
   if (mSkipSizeCheck || aSize < 0) {
+#endif
     return false;
   }
 
@@ -2742,7 +2764,14 @@ bool CacheFile::EntryWouldExceedLimit(int64_t aOffset, int64_t aSize,
   return CacheObserver::EntryIsTooBig(totalSize, !mMemoryOnly);
 }
 
-bool CacheFile::IsDirty() { return mDataIsDirty || mMetadata->IsDirty(); }
+bool CacheFile::IsDirty() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool metaDirty = !mDataIsDirty ? mMetadata->IsDirty() : false;
+  return fb_net_cf5_is_dirty(mDataIsDirty ? 1u : 0u, metaDirty ? 1u : 0u) != 0;
+#else
+  return mDataIsDirty || mMetadata->IsDirty();
+#endif
+}
 
 void CacheFile::WriteMetadataIfNeeded() {
   LOG(("CacheFile::WriteMetadataIfNeeded() [this=%p]", this));
@@ -2770,8 +2799,16 @@ void CacheFile::WriteMetadataIfNeededLocked(bool aFireAndForget) {
 
   if (NS_FAILED(mStatus)) return;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cf5_skip_meta_write(
+          IsDirty() ? 1u : 0u, mOutput ? 1u : 0u,
+          static_cast<uint64_t>(mInputs.Length()),
+          static_cast<uint64_t>(mChunks.Count()), mWritingMetadata ? 1u : 0u,
+          mOpeningFile ? 1u : 0u, mKill ? 1u : 0u) != 0) {
+#else
   if (!IsDirty() || mOutput || mInputs.Length() || mChunks.Count() ||
       mWritingMetadata || mOpeningFile || mKill) {
+#endif
     return;
   }
 
@@ -2848,8 +2885,14 @@ nsresult CacheFile::PadChunkWithZeroes(uint32_t aChunkIdx) {
   }
 
   uint32_t offset = hnd.DataSize();
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t padLen = fb_net_cf5_hole_pad_len(kChunkSize, offset);
+  memset(hnd.Buf() + offset, 0, padLen);
+  hnd.UpdateDataSize(offset, padLen);
+#else
   memset(hnd.Buf() + offset, 0, kChunkSize - offset);
   hnd.UpdateDataSize(offset, kChunkSize - offset);
+#endif
 
   ReleaseOutsideLock(std::move(chunk));
 
@@ -2875,8 +2918,16 @@ void CacheFile::SetupEncryption() {
   // plaintext entry. Existing entries read from disk carry their flag in the
   // metadata header. The cipher uses a per-block random nonce and a per-block
   // derived key, so no per-entry key material needs to be generated here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasMeta = (mMetadata != nullptr);
+  const bool isEnc = hasMeta ? mMetadata->IsEncrypted() : false;
+  const int64_t metaOffset = hasMeta ? mMetadata->Offset() : 0;
+  if (fb_net_cf5_enc_skip(mMemoryOnly ? 1u : 0u, hasMeta ? 1u : 0u,
+                          isEnc ? 1u : 0u, metaOffset) != 0) {
+#else
   if (mMemoryOnly || !mMetadata || mMetadata->IsEncrypted() ||
       mMetadata->Offset() != 0) {
+#endif
     return;
   }
 
@@ -2923,8 +2974,15 @@ nsresult CacheFile::InitIndexEntry() {
   uint8_t contentType = nsICacheEntry::CONTENT_TYPE_UNKNOWN;
   if (contentTypeStr) {
     int64_t n64 = nsDependentCString(contentTypeStr).ToInteger64(&rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cf5_ctid_invalid(
+            NS_FAILED(rv) ? 1u : 0u, n64,
+            static_cast<int64_t>(nsICacheEntry::CONTENT_TYPE_UNKNOWN),
+            static_cast<int64_t>(nsICacheEntry::CONTENT_TYPE_LAST)) != 0) {
+#else
     if (NS_FAILED(rv) || n64 < nsICacheEntry::CONTENT_TYPE_UNKNOWN ||
         n64 >= nsICacheEntry::CONTENT_TYPE_LAST) {
+#endif
       n64 = nsICacheEntry::CONTENT_TYPE_UNKNOWN;
     }
     contentType = n64;

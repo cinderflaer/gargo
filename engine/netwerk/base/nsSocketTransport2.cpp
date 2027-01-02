@@ -3221,7 +3221,11 @@ nsSocketTransport::OnLookupComplete(nsICancelable* request, nsIDNSRecord* rec,
   // transport has been shutdown.  this should never happen!  if it does
   // it means that the socket transport service was shutdown before the
   // DNS service.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_st5_status_failed(NS_FAILED(rv) ? 1u : 0u) != 0) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     NS_WARNING("unable to post DNS lookup complete message");
   }
 
@@ -3231,8 +3235,16 @@ nsSocketTransport::OnLookupComplete(nsICancelable* request, nsIDNSRecord* rec,
 // nsIInterfaceRequestor
 NS_IMETHODIMP
 nsSocketTransport::GetInterface(const nsIID& iid, void** result) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isDnsRec = iid.Equals(NS_GET_IID(nsIDNSRecord));
+  const bool isDnsAddrRec =
+      !isDnsRec ? iid.Equals(NS_GET_IID(nsIDNSAddrRecord)) : false;
+  if (fb_net_st5_get_iface_dns(isDnsRec ? 1u : 0u, isDnsAddrRec ? 1u : 0u) !=
+      0) {
+#else
   if (iid.Equals(NS_GET_IID(nsIDNSRecord)) ||
       iid.Equals(NS_GET_IID(nsIDNSAddrRecord))) {
+#endif
     return mDNSRecord ? mDNSRecord->QueryInterface(iid, result)
                       : NS_ERROR_NO_INTERFACE;
   }
@@ -3341,7 +3353,14 @@ nsresult nsSocketTransport::SetKeepaliveEnabledInternal(bool aEnable) {
 
   // Only enable if keepalives are globally enabled, but ensure other
   // options are set correctly on the fd.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool globalKeepalive =
+      aEnable ? mSocketTransportService->IsKeepaliveEnabled() : false;
+  bool enable = fb_net_st5_keepalive_enable_eff(
+                    aEnable ? 1u : 0u, globalKeepalive ? 1u : 0u) != 0;
+#else
   bool enable = aEnable && mSocketTransportService->IsKeepaliveEnabled();
+#endif
   nsresult rv =
       fd.SetKeepaliveVals(enable, mKeepaliveIdleTimeS, mKeepaliveRetryIntervalS,
                           mKeepaliveProbeCount);
@@ -3370,21 +3389,33 @@ nsSocketTransport::GetKeepaliveEnabled(bool* aResult) {
 nsresult nsSocketTransport::EnsureKeepaliveValsAreInitialized() {
   nsresult rv = NS_OK;
   int32_t val = -1;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_st5_val_uninit(mKeepaliveIdleTimeS) != 0) {
+#else
   if (mKeepaliveIdleTimeS == -1) {
+#endif
     rv = mSocketTransportService->GetKeepaliveIdleTime(&val);
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
     }
     mKeepaliveIdleTimeS = val;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_st5_val_uninit(mKeepaliveRetryIntervalS) != 0) {
+#else
   if (mKeepaliveRetryIntervalS == -1) {
+#endif
     rv = mSocketTransportService->GetKeepaliveRetryInterval(&val);
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
     }
     mKeepaliveRetryIntervalS = val;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_st5_val_uninit(mKeepaliveProbeCount) != 0) {
+#else
   if (mKeepaliveProbeCount == -1) {
+#endif
     rv = mSocketTransportService->GetKeepaliveProbeCount(&val);
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
@@ -3399,7 +3430,12 @@ nsSocketTransport::SetKeepaliveEnabled(bool aEnable) {
 #if defined(XP_WIN) || defined(XP_UNIX) || defined(XP_MACOSX)
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_st5_keepalive_same(aEnable ? 1u : 0u,
+                                mKeepaliveEnabled ? 1u : 0u) != 0) {
+#else
   if (aEnable == mKeepaliveEnabled) {
+#endif
     SOCKET_LOG(("nsSocketTransport::SetKeepaliveEnabled [%p] already %s.", this,
                 aEnable ? "enabled" : "disabled"));
     return NS_OK;
@@ -3447,6 +3483,20 @@ NS_IMETHODIMP
 nsSocketTransport::SetKeepaliveVals(int32_t aIdleTime, int32_t aRetryInterval) {
 #if defined(XP_WIN) || defined(XP_UNIX) || defined(XP_MACOSX)
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_net_st5_keepalive_val_invalid(aIdleTime, kMaxTCPKeepIdle) !=
+                 0)) {
+    return NS_ERROR_INVALID_ARG;
+  }
+  if (NS_WARN_IF(fb_net_st5_keepalive_val_invalid(aRetryInterval,
+                                                  kMaxTCPKeepIntvl) != 0)) {
+    return NS_ERROR_INVALID_ARG;
+  }
+
+  if (fb_net_st5_keepalive_vals_unchanged(aIdleTime, mKeepaliveIdleTimeS,
+                                          aRetryInterval,
+                                          mKeepaliveRetryIntervalS) != 0) {
+#else
   if (NS_WARN_IF(aIdleTime <= 0 || kMaxTCPKeepIdle < aIdleTime)) {
     return NS_ERROR_INVALID_ARG;
   }
@@ -3456,6 +3506,7 @@ nsSocketTransport::SetKeepaliveVals(int32_t aIdleTime, int32_t aRetryInterval) {
 
   if (aIdleTime == mKeepaliveIdleTimeS &&
       aRetryInterval == mKeepaliveRetryIntervalS) {
+#endif
     SOCKET_LOG(
         ("nsSocketTransport::SetKeepaliveVals [%p] idle time "
          "already %ds and retry interval already %ds.",
@@ -3588,7 +3639,14 @@ nsresult nsSocketTransport::PRFileDescAutoLock::SetKeepaliveEnabled(
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
   MOZ_ASSERT(!(aEnable && !gSocketTransportService->IsKeepaliveEnabled()),
              "Cannot enable keepalive if global pref is disabled!");
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool svcKeepalive =
+      aEnable ? gSocketTransportService->IsKeepaliveEnabled() : false;
+  if (fb_net_st5_keepalive_global_guard(aEnable ? 1u : 0u,
+                                        svcKeepalive ? 1u : 0u) != 0) {
+#else
   if (aEnable && !gSocketTransportService->IsKeepaliveEnabled()) {
+#endif
     return NS_ERROR_ILLEGAL_VALUE;
   }
 
@@ -3597,7 +3655,11 @@ nsresult nsSocketTransport::PRFileDescAutoLock::SetKeepaliveEnabled(
   opt.option = PR_SockOpt_Keepalive;
   opt.value.keep_alive = aEnable;
   PRStatus status = PR_SetSocketOption(mFd, &opt);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_net_st5_pr_failed(status == PR_SUCCESS ? 1u : 0u) != 0)) {
+#else
   if (NS_WARN_IF(status != PR_SUCCESS)) {
+#endif
     LogNSPRError("nsSocketTransport::PRFileDescAutoLock::SetKeepaliveEnabled",
                  mSocketTransport);
     return ErrorAccordingToNSPR(PR_GetError());
@@ -3654,7 +3716,11 @@ nsresult nsSocketTransport::PRFileDescAutoLock::SetKeepaliveVals(
   }
 
   PROsfd sock = PR_FileDesc2NativeHandle(mFd);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_net_st5_sock_invalid(static_cast<int64_t>(sock)) != 0)) {
+#else
   if (NS_WARN_IF(sock == -1)) {
+#endif
     LogNSPRError("nsSocketTransport::PRFileDescAutoLock::SetKeepaliveVals",
                  mSocketTransport);
     return ErrorAccordingToNSPR(PR_GetError());

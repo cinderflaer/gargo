@@ -3005,8 +3005,16 @@ nsresult HttpBaseChannel::ProcessCrossOriginResourcePolicyHeader() {
         }
         // COEP: Set policy to `same-origin` if: response’s
         // request-includes-credentials is true, or forNavigation is true.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_hbc4_corp_coep_default_same_origin(
+                requestIncludesCredentials ? 1u : 0u,
+                extContentPolicyType == ExtContentPolicyType::TYPE_SUBDOCUMENT
+                    ? 1u
+                    : 0u) != 0) {
+#else
         if (requestIncludesCredentials ||
             extContentPolicyType == ExtContentPolicyType::TYPE_SUBDOCUMENT) {
+#endif
           content = "same-origin"_ns;
         }
       } else if (mLoadInfo->GetLoadingEmbedderPolicy() ==
@@ -3050,8 +3058,16 @@ nsresult HttpBaseChannel::ProcessCrossOriginResourcePolicyHeader() {
     }
 
     nsCOMPtr<nsIURI> resourceURI = channelOrigin->GetURI();
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool loadingHttps =
+        mLoadInfo->GetLoadingPrincipal()->SchemeIs("https");
+    const bool resHttps = !loadingHttps ? resourceURI->SchemeIs("https") : false;
+    if (fb_net_hbc4_corp_same_site_downgrade(loadingHttps ? 1u : 0u,
+                                             resHttps ? 1u : 0u) != 0) {
+#else
     if (!mLoadInfo->GetLoadingPrincipal()->SchemeIs("https") &&
         resourceURI->SchemeIs("https")) {
+#endif
       return NS_ERROR_DOM_CORP_FAILED;
     }
 
@@ -3095,17 +3111,38 @@ static bool CompareCrossOriginOpenerPolicies(
     nsIPrincipal* documentOrigin,
     nsILoadInfo::CrossOriginOpenerPolicy resultPolicy,
     nsIPrincipal* resultOrigin) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc4_coop_cmp_both_unsafe(
+          documentPolicy == nsILoadInfo::OPENER_POLICY_UNSAFE_NONE ? 1u : 0u,
+          resultPolicy == nsILoadInfo::OPENER_POLICY_UNSAFE_NONE ? 1u : 0u) !=
+      0) {
+#else
   if (documentPolicy == nsILoadInfo::OPENER_POLICY_UNSAFE_NONE &&
       resultPolicy == nsILoadInfo::OPENER_POLICY_UNSAFE_NONE) {
+#endif
     return true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc4_coop_cmp_one_unsafe(
+          documentPolicy == nsILoadInfo::OPENER_POLICY_UNSAFE_NONE ? 1u : 0u,
+          resultPolicy == nsILoadInfo::OPENER_POLICY_UNSAFE_NONE ? 1u : 0u) !=
+      0) {
+#else
   if (documentPolicy == nsILoadInfo::OPENER_POLICY_UNSAFE_NONE ||
       resultPolicy == nsILoadInfo::OPENER_POLICY_UNSAFE_NONE) {
+#endif
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool coopPolicyEq = (documentPolicy == resultPolicy);
+  const bool coopOriginEq = coopPolicyEq ? documentOrigin->Equals(resultOrigin) : false;
+  if (fb_net_hbc4_coop_cmp_match(coopPolicyEq ? 1u : 0u,
+                                 coopOriginEq ? 1u : 0u) != 0) {
+#else
   if (documentPolicy == resultPolicy && documentOrigin->Equals(resultOrigin)) {
+#endif
     return true;
   }
 
@@ -3162,8 +3199,14 @@ nsresult HttpBaseChannel::ComputeCrossOriginOpenerPolicyMismatch() {
 
   // If bc's popup sandboxing flag set is not empty and potentialCOOP is
   // non-null, then navigate bc to a network error and abort these steps.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc4_coop_sandbox_err(
+          resultPolicy != nsILoadInfo::OPENER_POLICY_UNSAFE_NONE ? 1u : 0u,
+          mLoadInfo->GetSandboxFlags() ? 1u : 0u) != 0) {
+#else
   if (resultPolicy != nsILoadInfo::OPENER_POLICY_UNSAFE_NONE &&
       mLoadInfo->GetSandboxFlags()) {
+#endif
     LOG((
         "HttpBaseChannel::ComputeCrossOriginOpenerPolicyMismatch network error "
         "for non empty sandboxing and non null COOP"));
@@ -3223,7 +3266,15 @@ nsresult HttpBaseChannel::ComputeCrossOriginOpenerPolicyMismatch() {
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasWinGlobal = (currentWindowGlobal != nullptr);
+  const bool isInitialDoc =
+      hasWinGlobal ? currentWindowGlobal->IsInitialDocument() : false;
+  if (fb_net_hbc4_coop_mismatch_no_initial(hasWinGlobal ? 1u : 0u,
+                                           isInitialDoc ? 1u : 0u) != 0) {
+#else
   if (!currentWindowGlobal || !currentWindowGlobal->IsInitialDocument()) {
+#endif
     StoreHasCrossOriginOpenerPolicyMismatch(true);
     return NS_OK;
   }
@@ -3262,7 +3313,12 @@ void ReportMimeTypeMismatch(HttpBaseChannel* aChannel, const char* aMessageName,
 nsresult ProcessXCTO(HttpBaseChannel* aChannel, nsIURI* aURI,
                      nsHttpResponseHead* aResponseHead,
                      nsILoadInfo* aLoadInfo) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc4_xcto_missing_arg(aURI ? 1u : 0u, aResponseHead ? 1u : 0u,
+                                   aLoadInfo ? 1u : 0u) != 0) {
+#else
   if (!aURI || !aResponseHead || !aLoadInfo) {
+#endif
     // if there is no uri, no response head or no loadInfo, then there is
     // nothing to do
     return NS_OK;
@@ -3319,9 +3375,16 @@ nsresult ProcessXCTO(HttpBaseChannel* aChannel, nsIURI* aURI,
   }
 
   auto policyType = aLoadInfo->GetExternalContentPolicyType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc4_xcto_is_browsing_ctx(
+          policyType == ExtContentPolicy::TYPE_DOCUMENT ? 1u : 0u,
+          policyType == ExtContentPolicy::TYPE_SUBDOCUMENT ? 1u : 0u,
+          policyType == ExtContentPolicy::TYPE_OBJECT ? 1u : 0u) != 0) {
+#else
   if (policyType == ExtContentPolicy::TYPE_DOCUMENT ||
       policyType == ExtContentPolicy::TYPE_SUBDOCUMENT ||
       policyType == ExtContentPolicy::TYPE_OBJECT) {
+#endif
     // If the header XCTO nosniff is set for any browsing context, then
     // we set the skipContentSniffing flag on the Loadinfo. Within
     // GetMIMETypeFromContent we then bail early and do not do any sniffing.
@@ -3335,7 +3398,12 @@ nsresult ProcessXCTO(HttpBaseChannel* aChannel, nsIURI* aURI,
 nsresult EnsureMIMEOfJSONModule(HttpBaseChannel* aChannel, nsIURI* aURI,
                                 nsHttpResponseHead* aResponseHead,
                                 nsILoadInfo* aLoadInfo) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc4_xcto_missing_arg(aURI ? 1u : 0u, aResponseHead ? 1u : 0u,
+                                   aLoadInfo ? 1u : 0u) != 0) {
+#else
   if (!aURI || !aResponseHead || !aLoadInfo) {
+#endif
     // if there is no uri, no response head or no loadInfo, then there is
     // nothing to do
     return NS_OK;
@@ -3389,9 +3457,19 @@ nsresult EnsureMIMEOfScript(HttpBaseChannel* aChannel, nsIURI* aURI,
   }
 
   const auto internalPolicyType = aLoadInfo->InternalContentPolicyType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isStaticMod =
+      internalPolicyType ==
+      nsIContentPolicy::TYPE_INTERNAL_WORKER_STATIC_MODULE;
+  const bool isJsonMime =
+      isStaticMod ? nsContentUtils::IsJsonMimeType(typeString) : false;
+  if (fb_net_hbc4_script_static_mod_json(isStaticMod ? 1u : 0u,
+                                         isJsonMime ? 1u : 0u) != 0) {
+#else
   if (internalPolicyType ==
           nsIContentPolicy::TYPE_INTERNAL_WORKER_STATIC_MODULE &&
       nsContentUtils::IsJsonMimeType(typeString)) {
+#endif
     // script and json are both allowed
     glean::http::script_block_incorrect_mime
         .EnumGet(glean::http::ScriptBlockIncorrectMimeLabel::eTextJson)

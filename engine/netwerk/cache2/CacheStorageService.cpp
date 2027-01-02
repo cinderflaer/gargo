@@ -1471,7 +1471,13 @@ void CacheStorageService::OnMemoryConsumptionChange(
        aConsumer, aCurrentMemoryConsumption));
 
   uint32_t savedMemorySize = aConsumer->LoadReportedMemoryConsumption();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_css4_mem_same_size(savedMemorySize, aCurrentMemoryConsumption) !=
+      0)
+    return;
+#else
   if (savedMemorySize == aCurrentMemoryConsumption) return;
+#endif
 
   // Exchange saved size with current one.
   aConsumer->StoreReportedMemoryConsumption(aCurrentMemoryConsumption);
@@ -1514,9 +1520,17 @@ bool CacheStorageService::MemoryPool::OnMemoryConsumptionChange(
        aCurrentMemoryConsumption, aSavedMemorySize));
 
   // Bypass purging when memory has not grew up significantly
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_css4_mem_skip_purge(aCurrentMemoryConsumption, aSavedMemorySize) !=
+      0)
+    return false;
+
+  return fb_net_css4_mem_over_limit(mMemorySize, Limit()) != 0;
+#else
   if (aCurrentMemoryConsumption <= aSavedMemorySize) return false;
 
   return mMemorySize > Limit();
+#endif
 }
 
 void CacheStorageService::SchedulePurgeOverMemoryLimit() {
@@ -1614,15 +1628,32 @@ void CacheStorageService::MemoryPool::PurgeExpiredOrOverMemoryLimit() {
   if (numExpired > 0) {
     LOG(("  found and purged %zu expired entries", numExpired));
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  minprogress = static_cast<size_t>(fb_net_css4_minprogress_rem(
+      static_cast<uint64_t>(minprogress), static_cast<uint64_t>(numExpired)));
+#else
   minprogress = (minprogress > numExpired) ? minprogress - numExpired : 0;
+#endif
 
   // If we are still under pressure, purge LFU entries until we aren't.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_css4_mem_over_limit(mMemorySize, memoryLimit) != 0) {
+    // Do not enter PurgeByFrecency if we reached the minimum and are asked to
+    // deliver entries.
+    const bool yieldAfterExp =
+        (minprogress == 0) ? CacheIOThread::YieldAndRerun() : false;
+    if (fb_net_css4_yield_after_expired(static_cast<uint64_t>(minprogress),
+                                        yieldAfterExp ? 1u : 0u) != 0) {
+      return;
+    }
+#else
   if (mMemorySize > memoryLimit) {
     // Do not enter PurgeByFrecency if we reached the minimum and are asked to
     // deliver entries.
     if (minprogress == 0 && CacheIOThread::YieldAndRerun()) {
       return;
     }
+#endif
 
     auto r = PurgeByFrecency(minprogress);
     if (MOZ_LIKELY(r.isOk())) {
@@ -1657,7 +1688,11 @@ size_t CacheStorageService::MemoryPool::PurgeExpired(size_t minprogress) {
     // Get the next entry before we may be removed from our list.
     RefPtr<CacheEntry> nextEntry = entry->getNext();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_css4_expired_entry(entry->GetExpirationTime(), now) != 0) {
+#else
     if (entry->GetExpirationTime() <= now) {
+#endif
       // Purge will modify our mManagedEntries list but we are prepared for it.
       if (entry->Purge(CacheEntry::PURGE_WHOLE)) {
         numPurged++;
@@ -1670,8 +1705,20 @@ size_t CacheStorageService::MemoryPool::PurgeExpired(size_t minprogress) {
 
     // To have some progress even under load, we do the check only after
     // purging at least minprogress items if under pressure.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t curLimit = Limit();
+    const bool shouldYieldExp =
+        (numPurged >= minprogress || mMemorySize <= curLimit)
+            ? CacheIOThread::YieldAndRerun()
+            : false;
+    if (fb_net_css4_expired_yield_ok(static_cast<uint64_t>(numPurged),
+                                     static_cast<uint64_t>(minprogress),
+                                     mMemorySize, curLimit,
+                                     shouldYieldExp ? 1u : 0u) != 0) {
+#else
     if ((numPurged >= minprogress || mMemorySize <= Limit()) &&
         CacheIOThread::YieldAndRerun()) {
+#endif
       break;
     }
   }
@@ -1759,7 +1806,15 @@ Result<size_t, nsresult> CacheStorageService::MemoryPool::PurgeByFrecency(
            CacheEntry::PURGE_WHOLE, entry.get(), entry->GetFrecency()));
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool shouldYieldFrec =
+        (numPurged >= minprogress) ? CacheIOThread::YieldAndRerun() : false;
+    if (fb_net_css4_frecency_yield_ok(static_cast<uint64_t>(numPurged),
+                                      static_cast<uint64_t>(minprogress),
+                                      shouldYieldFrec ? 1u : 0u) != 0) {
+#else
     if (numPurged >= minprogress && CacheIOThread::YieldAndRerun()) {
+#endif
       LOG(("MemoryPool::PurgeByFrecency interrupted"));
       return numPurged;
     }
@@ -1858,9 +1913,21 @@ nsresult CacheStorageService::AddStorageEntry(
             .get();
 
     bool entryExists = entries->Get(entryKey, getter_AddRefs(entry));
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool roSecretPref =
+        (!entryExists && (aFlags & nsICacheStorage::OPEN_READONLY) &&
+         (aFlags & nsICacheStorage::OPEN_SECRETLY))
+            ? StaticPrefs::network_cache_bug1708673()
+            : false;
+    if (fb_net_css4_ro_secret_miss(entryExists ? 1u : 0u, aFlags,
+                                   nsICacheStorage::OPEN_READONLY,
+                                   nsICacheStorage::OPEN_SECRETLY,
+                                   roSecretPref ? 1u : 0u) != 0) {
+#else
     if (!entryExists && (aFlags & nsICacheStorage::OPEN_READONLY) &&
         (aFlags & nsICacheStorage::OPEN_SECRETLY) &&
         StaticPrefs::network_cache_bug1708673()) {
+#endif
       return NS_ERROR_CACHE_KEY_NOT_FOUND;
     }
 
@@ -1875,8 +1942,15 @@ nsresult CacheStorageService::AddStorageEntry(
     // under those NVS rules. The first matching candidate is used as the cache
     // hit. OPEN_TRUNCATE is excluded because truncation always creates a new
     // entry regardless of equivalence.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_css4_nvs_eligible(
+            StaticPrefs::network_cache_no_vary_search() ? 1u : 0u,
+            entryExists ? 1u : 0u, aFlags,
+            nsICacheStorage::OPEN_TRUNCATE) != 0) {
+#else
     if (StaticPrefs::network_cache_no_vary_search() && !entryExists &&
         !(aFlags & nsICacheStorage::OPEN_TRUNCATE)) {
+#endif
       nsAutoCString basePath;
       if (NS_SUCCEEDED(ExtractNoVarySearchBasePath(aURI, basePath))) {
         auto candidates = entries->mNoVarySearchIndex.Lookup(basePath);

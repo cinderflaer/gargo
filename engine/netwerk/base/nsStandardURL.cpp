@@ -1901,8 +1901,17 @@ nsresult nsStandardURL::SetPassword(const nsACString& input) {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_surl_spec_too_long(
+          static_cast<uint64_t>(mSpec.Length()),
+          static_cast<uint64_t>(input.Length()),
+          static_cast<uint64_t>(Password().Length()),
+          static_cast<uint64_t>(StaticPrefs::network_standard_url_max_length())) !=
+      0) {
+#else
   if (mSpec.Length() + input.Length() - Password().Length() >
       StaticPrefs::network_standard_url_max_length()) {
+#endif
     return NS_ERROR_MALFORMED_URI;
   }
 
@@ -2072,8 +2081,17 @@ nsresult nsStandardURL::SetHost(const nsACString& input) {
     return NS_ERROR_UNEXPECTED;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_surl_spec_too_long(
+          static_cast<uint64_t>(mSpec.Length()),
+          static_cast<uint64_t>(flat.Length()),
+          static_cast<uint64_t>(Host().Length()),
+          static_cast<uint64_t>(StaticPrefs::network_standard_url_max_length())) !=
+      0) {
+#else
   if (mSpec.Length() + flat.Length() - Host().Length() >
       StaticPrefs::network_standard_url_max_length()) {
+#endif
     return NS_ERROR_MALFORMED_URI;
   }
 
@@ -2083,8 +2101,15 @@ nsresult nsStandardURL::SetHost(const nsACString& input) {
   uint32_t len;
   nsAutoCString hostBuf;
   nsresult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isResource = SegmentIs(mScheme, "resource");
+  const bool isChrome = !isResource ? SegmentIs(mScheme, "chrome") : false;
+  bool allowIp = fb_net_surl_host_allow_ip(isResource ? 1u : 0u,
+                                           isChrome ? 1u : 0u) != 0;
+#else
   bool allowIp =
       !SegmentIs(mScheme, "resource") && !SegmentIs(mScheme, "chrome");
+#endif
   if (!flat.IsEmpty() && flat.First() == '[' && allowIp) {
     mCheckedIfHostA = true;
     rv = rusturl_parse_ipv6addr(&flat, &hostBuf);
@@ -2109,12 +2134,25 @@ nsresult nsStandardURL::SetHost(const nsACString& input) {
   // NormalizeIDN always copies if the call was successful
   len = hostBuf.Length();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t upLen =
+      (len == 0 && mURLType != URLTYPE_AUTHORITY && mPort == -1)
+          ? static_cast<uint32_t>(Userpass(true).Length())
+          : 0u;
+  if (fb_net_surl_host_len_bad(len, mURLType == URLTYPE_AUTHORITY ? 1u : 0u,
+                               mPort, upLen) != 0) {
+#else
   if (!len && (mURLType == URLTYPE_AUTHORITY || mPort != -1 ||
                Userpass(true).Length() > 0)) {
+#endif
     return NS_ERROR_MALFORMED_URI;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (ExceedsMaxLength(fb_net_surl_host_shift_len(mHost.mLen), len)) {
+#else
   if (ExceedsMaxLength(mHost.mLen < 0 ? 0 : mHost.mLen, len)) {
+#endif
     return NS_ERROR_MALFORMED_URI;
   }
 
@@ -2149,13 +2187,23 @@ nsresult nsStandardURL::SetHost(const nsACString& input) {
 nsresult nsStandardURL::SetPort(int32_t port) {
   LOG(("nsStandardURL::SetPort [port=%d]\n", port));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_surl_port_unchanged(port, mPort, mDefaultPort) != 0) {
+#else
   if ((port == mPort) || (mPort == -1 && port == mDefaultPort)) {
+#endif
     return NS_OK;
   }
 
   // ports must be >= 0 and 16 bit
   // -1 == use default
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_surl_port_invalid(
+          port, static_cast<int32_t>(std::numeric_limits<uint16_t>::max())) !=
+      0) {
+#else
   if (port < -1 || port > std::numeric_limits<uint16_t>::max()) {
+#endif
     return NS_ERROR_MALFORMED_URI;
   }
 
@@ -2181,9 +2229,13 @@ nsresult nsStandardURL::SetPort(int32_t port) {
   auto onExitGuard = MakeScopeExit([&] { SanityCheck(); });
 
   InvalidateCache();
+#ifdef MOZ_FIREBLOOD_GECKO
+  port = fb_net_surl_port_norm_default(port, mDefaultPort);
+#else
   if (port == mDefaultPort) {
     port = -1;
   }
+#endif
 
   if (!ReplacePortInSpec(port)) {
     return NS_ERROR_MALFORMED_URI;
@@ -2319,6 +2371,15 @@ nsresult nsStandardURL::EqualsInternal(
 
   // Next check parts of a URI that, if different, automatically make the
   // URIs different
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_surl_eq_parts_mismatch(
+          SegmentIs(mScheme, other->mSpec.get(), other->mScheme) ? 1u : 0u,
+          SegmentIs(mHost, other->mSpec.get(), other->mHost) ? 1u : 0u,
+          SegmentIs(mQuery, other->mSpec.get(), other->mQuery) ? 1u : 0u,
+          SegmentIs(mUsername, other->mSpec.get(), other->mUsername) ? 1u : 0u,
+          SegmentIs(mPassword, other->mSpec.get(), other->mPassword) ? 1u : 0u,
+          Port() == other->Port() ? 1u : 0u) != 0) {
+#else
   if (!SegmentIs(mScheme, other->mSpec.get(), other->mScheme) ||
       // Check for host manually, since conversion to file will
       // ignore the host!
@@ -2327,6 +2388,7 @@ nsresult nsStandardURL::EqualsInternal(
       !SegmentIs(mUsername, other->mSpec.get(), other->mUsername) ||
       !SegmentIs(mPassword, other->mSpec.get(), other->mPassword) ||
       Port() != other->Port()) {
+#endif
     // No need to compare files or other URI parts -- these are different
     // beasties
     *result = false;
@@ -2342,9 +2404,22 @@ nsresult nsStandardURL::EqualsInternal(
   // Check for exact identity of URIs. file:/// URIs (and friends) are compared
   // textually in a case-sensitive manner, even on case-insensitive OSes, and no
   // path resolutions / expansion / symlink-following is done.
+#ifdef MOZ_FIREBLOOD_GECKO
+  *result = fb_net_surl_eq_path_all(
+                SegmentIs(mDirectory, other->mSpec.get(), other->mDirectory)
+                    ? 1u
+                    : 0u,
+                SegmentIs(mBasename, other->mSpec.get(), other->mBasename)
+                    ? 1u
+                    : 0u,
+                SegmentIs(mExtension, other->mSpec.get(), other->mExtension)
+                    ? 1u
+                    : 0u) != 0;
+#else
   *result = SegmentIs(mDirectory, other->mSpec.get(), other->mDirectory) &&
             SegmentIs(mBasename, other->mSpec.get(), other->mBasename) &&
             SegmentIs(mExtension, other->mSpec.get(), other->mExtension);
+#endif
   return NS_OK;
 }
 
@@ -2508,8 +2583,18 @@ nsStandardURL::Resolve(const nsACString& in, nsACString& out) {
   // 1. The input is an absolute path with a http/https/ftp scheme
   // 2. The input is a relative path, and the base URL has a http/https/ftp
   // scheme
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool protoEmpty = protocol.IsEmpty();
+  const bool baseSpecial = protoEmpty ? IsSpecialProtocol(baseProtocol) : false;
+  const bool protoSpecial =
+      !(protoEmpty && baseSpecial) ? IsSpecialProtocol(protocol) : false;
+  if (fb_net_surl_resolve_backslash(protoEmpty ? 1u : 0u,
+                                    baseSpecial ? 1u : 0u,
+                                    protoSpecial ? 1u : 0u) != 0) {
+#else
   if ((protocol.IsEmpty() && IsSpecialProtocol(baseProtocol)) ||
       IsSpecialProtocol(protocol)) {
+#endif
     auto* start = buf.BeginWriting();
     auto* end = buf.EndWriting();
     while (start != end) {
