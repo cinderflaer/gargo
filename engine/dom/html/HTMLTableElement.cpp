@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLTableElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "jsfriendapi.h"
 #include "mozilla/AttributeStyles.h"
 #include "mozilla/DeclarationBlock.h"
@@ -669,7 +673,11 @@ already_AddRefed<nsGenericHTMLElement> HTMLTableElement::InsertRow(
 
   HTMLCollection* rows = Rows();
   uint32_t rowCount = rows->Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_htbl_insert_oob(aIndex, rowCount)) {
+#else
   if ((uint32_t)aIndex > rowCount && aIndex != -1) {
+#endif
     aError.Throw(NS_ERROR_DOM_INDEX_SIZE_ERR);
     return nullptr;
   }
@@ -699,7 +707,11 @@ already_AddRefed<nsGenericHTMLElement> HTMLTableElement::InsertRow(
     if (newRow) {
       // If aIndex is -1 or equal to the number of rows, the new row
       // is appended.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_htbl_is_append_row(aIndex, rowCount)) {
+#else
       if (aIndex == -1 || uint32_t(aIndex) == rowCount) {
+#endif
         parent->AppendChild(*newRow, aError);
       } else {
         // insert the new row before the reference row we found above
@@ -763,7 +775,11 @@ void HTMLTableElement::DeleteRow(int32_t aIndex, ErrorResult& aError) {
 
   HTMLCollection* rows = Rows();
   uint32_t refIndex;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_htbl_is_last_row_index(aIndex)) {
+#else
   if (aIndex == -1) {
+#endif
     refIndex = rows->Length();
     if (refIndex == 0) {
       return;
@@ -853,7 +869,12 @@ void HTMLTableElement::MapAttributesIntoRule(
   if (const nsAttrValue* borderValue = aBuilder.GetAttr(nsGkAtoms::border)) {
     // border = 1 pixel default
     int32_t borderThickness = 1;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_htbl_is_int_attr(static_cast<uint32_t>(borderValue->Type()),
+                                static_cast<uint32_t>(nsAttrValue::eInteger))) {
+#else
     if (borderValue->Type() == nsAttrValue::eInteger) {
+#endif
       borderThickness = borderValue->GetIntegerValue();
     }
 
@@ -906,7 +927,13 @@ void HTMLTableElement::BuildInheritedAttributes() {
     return;
   }
   const nsAttrValue* value = GetParsedAttr(nsGkAtoms::cellpadding);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!value ||
+      fb_dom_htbl_not_int_attr(static_cast<uint32_t>(value->Type()),
+                               static_cast<uint32_t>(nsAttrValue::eInteger))) {
+#else
   if (!value || value->Type() != nsAttrValue::eInteger) {
+#endif
     return;
   }
   // We have cellpadding.  This will override our padding values if we don't

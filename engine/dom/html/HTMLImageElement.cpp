@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLImageElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "imgLoader.h"
 #include "mozilla/FocusModel.h"
 #include "mozilla/MouseEvents.h"
@@ -500,7 +504,12 @@ void HTMLImageElement::UnbindFromTree(UnbindContext& aContext) {
     UpdateAutoSizeObserver();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_himg_in_picture_changed(wasInPicture ? 1u : 0u,
+                                     IsInPicture() ? 1u : 0u)) {
+#else
   if (wasInPicture != IsInPicture()) {
+#endif
     MOZ_ASSERT(wasInPicture);
     MOZ_ASSERT(aContext.IsUnbindRoot(this));
     MOZ_ASSERT(mInDocResponsiveContent);
@@ -547,7 +556,12 @@ void HTMLImageElement::NodeInfoChanged(Document* aOldDoc) {
 
   // Might be moving to a script-disabled document or vice versa.
   StopLazyLoading(StartLoad::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_himg_is_lazy(static_cast<uint32_t>(LoadingState()),
+                          static_cast<uint32_t>(Loading::Lazy))) {
+#else
   if (LoadingState() == Loading::Lazy) {
+#endif
     SetLazyLoading();
   }
 
@@ -700,7 +714,13 @@ bool HTMLImageElement::AllowsAutoSizes() const {
     return false;
   }
   const nsAttrValue* val = GetParsedAttr(nsGkAtoms::loading);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!val || fb_dom_himg_is_not_lazy(
+                  static_cast<uint32_t>(Element::Loading(val->GetEnumValue())),
+                  static_cast<uint32_t>(Element::Loading::Lazy))) {
+#else
   if (!val || Element::Loading(val->GetEnumValue()) != Element::Loading::Lazy) {
+#endif
     return false;
   }
 
@@ -726,7 +746,12 @@ void HTMLImageElement::MaybeRecomputeAutoSizes(bool aQueueImageTask) {
 
 void HTMLImageElement::UpdateAutoSizeObserver() {
   bool shouldObserve = IsInComposedDoc() && AllowsAutoSizes();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_himg_same_observe_state(shouldObserve ? 1u : 0u,
+                                     mObservingResize ? 1u : 0u)) {
+#else
   if (shouldObserve == mObservingResize) {
+#endif
     return;
   }
   if (shouldObserve) {

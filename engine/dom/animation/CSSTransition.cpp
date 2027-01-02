@@ -4,6 +4,10 @@
 
 #include "CSSTransition.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/AnimationEventDispatcher.h"
 #include "mozilla/TimeStamp.h"
 #include "mozilla/dom/CSSTransitionBinding.h"
@@ -88,7 +92,13 @@ void CSSTransition::QueueEvents(const StickyTimeDuration& aActiveTime) {
     currentPhase = TransitionPhase::Pending;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ctrans_phase_unchanged(
+          static_cast<uint32_t>(currentPhase),
+          static_cast<uint32_t>(mPreviousTransitionPhase))) {
+#else
   if (currentPhase == mPreviousTransitionPhase) {
+#endif
     return;
   }
 
@@ -107,7 +117,12 @@ void CSSTransition::QueueEvents(const StickyTimeDuration& aActiveTime) {
                                    const StickyTimeDuration& aElapsedTime,
                                    const TimeStamp& aScheduledEventTimeStamp) {
     double elapsedTime = aElapsedTime.ToSeconds();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ctrans_is_cancel_msg(static_cast<uint32_t>(aMessage),
+                                    static_cast<uint32_t>(eTransitionCancel))) {
+#else
     if (aMessage == eTransitionCancel) {
+#endif
       // 0 is an inappropriate value for this callsite. What we need to do is
       // use a single random value for all increasing times reportable.
       // That is to say, whenever elapsedTime goes negative (because an
@@ -180,7 +195,12 @@ void CSSTransition::QueueEvents(const StickyTimeDuration& aActiveTime) {
       break;
 
     case TransitionPhase::Active:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_ctrans_is_phase(static_cast<uint32_t>(currentPhase),
+                                 static_cast<uint32_t>(TransitionPhase::After))) {
+#else
       if (currentPhase == TransitionPhase::After) {
+#endif
         appendTransitionEvent(eTransitionEnd, intervalEndTime, endTimeStamp);
       } else if (currentPhase == TransitionPhase::Before) {
         appendTransitionEvent(eTransitionEnd, intervalStartTime,
@@ -252,7 +272,12 @@ int32_t CSSTransition::CompareCompositeOrder(
   const uint64_t index1 = IsTiedToMarkup() ? mAnimationIndex : aContext->mIndex;
   const uint64_t index2 =
       aOther.IsTiedToMarkup() ? aOther.mAnimationIndex : aOtherContext->mIndex;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ctrans_indices_differ(static_cast<uint32_t>(index1),
+                                   static_cast<uint32_t>(index2))) {
+#else
   if (index1 != index2) {
+#endif
     return index1 < index2 ? -1 : 1;
   }
 

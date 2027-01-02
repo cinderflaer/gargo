@@ -4,6 +4,10 @@
 
 #include "PerformanceObserver.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "LargestContentfulPaint.h"
 #include "PerformanceContainerTiming.h"
 #include "PerformanceEntry.h"
@@ -195,7 +199,12 @@ void PerformanceObserver::Observe(const PerformanceObserverInit& aOptions,
   }
 
   /* 3.3.1.4.1 */
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_pobs_is_undefined(static_cast<uint32_t>(mObserverType),
+                               static_cast<uint32_t>(ObserverTypeUndefined))) {
+#else
   if (mObserverType == ObserverTypeUndefined) {
+#endif
     if (maybeEntryTypes.WasPassed()) {
       mObserverType = ObserverTypeMultiple;
     } else {
@@ -204,12 +213,26 @@ void PerformanceObserver::Observe(const PerformanceObserverInit& aOptions,
   }
 
   /* 3.3.1.4.2 */
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_pobs_single_with_multi_arg(
+          static_cast<uint32_t>(mObserverType),
+          static_cast<uint32_t>(ObserverTypeSingle),
+          maybeEntryTypes.WasPassed() ? 1u : 0u)) {
+#else
   if (mObserverType == ObserverTypeSingle && maybeEntryTypes.WasPassed()) {
+#endif
     aRv.Throw(NS_ERROR_DOM_INVALID_MODIFICATION_ERR);
     return;
   }
   /* 3.3.1.4.3 */
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_pobs_multi_with_single_arg(
+          static_cast<uint32_t>(mObserverType),
+          static_cast<uint32_t>(ObserverTypeMultiple),
+          maybeType.WasPassed() ? 1u : 0u)) {
+#else
   if (mObserverType == ObserverTypeMultiple && maybeType.WasPassed()) {
+#endif
     aRv.Throw(NS_ERROR_DOM_INVALID_MODIFICATION_ERR);
     return;
   }
@@ -218,7 +241,12 @@ void PerformanceObserver::Observe(const PerformanceObserverInit& aOptions,
 
   bool needQueueNotificationObserverTask = false;
   /* 3.3.1.5 */
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_pobs_is_multiple(static_cast<uint32_t>(mObserverType),
+                              static_cast<uint32_t>(ObserverTypeMultiple))) {
+#else
   if (mObserverType == ObserverTypeMultiple) {
+#endif
     const Sequence<nsString>& entryTypes = maybeEntryTypes.Value();
 
     if (entryTypes.IsEmpty()) {

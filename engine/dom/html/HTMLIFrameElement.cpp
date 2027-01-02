@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLIFrameElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/MappedDeclarationsBuilder.h"
 #include "mozilla/NullPrincipal.h"
 #include "mozilla/StaticPrefs_dom.h"
@@ -120,7 +124,12 @@ void HTMLIFrameElement::MapAttributesIntoRule(
   // If frameborder is 0 or No, set border to 0
   // else leave it as the value set in html.css
   const nsAttrValue* value = aBuilder.GetAttr(nsGkAtoms::frameborder);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (value && fb_dom_hif_is_enum_attr(static_cast<uint32_t>(value->Type()),
+                                       static_cast<uint32_t>(nsAttrValue::eEnum))) {
+#else
   if (value && value->Type() == nsAttrValue::eEnum) {
+#endif
     auto frameborder = static_cast<FrameBorderProperty>(value->GetEnumValue());
     if (FrameBorderProperty::No == frameborder ||
         FrameBorderProperty::Zero == frameborder) {
@@ -204,7 +213,13 @@ void HTMLIFrameElement::AfterSetAttr(int32_t aNameSpaceID, nsAtom* aName,
 
   if (aName == nsGkAtoms::referrerpolicy) {
     const auto newValue = ReferrerPolicyFromAttr(aValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_hif_referrer_changed(
+            static_cast<uint32_t>(newValue),
+            static_cast<uint32_t>(ReferrerPolicyFromAttr(aOldValue)))) {
+#else
     if (newValue != ReferrerPolicyFromAttr(aOldValue)) {
+#endif
       RefreshEmbedderReferrerPolicy(newValue);
     }
   }
@@ -366,7 +381,12 @@ void HTMLIFrameElement::NodeInfoChanged(Document* aOldDoc) {
   // We might be moving from a document with lazyload disabled to one with
   // lazyload enabled.
   StopLazyLoading(TriggerLoad::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hif_is_lazy(static_cast<uint32_t>(LoadingState()),
+                         static_cast<uint32_t>(Loading::Lazy))) {
+#else
   if (LoadingState() == Loading::Lazy) {
+#endif
     SetLazyLoading();
   }
 }
@@ -386,11 +406,21 @@ void HTMLIFrameElement::StopLazyLoading(TriggerLoad aTriggerLoad) {
   }
   Element::StopLazyLoading();
   mLazyLoading = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hif_should_trigger_load(static_cast<uint32_t>(aTriggerLoad),
+                                     static_cast<uint32_t>(TriggerLoad::Yes))) {
+#else
   if (aTriggerLoad == TriggerLoad::Yes) {
+#endif
     LoadSrc();
   }
   mLazyLoadState.Clear();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hif_should_trigger_load(static_cast<uint32_t>(aTriggerLoad),
+                                     static_cast<uint32_t>(TriggerLoad::Yes))) {
+#else
   if (aTriggerLoad == TriggerLoad::Yes) {
+#endif
     if (nsSubDocumentFrame* ourFrame = do_QueryFrame(GetPrimaryFrame())) {
       ourFrame->ResetFrameLoader(nsSubDocumentFrame::RetainPaintData::No);
     }

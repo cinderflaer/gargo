@@ -3,6 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "WritableStreamAbstract.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "WritableStreamDefaultControllerAbstract.h"
 #include "WritableStreamDefaultWriterAbstract.h"
 #include "js/Array.h"
@@ -121,7 +125,13 @@ Nullable<double> WritableStreamDefaultWriterGetDesiredSize(
   }
 
   // Step 4. If state is "closed", return 0.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wsdw_is_closed(
+          static_cast<uint32_t>(state),
+          static_cast<uint32_t>(WritableStream::WriterState::Closed))) {
+#else
   if (state == WritableStream::WriterState::Closed) {
+#endif
     return 0.0;
   }
 
@@ -307,7 +317,13 @@ already_AddRefed<Promise> WritableStreamDefaultWriterWrite(
 
   // Step 7. If state is "errored", return a promise rejected with
   // stream.[[storedError]].
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wsdw_is_errored(
+          static_cast<uint32_t>(state),
+          static_cast<uint32_t>(WritableStream::WriterState::Errored))) {
+#else
   if (state == WritableStream::WriterState::Errored) {
+#endif
     JS::Rooted<JS::Value> error(aCx);
     stream->GetStoredError(aCx, &error, aRv);
     if (aRv.Failed()) {
@@ -391,7 +407,13 @@ void SetUpWritableStreamDefaultWriter(WritableStreamDefaultWriter* aWriter,
   WritableStream::WriterState state = aStream->State();
 
   // Step 5. If state is "writable",
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wsdw_is_state(
+          static_cast<uint32_t>(state),
+          static_cast<uint32_t>(WritableStream::WriterState::Writable))) {
+#else
   if (state == WritableStream::WriterState::Writable) {
+#endif
     RefPtr<Promise> readyPromise =
         Promise::CreateInfallible(aWriter->GetParentObject());
 
@@ -488,7 +510,13 @@ void WritableStreamDefaultWriterEnsureClosedPromiseRejected(
   RefPtr<Promise> closedPromise = aWriter->ClosedPromise();
   // Step 1. If writer.[[closedPromise]].[[PromiseState]] is "pending", reject
   // writer.[[closedPromise]] with error.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wsdw_is_pending(
+          static_cast<uint32_t>(closedPromise->State()),
+          static_cast<uint32_t>(Promise::PromiseState::Pending))) {
+#else
   if (closedPromise->State() == Promise::PromiseState::Pending) {
+#endif
     closedPromise->MaybeReject(aError);
   } else {
     // Step 2. Otherwise, set writer.[[closedPromise]] to a promise rejected
@@ -544,7 +572,13 @@ already_AddRefed<Promise> WritableStreamDefaultWriterCloseWithErrorPropagation(
 
   // Step 5. If state is "errored",
   // return a promise rejected with stream.[[storedError]].
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wsdw_is_errored(
+          static_cast<uint32_t>(state),
+          static_cast<uint32_t>(WritableStream::WriterState::Errored))) {
+#else
   if (state == WritableStream::WriterState::Errored) {
+#endif
     JS::Rooted<JS::Value> error(aCx);
     stream->GetStoredError(aCx, &error, aRv);
     if (aRv.Failed()) {

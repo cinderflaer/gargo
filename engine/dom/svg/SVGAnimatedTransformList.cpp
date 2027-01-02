@@ -4,6 +4,10 @@
 
 #include "SVGAnimatedTransformList.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <utility>
 
 #include "DOMSVGAnimatedTransformList.h"
@@ -188,7 +192,12 @@ nsresult SVGAnimatedTransformList::SMILAnimatedTransformList::ValueFromString(
   const nsAttrValue* typeAttr = aSrcElement->GetParsedAttr(nsGkAtoms::type);
   uint16_t transformType = SVG_TRANSFORM_TRANSLATE;  // default val
   if (typeAttr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_satl_not_atom_attr(static_cast<uint32_t>(typeAttr->Type()),
+                                  static_cast<uint32_t>(nsAttrValue::eAtom))) {
+#else
     if (typeAttr->Type() != nsAttrValue::eAtom) {
+#endif
       // Recognized values of |type| are parsed as an atom -- so if we have
       // something other than an atom, then we know already our |type| is
       // invalid.
@@ -215,22 +224,38 @@ void SVGAnimatedTransformList::SMILAnimatedTransformList::ParseValue(
   switch (aTransformType) {
     case SVG_TRANSFORM_TRANSLATE:
       // tx [ty=0]
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_satl_bad_pair_arity(static_cast<uint32_t>(numParsed))) {
+#else
       if (numParsed != 1 && numParsed != 2) {
+#endif
         return;
       }
       break;
     case SVG_TRANSFORM_SCALE:
       // sx [sy=sx]
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_satl_bad_pair_arity(static_cast<uint32_t>(numParsed))) {
+#else
       if (numParsed != 1 && numParsed != 2) {
+#endif
         return;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_satl_is_single_param(static_cast<uint32_t>(numParsed))) {
+#else
       if (numParsed == 1) {
+#endif
         params[1] = params[0];
       }
       break;
     case SVG_TRANSFORM_ROTATE:
       // r [cx=0 cy=0]
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_satl_bad_rotate_arity(static_cast<uint32_t>(numParsed))) {
+#else
       if (numParsed != 1 && numParsed != 3) {
+#endif
         return;
       }
       break;

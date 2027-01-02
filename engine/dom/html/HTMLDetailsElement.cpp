@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLDetailsElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/BuiltInStyleSheets.h"
 #include "mozilla/StaticPrefs_dom.h"
 #include "mozilla/dom/HTMLDetailsElementBinding.h"
@@ -46,7 +50,11 @@ void HTMLDetailsElement::AfterSetAttr(int32_t aNameSpaceID, nsAtom* aName,
     if (aName == nsGkAtoms::open) {
       bool wasOpen = !!aOldValue;
       bool isOpen = !!aValue;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_hdet_open_changed(wasOpen ? 1u : 0u, isOpen ? 1u : 0u)) {
+#else
       if (wasOpen != isOpen) {
+#endif
         auto stringForState = [](bool aOpen) {
           return aOpen ? u"open"_ns : u"closed"_ns;
         };
@@ -213,17 +221,32 @@ bool HTMLDetailsElement::HandleCommandInternal(Element* aSource,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hdet_is_toggle_cmd(static_cast<uint32_t>(aCommand),
+                                static_cast<uint32_t>(Command::Toggle))) {
+#else
   if (aCommand == Command::Toggle) {
+#endif
     ToggleOpen();
     return true;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hdet_is_close_cmd(static_cast<uint32_t>(aCommand),
+                               static_cast<uint32_t>(Command::Close))) {
+#else
   if (aCommand == Command::Close) {
+#endif
     if (Open()) {
       SetOpen(false, IgnoreErrors());
     }
     return true;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hdet_is_open_cmd(static_cast<uint32_t>(aCommand),
+                              static_cast<uint32_t>(Command::Open))) {
+#else
   if (aCommand == Command::Open) {
+#endif
     if (!Open()) {
       SetOpen(true, IgnoreErrors());
     }

@@ -4,6 +4,10 @@
 
 #include "DataTransferItemList.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/BasePrincipal.h"
 #include "mozilla/ContentEvents.h"
 #include "mozilla/ErrorResult.h"
@@ -385,7 +389,13 @@ already_AddRefed<DataTransferItem> DataTransferItemList::SetDataWithPrincipal(
   RefPtr<DataTransferItem> item =
       AppendNewItem(aIndex, aType, aData, aPrincipal, aHidden);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dtil_is_file_kind(
+          static_cast<uint32_t>(item->Kind()),
+          static_cast<uint32_t>(DataTransferItem::KIND_FILE))) {
+#else
   if (item->Kind() == DataTransferItem::KIND_FILE) {
+#endif
     RegenerateFiles();
   }
 
@@ -417,7 +427,14 @@ DataTransferItem* DataTransferItemList::AppendNewItem(uint32_t aIndex,
   //
   // We also want to update our DataTransfer's type list any time we're adding a
   // KIND_FILE item, or an item at index 0.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dtil_is_file_or_first(
+          static_cast<uint32_t>(item->Kind()),
+          static_cast<uint32_t>(DataTransferItem::KIND_FILE),
+          aIndex)) {
+#else
   if (item->Kind() == DataTransferItem::KIND_FILE || aIndex == 0) {
+#endif
     if (!aHidden) {
       mItems.AppendElement(item);
     }
@@ -448,11 +465,23 @@ void DataTransferItemList::GetTypes(nsTArray<nsString>& aTypes,
       foundFile = item->Kind() == DataTransferItem::KIND_FILE;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_dtil_chrome_blocked(item->ChromeOnly() ? 1u : 0u,
+                                   static_cast<uint32_t>(aCallerType),
+                                   static_cast<uint32_t>(CallerType::System))) {
+#else
     if (item->ChromeOnly() && aCallerType != CallerType::System) {
+#endif
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_dtil_not_file_kind(
+            static_cast<uint32_t>(item->Kind()),
+            static_cast<uint32_t>(DataTransferItem::KIND_FILE))) {
+#else
     if (item->Kind() != DataTransferItem::KIND_FILE) {
+#endif
       nsAutoString type;
       item->GetType(type);
       aTypes.AppendElement(type);
@@ -502,7 +531,13 @@ bool DataTransferItemList::HasFile() const {
   }
 
   for (const RefPtr<DataTransferItem>& item : mIndexedItems[0]) {
-    if (item->Kind() == DataTransferItem::KIND_FILE) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dtil_is_file_kind(
+          static_cast<uint32_t>(item->Kind()),
+          static_cast<uint32_t>(DataTransferItem::KIND_FILE))) {
+#else
+  if (item->Kind() == DataTransferItem::KIND_FILE) {
+#endif
       return true;
     }
   }
@@ -633,7 +668,13 @@ void DataTransferItemList::GenerateFiles(FileList* aFiles,
     RefPtr<DataTransferItem> item = IndexedGetter(i, found);
     MOZ_ASSERT(found);
 
-    if (item->Kind() == DataTransferItem::KIND_FILE) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dtil_is_file_kind(
+          static_cast<uint32_t>(item->Kind()),
+          static_cast<uint32_t>(DataTransferItem::KIND_FILE))) {
+#else
+  if (item->Kind() == DataTransferItem::KIND_FILE) {
+#endif
       RefPtr<File> file = item->GetAsFile(*aFilesPrincipal, IgnoreErrors());
       if (NS_WARN_IF(!file)) {
         continue;

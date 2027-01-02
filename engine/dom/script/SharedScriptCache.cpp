@@ -4,6 +4,10 @@
 
 #include "SharedScriptCache.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <memory>
 
 #include "ScriptLoadHandler.h"  // ScriptLoadHandler
@@ -41,7 +45,13 @@ ScriptHashKey::ScriptHashKey(
       mKind(aRequest->mKind),
       mCORSMode(aFetchOptions->mCORSMode),
       mReferrerPolicy(aReferrerPolicy) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ssc_is_classic(
+          static_cast<uint32_t>(mKind),
+          static_cast<uint32_t>(JS::loader::ScriptKind::eClassic))) {
+#else
   if (mKind == JS::loader::ScriptKind::eClassic) {
+#endif
     mClassicScriptHintEncoding = aRequest->mClassicScriptHintEncoding;
   }
 
@@ -66,6 +76,16 @@ bool ScriptHashKey::KeyEquals(const ScriptHashKey& aKey) const {
   // NOTE: mLoaderPrincipal is only for the SharedSubResourceCache logic,
   //       not for comparison here.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ssc_key_meta_diff(static_cast<uint32_t>(mKind),
+                               static_cast<uint32_t>(aKey.mKind),
+                               static_cast<uint32_t>(mCORSMode),
+                               static_cast<uint32_t>(aKey.mCORSMode),
+                               static_cast<uint32_t>(mReferrerPolicy),
+                               static_cast<uint32_t>(aKey.mReferrerPolicy))) {
+    return false;
+  }
+#else
   if (mKind != aKey.mKind) {
     return false;
   }
@@ -77,10 +97,23 @@ bool ScriptHashKey::KeyEquals(const ScriptHashKey& aKey) const {
   if (mReferrerPolicy != aKey.mReferrerPolicy) {
     return false;
   }
+#endif
 
   // NOTE: module always use UTF-8.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ssc_is_classic(
+          static_cast<uint32_t>(mKind),
+          static_cast<uint32_t>(JS::loader::ScriptKind::eClassic))) {
+#else
   if (mKind == JS::loader::ScriptKind::eClassic) {
+#endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ssc_enc_diff(
+            static_cast<uint32_t>(mClassicScriptHintEncoding),
+            static_cast<uint32_t>(aKey.mClassicScriptHintEncoding))) {
+#else
     if (mClassicScriptHintEncoding != aKey.mClassicScriptHintEncoding) {
+#endif
       return false;
     }
   }
@@ -181,6 +214,16 @@ Maybe<ScriptHashKey> ScriptHashKey::FromStringsForLookup(
 
   JS::loader::ScriptKind kind;
   char kindChar = aKey[18];
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_dom_ssc_decode_kind_char(static_cast<uint8_t>(kindChar))) {
+    case 0: kind = JS::loader::ScriptKind::eClassic; break;
+    case 1: kind = JS::loader::ScriptKind::eModule; break;
+    case 2: kind = JS::loader::ScriptKind::eEvent; break;
+    case 3: kind = JS::loader::ScriptKind::eImportMap; break;
+    case 4: kind = JS::loader::ScriptKind::eSpeculationRules; break;
+    default: return Nothing();
+  }
+#else
   if (kindChar == 'c') {
     kind = JS::loader::ScriptKind::eClassic;
   } else if (kindChar == 'm') {
@@ -194,9 +237,18 @@ Maybe<ScriptHashKey> ScriptHashKey::FromStringsForLookup(
   } else {
     return Nothing();
   }
+#endif
 
   CORSMode corsMode;
   char corsModeChar = aKey[19];
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_dom_ssc_decode_cors_char(static_cast<uint8_t>(corsModeChar))) {
+    case 0: corsMode = CORS_NONE; break;
+    case 1: corsMode = CORS_ANONYMOUS; break;
+    case 2: corsMode = CORS_USE_CREDENTIALS; break;
+    default: return Nothing();
+  }
+#else
   if (corsModeChar == 'n') {
     corsMode = CORS_NONE;
   } else if (corsModeChar == 'a') {
@@ -206,6 +258,7 @@ Maybe<ScriptHashKey> ScriptHashKey::FromStringsForLookup(
   } else {
     return Nothing();
   }
+#endif
 
   mozilla::dom::ReferrerPolicy referrerPolicy;
   char referrerPolicyChar = aKey[20];
