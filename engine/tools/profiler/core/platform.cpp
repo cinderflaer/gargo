@@ -5967,11 +5967,23 @@ static void NotifyObservers(const char* aTopic,
   // In the parent process, notify the GeckoJavaSampler when the profiler is
   // started / stopped.
   if (XRE_IsParentProcess()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t fb_ps = aTopic ? fb_mod_prof_is_started_stopped_topic(
+                                       reinterpret_cast<const uint8_t*>(aTopic),
+                                       static_cast<uint64_t>(::strlen(aTopic)))
+                                 : 0;
+    if (fb_ps == 1) {
+      java::GeckoJavaSampler::NotifyProfilerStateChanged(true);
+    } else if (fb_ps == 2) {
+      java::GeckoJavaSampler::NotifyProfilerStateChanged(false);
+    }
+#else
     if (strcmp(aTopic, "profiler-started") == 0) {
       java::GeckoJavaSampler::NotifyProfilerStateChanged(true);
     } else if (strcmp(aTopic, "profiler-stopped") == 0) {
       java::GeckoJavaSampler::NotifyProfilerStateChanged(false);
     }
+#endif
   }
 #endif
 }

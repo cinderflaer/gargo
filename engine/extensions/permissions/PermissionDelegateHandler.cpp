@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/PermissionDelegateHandler.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "nsPIDOMWindow.h"
 #include "nsIPrincipal.h"
@@ -85,6 +88,19 @@ PermissionDelegateHandler::PermissionDelegateHandler(dom::Document* aDocument)
 /* static */
 const DelegateInfo* PermissionDelegateHandler::GetPermissionDelegateInfo(
     const nsAString& aPermissionName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint16_t* fb_u16 =
+      reinterpret_cast<const uint16_t*>(aPermissionName.BeginReading());
+  const uint64_t fb_u16_len = static_cast<uint64_t>(aPermissionName.Length());
+  for (const auto& perm : sPermissionsMap) {
+    if (fb_mod_u16_eq_ascii_ci(
+            fb_u16, fb_u16_len,
+            reinterpret_cast<const uint8_t*>(perm.mPermissionName),
+            static_cast<uint64_t>(::strlen(perm.mPermissionName))) != 0) {
+      return &perm;
+    }
+  }
+#else
   nsAutoString lowerContent(aPermissionName);
   ToLowerCase(lowerContent);
 
@@ -93,6 +109,7 @@ const DelegateInfo* PermissionDelegateHandler::GetPermissionDelegateInfo(
       return &perm;
     }
   }
+#endif
 
   return nullptr;
 }

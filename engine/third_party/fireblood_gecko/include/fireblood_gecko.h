@@ -13169,6 +13169,92 @@ int32_t fb_mod_ehabi_update_pc_range(
     uint32_t *out_start,
     uint32_t *out_end);
 
+/* Wave 67: general scan/case-fold/parse + performance, xpcom/build, storage, perm, caps */
+int32_t fb_mod_find_char_u8(
+    const uint8_t *ptr,
+    uint64_t len,
+    uint8_t needle);
+
+int32_t fb_mod_rfind_char_u8(
+    const uint8_t *ptr,
+    uint64_t len,
+    uint8_t needle);
+
+int32_t fb_mod_find_char_u16(
+    const uint16_t *ptr,
+    uint64_t len,
+    uint16_t needle);
+
+int32_t fb_mod_rfind_char_u16(
+    const uint16_t *ptr,
+    uint64_t len,
+    uint16_t needle);
+
+uint64_t fb_mod_ascii_lower_inplace_cstr(
+    uint8_t *ptr,
+    uint64_t max_len);
+
+int32_t fb_mod_starts_with_bytes(
+    const uint8_t *hay_ptr,
+    uint64_t hay_len,
+    const uint8_t *needle_ptr,
+    uint64_t needle_len);
+
+int32_t fb_mod_strstr_offset(
+    const uint8_t *hay_ptr,
+    uint64_t hay_len,
+    const uint8_t *needle_ptr,
+    uint64_t needle_len);
+
+int32_t fb_mod_u16_eq_ascii_ci(
+    const uint16_t *u16_ptr,
+    uint64_t u16_len,
+    const uint8_t *ascii_ptr,
+    uint64_t ascii_len);
+
+int32_t fb_mod_perm_match_type_kind(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_storage_observe_topic(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_xpcom_is_c_locale(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_oa_is_foreign_flag_u16(
+    const uint16_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_oa_parse_port_u16(
+    const uint16_t *ptr,
+    uint64_t len,
+    int32_t *out_port);
+
+int32_t fb_mod_pref_parse_i32_prefix(
+    const uint8_t *ptr,
+    uint64_t len,
+    int32_t *out_val,
+    uint64_t *out_consumed);
+
+double fb_mod_timer_clamp_delay_nonneg_ms(
+    double ms);
+
+int32_t fb_mod_prof_is_chrome_prefix(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_pageload_major_ver(
+    const uint8_t *ptr,
+    uint64_t len,
+    uint32_t *out_major);
+
+int32_t fb_mod_prof_is_started_stopped_topic(
+    const uint8_t *ptr,
+    uint64_t len);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

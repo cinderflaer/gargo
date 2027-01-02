@@ -17,4 +17,8 @@ if CONFIG["MOZ_PERFETTO"]:
     UNIFIED_SOURCES += ["Perfetto.cpp"]
     DIRS += ["/third_party/perfetto/"]
 
+LOCAL_INCLUDES += [
+    "/third_party/fireblood_gecko/include",
+]
+
 FINAL_LIBRARY = "xul"

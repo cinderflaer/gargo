@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ThreadEventTarget.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "XPCOMModule.h"
 #include "base/basictypes.h"
 #include "mozJSModuleLoader.h"
@@ -277,7 +280,14 @@ NS_InitXPCOM(nsIServiceManager** aResult, nsIFile* aBinDirectory,
 #ifndef ANDROID
   // If the locale hasn't already been setup by our embedder,
   // get us out of the "C" locale and into the system
+#ifdef MOZ_FIREBLOOD_GECKO
+  const char* fb_loc = setlocale(LC_ALL, nullptr);
+  if (fb_loc && fb_mod_xpcom_is_c_locale(
+                    reinterpret_cast<const uint8_t*>(fb_loc),
+                    static_cast<uint64_t>(::strlen(fb_loc))) != 0) {
+#else
   if (strcmp(setlocale(LC_ALL, nullptr), "C") == 0) {
+#endif
     setlocale(LC_ALL, "");
   }
 #endif

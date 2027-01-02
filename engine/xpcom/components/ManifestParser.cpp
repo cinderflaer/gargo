@@ -358,9 +358,20 @@ static bool CheckVersionFlag(const nsString& aFlag, const nsString& aData,
 
 // In-place conversion of ascii characters to lower case
 static void ToLowerCase(char* aToken) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (aToken && *aToken) {
+    uint64_t fb_n = fb_mod_ascii_lower_inplace_cstr(
+        reinterpret_cast<uint8_t*>(aToken), 65536u);
+    if (fb_n < 65536u) {
+      break;
+    }
+    aToken += fb_n;
+  }
+#else
   for (; *aToken; ++aToken) {
     *aToken = NS_ToLower(*aToken);
   }
+#endif
 }
 
 namespace {

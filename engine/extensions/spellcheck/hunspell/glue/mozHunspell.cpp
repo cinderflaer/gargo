@@ -412,7 +412,13 @@ nsresult mozHunspell::DictionaryData::LoadIfNecessary() {
   }
 
   nsCString dictFileName = mAffixFileName;
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t dotPos = fb_mod_rfind_char_u8(
+      reinterpret_cast<const uint8_t*>(dictFileName.BeginReading()),
+      static_cast<uint64_t>(dictFileName.Length()), '.');
+#else
   int32_t dotPos = dictFileName.RFindChar('.');
+#endif
   if (dotPos == -1) {
     mLoadFailed = true;
     return NS_ERROR_FAILURE;

@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/Components.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/HelperMacros.h"
 #include "mozilla/Maybe.h"
 #include "mozilla/PageloadEvent.h"
@@ -531,6 +534,14 @@ void PageloadEventData::SendAsPageLoadDomainEvent() {
 
   // Get the major version number.
   nsCString version(MOZ_STRINGIFY(MOZ_APP_VERSION_DISPLAY));
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t fb_major = 0;
+  if (fb_mod_pageload_major_ver(
+          reinterpret_cast<const uint8_t*>(version.BeginReading()),
+          static_cast<uint64_t>(version.Length()), &fb_major) != 0) {
+    extra.appVersionMajor = mozilla::Some(fb_major);
+  }
+#else
   int32_t dotIndex = version.FindChar('.');
   if (dotIndex != kNotFound) {
     version.SetLength(dotIndex);
@@ -540,6 +551,7 @@ void PageloadEventData::SendAsPageLoadDomainEvent() {
   if (NS_SUCCEEDED(rv)) {
     extra.appVersionMajor = mozilla::Some(static_cast<uint32_t>(majorVersion));
   }
+#endif
 
   if constexpr (kUpdateChannel == "release") {
     nsAutoCString country;

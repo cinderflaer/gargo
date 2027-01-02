@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "BaseVFS.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "mozilla/DebugOnly.h"
 #include "mozilla/SpinEventLoopUntil.h"
 #include "nsIFile.h"
@@ -681,9 +684,19 @@ Service::OpenDatabaseWithFileURL(nsIFileURL* aFileURL,
 
 NS_IMETHODIMP
 Service::Observe(nsISupports*, const char* aTopic, const char16_t*) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fb_st = aTopic ? fb_mod_storage_observe_topic(
+                                     reinterpret_cast<const uint8_t*>(aTopic),
+                                     static_cast<uint64_t>(::strlen(aTopic)))
+                               : 0;
+  if (fb_st == 1) {
+    minimizeMemory();
+  } else if (fb_st == 2) {
+#else
   if (strcmp(aTopic, "memory-pressure") == 0) {
     minimizeMemory();
   } else if (strcmp(aTopic, "xpcom-shutdown-threads") == 0) {
+#endif
     // The Service is kept alive by our strong observer references and
     // references held by Connection instances.  Since we're about to remove the
     // former and then wait for the latter ones to go away, it behooves us to

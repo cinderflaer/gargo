@@ -411,6 +411,18 @@ union PrefValue {
         return p;
 
       case PrefType::Int: {
+#ifdef MOZ_FIREBLOOD_GECKO
+        int32_t fb_val = 0;
+        uint64_t fb_cons = 0;
+        if (fb_mod_pref_parse_i32_prefix(
+                reinterpret_cast<const uint8_t*>(p),
+                static_cast<uint64_t>(::strnlen(p, 32)), &fb_val,
+                &fb_cons) != 0) {
+          *aDomValue = Some(fb_val);
+          p += fb_cons;
+          return p;
+        }
+#endif
         *aDomValue = Some(int32_t(strtol(p, const_cast<char**>(&p), 10)));
         return p;
       }
@@ -2003,7 +2015,14 @@ class CallbackTrie {
     const char* end = aPath.EndReading();
     if (end > p && *(end - 1) == '.') --end;
     while (p < end && node) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      int32_t fb_dot = fb_mod_find_char_u8(
+          reinterpret_cast<const uint8_t*>(p),
+          static_cast<uint64_t>(end - p), '.');
+      const char* q = (fb_dot >= 0) ? (p + fb_dot) : nullptr;
+#else
       const char* q = static_cast<const char*>(memchr(p, '.', end - p));
+#endif
       const bool isLast = !q;
       if (isLast) q = end;
       node = aStep(node, nsDependentCSubstring(p, q), isLast);
@@ -2051,7 +2070,14 @@ class CallbackTrie {
     const char* end = aDomain.EndReading();
     if (end > p && *(end - 1) == '.') --end;
     while (p < end) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      int32_t fb_dot = fb_mod_find_char_u8(
+          reinterpret_cast<const uint8_t*>(p),
+          static_cast<uint64_t>(end - p), '.');
+      const char* q = (fb_dot >= 0) ? (p + fb_dot) : nullptr;
+#else
       const char* q = static_cast<const char*>(memchr(p, '.', end - p));
+#endif
       const bool isLast = !q;
       if (isLast) q = end;
       size_t idx;

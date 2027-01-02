@@ -96,6 +96,7 @@ LOCAL_INCLUDES += [
     "/chrome",
     "/docshell/base",
     "/js/xpconnect/loader",
+    "/third_party/fireblood_gecko/include",
 ]
 
 if CONFIG["MOZ_VPX"]:

@@ -247,7 +247,13 @@ bool IsExpirablePermission(const nsACString& aType,
   // for lookup. The expirable types list should contain entries with the
   // delimiter to distinguish "perm" from "perm^".
   nsAutoCString lookupType;
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t delimiterPos = fb_mod_find_char_u8(
+      reinterpret_cast<const uint8_t*>(aType.BeginReading()),
+      static_cast<uint64_t>(aType.Length()), '^');
+#else
   int32_t delimiterPos = aType.FindChar('^');
+#endif
   if (delimiterPos != -1) {
     lookupType = Substring(aType, 0, delimiterPos + 1);
   } else {
@@ -647,7 +653,13 @@ nsresult UpgradeHostToOriginAndInsert(
 
     // If this is an ipv6 URI, we need to surround it in '[', ']' before trying
     // to parse it as a URI.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_find_char_u8(
+            reinterpret_cast<const uint8_t*>(aHost.BeginReading()),
+            static_cast<uint64_t>(aHost.Length()), ':') != -1) {
+#else
     if (aHost.FindChar(':') != -1) {
+#endif
       hostSegment.AssignLiteral("[");
       hostSegment.Append(aHost);
       hostSegment.AppendLiteral("]");
@@ -4359,7 +4371,14 @@ void PermissionManager::ConsumeDefaultsInputStream(
     const nsCString& hostOrOrigin = lineArray[3];
     const nsCString& type = lineArray[1];
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t fb_mt = fb_mod_perm_match_type_kind(
+        reinterpret_cast<const uint8_t*>(lineArray[0].BeginReading()),
+        static_cast<uint64_t>(lineArray[0].Length()));
+    if (fb_mt == 1) {
+#else
     if (lineArray[0].EqualsLiteral(kMatchTypeHost)) {
+#endif
       UpgradeHostToOriginAndInsert(
           hostOrOrigin, type, permission, nsIPermissionManager::EXPIRE_NEVER, 0,
           0,
@@ -4370,7 +4389,11 @@ void PermissionManager::ConsumeDefaultsInputStream(
             AddDefaultEntryForImport(aOrigin, aType, aPermission, aProofOfLock);
             return NS_OK;
           });
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_mt == 2) {
+#else
     } else if (lineArray[0].EqualsLiteral(kMatchTypeOrigin)) {
+#endif
       AddDefaultEntryForImport(hostOrOrigin, type, permission, aProofOfLock);
     } else {
       continue;

@@ -1118,8 +1118,13 @@ void TimerThread::PostTimerEvent(Entry& aPostMe) {
   timer->SetIsInTimerThread(false);
 
 #if TIMER_THREAD_STATISTICS
+#ifdef MOZ_FIREBLOOD_GECKO
+  const double actualFiringDelay = fb_mod_timer_clamp_delay_nonneg_ms(
+      (TimeStamp::Now() - timer->mTimeout).ToMilliseconds());
+#else
   const double actualFiringDelay =
       std::max((TimeStamp::Now() - timer->mTimeout).ToMilliseconds(), 0.0);
+#endif
   if (mNotified) {
     ++mTotalTimersFiredNotified;
     mTotalActualTimerFiringDelayNotified += actualFiringDelay;

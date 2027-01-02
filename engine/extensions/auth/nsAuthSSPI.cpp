@@ -13,6 +13,9 @@
 //
 
 #include "nsAuthSSPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "nsComponentManagerUtils.h"
 #include "nsICancelable.h"
 #include "nsIDNSService.h"
@@ -209,7 +212,13 @@ nsAuthSSPI::Init(const nsACString& aServiceName, uint32_t aServiceFlags,
   // The incoming serviceName is in the format: "protocol@hostname",
   // SSPI expects "<service class>/<hostname>", so swap the '@' for a '/'.
   mServiceName = aServiceName;
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t index = fb_mod_find_char_u8(
+      reinterpret_cast<const uint8_t*>(mServiceName.BeginReading()),
+      static_cast<uint64_t>(mServiceName.Length()), '@');
+#else
   int32_t index = mServiceName.FindChar('@');
+#endif
   if (index == kNotFound) return NS_ERROR_UNEXPECTED;
   mServiceName.Replace(index, 1, '/');
 
@@ -246,7 +255,13 @@ nsAuthSSPI::InitAsync(const nsACString& aServiceName, uint32_t aServiceFlags,
   mPassword = aPassword;
 
   nsAutoCString buf(aServiceName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t index = fb_mod_find_char_u8(
+      reinterpret_cast<const uint8_t*>(buf.BeginReading()),
+      static_cast<uint64_t>(buf.Length()), '@');
+#else
   int32_t index = buf.FindChar('@');
+#endif
   if (index == kNotFound) return NS_ERROR_UNEXPECTED;
 
   if (mPackage == PACKAGE_TYPE_NTLM) {

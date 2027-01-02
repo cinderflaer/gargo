@@ -187,7 +187,13 @@ nsresult nsAutoConfig::downloadAutoConfig() {
   // in the previous read, we need to remove it when timer kicks in and
   // downloads the autoconfig file again.
   // If necessary, the email address will be added again as an argument.
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t index = fb_mod_rfind_char_u16(
+      reinterpret_cast<const uint16_t*>(mConfigURL.BeginReading()),
+      static_cast<uint64_t>(mConfigURL.Length()), '?');
+#else
   int32_t index = mConfigURL.RFindChar((char16_t)'?');
+#endif
   if (index != -1) mConfigURL.Truncate(index);
 
   // Clean up the previous read, the new read is going to use the same buffer
@@ -417,7 +423,13 @@ nsresult nsAutoConfig::getEmailAddr(nsACString& emailAddr) {
                                   prefValue);
     if (NS_FAILED(rv) || prefValue.IsEmpty())
       return PromptForEMailAddress(emailAddr);
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t commandIndex = fb_mod_find_char_u8(
+        reinterpret_cast<const uint8_t*>(prefValue.BeginReading()),
+        static_cast<uint64_t>(prefValue.Length()), ',');
+#else
     int32_t commandIndex = prefValue.FindChar(',');
+#endif
     if (commandIndex != kNotFound) prefValue.Truncate(commandIndex);
     emailAddr = "mail.identity."_ns + prefValue + ".useremail"_ns;
     rv = mPrefBranch->GetCharPref(PromiseFlatCString(emailAddr).get(),

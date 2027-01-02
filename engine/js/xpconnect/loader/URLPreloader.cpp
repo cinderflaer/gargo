@@ -42,7 +42,15 @@ static LazyLogModule gURLLog("URLPreloader");
 
 template <typename T>
 bool StartsWith(const T& haystack, const T& needle) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_starts_with_bytes(
+             reinterpret_cast<const uint8_t*>(haystack.BeginReading()),
+             static_cast<uint64_t>(haystack.Length()),
+             reinterpret_cast<const uint8_t*>(needle.BeginReading()),
+             static_cast<uint64_t>(needle.Length())) != 0;
+#else
   return StringHead(haystack, needle.Length()) == needle;
+#endif
 }
 }  // anonymous namespace
 

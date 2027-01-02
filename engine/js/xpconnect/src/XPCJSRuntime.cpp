@@ -1258,7 +1258,13 @@ static void GetRealmName(JS::Realm* realm, nsCString& name, int* anonymizeID,
         int ownerPos = ownedByPos + strlen(ownedByPrefix);
         const nsDependentCSubstring& ownerFirstPart =
             Substring(name, ownerPos, strlen(chrome));
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_prof_is_chrome_prefix(
+                reinterpret_cast<const uint8_t*>(ownerFirstPart.BeginReading()),
+                static_cast<uint64_t>(ownerFirstPart.Length())) == 0) {
+#else
         if (!ownerFirstPart.EqualsASCII(chrome)) {
+#endif
           name.Truncate(ownerPos);
           name += "<anonymized>";
         }
@@ -3093,10 +3099,22 @@ static nsresult ReadSourceFromFilename(JSContext* cx, const char* filename,
 
   // mozJSSubScriptLoader prefixes the filenames of the scripts it loads with
   // the filename of its caller. Axe that if present.
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fb_off = 0;
+  uint64_t fb_flen = static_cast<uint64_t>(::strlen(filename));
+  static const uint8_t kArrow[] = " -> ";
+  while ((fb_off = fb_mod_strstr_offset(
+              reinterpret_cast<const uint8_t*>(filename), fb_flen, kArrow,
+              4u)) >= 0) {
+    filename += static_cast<size_t>(fb_off) + 4u;
+    fb_flen -= static_cast<uint64_t>(fb_off) + 4u;
+  }
+#else
   const char* arrow;
   while ((arrow = strstr(filename, " -> "))) {
     filename = arrow + strlen(" -> ");
   }
+#endif
 
   // Get the URI.
   nsCOMPtr<nsIURI> uri;

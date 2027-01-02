@@ -651,6 +651,23 @@ bool OriginAttributes::ParsePartitionKey(const nsAString& aPartitionKey,
       outBaseDomain.Assign(field);
     } else if (fieldIndex == 2) {
       // The first optional argument is either "f" or a port number
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_oa_is_foreign_flag_u16(
+              reinterpret_cast<const uint16_t*>(field.BeginReading()),
+              static_cast<uint64_t>(field.Length())) != 0) {
+        outForeignByAncestorContext = true;
+      } else {
+        int32_t port = 0;
+        if (NS_WARN_IF(fb_mod_oa_parse_port_u16(
+                           reinterpret_cast<const uint16_t*>(
+                               field.BeginReading()),
+                           static_cast<uint64_t>(field.Length()),
+                           &port) == 0)) {
+          return false;
+        }
+        outPort = port;
+      }
+#else
       if (field.EqualsLiteral("f")) {
         outForeignByAncestorContext = true;
       } else {
@@ -663,10 +680,18 @@ bool OriginAttributes::ParsePartitionKey(const nsAString& aPartitionKey,
         }
         outPort = static_cast<int32_t>(port);
       }
+#endif
     } else if (fieldIndex == 3) {
       // The second optional argument, if it exists, is "f" and the first
       // optional argument was a port
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_oa_is_foreign_flag_u16(
+              reinterpret_cast<const uint16_t*>(field.BeginReading()),
+              static_cast<uint64_t>(field.Length())) == 0 ||
+          outPort != -1) {
+#else
       if (!field.EqualsLiteral("f") || outPort != -1) {
+#endif
         NS_WARNING("Invalid partitionKey. Invalid token.");
         return false;
       }

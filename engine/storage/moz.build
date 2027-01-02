@@ -107,6 +107,7 @@ if CONFIG["MOZ_BUILD_APP"] == "browser":
 
 LOCAL_INCLUDES += [
     "/dom/base",
+    "/third_party/fireblood_gecko/include",
     "/third_party/sqlite3/ext",
     "/third_party/sqlite3/src",
 ]
