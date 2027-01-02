@@ -33,6 +33,9 @@
 #include "nsStreamUtils.h"
 #include "nsStringStream.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 // brotli headers
 #undef assert
@@ -195,11 +198,16 @@ class ZstdWrapper {
   // RFC 9842 section 5: 8 MB or 1.25 times the size of the dictionary,
   // whichever is greater, up to a maximum of 128 MB.
   static size_t MaxDictionaryWindowSize(size_t aDictionaryLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<size_t>(
+        fb_http_zstd_max_dict_window(static_cast<uint64_t>(aDictionaryLength)));
+#else
     constexpr size_t kMin = 8 * 1024 * 1024;
     constexpr size_t kMax = 128 * 1024 * 1024;
     // Limiting the length first keeps the sum from overflowing.
     size_t length = std::min(aDictionaryLength, kMax);
     return std::clamp(length + length / 4, kMin, kMax);
+#endif
   }
 };
 

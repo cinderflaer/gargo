@@ -15,6 +15,9 @@
 #include "nsIDirIndex.h"
 #include "nsIInputStream.h"
 #include "prprf.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -82,6 +85,30 @@ void nsDirIndexParser::ParseFormat(const char* aFormatStr) {
     // Okay, we're gonna monkey with the nsStr. Bold!
     name.SetLength(nsUnescapeCount(name.BeginWriting()));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    switch (fb_net_dir_index_field_type(
+        reinterpret_cast<const uint8_t*>(name.BeginReading()),
+        static_cast<uint64_t>(name.Length()))) {
+      case 1:
+        mFormat[formatNum] = FIELD_FILENAME;
+        mFormat[++formatNum] = -1;
+        break;
+      case 2:
+        mFormat[formatNum] = FIELD_CONTENTLENGTH;
+        mFormat[++formatNum] = -1;
+        break;
+      case 3:
+        mFormat[formatNum] = FIELD_LASTMODIFIED;
+        mFormat[++formatNum] = -1;
+        break;
+      case 4:
+        mFormat[formatNum] = FIELD_FILETYPE;
+        mFormat[++formatNum] = -1;
+        break;
+      default:
+        break;
+    }
+#else
     for (Field* i = gFieldTable; i->mName; ++i) {
       if (name.EqualsIgnoreCase(i->mName)) {
         mFormat[formatNum] = i->mType;
@@ -89,6 +116,7 @@ void nsDirIndexParser::ParseFormat(const char* aFormatStr) {
         break;
       }
     }
+#endif
 
   } while (*aFormatStr && (formatNum < (std::size(mFormat) - 1)));
 }
@@ -182,6 +210,24 @@ void nsDirIndexParser::ParseData(nsIDirIndex* aIdx, char* aDataStr,
       case FIELD_FILETYPE:
         // unescape in-place
         nsUnescape(value);
+#ifdef MOZ_FIREBLOOD_GECKO
+        switch (fb_net_dir_index_file_type(
+            reinterpret_cast<const uint8_t*>(value),
+            static_cast<uint64_t>(strlen(value)))) {
+          case 1:
+            aIdx->SetType(nsIDirIndex::TYPE_DIRECTORY);
+            break;
+          case 2:
+            aIdx->SetType(nsIDirIndex::TYPE_FILE);
+            break;
+          case 3:
+            aIdx->SetType(nsIDirIndex::TYPE_SYMLINK);
+            break;
+          default:
+            aIdx->SetType(nsIDirIndex::TYPE_UNKNOWN);
+            break;
+        }
+#else
         if (!nsCRT::strcasecmp(value, "directory")) {
           aIdx->SetType(nsIDirIndex::TYPE_DIRECTORY);
         } else if (!nsCRT::strcasecmp(value, "file")) {
@@ -191,6 +237,7 @@ void nsDirIndexParser::ParseData(nsIDirIndex* aIdx, char* aDataStr,
         } else {
           aIdx->SetType(nsIDirIndex::TYPE_UNKNOWN);
         }
+#endif
         break;
       case FIELD_UNKNOWN:
         // ignore

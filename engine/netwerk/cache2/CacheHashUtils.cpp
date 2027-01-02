@@ -7,6 +7,9 @@
 #include "mozilla/BasePrincipal.h"
 #include "mozilla/EndianUtils.h"
 #include "mozilla/SHA1.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -51,6 +54,15 @@ static inline void hashmix(uint32_t& a, uint32_t& b, uint32_t& c) {
 
 CacheHash::Hash32_t CacheHash::Hash(const char* aData, uint32_t aSize,
                                     uint32_t aInitval) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint32_t fbHash = 0;
+    if (fb_cache_hash_evahash(reinterpret_cast<const uint8_t*>(aData), aSize,
+                              aInitval, &fbHash) == 0) {
+      return fbHash;
+    }
+  }
+#endif
   const uint8_t* k = reinterpret_cast<const uint8_t*>(aData);
   uint32_t a, b, c, len;
 
@@ -117,6 +129,15 @@ CacheHash::Hash32_t CacheHash::Hash(const char* aData, uint32_t aSize,
 
 CacheHash::Hash16_t CacheHash::Hash16(const char* aData, uint32_t aSize,
                                       uint32_t aInitval) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint16_t fbHash = 0;
+    if (fb_cache_hash_evahash16(reinterpret_cast<const uint8_t*>(aData), aSize,
+                                aInitval, &fbHash) == 0) {
+      return fbHash;
+    }
+  }
+#endif
   Hash32_t hash = Hash(aData, aSize, aInitval);
   return (hash & 0xFFFF);
 }

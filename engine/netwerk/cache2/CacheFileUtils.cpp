@@ -15,6 +15,9 @@
 #include "mozilla/glean/NetwerkProtocolHttpMetrics.h"
 #include "nsCOMPtr.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net::CacheFileUtils {
 
@@ -51,8 +54,12 @@ class KeyParser : protected Tokenizer {
   // Explicitly using unsigned char as 127 is -1 when signed and it would only
   // produce a warning.
   static bool TagChar(const char aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_cache_key_tag_char_valid(static_cast<uint8_t>(aChar)) == 1;
+#else
     unsigned char c = static_cast<unsigned char>(aChar);
     return c >= ' ' && c <= '\x7f';
+#endif
   }
 
   bool ParseTags() {
@@ -251,17 +258,30 @@ ValidityPair::ValidityPair(uint32_t aOffset, uint32_t aLen)
     : mOffset(aOffset), mLen(aLen) {}
 
 bool ValidityPair::CanBeMerged(const ValidityPair& aOther) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_cache_validity_can_merge(mOffset, mLen, aOther.mOffset,
+                                     aOther.mLen) == 1;
+#else
   // The pairs can be merged into a single one if the start of one of the pairs
   // is placed anywhere in the validity interval of other pair or exactly after
   // its end.
   return IsInOrFollows(aOther.mOffset) || aOther.IsInOrFollows(mOffset);
+#endif
 }
 
 bool ValidityPair::IsInOrFollows(uint32_t aOffset) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_cache_validity_in_or_follows(mOffset, mLen, aOffset) == 1;
+#else
   return mOffset <= aOffset && mOffset + mLen >= aOffset;
+#endif
 }
 
 bool ValidityPair::LessThan(const ValidityPair& aOther) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_cache_validity_less_than(mOffset, mLen, aOther.mOffset,
+                                     aOther.mLen) == 1;
+#else
   if (mOffset < aOther.mOffset) {
     return true;
   }
@@ -271,11 +291,22 @@ bool ValidityPair::LessThan(const ValidityPair& aOther) const {
   }
 
   return false;
+#endif
 }
 
 void ValidityPair::Merge(const ValidityPair& aOther) {
   MOZ_ASSERT(CanBeMerged(aOther));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t fbOff = 0;
+  uint32_t fbLen = 0;
+  if (fb_cache_validity_merge(mOffset, mLen, aOther.mOffset, aOther.mLen,
+                              &fbOff, &fbLen) == 0) {
+    mOffset = fbOff;
+    mLen = fbLen;
+    return;
+  }
+#endif
   uint32_t offset = std::min(mOffset, aOther.mOffset);
   uint32_t end = std::max(mOffset + mLen, aOther.mOffset + aOther.mLen);
 

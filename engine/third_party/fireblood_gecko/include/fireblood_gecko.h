@@ -11014,6 +11014,57 @@ uint64_t fb_sec_abs_diff_i64(
     int64_t a,
     int64_t b);
 
+int32_t fb_cache_hash_evahash(
+    const uint8_t *data_ptr,
+    uint32_t data_len,
+    uint32_t initval,
+    uint32_t *out_hash);
+
+int32_t fb_cache_hash_evahash16(
+    const uint8_t *data_ptr,
+    uint32_t data_len,
+    uint32_t initval,
+    uint16_t *out_hash);
+
+int32_t fb_cache_key_tag_char_valid(
+    uint8_t ch);
+
+int32_t fb_cache_validity_in_or_follows(
+    uint32_t offset,
+    uint32_t len,
+    uint32_t test_off);
+
+int32_t fb_cache_validity_can_merge(
+    uint32_t a_off,
+    uint32_t a_len,
+    uint32_t b_off,
+    uint32_t b_len);
+
+int32_t fb_cache_validity_less_than(
+    uint32_t a_off,
+    uint32_t a_len,
+    uint32_t b_off,
+    uint32_t b_len);
+
+int32_t fb_cache_validity_merge(
+    uint32_t a_off,
+    uint32_t a_len,
+    uint32_t b_off,
+    uint32_t b_len,
+    uint32_t *out_off,
+    uint32_t *out_len);
+
+uint64_t fb_http_zstd_max_dict_window(
+    uint64_t dict_len);
+
+int32_t fb_net_dir_index_field_type(
+    const uint8_t *name_ptr,
+    uint64_t name_len);
+
+int32_t fb_net_dir_index_file_type(
+    const uint8_t *val_ptr,
+    uint64_t val_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
