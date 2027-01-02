@@ -12,6 +12,10 @@
 #include "nsStandardURL.h"
 #include "nsURLHelper.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 // URL file handling, copied and modified from
 // xpfe/components/bookmarks/src/nsBookmarksService.cpp
 #ifdef XP_WIN
@@ -92,13 +96,23 @@ nsFileProtocolHandler::ReadURLFile(nsIFile* aFile, nsIURI** aURI) {
   // http://standards.freedesktop.org/desktop-entry-spec/latest/ar01s02.html
   nsAutoCString leafName;
   nsresult rv = aFile->GetNativeLeafName(leafName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_fph_is_desktop_bad(
+          NS_FAILED(rv) ? 1u : 0u,
+          StringEndsWith(leafName, ".desktop"_ns) ? 1u : 0u)) {
+#else
   if (NS_FAILED(rv) || !StringEndsWith(leafName, ".desktop"_ns)) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
   bool isFile = false;
   rv = aFile->IsFile(&isFile);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_fph_not_file(NS_FAILED(rv) ? 1u : 0u, isFile ? 1u : 0u)) {
+#else
   if (NS_FAILED(rv) || !isFile) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
@@ -112,7 +126,12 @@ nsFileProtocolHandler::ReadURLFile(nsIFile* aFile, nsIURI** aURI) {
 
   nsAutoCString url;
   rv = parser.GetString(DESKTOP_ENTRY_SECTION, "URL", url);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_fph_url_bad(NS_FAILED(rv) ? 1u : 0u, url.IsEmpty() ? 1u : 0u))
+    return NS_ERROR_NOT_AVAILABLE;
+#else
   if (NS_FAILED(rv) || url.IsEmpty()) return NS_ERROR_NOT_AVAILABLE;
+#endif
 
   return NS_NewURI(aURI, url);
 }
@@ -176,7 +195,11 @@ nsFileProtocolHandler::NewChannel(nsIURI* uri, nsILoadInfo* aLoadInfo,
   nsAutoCString host;
   rv = uri->GetHost(host);
   NS_ENSURE_SUCCESS(rv, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_net_fph_host_non_empty(host.IsEmpty() ? 1u : 0u))) {
+#else
   if (NS_WARN_IF(!host.IsEmpty())) {
+#endif
     return NS_ERROR_FAILURE;
   }
 

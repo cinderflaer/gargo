@@ -16,6 +16,10 @@
 #include "nsIObserverService.h"
 #include "nsIXULRuntime.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 extern mozilla::LazyLogModule gDocumentChannelLog;
 #define LOG(fmt) MOZ_LOG(gDocumentChannelLog, mozilla::LogLevel::Verbose, fmt)
 
@@ -70,8 +74,18 @@ ParentProcessDocumentChannel::RedirectToRealChannel(
   }
   mStreamFilterEndpoints = std::move(aStreamFilterEndpoints);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isDocSh = mDocumentLoadListener->IsDocumentLoad();
+  const bool hasShellSh = isDocSh && GetDocShell() != nullptr;
+  const bool hasShInfo =
+      hasShellSh &&
+      mDocumentLoadListener->GetLoadingSessionHistoryInfo() != nullptr;
+  if (fb_net_ppdc_should_set_sh(isDocSh ? 1u : 0u, hasShellSh ? 1u : 0u,
+                                hasShInfo ? 1u : 0u)) {
+#else
   if (mDocumentLoadListener->IsDocumentLoad() && GetDocShell() &&
       mDocumentLoadListener->GetLoadingSessionHistoryInfo()) {
+#endif
     GetDocShell()->SetLoadingSessionHistoryInfo(
         *mDocumentLoadListener->GetLoadingSessionHistoryInfo());
   }
@@ -104,6 +118,33 @@ ParentProcessDocumentChannel::OnRedirectVerifyCallback(nsresult aResult) {
 
   MOZ_ASSERT(mDocumentLoadListener);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_net_ppdc_verify_action(NS_FAILED(aResult) ? 1u : 0u,
+                                    mCanceled ? 1u : 0u)) {
+    case 1u:
+      Cancel(aResult);
+      break;
+    case 2u:
+      aResult = NS_ERROR_ABORT;
+      break;
+    default: {
+      const nsCOMPtr<nsIChannel> channel = mDocumentLoadListener->GetChannel();
+      mLoadGroup->AddRequest(channel, nullptr);
+      if (mCanceled) {
+        aResult = NS_ERROR_ABORT;
+      } else {
+        mLoadGroup->RemoveRequest(this, nullptr, NS_BINDING_REDIRECTED);
+        for (auto& endpoint : mStreamFilterEndpoints) {
+          extensions::StreamFilterParent::Attach(channel, std::move(endpoint));
+        }
+        RefPtr<ParentChannelWrapper> wrapper =
+            new ParentChannelWrapper(channel, mListener);
+        wrapper->Register(mDocumentLoadListener->GetRedirectChannelId(), 0);
+      }
+      break;
+    }
+  }
+#else
   if (NS_FAILED(aResult)) {
     Cancel(aResult);
   } else if (mCanceled) {
@@ -130,6 +171,7 @@ ParentProcessDocumentChannel::OnRedirectVerifyCallback(nsresult aResult) {
       wrapper->Register(mDocumentLoadListener->GetRedirectChannelId(), 0);
     }
   }
+#endif
 
   mPromise.Resolve(aResult, __func__);
 
@@ -142,8 +184,15 @@ NS_IMETHODIMP ParentProcessDocumentChannel::AsyncOpen(
   auto docShell = RefPtr<nsDocShell>(GetDocShell());
   MOZ_ASSERT(docShell);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool isDocumentLoad =
+      fb_net_ppdc_is_doc_load(
+          static_cast<uint32_t>(mLoadInfo->GetExternalContentPolicyType()),
+          static_cast<uint32_t>(ExtContentPolicy::TYPE_OBJECT)) != 0;
+#else
   bool isDocumentLoad = mLoadInfo->GetExternalContentPolicyType() !=
                         ExtContentPolicy::TYPE_OBJECT;
+#endif
 
   mDocumentLoadListener = MakeRefPtr<DocumentLoadListener>(
       docShell->GetBrowsingContext()->Canonical(), isDocumentLoad);
@@ -240,7 +289,12 @@ NS_IMETHODIMP ParentProcessDocumentChannel::AsyncOpen(
         // and notify them of the failure. If this is a process switch, then we
         // can just ignore it silently, and trust that the switch will shut down
         // our docshell and cancel us when it's ready.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_ppdc_should_disconnect(
+                aRejectValue.mContinueNavigating ? 1u : 0u)) {
+#else
         if (!aRejectValue.mContinueNavigating) {
+#endif
           self->DisconnectChildListeners(aRejectValue.mStatus,
                                          aRejectValue.mLoadGroupStatus);
         }
@@ -256,7 +310,11 @@ NS_IMETHODIMP ParentProcessDocumentChannel::Cancel(nsresult aStatus) {
 NS_IMETHODIMP ParentProcessDocumentChannel::CancelWithReason(
     nsresult aStatusCode, const nsACString& aReason) {
   LOG(("ParentProcessDocumentChannel CancelWithReason [this=%p]", this));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ppdc_already_canceled(mCanceled ? 1u : 0u)) {
+#else
   if (mCanceled) {
+#endif
     return NS_OK;
   }
 
@@ -291,7 +349,14 @@ ParentProcessDocumentChannel::Observe(nsISupports* aSubject, const char* aTopic,
     return NS_OK;
   }
   nsCOMPtr<nsIChannel> channel = do_QueryInterface(aSubject);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ppdc_skip_observe(
+          channel ? 1u : 0u,
+          (channel && mDocumentLoadListener->GetChannel() == channel) ? 1u
+                                                                      : 0u)) {
+#else
   if (!channel || mDocumentLoadListener->GetChannel() != channel) {
+#endif
     // Not a channel we are interested with.
     return NS_OK;
   }

@@ -13,6 +13,10 @@
 #include "nsNetCID.h"
 #include "nsServiceManagerUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla::net {
 
 NS_IMPL_ISUPPORTS(UrlClassifierExceptionList, nsIUrlClassifierExceptionList)
@@ -45,8 +49,15 @@ UrlClassifierExceptionList::AddEntry(
 
   // topLevelUrlPattern is not mandatory, but if topLevelUrlPattern is set,
   // topLevelSite populated as well.
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_TRUE(fb_net_ucel_pattern_site_match(
+                     topLevelUrlPattern.IsEmpty() ? 1u : 0u,
+                     topLevelSite.IsEmpty() ? 1u : 0u),
+                 NS_ERROR_INVALID_ARG);
+#else
   NS_ENSURE_TRUE(topLevelUrlPattern.IsEmpty() == topLevelSite.IsEmpty(),
                  NS_ERROR_INVALID_ARG);
+#endif
 
   if (MOZ_LOG_TEST(gChannelClassifierLog, LogLevel::Debug)) {
     nsAutoCString entryString;
@@ -57,7 +68,11 @@ UrlClassifierExceptionList::AddEntry(
 
   // If the top level site is empty, the exception applies across all top
   // level sites. Store it in the global exceptions map.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucel_is_global(topLevelSite.IsEmpty() ? 1u : 0u)) {
+#else
   if (topLevelSite.IsEmpty()) {
+#endif
     nsAutoCString site;
     rv = GetSchemelessSiteFromUrlPattern(urlPattern, site);
     NS_ENSURE_SUCCESS(rv, rv);
@@ -103,7 +118,11 @@ UrlClassifierExceptionList::Matches(nsIURI* aURI, nsIURI* aTopLevelURI,
   // If given, compute the (schemeless) site from the top level URI.
   // If not we will leave it empty and only look for global exceptions.
   nsAutoCString aTopLevelSite;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucel_has_top_uri(aTopLevelURI ? 1u : 0u)) {
+#else
   if (aTopLevelURI) {
+#endif
     rv = eTLDService->GetSchemelessSite(aTopLevelURI, aTopLevelSite);
     NS_ENSURE_SUCCESS(rv, rv);
   }
@@ -151,7 +170,11 @@ bool UrlClassifierExceptionList::ExceptionListMatchesLoad(
     bool aIsPrivateBrowsing) {
   MOZ_ASSERT(aURI);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_ucel_has_exc(aExceptions ? 1u : 0u)) {
+#else
   if (!aExceptions) {
+#endif
     return false;
   }
   for (const auto& entry : *aExceptions) {
@@ -180,7 +203,11 @@ bool UrlClassifierExceptionList::ExceptionListMatchesLoad(
 NS_IMETHODIMP
 UrlClassifierExceptionList::GetSchemelessSiteFromUrlPattern(
     const nsACString& aUrlPattern, nsACString& aSite) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ucel_is_empty(aUrlPattern.IsEmpty() ? 1u : 0u)) {
+#else
   if (aUrlPattern.IsEmpty()) {
+#endif
     aSite.Truncate();
     return NS_OK;
   }
@@ -196,8 +223,16 @@ UrlClassifierExceptionList::GetSchemelessSiteFromUrlPattern(
   NS_ENSURE_TRUE(maybeMatch, NS_ERROR_INVALID_ARG);
 
   nsAutoCString host;
+#ifdef MOZ_FIREBLOOD_GECKO
+  host.Assign(Substring(
+      aUrlPattern, maybeMatch->start,
+      static_cast<uint32_t>(fb_net_ucel_match_len(
+          static_cast<uint64_t>(maybeMatch->start),
+          static_cast<uint64_t>(maybeMatch->end)))));
+#else
   host.Assign(Substring(aUrlPattern, maybeMatch->start,
                         maybeMatch->end - maybeMatch->start));
+#endif
   NS_ENSURE_TRUE(!host.IsEmpty(), NS_ERROR_INVALID_ARG);
 
   // Get the eTLD service to convert host to schemeless site

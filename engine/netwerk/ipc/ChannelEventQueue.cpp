@@ -10,6 +10,10 @@
 #include "nsIChannel.h"
 #include "nsThreadUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace net {
 
@@ -17,7 +21,12 @@ ChannelEvent* ChannelEventQueue::TakeEvent() {
   mMutex.AssertCurrentThreadOwns();
   MOZ_ASSERT(mFlushing);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_ceq_can_take(mSuspended ? 1u : 0u,
+                           mEventQueue.IsEmpty() ? 1u : 0u)) {
+#else
   if (mSuspended || mEventQueue.IsEmpty()) {
+#endif
     return nullptr;
   }
 
@@ -87,7 +96,11 @@ void ChannelEventQueue::FlushQueue() {
   // is finished.
   // Note: we cannot call Resume() while "mFlushing == true" because
   // CompleteResume will not trigger FlushQueue while there is an ongoing flush.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ceq_should_resume_other(needResumeOnOtherThread ? 1u : 0u)) {
+#else
   if (needResumeOnOtherThread) {
+#endif
     ResumeInternal();
   }
 }
@@ -118,8 +131,15 @@ void ChannelEventQueue::ResumeInternal() {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  --mSuspendCount;
+  if (fb_net_ceq_suspend_empty(mSuspendCount)) {
+    if (fb_net_ceq_resume_clear(mEventQueue.IsEmpty() ? 1u : 0u,
+                                mForcedCount)) {
+#else
   if (!--mSuspendCount) {
     if (mEventQueue.IsEmpty() || !!mForcedCount) {
+#endif
       // Nothing in queue to flush or waiting for AutoEventEnqueuer to
       // finish the force enqueue period, simply clear the flag.
       mSuspended = false;
@@ -165,6 +185,13 @@ void ChannelEventQueue::ResumeInternal() {
 }
 
 bool ChannelEventQueue::MaybeSuspendIfEventsAreSuppressed() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ceq_skip_suppress(NS_IsMainThread() ? 1u : 0u,
+                               mHasCheckedForAsyncXMLHttpRequest ? 1u : 0u,
+                               mForAsyncXMLHttpRequest ? 1u : 0u)) {
+    return false;
+  }
+#else
   // We only ever need to suppress events on the main thread, since this is
   // where content scripts can run.
   if (!NS_IsMainThread()) {
@@ -176,6 +203,7 @@ bool ChannelEventQueue::MaybeSuspendIfEventsAreSuppressed() {
   if (mHasCheckedForAsyncXMLHttpRequest && !mForAsyncXMLHttpRequest) {
     return false;
   }
+#endif
 
   mMutex.AssertCurrentThreadOwns();
   nsCOMPtr<nsIChannel> channel(do_QueryInterface(mOwner));
@@ -189,8 +217,16 @@ bool ChannelEventQueue::MaybeSuspendIfEventsAreSuppressed() {
   // handling on the document, but we still need to process events for them.
   if (!mHasCheckedForAsyncXMLHttpRequest) {
     nsContentPolicyType contentType = loadInfo->InternalContentPolicyType();
+#ifdef MOZ_FIREBLOOD_GECKO
+    mForAsyncXMLHttpRequest =
+        fb_net_ceq_is_async_xhr(
+            static_cast<uint32_t>(contentType),
+            static_cast<uint32_t>(
+                nsIContentPolicy::TYPE_INTERNAL_XMLHTTPREQUEST_ASYNC)) != 0;
+#else
     mForAsyncXMLHttpRequest =
         contentType == nsIContentPolicy::TYPE_INTERNAL_XMLHTTPREQUEST_ASYNC;
+#endif
     mHasCheckedForAsyncXMLHttpRequest = true;
 
     if (!mForAsyncXMLHttpRequest) {
@@ -201,7 +237,13 @@ bool ChannelEventQueue::MaybeSuspendIfEventsAreSuppressed() {
   // Suspend the queue if the associated document has suppressed event handling.
   RefPtr<dom::Document> document;
   loadInfo->GetLoadingDocument(getter_AddRefs(document));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ceq_doc_suppressed(
+          document ? 1u : 0u,
+          (document && document->EventHandlingSuppressed()) ? 1u : 0u)) {
+#else
   if (document && document->EventHandlingSuppressed()) {
+#endif
     document->AddSuspendedChannelEventQueue(this);
     SuspendInternal();
     return true;

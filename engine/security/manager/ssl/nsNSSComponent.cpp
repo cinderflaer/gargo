@@ -123,7 +123,7 @@ void TruncateFromLastDirectorySeparator(nsCString& path) {
   const int64_t index = fb_sec_path_last_sep_len(
       reinterpret_cast<const uint8_t*>(path.BeginReading()),
       static_cast<uint64_t>(path.Length()),
-      static_cast<uint8_t>(mozilla::FilePreferences::kPathSeparator[0]));
+      static_cast<uint8_t>(mozilla::FilePreferences::kPathSeparator));
   if (index < 0) {
     return;
   }

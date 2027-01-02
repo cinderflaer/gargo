@@ -26,8 +26,10 @@ MOZ_RUNINIT const Duration ONE_HUNDRED_AND_EIGHTY_DAYS =
     Duration(180 * Time::ONE_DAY_IN_SECONDS);
 size_t GetRequiredEmbeddedSctsCount(Duration certLifetime) {
 #ifdef MOZ_FIREBLOOD_GECKO
-  return static_cast<size_t>(
-      fb_ct_required_embedded_scts(certLifetime.ToSeconds()));
+  return static_cast<size_t>(fb_ct_required_embedded_scts(
+      ONE_HUNDRED_AND_EIGHTY_DAYS < certLifetime
+          ? (180u * Time::ONE_DAY_IN_SECONDS + 1u)
+          : 0u));
 #else
   // pkix::Duration doesn't define operator<=, hence phrasing this comparison
   // in an awkward way

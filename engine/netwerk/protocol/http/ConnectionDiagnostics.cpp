@@ -16,6 +16,10 @@
 #include "nsServiceManagerUtils.h"
 #include "nsSocketTransportService2.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace net {
 
@@ -148,8 +152,14 @@ void nsHttpConnection::PrintDiagnostics(nsCString& log) {
                    !!mSpdySession);
 
   PRIntervalTime now = PR_IntervalNow();
+#ifdef MOZ_FIREBLOOD_GECKO
+  log.AppendPrintf(
+      "    time since last read = %ums\n",
+      PR_IntervalToMilliseconds(fb_http_cdiag_elapsed_ms(now, mLastReadTime)));
+#else
   log.AppendPrintf("    time since last read = %ums\n",
                    PR_IntervalToMilliseconds(now - mLastReadTime));
+#endif
 
   log.AppendPrintf("    max-read/read/written %" PRId64 "/%" PRId64 "/%" PRId64
                    "\n",
@@ -168,9 +178,19 @@ void HttpConnectionUDP::PrintDiagnostics(nsCString& log) {
 
   log.AppendPrintf("    dontReuse = %d isReused = %d\n", mDontReuse, mIsReused);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  log.AppendPrintf(
+      "    read/written %" PRId64 "/%" PRId64 "\n",
+      fb_http_cdiag_h3_metric(mHttp3Session ? 1u : 0u,
+                              mHttp3Session ? mHttp3Session->BytesRead() : 0),
+      fb_http_cdiag_h3_metric(
+          mHttp3Session ? 1u : 0u,
+          mHttp3Session ? mHttp3Session->GetBytesWritten() : 0));
+#else
   log.AppendPrintf("    read/written %" PRId64 "/%" PRId64 "\n",
                    mHttp3Session ? mHttp3Session->BytesRead() : 0,
                    mHttp3Session ? mHttp3Session->GetBytesWritten() : 0);
+#endif
 
   log.AppendPrintf("    rtt = %ums\n", PR_IntervalToMilliseconds(mRtt));
 }
@@ -199,6 +219,18 @@ void Http2Session::PrintDiagnostics(nsCString& log) {
                    PR_IntervalToMilliseconds(now - mLastReadEpoch));
   log.AppendPrintf("     Idle for Data Activity = %ums\n",
                    PR_IntervalToMilliseconds(now - mLastDataReadEpoch));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cdiag_has_ping(mPingSentEpoch)) {
+    log.AppendPrintf(
+        "     Ping Outstanding (ping) = %ums, expired = %d\n",
+        PR_IntervalToMilliseconds(
+            fb_http_cdiag_elapsed_ms(now, mPingSentEpoch)),
+        fb_http_cdiag_ping_expired(now, mPingSentEpoch,
+                                   gHttpHandler->SpdyPingTimeout()));
+  } else {
+    log.AppendPrintf("     No Ping Outstanding\n");
+  }
+#else
   if (mPingSentEpoch) {
     log.AppendPrintf("     Ping Outstanding (ping) = %ums, expired = %d\n",
                      PR_IntervalToMilliseconds(now - mPingSentEpoch),
@@ -206,6 +238,7 @@ void Http2Session::PrintDiagnostics(nsCString& log) {
   } else {
     log.AppendPrintf("     No Ping Outstanding\n");
   }
+#endif
 }
 
 void nsHttpTransaction::PrintDiagnostics(nsCString& log) {

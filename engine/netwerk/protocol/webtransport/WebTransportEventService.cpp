@@ -11,6 +11,10 @@
 #include "nsISupportsPrimitives.h"
 #include "nsThreadUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace net {
 
@@ -114,7 +118,11 @@ NS_IMPL_ADDREF(WebTransportEventService)
 NS_IMPL_RELEASE(WebTransportEventService)
 
 WebTransportEventService::WebTransportEventService() : mCountListeners(0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wtes_need_init_obs(NS_IsMainThread() ? 1u : 0u)) {
+#else
   if (NS_IsMainThread()) {
+#endif
     nsCOMPtr<nsIObserverService> obs = mozilla::services::GetObserverService();
     if (obs) {
       obs->AddObserver(this, "xpcom-shutdown", false);
@@ -196,7 +204,11 @@ WebTransportEventService::RemoveListener(
   }
 
   // The last listener for this window.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wtes_should_remove_win(listener->mListeners.IsEmpty() ? 1u : 0u)) {
+#else
   if (listener->mListeners.IsEmpty()) {
+#endif
     mWindows.Remove(aInnerWindowID);
   }
 
@@ -221,6 +233,34 @@ WebTransportEventService::Observe(nsISupports* aSubject, const char* aTopic,
                                   const char16_t* aData) {
   MOZ_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isShut = !strcmp(aTopic, "xpcom-shutdown");
+  const bool isDest = !isShut && !strcmp(aTopic, "inner-window-destroyed");
+  switch (fb_net_wtes_observe_action(isShut ? 1u : 0u, isDest ? 1u : 0u,
+                                     HasListeners() ? 1u : 0u)) {
+    case 1u:
+      Shutdown();
+      return NS_OK;
+    case 2u: {
+      nsCOMPtr<nsISupportsPRUint64> wrapper = do_QueryInterface(aSubject);
+      NS_ENSURE_TRUE(wrapper, NS_ERROR_FAILURE);
+      uint64_t innerWindowID;
+      nsresult rv = wrapper->GetData(&innerWindowID);
+      NS_ENSURE_SUCCESS(rv, rv);
+      WindowListener* listener = mWindows.Get(innerWindowID);
+      if (!listener) {
+        return NS_OK;
+      }
+      MOZ_ASSERT(mCountListeners >= listener->mListeners.Length());
+      mCountListeners = fb_net_wtes_dec_count(
+          mCountListeners, static_cast<uint64_t>(listener->mListeners.Length()));
+      mWindows.Remove(innerWindowID);
+      return NS_OK;
+    }
+    default:
+      return NS_ERROR_FAILURE;
+  }
+#else
   if (!strcmp(aTopic, "xpcom-shutdown")) {
     Shutdown();
     return NS_OK;
@@ -245,10 +285,16 @@ WebTransportEventService::Observe(nsISupports* aSubject, const char* aTopic,
     return NS_OK;
   }
   return NS_ERROR_FAILURE;
+#endif
 }
 
 bool WebTransportEventService::HasListeners() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_wtes_has_listeners(static_cast<uint64_t>(mCountListeners)) !=
+         0;
+#else
   return !!mCountListeners;
+#endif
 }
 
 void WebTransportEventService::GetListeners(

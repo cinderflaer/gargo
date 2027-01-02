@@ -17,6 +17,10 @@
 #include "mozilla/net/UrlClassifierCommon.h"
 #include "nsIChannel.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace net {
 
@@ -87,7 +91,12 @@ UrlClassifierBlockedChannel::GetChannelId(uint64_t* aChannelId) {
   NS_ENSURE_ARG_POINTER(aChannelId);
 
   nsCOMPtr<nsIIdentChannel> channel(do_QueryInterface(mChannel));
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aChannelId =
+      fb_net_ccs_chan_id(channel ? 1u : 0u, channel ? channel->ChannelId() : 0);
+#else
   *aChannelId = channel ? channel->ChannelId() : 0;
+#endif
 
   return NS_OK;
 }
@@ -184,28 +193,44 @@ void UrlClassifierBlockedChannel::SetReason(const nsACString& aFeatureName,
   nsCOMPtr<nsIUrlClassifierFeature> feature;
   feature =
       UrlClassifierFeatureTrackingProtection::GetIfNameMatches(aFeatureName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ccs_has_feat(feature ? 1u : 0u)) {
+#else
   if (feature) {
+#endif
     mReason = TRACKING_PROTECTION;
     return;
   }
 
   feature = UrlClassifierFeatureSocialTrackingProtection::GetIfNameMatches(
       aFeatureName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ccs_has_feat(feature ? 1u : 0u)) {
+#else
   if (feature) {
+#endif
     mReason = SOCIAL_TRACKING_PROTECTION;
     return;
   }
 
   feature = UrlClassifierFeatureFingerprintingProtection::GetIfNameMatches(
       aFeatureName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ccs_has_feat(feature ? 1u : 0u)) {
+#else
   if (feature) {
+#endif
     mReason = FINGERPRINTING_PROTECTION;
     return;
   }
 
   feature = UrlClassifierFeatureCryptominingProtection::GetIfNameMatches(
       aFeatureName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ccs_has_feat(feature ? 1u : 0u)) {
+#else
   if (feature) {
+#endif
     mReason = CRYPTOMINING_PROTECTION;
     return;
   }
@@ -216,7 +241,11 @@ NS_IMPL_ISUPPORTS(ChannelClassifierService, nsIChannelClassifierService)
 // static
 already_AddRefed<nsIChannelClassifierService>
 ChannelClassifierService::GetSingleton() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ccs_has_singleton(gChannelClassifierService ? 1u : 0u)) {
+#else
   if (gChannelClassifierService) {
+#endif
     return do_AddRef(gChannelClassifierService);
   }
 
@@ -252,7 +281,16 @@ ChannelBlockDecision ChannelClassifierService::OnBeforeBlockChannel(
   MOZ_ASSERT(aChannel);
 
   // Don't bother continuing if no one has ever registered listener
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ccs_no_listener(
+          gChannelClassifierService ? 1u : 0u,
+          (gChannelClassifierService &&
+           gChannelClassifierService->HasListener())
+              ? 1u
+              : 0u)) {
+#else
   if (!gChannelClassifierService || !gChannelClassifierService->HasListener()) {
+#endif
     return ChannelBlockDecision::Blocked;
   }
 
