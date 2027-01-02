@@ -187,13 +187,25 @@ nsresult NS_NewNamedThread(const nsACString& aName, nsIThread** aResult,
   nsCOMPtr<nsIThread> thread;
   nsresult rv = nsThreadManager::get().nsThreadManager::NewNamedThread(
       aName, aOptions, getter_AddRefs(thread));
-  if (NS_WARN_IF(NS_FAILED(rv))) {
+  if (NS_WARN_IF(
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_mod_tutil_need_warn(NS_FAILED(rv) ? 1 : 0) != 0
+#else
+          NS_FAILED(rv)
+#endif
+          )) {
     return rv;
   }
 
   if (event) {
     rv = thread->Dispatch(event.forget(), NS_DISPATCH_IGNORE_BLOCK_DISPATCH);
-    if (NS_WARN_IF(NS_FAILED(rv))) {
+    if (NS_WARN_IF(
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_mod_tutil_need_warn(NS_FAILED(rv) ? 1 : 0) != 0
+#else
+          NS_FAILED(rv)
+#endif
+          )) {
       return rv;
     }
   }
@@ -428,7 +440,12 @@ nsresult NS_ProcessPendingEvents(nsIThread* aThread, PRIntervalTime aTimeout) {
 
   if (!aThread) {
     aThread = NS_GetCurrentThread();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(!fb_mod_tutil_has_thread(
+            static_cast<uint64_t>(reinterpret_cast<uintptr_t>(aThread))))) {
+#else
     if (NS_WARN_IF(!aThread)) {
+#endif
       return NS_ERROR_UNEXPECTED;
     }
   }
@@ -437,12 +454,21 @@ nsresult NS_ProcessPendingEvents(nsIThread* aThread, PRIntervalTime aTimeout) {
   for (;;) {
     bool processedEvent;
     rv = aThread->ProcessNextEvent(false, &processedEvent);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_tutil_stop_drain(NS_FAILED(rv) ? 1 : 0, processedEvent ? 1 : 0)) {
+      break;
+    }
+    if (fb_mod_tutil_timed_out(PR_IntervalNow(), start, aTimeout)) {
+      break;
+    }
+#else
     if (NS_FAILED(rv) || !processedEvent) {
       break;
     }
     if (PR_IntervalNow() - start > aTimeout) {
       break;
     }
+#endif
   }
   return rv;
 }
@@ -450,7 +476,13 @@ nsresult NS_ProcessPendingEvents(nsIThread* aThread, PRIntervalTime aTimeout) {
 
 inline bool hasPendingEvents(nsIThread* aThread) {
   bool val;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_tutil_succeeded_and(
+             NS_SUCCEEDED(aThread->HasPendingEvents(&val)) ? 1 : 0,
+             val ? 1 : 0) != 0;
+#else
   return NS_SUCCEEDED(aThread->HasPendingEvents(&val)) && val;
+#endif
 }
 
 bool NS_HasPendingEvents(nsIThread* aThread) {
@@ -471,7 +503,13 @@ bool NS_ProcessNextEvent(nsIThread* aThread, bool aMayWait) {
     }
   }
   bool val;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_tutil_succeeded_and(
+             NS_SUCCEEDED(aThread->ProcessNextEvent(aMayWait, &val)) ? 1 : 0,
+             val ? 1 : 0) != 0;
+#else
   return NS_SUCCEEDED(aThread->ProcessNextEvent(aMayWait, &val)) && val;
+#endif
 }
 
 void NS_SetCurrentThreadName(const char* aName) {
@@ -779,7 +817,13 @@ nsresult NS_DispatchAndSpinEventLoopUntilComplete(
   // will still leak the passed-in runnable on failure.
   nsresult rv =
       aEventTarget->Dispatch(do_AddRef(wrapper), NS_DISPATCH_FALLIBLE);
-  if (NS_WARN_IF(NS_FAILED(rv))) {
+  if (NS_WARN_IF(
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_mod_tutil_need_warn(NS_FAILED(rv) ? 1 : 0) != 0
+#else
+          NS_FAILED(rv)
+#endif
+          )) {
     return rv;
   }
 

@@ -386,7 +386,11 @@ nsTimerImpl::nsTimerImpl(nsTimer* aTimer, nsIEventTarget* aTarget)
 }
 
 TimeDuration nsTimerImpl::AcceptableFiringDelay() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_timer_is_slack_or_low(IsSlack() ? 1 : 0, IsLowPriority() ? 1 : 0)) {
+#else
   if (!IsSlack() && !IsLowPriority()) {
+#endif
     return TimeDuration::Zero();
   }
   // We use a fraction of the delay to determine our tolerance.

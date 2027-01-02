@@ -118,7 +118,11 @@ nsresult Statement::initialize(Connection* aDBConnection,
 
   int srv = aDBConnection->prepareStatement(
       aNativeConnection, PromiseFlatCString(aSQLStatement), &mDBStatement);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_stmt_sqlite_ok(srv, SQLITE_OK)) {
+#else
   if (srv != SQLITE_OK) {
+#endif
     MOZ_LOG(gStorageLog, LogLevel::Error,
             ("Sqlite statement prepare error: %d '%s'", srv,
              ::sqlite3_errmsg(aNativeConnection)));
@@ -294,7 +298,11 @@ int Statement::getAsyncStatement(sqlite3_stmt** _stmt) {
     nsDependentCString sql(::sqlite3_sql(mDBStatement));
     int rc = mDBConnection->prepareStatement(mNativeConnection, sql,
                                              &mAsyncStatement);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_mod_stmt_sqlite_ok(rc, SQLITE_OK)) {
+#else
     if (rc != SQLITE_OK) {
+#endif
       mDBConnection->RecordQueryStatus(rc);
       *_stmt = nullptr;
       return rc;
@@ -309,11 +317,19 @@ int Statement::getAsyncStatement(sqlite3_stmt** _stmt) {
 }
 
 nsresult Statement::getAsynchronousStatementData(StatementData& _data) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_stmt_has_stmt(mDBStatement ? 1 : 0)) return NS_ERROR_UNEXPECTED;
+
+  sqlite3_stmt* stmt;
+  int rc = getAsyncStatement(&stmt);
+  if (!fb_mod_stmt_sqlite_ok(rc, SQLITE_OK)) return convertResultCode(rc);
+#else
   if (!mDBStatement) return NS_ERROR_UNEXPECTED;
 
   sqlite3_stmt* stmt;
   int rc = getAsyncStatement(&stmt);
   if (rc != SQLITE_OK) return convertResultCode(rc);
+#endif
 
   _data = StatementData(stmt, bindingParamsArray(), this);
 
@@ -544,6 +560,17 @@ Statement::BindParameters(mozIStorageBindingParamsArray* aParameters) {
 
 NS_IMETHODIMP
 Statement::Execute() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_stmt_has_stmt(mDBStatement ? 1 : 0)) return NS_ERROR_NOT_INITIALIZED;
+
+  bool ret;
+  nsresult rv = ExecuteStep(&ret);
+  nsresult rv2 = Reset();
+
+  return static_cast<nsresult>(fb_mod_stmt_exec_rv(
+      NS_FAILED(rv) ? 1 : 0, static_cast<uint32_t>(rv),
+      static_cast<uint32_t>(rv2)));
+#else
   if (!mDBStatement) return NS_ERROR_NOT_INITIALIZED;
 
   bool ret;
@@ -551,19 +578,30 @@ Statement::Execute() {
   nsresult rv2 = Reset();
 
   return NS_FAILED(rv) ? rv : rv2;
+#endif
 }
 
 NS_IMETHODIMP
 Statement::ExecuteStep(bool* _moreResults) {
   AUTO_PROFILER_LABEL("Statement::ExecuteStep", OTHER);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_stmt_has_stmt(mDBStatement ? 1 : 0)) return NS_ERROR_NOT_INITIALIZED;
+#else
   if (!mDBStatement) return NS_ERROR_NOT_INITIALIZED;
+#endif
 
   // Bind any parameters first before executing.
   if (mParamsArray) {
     // If we have more than one row of parameters to bind, they shouldn't be
     // calling this method (and instead use executeAsync).
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_mod_stmt_is_single_row(mParamsArray->length())) {
+      return NS_ERROR_UNEXPECTED;
+    }
+#else
     if (mParamsArray->length() != 1) return NS_ERROR_UNEXPECTED;
+#endif
 
     BindingParamsArray::iterator row = mParamsArray->begin();
     nsCOMPtr<IStorageBindingParamsInternal> bindingInternal =
@@ -582,6 +620,40 @@ Statement::ExecuteStep(bool* _moreResults) {
   mHasExecuted = true;
   MaybeRecordQueryStatus(srv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_stmt_is_row_or_done(srv, SQLITE_ROW, SQLITE_DONE) &&
+      MOZ_LOG_TEST(gStorageLog, LogLevel::Debug)) {
+    nsAutoCString errStr;
+    (void)mDBConnection->GetLastErrorString(errStr);
+    MOZ_LOG(gStorageLog, LogLevel::Debug,
+            ("Statement::ExecuteStep error: %s", errStr.get()));
+  }
+
+  int32_t kind = fb_mod_stmt_step_kind(srv, SQLITE_ROW, SQLITE_DONE,
+                                       SQLITE_BUSY, SQLITE_MISUSE);
+  if (kind == 1 || kind == 2) {
+    mExecuting = fb_mod_stmt_next_executing(kind, mExecuting ? 1 : 0) != 0;
+    *_moreResults = fb_mod_stmt_more_results(kind) != 0;
+    return NS_OK;
+  }
+  if (kind == 0 && mExecuting) {
+    MOZ_LOG(gStorageLog, LogLevel::Error,
+            ("SQLite error after mExecuting was true!"));
+  }
+  mExecuting = fb_mod_stmt_next_executing(kind, mExecuting ? 1 : 0) != 0;
+
+  return convertResultCode(srv);
+}
+
+NS_IMETHODIMP
+Statement::GetState(int32_t* _state) {
+  *_state = fb_mod_stmt_state(
+      mDBStatement ? 1 : 0, mExecuting ? 1 : 0, MOZ_STORAGE_STATEMENT_INVALID,
+      MOZ_STORAGE_STATEMENT_EXECUTING, MOZ_STORAGE_STATEMENT_READY);
+
+  return NS_OK;
+}
+#else
   if (srv != SQLITE_ROW && srv != SQLITE_DONE &&
       MOZ_LOG_TEST(gStorageLog, LogLevel::Debug)) {
     nsAutoCString errStr;
@@ -623,6 +695,7 @@ Statement::GetState(int32_t* _state) {
 
   return NS_OK;
 }
+#endif
 
 ////////////////////////////////////////////////////////////////////////////////
 //// mozIStorageValueArray (now part of mozIStorageStatement too)

@@ -1120,7 +1120,12 @@ nsThread::DispatchToQueue(already_AddRefed<nsIRunnable> aEvent,
 }
 
 NS_IMETHODIMP nsThread::SetThreadQoS(nsIThread::QoSPriority aPriority) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_thread_qos_enabled(
+          StaticPrefs::threads_use_low_power_enabled() ? 1 : 0)) {
+#else
   if (!StaticPrefs::threads_use_low_power_enabled()) {
+#endif
     return NS_OK;
   }
   // The approach here is to have a thread set itself for its QoS level,

@@ -582,6 +582,23 @@ nsComponentManagerImpl::CreateInstance(const nsCID& aClass, const nsIID& aIID,
 
   nsresult rv;
   nsCOMPtr<nsIFactory> factory = entry->GetFactory();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_cm_has_factory(factory ? 1 : 0)) {
+    rv = factory->CreateInstance(aIID, aResult);
+    if (fb_mod_cm_null_on_ok(NS_SUCCEEDED(rv) ? 1 : 0, *aResult ? 1 : 0)) {
+      NS_ERROR("Factory did not return an object but returned success!");
+      rv = static_cast<nsresult>(
+          fb_mod_cm_select_rv(0, static_cast<uint32_t>(NS_OK),
+                              static_cast<uint32_t>(
+                                  NS_ERROR_SERVICE_NOT_AVAILABLE)));
+    }
+  } else {
+    rv = static_cast<nsresult>(
+        fb_mod_cm_select_rv(0, static_cast<uint32_t>(NS_OK),
+                            static_cast<uint32_t>(
+                                NS_ERROR_FACTORY_NOT_REGISTERED)));
+  }
+#else
   if (factory) {
     rv = factory->CreateInstance(aIID, aResult);
     if (NS_SUCCEEDED(rv) && !*aResult) {
@@ -592,6 +609,7 @@ nsComponentManagerImpl::CreateInstance(const nsCID& aClass, const nsIID& aIID,
     // Translate error values
     rv = NS_ERROR_FACTORY_NOT_REGISTERED;
   }
+#endif
 
   MOZ_LOG(
       nsComponentManagerLog, LogLevel::Warning,
@@ -648,6 +666,23 @@ nsComponentManagerImpl::CreateInstanceByContractID(const char* aContractID,
 
   nsresult rv;
   nsCOMPtr<nsIFactory> factory = entry->GetFactory();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_cm_has_factory(factory ? 1 : 0)) {
+    rv = factory->CreateInstance(aIID, aResult);
+    if (fb_mod_cm_null_on_ok(NS_SUCCEEDED(rv) ? 1 : 0, *aResult ? 1 : 0)) {
+      NS_ERROR("Factory did not return an object but returned success!");
+      rv = static_cast<nsresult>(
+          fb_mod_cm_select_rv(0, static_cast<uint32_t>(NS_OK),
+                              static_cast<uint32_t>(
+                                  NS_ERROR_SERVICE_NOT_AVAILABLE)));
+    }
+  } else {
+    rv = static_cast<nsresult>(
+        fb_mod_cm_select_rv(0, static_cast<uint32_t>(NS_OK),
+                            static_cast<uint32_t>(
+                                NS_ERROR_FACTORY_NOT_REGISTERED)));
+  }
+#else
   if (factory) {
     rv = factory->CreateInstance(aIID, aResult);
     if (NS_SUCCEEDED(rv) && !*aResult) {
@@ -658,6 +693,7 @@ nsComponentManagerImpl::CreateInstanceByContractID(const char* aContractID,
     // Translate error values
     rv = NS_ERROR_FACTORY_NOT_REGISTERED;
   }
+#endif
 
   MOZ_LOG(nsComponentManagerLog, LogLevel::Warning,
           ("nsComponentManager: CreateInstanceByContractID(%s) %s", aContractID,
@@ -670,7 +706,11 @@ nsresult nsComponentManagerImpl::FreeServices() {
   NS_ASSERTION(gXPCOMShuttingDown,
                "Must be shutting down in order to free all services");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_cm_is_shutting_down(gXPCOMShuttingDown ? 1 : 0)) {
+#else
   if (!gXPCOMShuttingDown) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -786,7 +826,11 @@ nsresult nsComponentManagerImpl::GetServiceLocked(Maybe<MonitorAutoLock>& aLock,
         nsDependentCString(nsIDToCString(aEntry.CID()).get()));
     rv = aEntry.CreateInstance(aIID, getter_AddRefs(service));
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_cm_null_on_ok(NS_SUCCEEDED(rv) ? 1 : 0, service ? 1 : 0)) {
+#else
   if (NS_SUCCEEDED(rv) && !service) {
+#endif
     NS_ERROR("Factory did not return an object but returned success");
     return NS_ERROR_SERVICE_NOT_AVAILABLE;
   }

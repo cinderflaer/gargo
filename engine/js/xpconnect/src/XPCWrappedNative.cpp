@@ -1750,6 +1750,23 @@ char* XPCWrappedNative::ToString(
 
     // The first interface is always nsISupports, so don't print it, unless
     // there are no others.
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t kind = fb_mod_xpcwn2_count_kind(count);
+    if (kind == 1) {
+      name = JS_sprintf_append(std::move(name), "nsISupports");
+    } else if (kind == 2) {
+      name =
+          JS_sprintf_append(std::move(name), "%s", array[1]->GetNameString());
+    } else {
+      for (uint16_t i = 1; i < count; i++) {
+        const char* fmt = fb_mod_xpcwn2_is_first_extra(i)        ? "(%s"
+                          : fb_mod_xpcwn2_is_last_extra(i, count) ? ", %s)"
+                                                                  : ", %s";
+        name =
+            JS_sprintf_append(std::move(name), fmt, array[i]->GetNameString());
+      }
+    }
+#else
     if (count == 1) {
       name = JS_sprintf_append(std::move(name), "nsISupports");
     } else if (count == 2) {
@@ -1764,6 +1781,7 @@ char* XPCWrappedNative::ToString(
             JS_sprintf_append(std::move(name), fmt, array[i]->GetNameString());
       }
     }
+#endif
   }
 
   if (!name) {

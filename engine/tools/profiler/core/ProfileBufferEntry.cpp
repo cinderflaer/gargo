@@ -2246,10 +2246,18 @@ void ProfileBuffer::StreamCountersToJSON(
     }
 
     aWriter.StartArrayProperty("counters");
+#ifdef MOZ_FIREBLOOD_GECKO
+    for (auto iter = counters.iter(); !fb_mod_pbe_is_done(iter.done() ? 1 : 0);
+         iter.next()) {
+      CounterSamples& samples = iter.get().value();
+      size_t size = samples.length();
+      if (fb_mod_pbe_is_empty(static_cast<uint64_t>(size))) {
+#else
     for (auto iter = counters.iter(); !iter.done(); iter.next()) {
       CounterSamples& samples = iter.get().value();
       size_t size = samples.length();
       if (size == 0) {
+#endif
         continue;
       }
       const BaseProfilerCount* base_counter =

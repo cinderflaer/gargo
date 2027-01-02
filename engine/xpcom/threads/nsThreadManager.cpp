@@ -586,7 +586,11 @@ nsThread* nsThreadManager::GetCurrentThread() {
   // nsThread::InitCurrentThread() will check AllowNewXPCOMThreads, and return
   // an error if we're too late in shutdown to create new XPCOM threads.
   RefPtr<nsThread> thread = new nsThread();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tmgr2_init_failed(NS_FAILED(thread->InitCurrentThread()) ? 1 : 0)) {
+#else
   if (NS_FAILED(thread->InitCurrentThread())) {
+#endif
     return nullptr;
   }
 
@@ -599,7 +603,12 @@ nsThread* nsThreadManager::GetCurrentThread() {
 bool nsThreadManager::IsNSThread() const {
   {
     OffTheBooksMutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_tmgr2_is_uninit(static_cast<int32_t>(mState),
+                               static_cast<int32_t>(State::eUninit))) {
+#else
     if (mState == State::eUninit) {
+#endif
       return false;
     }
   }
@@ -766,12 +775,20 @@ nsThreadManager::DispatchToMainThread(nsIRunnable* aEvent, uint32_t aPriority,
   MOZ_ASSERT(NS_IsMainThread());
 
   // Keep this functioning during Shutdown
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(!fb_mod_tmgr2_has_main(mMainThread ? 1 : 0))) {
+    return NS_ERROR_NOT_INITIALIZED;
+  }
+  if (fb_mod_tmgr2_needs_prio_wrap(aArgc, aPriority,
+                                   nsIRunnablePriority::PRIORITY_NORMAL)) {
+#else
   if (NS_WARN_IF(!mMainThread)) {
     return NS_ERROR_NOT_INITIALIZED;
   }
   // If aPriority wasn't explicitly passed, that means it should be treated as
   // PRIORITY_NORMAL.
   if (aArgc > 0 && aPriority != nsIRunnablePriority::PRIORITY_NORMAL) {
+#endif
     nsCOMPtr<nsIRunnable> event(aEvent);
     return mMainThread->DispatchFromScript(
         new PrioritizableRunnable(event.forget(), aPriority),
@@ -846,7 +863,11 @@ nsThreadManager::IdleDispatchToMainThread(nsIRunnable* aEvent,
   MOZ_ASSERT(NS_IsMainThread());
 
   nsCOMPtr<nsIRunnable> event(aEvent);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tmgr2_has_timeout(aTimeout)) {
+#else
   if (aTimeout) {
+#endif
     return NS_DispatchToThreadQueue(event.forget(), aTimeout, mMainThread,
                                     EventQueuePriority::Idle);
   }

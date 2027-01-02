@@ -13789,6 +13789,45 @@ int32_t fb_mod_xpcconv_is_sizeis(uint32_t tag, uint32_t pstr_tag, uint32_t pwstr
 int32_t fb_mod_xpcconv_len_exceeds(uint64_t len, uint64_t arrlen);
 uint64_t fb_mod_xpcconv_len_max(uint64_t len, uint64_t arrlen);
 int32_t fb_mod_xpcconv_is_str_err(uint64_t len, uint64_t bad_val);
+/* Wave 77: 9 giant core xul files, zero moz.build edits (+38 exports -> 575 total!) */
+int32_t fb_mod_stmt_sqlite_ok(int32_t rc, int32_t ok_rc);
+int32_t fb_mod_stmt_has_stmt(int32_t is_set);
+uint32_t fb_mod_stmt_exec_rv(int32_t rv_failed, uint32_t rv, uint32_t rv2);
+int32_t fb_mod_stmt_is_single_row(uint32_t len);
+int32_t fb_mod_stmt_step_kind(int32_t srv, int32_t row_rc, int32_t done_rc, int32_t busy_rc, int32_t misuse_rc);
+int32_t fb_mod_stmt_is_row_or_done(int32_t srv, int32_t row_rc, int32_t done_rc);
+int32_t fb_mod_stmt_state(int32_t has_stmt, int32_t executing, int32_t st_inv, int32_t st_exec, int32_t st_ready);
+int32_t fb_mod_stmt_next_executing(int32_t kind, int32_t cur_exec);
+int32_t fb_mod_stmt_more_results(int32_t kind);
+int32_t fb_mod_swu_neg_idx(int32_t idx);
+int32_t fb_mod_swu_check_prev(int32_t is_end, uint64_t idx);
+int32_t fb_mod_swu_prev_end_eq(int32_t start, int32_t len, int32_t target);
+int32_t fb_mod_swu_in_span(int32_t off, int32_t len);
+int32_t fb_mod_swu_in_offset(int32_t target, int32_t base, int32_t len);
+int32_t fb_mod_swu_word_end_eq(int32_t end_off, int32_t target);
+int32_t fb_mod_swu_first_after(int32_t first_off, int32_t target);
+int32_t fb_mod_swu_next_in_bounds(uint64_t idx, uint64_t len);
+int32_t fb_mod_tmgr2_is_uninit(int32_t state, int32_t uninit);
+int32_t fb_mod_tmgr2_needs_prio_wrap(uint8_t argc, uint32_t prio, uint32_t normal_prio);
+int32_t fb_mod_tmgr2_has_timeout(uint32_t timeout);
+int32_t fb_mod_tmgr2_has_main(int32_t is_set);
+int32_t fb_mod_tmgr2_init_failed(int32_t failed);
+int32_t fb_mod_tutil_stop_drain(int32_t rv_failed, int32_t processed);
+int32_t fb_mod_tutil_timed_out(uint32_t now, uint32_t start, uint32_t timeout);
+int32_t fb_mod_tutil_succeeded_and(int32_t ok, int32_t val);
+int32_t fb_mod_tutil_has_thread(uint64_t ptr);
+int32_t fb_mod_tutil_need_warn(int32_t rv_failed);
+int32_t fb_mod_cm_null_on_ok(int32_t succeeded, int32_t has_result);
+int32_t fb_mod_cm_has_factory(int32_t is_set);
+uint32_t fb_mod_cm_select_rv(int32_t is_ok, uint32_t ok_rv, uint32_t fail_rv);
+int32_t fb_mod_cm_is_shutting_down(int32_t shutting_down);
+int32_t fb_mod_xpcwn2_count_kind(uint16_t count);
+int32_t fb_mod_xpcwn2_is_first_extra(uint16_t idx);
+int32_t fb_mod_xpcwn2_is_last_extra(uint16_t idx, uint16_t count);
+int32_t fb_mod_pbe_is_empty(uint64_t len);
+int32_t fb_mod_pbe_is_done(int32_t done);
+int32_t fb_mod_timer_is_slack_or_low(int32_t is_slack, int32_t is_low);
+int32_t fb_mod_thread_qos_enabled(int32_t enabled);
 
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 

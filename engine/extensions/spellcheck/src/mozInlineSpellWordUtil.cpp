@@ -352,9 +352,15 @@ nsresult mozInlineSpellWordUtil::GetRangeForWord(nsINode* aWordNode,
   }
 
   int32_t offset = MapDOMPositionToSoftTextOffset(pt);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_swu_neg_idx(offset)) return MakeRange(pt, pt, aRange);
+  int32_t wordIndex = FindRealWordContaining(offset, HINT_BEGIN, false);
+  if (fb_mod_swu_neg_idx(wordIndex)) return MakeRange(pt, pt, aRange);
+#else
   if (offset < 0) return MakeRange(pt, pt, aRange);
   int32_t wordIndex = FindRealWordContaining(offset, HINT_BEGIN, false);
   if (wordIndex < 0) return MakeRange(pt, pt, aRange);
+#endif
   return MakeRangeForWord(mRealWords[wordIndex], aRange);
 }
 
@@ -1160,20 +1166,38 @@ NodeOffset mozInlineSpellWordUtil::MapSoftTextOffsetToDOMPosition(
   // mSoftTextOffset <= aSoftTextOffset.
   // If we're doing HINT_END, then we may want to return the end of the
   // the previous mapping instead of the start of this mapping
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_swu_check_prev(aHint == HINT_END ? 1 : 0,
+                            static_cast<uint64_t>(index))) {
+    const DOMTextMapping& map = mSoftText.GetDOMMapping()[index - 1];
+    if (fb_mod_swu_prev_end_eq(map.mSoftTextOffset, map.mLength,
+                               aSoftTextOffset)) {
+      return NodeOffset(map.mNodeOffset.mNode,
+                        map.mNodeOffset.mOffset + map.mLength);
+    }
+  }
+#else
   if (aHint == HINT_END && index > 0) {
     const DOMTextMapping& map = mSoftText.GetDOMMapping()[index - 1];
     if (map.mSoftTextOffset + map.mLength == aSoftTextOffset)
       return NodeOffset(map.mNodeOffset.mNode,
                         map.mNodeOffset.mOffset + map.mLength);
   }
+#endif
 
   // We allow ourselves to return the end of this mapping even if we're
   // doing HINT_START. This will only happen if there is no mapping which this
   // point is the start of. I'm not 100% sure this is OK...
   const DOMTextMapping& map = mSoftText.GetDOMMapping()[index];
   int32_t offset = aSoftTextOffset - map.mSoftTextOffset;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_swu_in_span(offset, map.mLength)) {
+    return NodeOffset(map.mNodeOffset.mNode, map.mNodeOffset.mOffset + offset);
+  }
+#else
   if (offset >= 0 && offset <= map.mLength)
     return NodeOffset(map.mNodeOffset.mNode, map.mNodeOffset.mOffset + offset);
+#endif
 
   return NodeOffset(nullptr, -1);
 }
@@ -1219,17 +1243,44 @@ int32_t mozInlineSpellWordUtil::FindRealWordContaining(
   // mSoftTextOffset <= aSoftTextOffset.
   // If we're doing HINT_END, then we may want to return the end of the
   // the previous word instead of the start of this word
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_swu_check_prev(aHint == HINT_END ? 1 : 0,
+                            static_cast<uint64_t>(index))) {
+    const RealWord& word = mRealWords[index - 1];
+    if (fb_mod_swu_word_end_eq(word.EndOffset(), aSoftTextOffset)) {
+      return index - 1;
+    }
+  }
+#else
   if (aHint == HINT_END && index > 0) {
     const RealWord& word = mRealWords[index - 1];
     if (word.EndOffset() == aSoftTextOffset) {
       return index - 1;
     }
   }
+#endif
 
   // We allow ourselves to return the end of this word even if we're
   // doing HINT_BEGIN. This will only happen if there is no word which this
   // point is the start of. I'm not 100% sure this is OK...
   const RealWord& word = mRealWords[index];
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_swu_in_offset(aSoftTextOffset, word.mSoftTextOffset,
+                           static_cast<int32_t>(word.mLength))) {
+    return index;
+  }
+
+  if (aSearchForward) {
+    if (fb_mod_swu_first_after(mRealWords[0].mSoftTextOffset, aSoftTextOffset)) {
+      // All words have mSoftTextOffset > aSoftTextOffset
+      return 0;
+    }
+    if (fb_mod_swu_next_in_bounds(static_cast<uint64_t>(index),
+                                  static_cast<uint64_t>(mRealWords.Length()))) {
+      return index + 1;
+    }
+  }
+#else
   int32_t offset = aSoftTextOffset - word.mSoftTextOffset;
   if (offset >= 0 && offset <= static_cast<int32_t>(word.mLength)) return index;
 
@@ -1243,6 +1294,7 @@ int32_t mozInlineSpellWordUtil::FindRealWordContaining(
     // mSoftTextOffset > aSoftTextOffset.
     if (index + 1 < mRealWords.Length()) return index + 1;
   }
+#endif
 
   return -1;
 }
