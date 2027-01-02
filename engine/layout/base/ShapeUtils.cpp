@@ -13,6 +13,9 @@
 #include "nsLayoutUtils.h"
 #include "nsMargin.h"
 #include "nsStyleStruct.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -20,6 +23,11 @@ nscoord ShapeUtils::ComputeOrthogonalDistanceTo(const StyleShapeRadius& aType,
                                                 const nscoord aCenter,
                                                 const nscoord aPosMin,
                                                 const nscoord aPosMax) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_shape_orthogonal_dist(
+      (aType.IsFarthestSide() || aType.IsFarthestCorner()) ? 1 : 0, aCenter,
+      aPosMin, aPosMax);
+#endif
   MOZ_ASSERT(aType.IsFarthestSide() || aType.IsClosestSide() ||
              aType.IsFarthestCorner() || aType.IsClosestCorner());
   nscoord dist1 = std::abs(aPosMin - aCenter);

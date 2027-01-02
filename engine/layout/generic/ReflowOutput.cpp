@@ -8,10 +8,16 @@
 
 #include "mozilla/ReflowInput.h"
 #include "mozilla/WritingModes.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
 static bool IsValidOverflowRect(const nsRect& aRect) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_is_valid_overflow_rect(aRect.Width(), aRect.Height()) != 0;
+#endif
   // The reason we can't simply use `nsRect::IsEmpty` is that any one dimension
   // being zero is considered empty by it - On the other hand, an overflow rect
   // is valid if it has non-negative dimensions and at least one of them is

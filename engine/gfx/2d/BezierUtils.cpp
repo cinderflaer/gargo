@@ -5,11 +5,20 @@
 #include "BezierUtils.h"
 
 #include "PathHelpers.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace gfx {
 
 Point GetBezierPoint(const Bezier& aBezier, Float t) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  float ox = 0.0f;
+  float oy = 0.0f;
+  fb_gfx_bezier_point(&aBezier.mPoints[0].x, t, &ox, &oy);
+  return Point(ox, oy);
+#endif
   Float s = 1.0f - t;
 
   return Point(aBezier.mPoints[0].x * s * s * s +
@@ -23,6 +32,12 @@ Point GetBezierPoint(const Bezier& aBezier, Float t) {
 }
 
 Point GetBezierDifferential(const Bezier& aBezier, Float t) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  float ox = 0.0f;
+  float oy = 0.0f;
+  fb_gfx_bezier_diff(&aBezier.mPoints[0].x, t, &ox, &oy);
+  return Point(ox, oy);
+#endif
   // Return P'(t).
 
   Float s = 1.0f - t;
@@ -37,6 +52,12 @@ Point GetBezierDifferential(const Bezier& aBezier, Float t) {
 }
 
 Point GetBezierDifferential2(const Bezier& aBezier, Float t) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  float ox = 0.0f;
+  float oy = 0.0f;
+  fb_gfx_bezier_diff2(&aBezier.mPoints[0].x, t, &ox, &oy);
+  return Point(ox, oy);
+#endif
   // Return P''(t).
 
   Float s = 1.0f - t;
@@ -50,6 +71,9 @@ Point GetBezierDifferential2(const Bezier& aBezier, Float t) {
 }
 
 Float GetBezierLength(const Bezier& aBezier, Float a, Float b) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_bezier_length(&aBezier.mPoints[0].x, a, b);
+#endif
   if (a < 0.5f && b > 0.5f) {
     // To increase the accuracy, split into two parts.
     return GetBezierLength(aBezier, a, 0.5f) +

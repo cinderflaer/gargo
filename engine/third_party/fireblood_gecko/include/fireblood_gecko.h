@@ -11575,6 +11575,78 @@ int32_t fb_gfx_value_includes_u16(
 
 float fb_gfx_color_component_to_float(
     uint8_t alpha);
+
+/* ---------- GARGO Wave 2: gfx/, layout/ (13 more zero-alloc xul exports) ---------- */
+
+int32_t fb_gfx_special_3d_colors(
+    uint32_t border_color,
+    uint32_t *out_dark,
+    uint32_t *out_light);
+
+int32_t fb_gfx_get_luminosity(
+    uint32_t color);
+
+int32_t fb_gfx_get_brightness(
+    uint8_t r,
+    uint8_t g,
+    uint8_t b);
+
+int32_t fb_gfx_rgb_to_hsv(
+    uint32_t color,
+    uint16_t *out_h,
+    uint16_t *out_s,
+    uint16_t *out_v,
+    uint8_t *out_a);
+
+uint32_t fb_gfx_hsv_to_rgb(
+    uint16_t h_in,
+    uint16_t sat,
+    uint16_t val,
+    uint8_t alpha);
+
+int32_t fb_gfx_color_matrix_interp_identity(
+    const float *to_mat,
+    float amount,
+    float *out_mat);
+
+int32_t fb_gfx_compute_color_matrix(
+    uint8_t matrix_type,
+    const float *values_ptr,
+    uint64_t values_len,
+    float *out_mat);
+
+int32_t fb_gfx_bezier_point(
+    const float *pts_ptr,
+    float t,
+    float *out_x,
+    float *out_y);
+
+int32_t fb_gfx_bezier_diff(
+    const float *pts_ptr,
+    float t,
+    float *out_x,
+    float *out_y);
+
+int32_t fb_gfx_bezier_diff2(
+    const float *pts_ptr,
+    float t,
+    float *out_x,
+    float *out_y);
+
+float fb_gfx_bezier_length(
+    const float *pts_ptr,
+    float a,
+    float b);
+
+int32_t fb_gfx_is_valid_overflow_rect(
+    int32_t w,
+    int32_t h);
+
+int32_t fb_gfx_shape_orthogonal_dist(
+    int32_t is_farthest,
+    int32_t center,
+    int32_t pos_min,
+    int32_t pos_max);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

@@ -9,6 +9,9 @@
 #include <math.h>
 
 #include "nsDebug.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 // Weird color computing code stolen from winfe which was stolen
 // from the xfe which was written originally by Eric Bina. So there.
@@ -20,6 +23,14 @@
 #define LUMINOSITY_FACTOR 75
 
 void NS_GetSpecial3DColors(nscolor aResult[2], nscolor aBorderColor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t dark = 0;
+  uint32_t light = 0;
+  fb_gfx_special_3d_colors(static_cast<uint32_t>(aBorderColor), &dark, &light);
+  aResult[0] = static_cast<nscolor>(dark);
+  aResult[1] = static_cast<nscolor>(light);
+  return;
+#endif
   const float kDarkerScale = 2.0f / 3.0f;
 
   uint8_t r = NS_GET_R(aBorderColor);
@@ -40,6 +51,9 @@ void NS_GetSpecial3DColors(nscolor aResult[2], nscolor aBorderColor) {
 }
 
 int NS_GetBrightness(uint8_t aRed, uint8_t aGreen, uint8_t aBlue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_get_brightness(aRed, aGreen, aBlue);
+#endif
   uint8_t intensity = (aRed + aGreen + aBlue) / 3;
 
   uint8_t luminosity = NS_GetLuminosity(NS_RGB(aRed, aGreen, aBlue)) / 1000;
@@ -49,6 +63,9 @@ int NS_GetBrightness(uint8_t aRed, uint8_t aGreen, uint8_t aBlue) {
 }
 
 int32_t NS_GetLuminosity(nscolor aColor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_get_luminosity(static_cast<uint32_t>(aColor));
+#endif
   // When aColor is not opaque, the perceived luminosity will depend
   // on what color(s) aColor is ultimately drawn on top of, which we
   // do not know.
@@ -66,6 +83,11 @@ int32_t NS_GetLuminosity(nscolor aColor) {
 // the color Value is the brightness of the color. 0 is black, 255 is white.
 void NS_RGB2HSV(nscolor aColor, uint16_t& aHue, uint16_t& aSat,
                 uint16_t& aValue, uint8_t& aAlpha) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  fb_gfx_rgb_to_hsv(static_cast<uint32_t>(aColor), &aHue, &aSat, &aValue,
+                    &aAlpha);
+  return;
+#endif
   uint8_t r, g, b;
   int16_t delta, min, max, r1, b1, g1;
   float hue;
@@ -129,6 +151,10 @@ void NS_RGB2HSV(nscolor aColor, uint16_t& aHue, uint16_t& aSat,
 // the color Value is the brightness of the color. 0 is black, 255 is white.
 void NS_HSV2RGB(nscolor& aColor, uint16_t aHue, uint16_t aSat, uint16_t aValue,
                 uint8_t aAlpha) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  aColor = static_cast<nscolor>(fb_gfx_hsv_to_rgb(aHue, aSat, aValue, aAlpha));
+  return;
+#endif
   uint16_t r = 0, g = 0, b = 0;
   uint16_t i, p, q, t;
   double h, f, percent;

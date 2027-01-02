@@ -18,6 +18,9 @@
 #include "mozilla/gfx/Filters.h"
 #include "mozilla/gfx/Logging.h"
 #include "nsMargin.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 // c = n / 255
 // c <= 0.0031308f ? c * 12.92f : 1.055f * powf(c, 1 / 2.4f) - 0.055f
@@ -402,6 +405,10 @@ static const float identityMatrix[] = {1, 0, 0, 0, 0, 0, 1, 0, 0, 0,
 //   0 0 0 1 0
 static void InterpolateFromIdentityMatrix(const float aToMatrix[20],
                                           float aAmount, float aOutMatrix[20]) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  fb_gfx_color_matrix_interp_identity(aToMatrix, aAmount, aOutMatrix);
+  return;
+#endif
   PodCopy(aOutMatrix, identityMatrix, 20);
 
   float oneMinusAmount = 1 - aAmount;
@@ -423,6 +430,19 @@ static void InterpolateFromIdentityMatrix(const float aToMatrix[20],
 // in SVG.
 bool ComputeColorMatrix(const ColorMatrixAttributes& aMatrixAttributes,
                         float aOutMatrix[20]) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  static_assert(static_cast<uint8_t>(SVGFEColorMatrixType::Matrix) == 1 &&
+                static_cast<uint8_t>(SVGFEColorMatrixType::Saturate) == 2 &&
+                static_cast<uint8_t>(SVGFEColorMatrixType::HueRotate) == 3 &&
+                static_cast<uint8_t>(SVGFEColorMatrixType::LuminanceToAlpha) == 4 &&
+                static_cast<uint8_t>(SVGFEColorMatrixType::Sepia) == 5,
+                "SVGFEColorMatrixType mismatch with fb_gfx_compute_color_matrix");
+  return fb_gfx_compute_color_matrix(
+             static_cast<uint8_t>(aMatrixAttributes.mType),
+             aMatrixAttributes.mValues.Elements(),
+             static_cast<uint64_t>(aMatrixAttributes.mValues.Length()),
+             aOutMatrix) != 0;
+#endif
   // Luminance coefficients.
   static const float lumR = 0.2126f;
   static const float lumG = 0.7152f;
