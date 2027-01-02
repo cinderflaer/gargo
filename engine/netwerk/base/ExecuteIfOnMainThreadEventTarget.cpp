@@ -6,6 +6,9 @@
 
 #include "mozilla/ClearOnShutdown.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -15,7 +18,11 @@ NS_IMPL_ISUPPORTS(ExecuteIfOnMainThreadEventTarget, nsIEventTarget,
 NS_IMETHODIMP
 ExecuteIfOnMainThreadEventTarget::Dispatch(
     already_AddRefed<nsIRunnable> aRunnable, DispatchFlags aFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_eomt_run_inline(NS_IsMainThread() ? 1u : 0u)) {
+#else
   if (NS_IsMainThread()) {
+#endif
     nsCOMPtr<nsIRunnable> runnable(aRunnable);
     return runnable->Run();
   }
@@ -52,18 +59,31 @@ nsIEventTarget::FeatureFlags ExecuteIfOnMainThreadEventTarget::GetFeatures() {
 
 NS_IMETHODIMP
 ExecuteIfOnMainThreadEventTarget::IsOnCurrentThread(bool* aIsOnCurrentThread) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aIsOnCurrentThread =
+      fb_net_eomt_is_on_thread(NS_IsMainThread() ? 1u : 0u) != 0;
+#else
   *aIsOnCurrentThread = NS_IsMainThread();
+#endif
   return NS_OK;
 }
 
 NS_IMETHODIMP_(bool)
 ExecuteIfOnMainThreadEventTarget::IsOnCurrentThreadInfallible() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_eomt_is_on_thread(NS_IsMainThread() ? 1u : 0u) != 0;
+#else
   return NS_IsMainThread();
+#endif
 }
 
 nsISerialEventTarget* ExecuteIfOnMainThreadEventTarget::Get() {
   static nsCOMPtr<nsISerialEventTarget> sTarget;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_eomt_needs_init(sTarget ? 1u : 0u)) {
+#else
   if (!sTarget) {
+#endif
     sTarget = new ExecuteIfOnMainThreadEventTarget();
     ClearOnShutdown(&sTarget);
   }

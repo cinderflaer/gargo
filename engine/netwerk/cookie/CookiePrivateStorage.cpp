@@ -5,6 +5,9 @@
 #include "CookiePrivateStorage.h"
 
 #include "Cookie.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -19,6 +22,17 @@ already_AddRefed<CookiePrivateStorage> CookiePrivateStorage::Create() {
 
 void CookiePrivateStorage::StaleCookies(
     const nsTArray<RefPtr<Cookie>>& aCookieList, int64_t aCurrentTimeInUsec) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t count =
+      fb_net_cps_loop_limit(static_cast<uint64_t>(aCookieList.Length()));
+  for (int32_t i = 0; i < count; ++i) {
+    Cookie* cookie = aCookieList.ElementAt(i);
+
+    if (fb_net_cps_should_touch_stale(cookie->IsStale() ? 1u : 0u)) {
+      cookie->SetLastAccessedInUSec(aCurrentTimeInUsec);
+    }
+  }
+#else
   int32_t count = aCookieList.Length();
   for (int32_t i = 0; i < count; ++i) {
     Cookie* cookie = aCookieList.ElementAt(i);
@@ -27,6 +41,7 @@ void CookiePrivateStorage::StaleCookies(
       cookie->SetLastAccessedInUSec(aCurrentTimeInUsec);
     }
   }
+#endif
 }
 
 // purges expired and old cookies in a batch operation.

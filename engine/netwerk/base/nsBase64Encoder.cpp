@@ -5,6 +5,9 @@
 #include "nsBase64Encoder.h"
 
 #include "mozilla/Base64.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 NS_IMPL_ISUPPORTS(nsBase64Encoder, nsIOutputStream)
 
@@ -19,7 +22,13 @@ nsBase64Encoder::StreamStatus() { return NS_OK; }
 
 NS_IMETHODIMP
 nsBase64Encoder::Write(const char* aBuf, uint32_t aCount, uint32_t* _retval) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_b64e_should_append(aCount)) {
+    mData.Append(aBuf, aCount);
+  }
+#else
   mData.Append(aBuf, aCount);
+#endif
   *_retval = aCount;
   return NS_OK;
 }
@@ -44,9 +53,15 @@ nsBase64Encoder::IsNonBlocking(bool* aNonBlocking) {
 
 nsresult nsBase64Encoder::Finish(nsACString& result) {
   nsresult rv = mozilla::Base64Encode(mData, result);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_b64e_finish_truncate(NS_FAILED(rv) ? 1u : 0u)) {
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
 
   // Free unneeded memory and allow reusing the object
   mData.Truncate();

@@ -8,6 +8,9 @@
 #include "mozilla/BasePrincipal.h"
 #include "nsError.h"
 #include "nsNSSIOLayer.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::OriginAttributes;
 
@@ -28,7 +31,14 @@ nsTLSSocketProvider::NewSocket(int32_t family, const char* host, int32_t port,
       nsSSLIOLayerNewSocket(family, host, port, proxy, originAttributes,
                             _result, tlsSocketControl, true, flags, tlsFlags);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(
+      fb_sec_tlssp_map_rv(NS_FAILED(rv) ? 1u : 0u,
+                          static_cast<uint32_t>(NS_ERROR_SOCKET_CREATE_FAILED),
+                          static_cast<uint32_t>(NS_OK)));
+#else
   return (NS_FAILED(rv)) ? NS_ERROR_SOCKET_CREATE_FAILED : NS_OK;
+#endif
 }
 
 // Add the SSL IO layer to an existing socket
@@ -43,5 +53,12 @@ nsTLSSocketProvider::AddToSocket(int32_t family, const char* host, int32_t port,
       nsSSLIOLayerAddToSocket(family, host, port, proxy, originAttributes,
                               aSocket, tlsSocketControl, true, flags, tlsFlags);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<nsresult>(
+      fb_sec_tlssp_map_rv(NS_FAILED(rv) ? 1u : 0u,
+                          static_cast<uint32_t>(NS_ERROR_SOCKET_CREATE_FAILED),
+                          static_cast<uint32_t>(NS_OK)));
+#else
   return (NS_FAILED(rv)) ? NS_ERROR_SOCKET_CREATE_FAILED : NS_OK;
+#endif
 }

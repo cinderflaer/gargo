@@ -7,6 +7,9 @@
 #include "mozilla/Components.h"
 #include "nsSocketTransportService2.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -17,7 +20,11 @@ nsAHttpConnection::Release() {
   MOZ_ASSERT(0 != mRefCnt, "dup release");
   count = --mRefCnt;
   NS_LOG_RELEASE(this, count, "nsAHttpConnection");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_aconn_release_action(static_cast<uint32_t>(count))) {
+#else
   if (0 == count) {
+#endif
     mRefCnt = 1; /* stablize */
     // it is essential that the connection be destroyed on the socket thread.
     DeleteSelfOnSocketThread();
@@ -45,7 +52,11 @@ class DeleteAHttpConnection : public Runnable {
 };
 
 void nsAHttpConnection::DeleteSelfOnSocketThread() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_aconn_delete_inline(OnSocketThread() ? 1u : 0u)) {
+#else
   if (OnSocketThread()) {
+#endif
     delete this;
     return;
   }
@@ -53,8 +64,16 @@ void nsAHttpConnection::DeleteSelfOnSocketThread() {
   nsCOMPtr<nsIEventTarget> sts =
       mozilla::components::SocketTransport::Service();
   nsCOMPtr<nsIRunnable> event = new DeleteAHttpConnection(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_aconn_dispatch_failed(
+          NS_FAILED(sts->Dispatch(event.forget(), NS_DISPATCH_NORMAL)) ? 1u
+                                                                       : 0u)) {
+    NS_WARNING("DeleteAHttpConnection dispatch failed");
+  }
+#else
   (void)NS_WARN_IF(
       NS_FAILED(sts->Dispatch(event.forget(), NS_DISPATCH_NORMAL)));
+#endif
 }
 
 }  // namespace mozilla::net

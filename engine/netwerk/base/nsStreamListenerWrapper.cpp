@@ -6,6 +6,9 @@
 #ifdef DEBUG
 #  include "MainThreadUtils.h"
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -16,6 +19,11 @@ NS_IMPL_ISUPPORTS(nsStreamListenerWrapper, nsIStreamListener,
 
 NS_IMETHODIMP
 nsStreamListenerWrapper::OnAfterLastPart(nsresult aStatus) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_slw_has_listener(mListener ? 1u : 0u)) {
+    return NS_OK;
+  }
+#endif
   if (nsCOMPtr<nsIMultiPartChannelListener> listener =
           do_QueryInterface(mListener)) {
     nsresult rv = NS_OK;
@@ -35,7 +43,11 @@ nsStreamListenerWrapper::CheckListenerChain() {
   nsresult rv = NS_OK;
   nsCOMPtr<nsIThreadRetargetableStreamListener> retargetableListener =
       do_QueryInterface(mListener, &rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_slw_should_forward(retargetableListener ? 1u : 0u)) {
+#else
   if (retargetableListener) {
+#endif
     rv = retargetableListener->CheckListenerChain();
   }
   return rv;
@@ -45,7 +57,11 @@ NS_IMETHODIMP
 nsStreamListenerWrapper::OnDataFinished(nsresult aStatus) {
   nsCOMPtr<nsIThreadRetargetableStreamListener> retargetableListener =
       do_QueryInterface(mListener);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_slw_should_forward(retargetableListener ? 1u : 0u)) {
+#else
   if (retargetableListener) {
+#endif
     return retargetableListener->OnDataFinished(aStatus);
   }
 

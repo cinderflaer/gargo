@@ -25218,6 +25218,53 @@ uint32_t fb_net_ncom_pick_status(
 int32_t fb_net_ncom_has_multi(
     uint32_t has_ptr);
 
+/* ---------- Wave 89: netwerk/ & security/ zero-alloc O(1) (45 exports) ---------- */
+int32_t fb_net_serh_stream_ok(uint32_t has_stream);
+int32_t fb_net_serh_can_finish(uint32_t rv_failed);
+int32_t fb_net_serh_can_read_obj(uint32_t decode_failed, uint32_t stream_failed);
+int32_t fb_net_b64e_should_append(uint32_t count);
+int32_t fb_net_b64e_finish_truncate(uint32_t rv_failed);
+uint32_t fb_net_abtbl_uri_flags(uint32_t safe_flag, uint32_t linkable_flag, uint32_t hide_flag);
+int32_t fb_net_abtbl_has_uri(uint32_t has_uri);
+int32_t fb_net_abtbl_step_ok(uint32_t rv_failed);
+int32_t fb_net_dnslp_should_prioritize(uint32_t pref_on, uint32_t features, uint32_t supports_prio_flag);
+uint32_t fb_net_dnslp_pick_priority(uint32_t should_prio, uint32_t high_prio, uint32_t normal_prio);
+int32_t fb_net_dnslp_dispatch_failed(uint32_t rv_failed);
+int32_t fb_sec_ctask_can_dispatch(uint32_t nss_ok, uint32_t has_target);
+int32_t fb_sec_ctask_run_bg(uint32_t is_main_thread);
+int32_t fb_sec_ctask_target_ready(uint32_t has_target);
+int32_t fb_net_ucfr_out_uri_ok(uint32_t has_ptr);
+int32_t fb_net_ucfr_out_feature_ok(uint32_t has_ptr);
+int32_t fb_net_cps_should_touch_stale(uint32_t is_stale);
+int32_t fb_net_cps_loop_limit(uint64_t raw_len);
+int32_t fb_sec_rng_buf_ok(uint32_t has_buf);
+int32_t fb_sec_rng_slot_ok(uint32_t has_slot);
+int32_t fb_sec_rng_sec_ok(uint32_t is_sec_success);
+int32_t fb_net_eomt_run_inline(uint32_t is_main_thread);
+int32_t fb_net_eomt_needs_init(uint32_t has_singleton);
+int32_t fb_net_eomt_is_on_thread(uint32_t is_main_thread);
+uint32_t fb_sec_tlssp_map_rv(uint32_t rv_failed, uint32_t err_create_failed, uint32_t ok_code);
+uint32_t fb_sec_sslsp_map_rv(uint32_t rv_failed, uint32_t err_create_failed, uint32_t ok_code);
+int32_t fb_net_mnl_connect_action(uint32_t is_blocked, uint32_t is_paused, uint32_t has_override);
+int32_t fb_net_mnl_send_blocked(uint32_t is_paused);
+uint32_t fb_net_mnl_poll_mask(uint32_t in_flags, uint32_t write_flag, uint32_t is_paused);
+int32_t fb_net_mnl_close_fd_ok(uint32_t has_fd);
+int32_t fb_net_mnl_sendto_action(uint32_t is_failed, uint32_t is_reset, uint32_t is_would_block, uint32_t is_blocked);
+int32_t fb_net_mnl_recvfrom_drop(int32_t count, uint32_t is_blocked);
+int32_t fb_net_mnl_needs_init(uint32_t has_methods_ptr);
+int32_t fb_sec_nch_main_thread_ok(uint32_t is_main_thread);
+int32_t fb_sec_nch_l10n_action(uint32_t has_l10n, uint32_t past_shutdown);
+int32_t fb_sec_nch_result_state(uint32_t error_failed, uint32_t is_void);
+int32_t fb_sec_nch_use_utf8(uint32_t is_utf8);
+int32_t fb_http_aconn_release_action(uint32_t new_count);
+int32_t fb_http_aconn_delete_inline(uint32_t on_socket_thread);
+int32_t fb_http_aconn_dispatch_failed(uint32_t rv_failed);
+int32_t fb_net_phi_has_unsupported_flag(uint32_t flags, uint32_t unsupported_mask);
+int32_t fb_net_phi_static_flags_match(uint32_t static_flags, uint32_t dynamic_flags, uint32_t dynamic_mask);
+int32_t fb_net_phi_use_dynamic(uint32_t has_dynamic, uint32_t has_qi);
+int32_t fb_net_slw_has_listener(uint32_t has_ptr);
+int32_t fb_net_slw_should_forward(uint32_t has_retargetable);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

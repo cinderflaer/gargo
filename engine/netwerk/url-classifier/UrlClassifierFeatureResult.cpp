@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/net/UrlClassifierFeatureResult.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -15,7 +18,13 @@ UrlClassifierFeatureResult::~UrlClassifierFeatureResult() = default;
 
 NS_IMETHODIMP
 UrlClassifierFeatureResult::GetUri(nsIURI** aURI) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_ucfr_out_uri_ok(aURI ? 1u : 0u)) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   NS_ENSURE_ARG_POINTER(aURI);
+#endif
   nsCOMPtr<nsIURI> uri = mURI;
   uri.forget(aURI);
   return NS_OK;
@@ -23,7 +32,13 @@ UrlClassifierFeatureResult::GetUri(nsIURI** aURI) {
 
 NS_IMETHODIMP
 UrlClassifierFeatureResult::GetFeature(nsIUrlClassifierFeature** aFeature) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_ucfr_out_feature_ok(aFeature ? 1u : 0u)) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   NS_ENSURE_ARG_POINTER(aFeature);
+#endif
   nsCOMPtr<nsIUrlClassifierFeature> feature = mFeature;
   feature.forget(aFeature);
   return NS_OK;

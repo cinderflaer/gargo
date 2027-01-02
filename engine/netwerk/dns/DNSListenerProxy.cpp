@@ -7,6 +7,9 @@
 #include "mozilla/StaticPrefs_network.h"
 #include "nsICancelable.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -35,6 +38,24 @@ DNSListenerProxy::OnLookupComplete(nsICancelable* aRequest,
   // true call OnLookupComplete without dispatching.
   // Doing that now causes a deadlock, probably due to a held mutex.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t prioPref =
+      StaticPrefs::network_dns_high_priority_dispatch() ? 1u : 0u;
+  const uint32_t prioFeatures =
+      prioPref ? static_cast<uint32_t>(mTargetThread->GetFeatures()) : 0u;
+  if (fb_net_dnslp_should_prioritize(
+          prioPref, prioFeatures,
+          static_cast<uint32_t>(nsIEventTarget::SUPPORTS_PRIORITIZATION))) {
+    const uint32_t prio = fb_net_dnslp_pick_priority(
+        1u, static_cast<uint32_t>(nsIRunnablePriority::PRIORITY_MEDIUMHIGH),
+        static_cast<uint32_t>(nsIRunnablePriority::PRIORITY_NORMAL));
+    event = new PrioritizableRunnable(event.forget(), prio);
+  }
+  nsresult rv = mTargetThread->Dispatch(event.forget(), NS_DISPATCH_NORMAL);
+  if (fb_net_dnslp_dispatch_failed(NS_FAILED(rv) ? 1u : 0u)) {
+    NS_WARNING("DNSListenerProxy::OnLookupComplete dispatch failed.");
+  }
+#else
   if (StaticPrefs::network_dns_high_priority_dispatch() &&
       (mTargetThread->GetFeatures() &
        nsIEventTarget::SUPPORTS_PRIORITIZATION)) {
@@ -45,6 +66,7 @@ DNSListenerProxy::OnLookupComplete(nsICancelable* aRequest,
   if (NS_FAILED(rv)) {
     NS_WARNING("DNSListenerProxy::OnLookupComplete dispatch failed.");
   }
+#endif
   return rv;
 }
 
