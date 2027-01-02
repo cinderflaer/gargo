@@ -11333,6 +11333,36 @@ nsresult nsDocShell::HandleSameDocumentNavigation(
   // same document navigation might have started after a normal, network load,
   // and we don't want to clobber its load type. See bug 737307.
   Maybe<AutoRestore<uint32_t>> loadTypeResetter;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh12_should_reset_sd_load_type(
+          StaticPrefs::
+                  docshell_shistory_sameDocumentNavigationOverridesLoadType()
+              ? 1
+              : 0,
+          doc->NodePrincipal()->IsURIInPrefList(
+              "docshell.shistory.sameDocumentNavigationOverridesLoadType."
+              "forceDisable")
+              ? 1
+              : 0)) {
+    loadTypeResetter.emplace(mLoadType);
+  }
+  if (fb_media_dsh12_should_reset_sd_net_load(
+          JustStartedNetworkLoad() ? 1 : 0,
+          loadTypeResetter.isSome() ? 1 : 0)) {
+    loadTypeResetter.emplace(mLoadType);
+  }
+
+  // If a non-same-document-navigation (i.e., a network load) is pending, make
+  // this a replacement load, so that we don't add a SHEntry here and the
+  // network load goes into the SHEntry it expects to.
+  if (fb_media_dsh12_is_sd_replace_pending_net(
+          JustStartedNetworkLoad() ? 1 : 0, aLoadState->LoadType(),
+          LOAD_CMD_NORMAL)) {
+    mLoadType = LOAD_NORMAL_REPLACE;
+  } else {
+    mLoadType = aLoadState->LoadType();
+  }
+#else
   if (StaticPrefs::
           docshell_shistory_sameDocumentNavigationOverridesLoadType() &&
       !doc->NodePrincipal()->IsURIInPrefList(
@@ -11352,6 +11382,7 @@ nsresult nsDocShell::HandleSameDocumentNavigation(
   } else {
     mLoadType = aLoadState->LoadType();
   }
+#endif
 
   mURIResultedInDocument = true;
 
@@ -11361,7 +11392,12 @@ nsresult nsDocShell::HandleSameDocumentNavigation(
   // back/forward buttons.
   UniquePtr<mozilla::dom::LoadingSessionHistoryInfo> oldLoadingEntry;
   mLoadingEntry.swap(oldLoadingEntry);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh12_has_loading_sh_info_sd(
+          aLoadState->GetLoadingSessionHistoryInfo() ? 1 : 0)) {
+#else
   if (aLoadState->GetLoadingSessionHistoryInfo()) {
+#endif
     mLoadingEntry = std::make_unique<LoadingSessionHistoryInfo>(
         *aLoadState->GetLoadingSessionHistoryInfo());
     mNeedToReportActiveAfterLoadingBecomesActive = false;
@@ -11377,7 +11413,11 @@ nsresult nsDocShell::HandleSameDocumentNavigation(
   nsCOMPtr<nsIPrincipal> newURITriggeringPrincipal, newURIPrincipalToInherit,
       newURIPartitionedPrincipalToInherit;
   nsCOMPtr<nsIPolicyContainer> newPolicyContainer;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh12_has_active_entry_sd(mActiveEntry ? 1 : 0)) {
+#else
   if (mActiveEntry) {
+#endif
     newURITriggeringPrincipal = mActiveEntry->GetTriggeringPrincipal();
     newURIPrincipalToInherit = mActiveEntry->GetPrincipalToInherit();
     newURIPartitionedPrincipalToInherit =
@@ -11429,7 +11469,13 @@ nsresult nsDocShell::HandleSameDocumentNavigation(
       }
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh12_should_inherit_scroll_rest(
+          mLoadingEntry ? 1 : 0,
+          (mLoadingEntry && mLoadingEntry->mLoadIsFromSessionHistory) ? 1 : 0)) {
+#else
   if (mLoadingEntry && !mLoadingEntry->mLoadIsFromSessionHistory) {
+#endif
     // If we're not doing a history load, scroll restoration
     // should be inherited from the previous session history entry.
     // XXX This needs most probably tweaks once fragment navigation is
@@ -11438,7 +11484,12 @@ nsresult nsDocShell::HandleSameDocumentNavigation(
   }
 
   // If we're doing a history load, use its scroll restoration state.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh12_is_sd_from_sh(
+          aLoadState->LoadIsFromSessionHistory() ? 1 : 0)) {
+#else
   if (aLoadState->LoadIsFromSessionHistory()) {
+#endif
     scrollRestorationIsManual = aLoadState->GetLoadingSessionHistoryInfo()
                                     ->mInfo.GetScrollRestorationIsManual();
   }
@@ -11494,7 +11545,12 @@ nsresult nsDocShell::HandleSameDocumentNavigation(
       // means" can be checked for just by checking for LOAD_CMD_NORMAL, given
       // the loadType and allowScroll check above -- it filters out some
       // LOAD_CMD_NORMAL cases that we wouldn't want here.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_media_dsh12_is_sd_normal_cmd(aLoadState->LoadType(),
+                                          LOAD_CMD_NORMAL)) {
+#else
       if (aLoadState->LoadType() & LOAD_CMD_NORMAL) {
+#endif
         postData = mActiveEntry->GetPostData();
         cacheKey = mActiveEntry->GetCacheKey();
         referrerInfo = mActiveEntry->GetReferrerInfo();
@@ -11524,7 +11580,11 @@ nsresult nsDocShell::HandleSameDocumentNavigation(
 
     // Make sure we won't just repost without hitting the
     // cache first
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh12_is_cache_key_nonzero(cacheKey)) {
+#else
     if (cacheKey != 0) {
+#endif
       mActiveEntry->SetCacheKey(cacheKey);
     }
 
@@ -11547,11 +11607,21 @@ nsresult nsDocShell::HandleSameDocumentNavigation(
       mActiveEntry->SetNavigationAPIState(destinationNavigationAPIState);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh12_is_sd_replace_history(
+            LOAD_TYPE_HAS_FLAGS(mLoadType, LOAD_FLAGS_REPLACE_HISTORY) ? 1
+                                                                       : 0)) {
+      if (fb_media_dsh12_is_il_has_prev_active(previousActiveEntry ? 1 : 0)) {
+        mActiveEntry->NavigationKey() = previousActiveEntry->NavigationKey();
+      }
+      mBrowsingContext->ReplaceActiveSessionHistoryEntry(mActiveEntry.get());
+#else
     if (LOAD_TYPE_HAS_FLAGS(mLoadType, LOAD_FLAGS_REPLACE_HISTORY)) {
       if (previousActiveEntry) {
         mActiveEntry->NavigationKey() = previousActiveEntry->NavigationKey();
       }
       mBrowsingContext->ReplaceActiveSessionHistoryEntry(mActiveEntry.get());
+#endif
     } else {
       mBrowsingContext->IncrementHistoryEntryCountForBrowsingContext();
       // FIXME We should probably just compute mChildOffset in the parent
@@ -11627,10 +11697,17 @@ nsresult nsDocShell::HandleSameDocumentNavigation(
   nscoord bx = 0;
   nscoord by = 0;
   bool needsScrollPosUpdate = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh12_is_sd_needs_scroll_upd(
+          mActiveEntry ? 1 : 0, aLoadState->LoadType() == LOAD_HISTORY ? 1 : 0,
+          aLoadState->LoadType() == LOAD_RELOAD_NORMAL ? 1 : 0,
+          scrollRestorationIsManual ? 1 : 0)) {
+#else
   if (mActiveEntry &&
       (aLoadState->LoadType() == LOAD_HISTORY ||
        aLoadState->LoadType() == LOAD_RELOAD_NORMAL) &&
       !scrollRestorationIsManual) {
+#endif
     needsScrollPosUpdate = true;
     mActiveEntry->GetScrollPosition(&bx, &by);
   }
@@ -11643,10 +11720,19 @@ nsresult nsDocShell::HandleSameDocumentNavigation(
   if (win) {
     // Fire a hashchange event URIs differ, and only in their hashes.
     // If the fragment contains a directive, compare hasRef.
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool doHashchange =
+        fb_media_dsh12_should_do_hashchange(
+            aState.mSameExceptHashes ? 1 : 0,
+            aState.mCurrentHash.Equals(aState.mNewHash) ? 1 : 0,
+            hasTextDirectives ? 1 : 0,
+            aState.mCurrentURIHasRef == aState.mNewURIHasRef ? 1 : 0) != 0;
+#else
     bool doHashchange = aState.mSameExceptHashes &&
                         (!aState.mCurrentHash.Equals(aState.mNewHash) ||
                          (hasTextDirectives &&
                           aState.mCurrentURIHasRef != aState.mNewURIHasRef));
+#endif
 
     // We enqueue the hashchange event first before dispatching popstate,
     // differing from the spec.
@@ -11659,7 +11745,13 @@ nsresult nsDocShell::HandleSameDocumentNavigation(
 
     win->DispatchSyncPopState();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh12_should_restore_scroll_after_ps(
+            needsScrollPosUpdate ? 1 : 0,
+            win->HasActiveDocument() ? 1 : 0)) {
+#else
     if (needsScrollPosUpdate && win->HasActiveDocument()) {
+#endif
       // The popstate listener may have changed the document, so flush layout
       // to avoid clamping the saved position to a stale scroll range.
       doc->FlushPendingNotifications(FlushType::Layout);
@@ -11672,6 +11764,31 @@ nsresult nsDocShell::HandleSameDocumentNavigation(
 
 static bool NavigationShouldTakeFocus(nsDocShell* aDocShell,
                                       nsDocShellLoadState* aLoadState) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh12_focus_allow_move_blocked(
+          aLoadState->AllowFocusMove() ? 1 : 0)) {
+    return false;
+  }
+  if (fb_media_dsh12_focus_no_gesture(
+          aLoadState->HasValidUserGestureActivation() ? 1 : 0)) {
+    return false;
+  }
+  const auto& sourceBC = aLoadState->SourceBrowsingContext();
+  if (fb_media_dsh12_focus_source_inactive(
+          sourceBC ? 1 : 0, (sourceBC && sourceBC->IsActive()) ? 1 : 0)) {
+    return false;
+  }
+  auto* bc = aDocShell->GetBrowsingContext();
+  if (fb_media_dsh12_focus_same_bc(sourceBC.get() == bc ? 1 : 0)) {
+    return false;
+  }
+  auto* fm = nsFocusManager::GetFocusManager();
+  if (fb_media_dsh12_focus_already_fg(
+          fm ? 1 : 0, bc->IsActive() ? 1 : 0,
+          (fm && fm->IsInActiveWindow(bc)) ? 1 : 0)) {
+    return false;
+  }
+#else
   if (!aLoadState->AllowFocusMove()) {
     return false;
   }
@@ -11696,6 +11813,7 @@ static bool NavigationShouldTakeFocus(nsDocShell* aDocShell,
     // browser chrome unnecessarily.
     return false;
   }
+#endif
   if (auto* doc = aDocShell->GetExtantDocument()) {
     if (doc->IsInitialDocument()) {
       // If we're the initial load for the browsing context, the browser
@@ -11706,7 +11824,15 @@ static bool NavigationShouldTakeFocus(nsDocShell* aDocShell,
   }
   // Take loadDivertedInBackground into account so the behavior would be the
   // same as how the tab first opened.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_dsh12_focus_diverted_allowed(
+             Preferences::GetBool("browser.tabs.loadDivertedInBackground",
+                                  false)
+                 ? 1
+                 : 0) != 0;
+#else
   return !Preferences::GetBool("browser.tabs.loadDivertedInBackground", false);
+#endif
 }
 
 uint32_t nsDocShell::GetLoadTypeForFormSubmission(
@@ -11718,9 +11844,17 @@ uint32_t nsDocShell::GetLoadTypeForFormSubmission(
   //  23. If form document equals targetNavigable's active document, and
   //      form document has not yet completely loaded, then set
   //      historyHandling to "replace".
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_dsh12_form_submit_is_replace(
+             GetBrowsingContext() == aTargetBC ? 1 : 0,
+             mEODForCurrentDocument ? 1 : 0)
+             ? LOAD_NORMAL_REPLACE
+             : LOAD_LINK;
+#else
   return GetBrowsingContext() == aTargetBC && !mEODForCurrentDocument
              ? LOAD_NORMAL_REPLACE
              : LOAD_LINK;
+#endif
 }
 
 static void MaybeConvertToReplaceLoad(nsDocShellLoadState* aLoadState,
@@ -11736,11 +11870,50 @@ static void MaybeConvertToReplaceLoad(nsDocShellLoadState* aLoadState,
   // * When we don't have an active document
   // * When a document doesn't yet have a session history entry
   // * When we don't use historyBehavior
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh12_should_bail_replace_conv(
+          aExtantDocument ? 1 : 0, aHasActiveEntry ? 1 : 0,
+          aLoadState->HistoryBehavior() ? 1 : 0)) {
+#else
   if (!aExtantDocument || !aHasActiveEntry || !aLoadState->HistoryBehavior()) {
+#endif
     aLoadState->ResetHistoryBehavior();
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool convertToReplaceLoad =
+      fb_media_dsh12_needs_completely_loaded_rep(
+          aLoadState->NeedsCompletelyLoadedDocument() ? 1 : 0,
+          aExtantDocument->IsCompletelyLoaded() ? 1 : 0) != 0;
+  if (const auto& historyBehavior = aLoadState->HistoryBehavior();
+      fb_media_dsh12_is_auto_hist_beh(
+          convertToReplaceLoad ? 1 : 0, historyBehavior ? 1 : 0,
+          (historyBehavior &&
+           *historyBehavior == NavigationHistoryBehavior::Auto)
+              ? 1
+              : 0)) {
+    convertToReplaceLoad = aIdenticalURI;
+    if (convertToReplaceLoad && aExtantDocument->GetPrincipal()) {
+      aExtantDocument->GetPrincipal()->Equals(aLoadState->TriggeringPrincipal(),
+                                              &convertToReplaceLoad);
+    }
+  } else if (fb_media_dsh12_is_replace_hist_beh(
+                 aLoadState->HistoryBehavior() ==
+                         Some(NavigationHistoryBehavior::Replace)
+                     ? 1
+                     : 0)) {
+    convertToReplaceLoad = true;
+  }
+
+  convertToReplaceLoad =
+      fb_media_dsh12_combine_must_replace(
+          convertToReplaceLoad ? 1 : 0,
+          nsContentUtils::NavigationMustBeAReplace(*aLoadState->URI(),
+                                                   *aExtantDocument)
+              ? 1
+              : 0) != 0;
+#else
   bool convertToReplaceLoad = aLoadState->NeedsCompletelyLoadedDocument() &&
                               !aExtantDocument->IsCompletelyLoaded();
   if (const auto& historyBehavior = aLoadState->HistoryBehavior();
@@ -11764,6 +11937,7 @@ static void MaybeConvertToReplaceLoad(nsDocShellLoadState* aLoadState,
   convertToReplaceLoad =
       convertToReplaceLoad || nsContentUtils::NavigationMustBeAReplace(
                                   *aLoadState->URI(), *aExtantDocument);
+#endif
 
   if (convertToReplaceLoad) {
     MOZ_LOG_FMT(gNavigationAPILog, LogLevel::Debug,
@@ -11776,7 +11950,12 @@ static void MaybeConvertToReplaceLoad(nsDocShellLoadState* aLoadState,
                     : "navigation must be a replace");
     // There is no replace variant for LOAD_LINK, so we convert it to
     // LOAD_NORMAL_REPLACE just like in nsDocShell::OnNewURI.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_dsh12_is_link_load_type_rep(aLoadState->LoadType(),
+                                             LOAD_LINK)) {
+#else
     if (aLoadState->LoadType() == LOAD_LINK) {
+#endif
       aLoadState->SetLoadType(LOAD_NORMAL_REPLACE);
     } else {
       aLoadState->SetLoadType(
@@ -11797,6 +11976,17 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
   MOZ_ASSERT(aLoadState->TriggeringPrincipal(),
              "need a valid TriggeringPrincipal");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh12_is_il_no_principal(aLoadState->TriggeringPrincipal() ? 1
+                                                                          : 0)) {
+    MOZ_ASSERT(false, "InternalLoad needs a valid triggeringPrincipal");
+    return NS_ERROR_FAILURE;
+  }
+  if (NS_WARN_IF(fb_media_dsh12_is_il_pending_init(
+          mBrowsingContext->GetPendingInitialization() ? 1 : 0))) {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+#else
   if (!aLoadState->TriggeringPrincipal()) {
     MOZ_ASSERT(false, "InternalLoad needs a valid triggeringPrincipal");
     return NS_ERROR_FAILURE;
@@ -11804,6 +11994,7 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
   if (NS_WARN_IF(mBrowsingContext->GetPendingInitialization())) {
     return NS_ERROR_NOT_AVAILABLE;
   }
+#endif
 
   const bool shouldTakeFocus = NavigationShouldTakeFocus(this, aLoadState);
 
@@ -11816,7 +12007,11 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
   NS_ENSURE_TRUE(IsValidLoadType(aLoadState->LoadType()), NS_ERROR_INVALID_ARG);
 
   // Cancel loads coming from Docshells that are being destroyed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh12_is_il_dying(mIsBeingDestroyed ? 1 : 0)) {
+#else
   if (mIsBeingDestroyed) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
@@ -11826,7 +12021,11 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
   }
 
   // If we have a target to move to, do that now.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh12_is_il_has_target(aLoadState->Target().IsEmpty() ? 1 : 0)) {
+#else
   if (!aLoadState->Target().IsEmpty()) {
+#endif
     return PerformRetargeting(aLoadState);
   }
 
@@ -11845,12 +12044,24 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
   // If we don't have a target, we're loading into ourselves, and our load
   // delegate may want to intercept that load.
   SameDocumentNavigationState sameDocumentNavigationState;
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool sameDocument =
+      fb_media_dsh12_is_il_same_doc(
+          IsSameDocumentNavigation(aLoadState, sameDocumentNavigationState) ? 1
+                                                                            : 0,
+          aLoadState->GetPendingRedirectedChannel() ? 1 : 0) != 0;
+
+  if (fb_media_dsh12_should_maybe_convert_replace(
+          mLoadType, LOAD_ERROR_PAGE,
+          aLoadState->HasLoadFlags(LOAD_FLAGS_FROM_EXTERNAL) ? 1 : 0)) {
+#else
   bool sameDocument =
       IsSameDocumentNavigation(aLoadState, sameDocumentNavigationState) &&
       !aLoadState->GetPendingRedirectedChannel();
 
   if (mLoadType != LOAD_ERROR_PAGE &&
       !aLoadState->HasLoadFlags(LOAD_FLAGS_FROM_EXTERNAL)) {
+#endif
     MaybeConvertToReplaceLoad(aLoadState, GetExtantDocument(),
                               sameDocumentNavigationState.mIdentical,
                               !!mActiveEntry);
@@ -11871,6 +12082,24 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh12_is_il_fired_unload(mFiredUnloadEvent ? 1 : 0)) {
+    if (fb_media_dsh12_is_il_ok_to_load_uri(
+            IsOKToLoadURI(aLoadState->URI()) ? 1 : 0)) {
+      MOZ_ASSERT(aLoadState->Target().IsEmpty(),
+                 "Shouldn't have a window target here!");
+
+      // If this is a replace load, make whatever load triggered
+      // the unload event also a replace load, so we don't
+      // create extra history entries.
+      if (fb_media_dsh12_is_il_unload_replace(
+              LOAD_TYPE_HAS_FLAGS(aLoadState->LoadType(),
+                                  LOAD_FLAGS_REPLACE_HISTORY)
+                  ? 1
+                  : 0)) {
+        mLoadType = LOAD_NORMAL_REPLACE;
+      }
+#else
   if (mFiredUnloadEvent) {
     if (IsOKToLoadURI(aLoadState->URI())) {
       MOZ_ASSERT(aLoadState->Target().IsEmpty(),
@@ -11883,6 +12112,7 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
                               LOAD_FLAGS_REPLACE_HISTORY)) {
         mLoadType = LOAD_NORMAL_REPLACE;
       }
+#endif
 
       // Do this asynchronously
       RefPtr ev = MakeRefPtr<InternalLoadEvent>(this, aLoadState);
@@ -11936,11 +12166,21 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
   }
 
   // Before going any further vet loads initiated by external programs.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh12_is_il_from_external(
+          aLoadState->HasLoadFlags(LOAD_FLAGS_FROM_EXTERNAL) ? 1 : 0)) {
+    MOZ_DIAGNOSTIC_ASSERT(aLoadState->LoadType() == LOAD_NORMAL);
+
+    // Disallow external chrome: loads targetted at content windows
+    if (fb_media_dsh12_is_il_chrome_scheme(
+            aLoadState->URI()->SchemeIs("chrome") ? 1 : 0)) {
+#else
   if (aLoadState->HasLoadFlags(LOAD_FLAGS_FROM_EXTERNAL)) {
     MOZ_DIAGNOSTIC_ASSERT(aLoadState->LoadType() == LOAD_NORMAL);
 
     // Disallow external chrome: loads targetted at content windows
     if (aLoadState->URI()->SchemeIs("chrome")) {
+#endif
       NS_WARNING("blocked external chrome: url -- use '--chrome' option");
       return NS_ERROR_FAILURE;
     }
@@ -11964,6 +12204,46 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
   // If container is an iframe element and will lazy load element steps given
   // container returns true, then stop intersection-observing a lazy loading
   // element container and set container's lazy load resumption steps to null.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh12_is_il_is_subframe(IsSubframe() ? 1 : 0)) {
+    if (auto* iframe = HTMLIFrameElement::FromNodeOrNull(
+            mBrowsingContext->GetEmbedderElement())) {
+      // Per spec, reload doesn't cancel lazy loading iframes.
+      if (fb_media_dsh12_is_il_not_reload_normal(aLoadState->LoadType(),
+                                                 LOAD_RELOAD_NORMAL)) {
+        iframe->StopLazyLoading(HTMLIFrameElement::TriggerLoad::No);
+      }
+    }
+  }
+
+  CallerType callerType = aLoadState->TriggeringPrincipal()->IsSystemPrincipal()
+                              ? CallerType::System
+                              : CallerType::NonSystem;
+
+  if (fb_media_dsh12_should_rate_limit_nav(
+          aLoadState->LoadIsFromSessionHistory() ? 1 : 0,
+          mBrowsingContext->CheckNavigationRateLimit(callerType) ? 1 : 0)) {
+    return NS_OK;
+  }
+
+  // See if this is actually a load between two history entries for the same
+  // document. If the process fails, or if we successfully navigate within the
+  // same document, return.
+  if (sameDocument) {
+    nsresult rv =
+        HandleSameDocumentNavigation(aLoadState, sameDocumentNavigationState);
+    NS_ENSURE_SUCCESS(rv, rv);
+    if (fb_media_dsh12_is_il_take_focus_sd(shouldTakeFocus ? 1 : 0)) {
+      mBrowsingContext->Focus(CallerType::System, IgnoreErrors());
+    }
+    if (fb_media_dsh12_should_clear_ongoing_sd_nav(
+            aLoadState->LoadIsFromSessionHistory() ? 1 : 0, mLoadType,
+            LOAD_CMD_HISTORY)) {
+      SetOngoingNavigation(Nothing());
+    }
+    return rv;
+  }
+#else
   if (IsSubframe()) {
     if (auto* iframe = HTMLIFrameElement::FromNodeOrNull(
             mBrowsingContext->GetEmbedderElement())) {
@@ -12001,6 +12281,7 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
     }
     return rv;
   }
+#endif
 
   // mDocumentViewer->PermitUnload can destroy |this| docShell, which
   // causes the next call of CanSavePresentation to crash.
@@ -12018,6 +12299,32 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
   const bool isExternalProtocol =
       nsContentUtils::IsExternalProtocol(aLoadState->URI());
   const bool isDownload = !aLoadState->FileName().IsVoid();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool toBeReset =
+      fb_media_dsh12_is_il_init_timing(isJavaScript ? 1 : 0) &&
+      MaybeInitTiming();
+
+  // FIXME(emilio): Should this be done by javascript: uris? What about external
+  // protocols?
+  if (fb_media_dsh12_should_notify_before_unload(mTiming ? 1 : 0,
+                                                 isDownload ? 1 : 0)) {
+    mTiming->NotifyBeforeUnload();
+  }
+
+  // The following steps are from https://html.spec.whatwg.org/#navigate
+  // 20. Set the ongoing navigation for navigable to navigationId.
+  // Session history loads are history steps, not #navigate, and must not abort
+  // the navigate event that was fired for them.
+  if (fb_media_dsh12_is_il_set_ongoing_sh(
+          aLoadState->LoadIsFromSessionHistory() ? 1 : 0)) {
+    SetOngoingNavigation(Some(OngoingNavigation::NavigationID));
+  } else {
+    ResetOngoingNavigation(Some(OngoingNavigation::NavigationID));
+  }
+
+  // 21. If url's scheme is "javascript":
+  if (fb_media_dsh12_is_il_is_js_uri(isJavaScript ? 1 : 0)) {
+#else
   const bool toBeReset = !isJavaScript && MaybeInitTiming();
 
   // FIXME(emilio): Should this be done by javascript: uris? What about external
@@ -12038,6 +12345,7 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
 
   // 21. If url's scheme is "javascript":
   if (isJavaScript) {
+#endif
     // 21.1 Queue a global task on the navigation and traversal task source
     //      given navigable's active window to navigate to a javascript: URL
     //      given navigable, url, historyHandling, sourceSnapshotParams,
@@ -12062,6 +12370,25 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
   //    * navigable's active document's is initial about:blank is false; and
   //    * url's scheme is a fetch scheme,
   //    then:
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (RefPtr<Document> document = GetDocument();
+      fb_media_dsh12_is_il_nav_api_step22_a(
+          isDownload ? 1 : 0, aLoadState->LoadIsFromSessionHistory() ? 1 : 0,
+          document ? 1 : 0,
+          aLoadState->UserNavigationInvolvement() ==
+                  UserNavigationInvolvement::BrowserUI
+              ? 1
+              : 0) &&
+      fb_media_dsh12_is_il_nav_api_step22_b(
+          document->IsInitialDocument() ? 1 : 0,
+          NS_IsAboutBlankAllowQueryAndFragment(document->GetDocumentURI()) ? 1
+                                                                           : 0,
+          NS_IsFetchScheme(aLoadState->URI()) ? 1 : 0,
+          document->NodePrincipal()->EqualsConsideringDomain(
+              aLoadState->TriggeringPrincipal())
+              ? 1
+              : 0)) {
+#else
   if (RefPtr<Document> document = GetDocument();
       !isDownload && !aLoadState->LoadIsFromSessionHistory() && document &&
       aLoadState->UserNavigationInvolvement() !=
@@ -12071,6 +12398,7 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
       NS_IsFetchScheme(aLoadState->URI()) &&
       document->NodePrincipal()->EqualsConsideringDomain(
           aLoadState->TriggeringPrincipal())) {
+#endif
     if (nsCOMPtr<nsPIDOMWindowInner> window = document->GetInnerWindow()) {
       // 22.1 Let navigation be navigable's active window's navigation API.
       if (RefPtr<Navigation> navigation = window->Navigation()) {
@@ -12083,8 +12411,16 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
           // 22.3 Let navigationAPIStateForFiring be navigationAPIState if
           //      navigationAPIState is not null; otherwise,
           //      StructuredSerializeForStorage(undefined).
+#ifdef MOZ_FIREBLOOD_GECKO
+          RefPtr<nsIStructuredCloneContainer> navigationAPIStateForFiring =
+              fb_media_dsh12_is_il_has_nav_api_state(
+                  aLoadState->GetNavigationAPIState() ? 1 : 0)
+                  ? aLoadState->GetNavigationAPIState()
+                  : nullptr;
+#else
           RefPtr<nsIStructuredCloneContainer> navigationAPIStateForFiring =
               aLoadState->GetNavigationAPIState();
+#endif
 
           nsCOMPtr<nsIURI> destinationURL = aLoadState->URI();
           // 22.4 Let continue be the result of firing a push/replace/reload
@@ -12104,7 +12440,11 @@ nsresult nsDocShell::InternalLoad(nsDocShellLoadState* aLoadState,
               /* aClassicHistoryAPIState */ nullptr, apiMethodTracker);
 
           // 22.5 If continue is false, then return.
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_media_dsh12_is_il_abort_nav_ev(shouldContinue ? 1 : 0)) {
+#else
           if (!shouldContinue) {
+#endif
             return NS_OK;
           }
         }
