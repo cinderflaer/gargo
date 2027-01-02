@@ -549,10 +549,17 @@ void nsExpatDriver::HandleStartElement(rlbox_sandbox_expat& aSandbox,
   // Copy tainted aAttrs from sandbox
   AllocAttrs allocAttrs;
   const char16_t** attrs = allocAttrs.Init(attrArrayLength + 1);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_exp2_no_attrs(aAttrs ? 1 : 0, attrs ? 1 : 0) != 0)) {
+    self->MaybeStopParser(NS_ERROR_OUT_OF_MEMORY);
+    return;
+  }
+#else
   if (NS_WARN_IF(!aAttrs || !attrs)) {
     self->MaybeStopParser(NS_ERROR_OUT_OF_MEMORY);
     return;
   }
+#endif
 
   for (uint32_t i = 0; i < attrArrayLength; i++) {
     attrs[i] = aAttrs[i].copy_and_verify_address(unverified_xml_string);
@@ -886,7 +893,11 @@ int nsExpatDriver::HandleExternalEntityRef(const char16_t* openEntityNames,
   nsCOMPtr<nsIURI> absURI;
   nsresult rv = OpenInputStreamFromExternalDTD(
       publicId, systemId, baseURI, getter_AddRefs(in), getter_AddRefs(absURI));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_exp2_dtd_open_fail(static_cast<uint32_t>(rv)) != 0) {
+#else
   if (NS_FAILED(rv)) {
+#endif
 #ifdef DEBUG
     nsCString message("Failed to open external DTD: publicId \"");
     AppendUTF16toUTF8(MakeStringSpan(publicId), message);
@@ -1282,9 +1293,15 @@ nsresult nsExpatDriver::HandleError() {
   if (mSink && shouldReportError) {
     rv = mSink->ReportError(errorText.get(), sourceText.get(), serr,
                             &shouldReportError);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_exp2_rep_err_fail(static_cast<uint32_t>(rv)) != 0) {
+      shouldReportError = true;
+    }
+#else
     if (NS_FAILED(rv)) {
       shouldReportError = true;
     }
+#endif
   }
 
   // mOriginalSink might be null here if our parser was terminated.
@@ -1329,7 +1346,12 @@ void nsExpatDriver::ChunkAndParseBuffer(const char16_t* aBuffer,
                aLastLineLength);
     aBuffer += sMaxChunkLength;
     remainder -= sMaxChunkLength;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_exp2_chunk_int_fail(static_cast<uint32_t>(mInternalState)) !=
+        0) {
+#else
     if (NS_FAILED(mInternalState)) {
+#endif
       // Stop parsing if there's an error (including if we're blocked or
       // interrupted).
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -1588,7 +1610,12 @@ nsresult nsExpatDriver::ResumeParse(nsScanner& aScanner, bool aIsFinalChunk) {
       mMadeFinalCallToExpat = true;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_exp2_fin_int_fail(static_cast<uint32_t>(mInternalState)) !=
+        0) {
+#else
     if (NS_FAILED(mInternalState)) {
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
       if (fb_xpcom_ed3_is_err_none(
               static_cast<uint32_t>(RLBOX_EXPAT_SAFE_MCALL(
@@ -1905,7 +1932,11 @@ void nsExpatDriver::Terminate() {
 /*************************** Unused methods **********************************/
 
 void nsExpatDriver::MaybeStopParser(nsresult aState) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_exp2_stop_state_fail(static_cast<uint32_t>(aState)) != 0) {
+#else
   if (NS_FAILED(aState)) {
+#endif
     // If we had a failure we want to override NS_ERROR_HTMLPARSER_INTERRUPTED
     // and we want to override NS_ERROR_HTMLPARSER_BLOCK but not with
     // NS_ERROR_HTMLPARSER_INTERRUPTED.

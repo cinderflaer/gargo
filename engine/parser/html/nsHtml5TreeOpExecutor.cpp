@@ -545,9 +545,17 @@ nsresult nsHtml5TreeOpExecutor::MarkAsBroken(nsresult aReason) {
 #endif
     nsCOMPtr<nsIRunnable> terminator = NewRunnableMethod(
         "nsHtml5Parser::Terminate", GetParser(), &nsHtml5Parser::Terminate);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_h5ex_term_disp_fail(
+            static_cast<uint32_t>(mDocument->Dispatch(terminator.forget()))) !=
+        0) {
+      NS_WARNING("failed to dispatch executor flush event");
+    }
+#else
     if (NS_FAILED(mDocument->Dispatch(terminator.forget()))) {
       NS_WARNING("failed to dispatch executor flush event");
     }
+#endif
   }
   return aReason;
 }
@@ -580,9 +588,17 @@ void nsHtml5TreeOpExecutor::ContinueInterruptedParsingAsync() {
   if (mDocument && !mDocument->IsInBackgroundWindow()) {
 #endif
     nsCOMPtr<nsIRunnable> flusher = new nsHtml5ExecutorReflusher(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_h5ex_flsh_disp_fail(
+            static_cast<uint32_t>(mDocument->Dispatch(flusher.forget()))) !=
+        0) {
+      NS_WARNING("failed to dispatch executor flush event");
+    }
+#else
     if (NS_FAILED(mDocument->Dispatch(flusher.forget()))) {
       NS_WARNING("failed to dispatch executor flush event");
     }
+#endif
   } else {
     if (!gBackgroundFlushList) {
       gBackgroundFlushList = new LinkedList<nsHtml5TreeOpExecutor>();
@@ -856,10 +872,17 @@ void nsHtml5TreeOpExecutor::RunFlushLoop() {
                    "Tried to perform tree op outside update batch.");
         nsresult rv =
             iter->Perform(this, &scriptElement, &interrupted, &streamEnded);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_h5ex_perf1_fail(static_cast<uint32_t>(rv)) != 0) {
+          MarkAsBroken(rv);
+          break;
+        }
+#else
         if (NS_FAILED(rv)) {
           MarkAsBroken(rv);
           break;
         }
+#endif
 
         // Be sure not to check the deadline if the last op was just performed.
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -1003,10 +1026,17 @@ nsresult nsHtml5TreeOpExecutor::FlushDocumentWrite() {
       NS_ASSERTION(IsInDocUpdate(),
                    "Tried to perform tree op outside update batch.");
       rv = iter->Perform(this, &scriptElement, &interrupted, &streamEnded);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_h5ex_perf2_fail(static_cast<uint32_t>(rv)) != 0) {
+        MarkAsBroken(rv);
+        break;
+      }
+#else
       if (NS_FAILED(rv)) {
         MarkAsBroken(rv);
         break;
       }
+#endif
     }
 
     if (MOZ_UNLIKELY(!mParser)) {
@@ -1701,9 +1731,15 @@ void nsHtml5TreeOpExecutor::AddBase(const nsAString& aURL) {
   auto encoding = mDocument->GetDocumentCharacterSet();
   nsresult rv = NS_NewURI(getter_AddRefs(mViewSourceBaseURI), aURL, encoding,
                           GetViewSourceBaseURI());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_h5ex_base_uri_fail(static_cast<uint32_t>(rv)) != 0) {
+    mViewSourceBaseURI = nullptr;
+  }
+#else
   if (NS_FAILED(rv)) {
     mViewSourceBaseURI = nullptr;
   }
+#endif
 }
 void nsHtml5TreeOpExecutor::SetSpeculationBase(const nsAString& aURL) {
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -1765,9 +1801,16 @@ void nsHtml5TreeOpExecutor::SetSpeculationBase(const nsAString& aURL) {
         nullptr, nullptr, newBaseURI,
         nsIContentSecurityPolicy::BASE_URI_DIRECTIVE, true /* aSpecific */,
         false /* aSendViolationReports */, &cspPermitsBaseURI);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_h5ex_csp_base_deny(static_cast<uint32_t>(rv),
+                                    cspPermitsBaseURI ? 1 : 0) != 0) {
+      return;
+    }
+#else
     if (NS_FAILED(rv) || !cspPermitsBaseURI) {
       return;
     }
+#endif
   }
 
   mSpeculationBaseURI = std::move(newBaseURI);

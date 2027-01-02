@@ -210,9 +210,15 @@ void PlatformPipeLink::Close(nsresult aStatus, bool aInternal) {
   MOZ_DIAGNOSTIC_ASSERT(!mPending, "How do we still have pending I/O?");
 
   // Someone else may have closed the link while we were unlocked.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_app2_stat_fail(static_cast<uint32_t>(mStatus)) != 0) {
+    return;
+  }
+#else
   if (NS_FAILED(mStatus)) {
     return;
   }
+#endif
 
 #ifdef MOZ_FIREBLOOD_GECKO
   mStatus = static_cast<nsresult>(fb_xpcom_ppipe_close_status(
@@ -366,9 +372,16 @@ void PlatformPipeLink::OnIOCompleted(MessageLoopForIO::IOContext* aContext,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_app2_close_or_fail(mClosing ? 1 : 0,
+                                  static_cast<uint32_t>(mStatus)) != 0) {
+    return;
+  }
+#else
   if (mClosing || NS_FAILED(mStatus)) {
     return;
   }
+#endif
 
   if (aError != ERROR_SUCCESS) {
     if (aError == ERROR_BROKEN_PIPE || aError == ERROR_HANDLE_EOF ||
@@ -426,9 +439,15 @@ NS_IMETHODIMP PlatformPipeReader::Close() {
 
 NS_IMETHODIMP PlatformPipeReader::Available(uint64_t* aAvailable) {
   MutexAutoLock lock(mLink->mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_app2_avail_fail(static_cast<uint32_t>(mLink->mStatus)) != 0) {
+    return mLink->mStatus;
+  }
+#else
   if (NS_FAILED(mLink->mStatus)) {
     return mLink->mStatus;
   }
+#endif
   *aAvailable = mLink->mAvailable;
   return NS_OK;
 }
@@ -449,9 +468,16 @@ NS_IMETHODIMP PlatformPipeReader::ReadSegments(nsWriteSegmentFun aWriter,
   *aReadCount = 0;
 
   MutexAutoLock lock(mLink->mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_app2_rseg_stat_fail(static_cast<uint32_t>(mLink->mStatus)) !=
+      0) {
+    return mLink->mStatus == NS_BASE_STREAM_CLOSED ? NS_OK : mLink->mStatus;
+  }
+#else
   if (NS_FAILED(mLink->mStatus)) {
     return mLink->mStatus == NS_BASE_STREAM_CLOSED ? NS_OK : mLink->mStatus;
   }
+#endif
 
   if (!mLink->mAvailable) {
     return NS_BASE_STREAM_WOULD_BLOCK;
@@ -471,9 +497,15 @@ NS_IMETHODIMP PlatformPipeReader::ReadSegments(nsWriteSegmentFun aWriter,
   {
     MutexAutoUnlock unlock(mLink->mMutex);
     nsresult rv = aWriter(this, aClosure, start, 0, length, aReadCount);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_app2_rseg_wr_fail(static_cast<uint32_t>(rv)) != 0) {
+      *aReadCount = 0;
+    }
+#else
     if (NS_FAILED(rv)) {
       *aReadCount = 0;
     }
+#endif
     MOZ_RELEASE_ASSERT(*aReadCount <= length);
   }
   mLink->mProcessingSegment = false;
@@ -528,8 +560,15 @@ NS_IMETHODIMP PlatformPipeReader::AsyncWait(nsIInputStreamCallback* aCallback,
   mLink->mCallbackTarget = aTarget;
   mLink->mCallbackClosureOnly = aFlags & WAIT_CLOSURE_ONLY;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_app2_aw_notify_now(static_cast<uint32_t>(mLink->mStatus),
+                                  mLink->mCallbackClosureOnly ? 1 : 0,
+                                  static_cast<uint64_t>(mLink->mAvailable)) !=
+      0) {
+#else
   if (NS_FAILED(mLink->mStatus) ||
       (!mLink->mCallbackClosureOnly && mLink->mAvailable)) {
+#endif
     mLink->DispatchNotify();
   } else {
     mLink->mIOThread.Dispatch(

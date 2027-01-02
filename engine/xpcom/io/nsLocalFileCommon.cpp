@@ -233,9 +233,15 @@ nsLocalFile::CreateUnique(uint32_t aType, uint32_t aAttributes) {
   nsAutoCString path, leafName, rootName, suffix;
   rv = GetNativePath(path);
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfc2_path_fail(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
 
 #ifdef XP_WIN
   rv = GetLeafName(leafName);
@@ -246,9 +252,15 @@ nsLocalFile::CreateUnique(uint32_t aType, uint32_t aAttributes) {
   const int32_t lastDot = leafName.RFindChar(char16_t('.'));
 #else
   rv = GetNativeLeafName(leafName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfc2_leaf_fail(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
 
 #ifdef MOZ_FIREBLOOD_GECKO
   int32_t lastDot = -1;
@@ -440,6 +452,15 @@ nsLocalFile::GetRelativeDescriptor(nsIFile* aFromFile, nsACString& aResult) {
   AutoTArray<char16_t*, 32> fromNodes;
 
   rv = GetPath(thisPath);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfc2_rel_this_fail(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+  rv = aFromFile->GetPath(fromPath);
+  if (fb_xpcom_lfc2_rel_from_fail(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
@@ -447,6 +468,7 @@ nsLocalFile::GetRelativeDescriptor(nsIFile* aFromFile, nsACString& aResult) {
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
 
 #ifdef XP_WIN
   // Ignore string parsing disable prefix on Windows
@@ -506,9 +528,15 @@ nsLocalFile::SetRelativeDescriptor(nsIFile* aFromFile,
 
   nsCOMPtr<nsIFile> targetFile;
   nsresult rv = aFromFile->Clone(getter_AddRefs(targetFile));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lfc2_setrel_cl_fail(static_cast<uint32_t>(rv)) != 0) {
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
+#endif
 
   //
   // aRelativeDesc is UTF-8 encoded
@@ -524,12 +552,21 @@ nsLocalFile::SetRelativeDescriptor(nsIFile* aFromFile,
   nsCOMPtr<nsIFile> parentDir;
   while (FindInReadable(kParentDirStr, nodeBegin, nodeEnd)) {
     rv = targetFile->GetParent(getter_AddRefs(parentDir));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lfc2_setrel_par_fail(static_cast<uint32_t>(rv)) != 0) {
+      return rv;
+    }
+    if (fb_xpcom_lfc2_setrel_no_par(parentDir ? 1 : 0) != 0) {
+      return NS_ERROR_FILE_UNRECOGNIZED_PATH;
+    }
+#else
     if (NS_FAILED(rv)) {
       return rv;
     }
     if (!parentDir) {
       return NS_ERROR_FILE_UNRECOGNIZED_PATH;
     }
+#endif
     targetFile = parentDir;
 
     nodeBegin = nodeEnd;

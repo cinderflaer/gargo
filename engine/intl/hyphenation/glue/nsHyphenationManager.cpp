@@ -265,6 +265,16 @@ void nsHyphenationManager::LoadPatternListFromOmnijar(Omnijar::Type aType) {
     uriString.Append(result, len);
     nsCOMPtr<nsIURI> uri;
     rv = NS_NewURI(getter_AddRefs(uri), uriString);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_hyp2_new_uri_fail(static_cast<uint32_t>(rv)) != 0) {
+      continue;
+    }
+    nsCString locale;
+    rv = uri->GetPathQueryRef(locale);
+    if (fb_xpcom_hyp2_get_path_fail(static_cast<uint32_t>(rv)) != 0) {
+      continue;
+    }
+#else
     if (NS_FAILED(rv)) {
       continue;
     }
@@ -273,6 +283,7 @@ void nsHyphenationManager::LoadPatternListFromOmnijar(Omnijar::Type aType) {
     if (NS_FAILED(rv)) {
       continue;
     }
+#endif
     RefPtr<nsAtom> localeAtom = LocaleAtomFromPath(locale);
     if (!localeAtom) {
       continue;
@@ -288,6 +299,18 @@ void nsHyphenationManager::LoadPatternListFromDir(nsIFile* aDir) {
 
   bool check = false;
   rv = aDir->Exists(&check);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_hyp2_dir_no_exist(static_cast<uint32_t>(rv), check ? 1 : 0) !=
+      0) {
+    return;
+  }
+
+  rv = aDir->IsDirectory(&check);
+  if (fb_xpcom_hyp2_dir_not_dir(static_cast<uint32_t>(rv), check ? 1 : 0) !=
+      0) {
+    return;
+  }
+#else
   if (NS_FAILED(rv) || !check) {
     return;
   }
@@ -296,6 +319,7 @@ void nsHyphenationManager::LoadPatternListFromDir(nsIFile* aDir) {
   if (NS_FAILED(rv) || !check) {
     return;
   }
+#endif
 
   nsCOMPtr<nsIDirectoryEnumerator> files;
   rv = aDir->GetDirectoryEntries(getter_AddRefs(files));

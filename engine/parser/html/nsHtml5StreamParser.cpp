@@ -555,9 +555,15 @@ void nsHtml5StreamParser::SetViewSourceTitle(nsIURI* aURL) {
       mViewSourceTitle.AssignLiteral("data:\xE2\x80\xA6");
     } else {
       nsresult rv = temp->GetSpec(mViewSourceTitle);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_h5sp2_vs_spec_fail(static_cast<uint32_t>(rv)) != 0) {
+        mViewSourceTitle.AssignLiteral("\xE2\x80\xA6");
+      }
+#else
       if (NS_FAILED(rv)) {
         mViewSourceTitle.AssignLiteral("\xE2\x80\xA6");
       }
+#endif
     }
   }
 }
@@ -1273,9 +1279,15 @@ nsresult nsHtml5StreamParser::WriteStreamBytes(
   // has ended.
   for (auto&& buffer : mBufferedBytes) {
     nsresult rv = WriteStreamBytes(buffer);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_h5sp2_redec_wr_fail(static_cast<uint32_t>(rv)) != 0) {
+      return rv;
+    }
+#else
     if (NS_FAILED(rv)) {
       return rv;
     }
+#endif
   }
 
   if (mMode == VIEW_SOURCE_HTML) {
@@ -1632,17 +1644,31 @@ void nsHtml5StreamParser::DoStopRequest() {
 
     for (auto&& buffer : mBufferedBytes) {
       nsresult rv = WriteStreamBytes(buffer);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_h5sp2_buf_wr_fail(static_cast<uint32_t>(rv)) != 0) {
+        MarkAsBroken(rv);
+        return;
+      }
+#else
       if (NS_FAILED(rv)) {
         MarkAsBroken(rv);
         return;
       }
+#endif
     }
   } else if (!mUnicodeDecoder) {
-    nsresult rv;
-    if (NS_FAILED(rv = SniffStreamBytes(Span<const uint8_t>(), true))) {
+    nsresult rv = SniffStreamBytes(Span<const uint8_t>(), true);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_h5sp2_sniff_fail(static_cast<uint32_t>(rv)) != 0) {
       MarkAsBroken(rv);
       return;
     }
+#else
+    if (NS_FAILED(rv)) {
+      MarkAsBroken(rv);
+      return;
+    }
+#endif
   }
 
   MOZ_ASSERT(mUnicodeDecoder,
@@ -1726,6 +1752,21 @@ void nsHtml5StreamParser::DoStopRequest() {
         if (encoding != mEncoding) {
           mEncoding = encoding;
           nsresult rv = ReDecodeLocalFile();
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_xpcom_h5sp2_lf_redec_fail(static_cast<uint32_t>(rv)) != 0) {
+            MarkAsBroken(rv);
+            return;
+          }
+          DoStopRequest();
+          return;
+        }
+        MOZ_ASSERT(mEncoding == UTF_8_ENCODING);
+        nsresult rv = CommitLocalFileToEncoding();
+        if (fb_xpcom_h5sp2_lf_comm_fail(static_cast<uint32_t>(rv)) != 0) {
+          MarkAsBroken(rv);
+          return;
+        }
+#else
           if (NS_FAILED(rv)) {
             MarkAsBroken(rv);
             return;
@@ -1739,6 +1780,7 @@ void nsHtml5StreamParser::DoStopRequest() {
           MarkAsBroken(rv);
           return;
         }
+#endif
       }
       break;
     }
@@ -1791,10 +1833,18 @@ nsresult nsHtml5StreamParser::OnStopRequest(
     if (MOZ_UNLIKELY(NS_IsMainThread())) {
 #endif
       nsCOMPtr<nsIRunnable> stopper = new nsHtml5RequestStopper(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_h5sp2_stop_disp_fail(static_cast<uint32_t>(
+              mEventTarget->Dispatch(stopper, nsIThread::DISPATCH_NORMAL))) !=
+          0) {
+        NS_WARNING("Dispatching StopRequest event failed.");
+      }
+#else
       if (NS_FAILED(
               mEventTarget->Dispatch(stopper, nsIThread::DISPATCH_NORMAL))) {
         NS_WARNING("Dispatching StopRequest event failed.");
       }
+#endif
     } else {
       if (StaticPrefs::network_send_OnDataFinished_html5parser()) {
         MOZ_ASSERT(IsParserThread(), "Wrong thread!");
@@ -2043,9 +2093,16 @@ nsresult nsHtml5StreamParser::OnDataAvailable(nsIRequest* aRequest,
 #else
   if (MOZ_UNLIKELY(NS_IsMainThread())) {
 #endif
-    if (NS_FAILED(rv = mExecutor->IsBroken())) {
+    rv = mExecutor->IsBroken();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_h5sp2_oda_exec_broken(static_cast<uint32_t>(rv)) != 0) {
       return rv;
     }
+#else
+    if (NS_FAILED(rv)) {
+      return rv;
+    }
+#endif
     Maybe<Buffer<uint8_t>> maybe = Buffer<uint8_t>::Alloc(aLength);
 #ifdef MOZ_FIREBLOOD_GECKO
     if (fb_xpcom_sp6_is_alloc_nothing(maybe.isNothing() ? 1u : 0u) != 0u) {
@@ -2062,19 +2119,34 @@ nsresult nsHtml5StreamParser::OnDataAvailable(nsIRequest* aRequest,
 
     nsCOMPtr<nsIRunnable> dataAvailable =
         new nsHtml5DataAvailable(this, std::move(data));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_h5sp2_oda_disp_fail(static_cast<uint32_t>(
+            mEventTarget->Dispatch(dataAvailable,
+                                   nsIThread::DISPATCH_NORMAL))) != 0) {
+      NS_WARNING("Dispatching DataAvailable event failed.");
+    }
+#else
     if (NS_FAILED(mEventTarget->Dispatch(dataAvailable,
                                          nsIThread::DISPATCH_NORMAL))) {
       NS_WARNING("Dispatching DataAvailable event failed.");
     }
+#endif
     return rv;
   }
 
   MOZ_ASSERT(IsParserThread(), "Wrong thread!");
   mozilla::MutexAutoLock autoLock(mTokenizerMutex);
 
-  if (NS_FAILED(rv = mTreeBuilder->IsBroken())) {
+  rv = mTreeBuilder->IsBroken();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_h5sp2_oda_tb_broken(static_cast<uint32_t>(rv)) != 0) {
     return rv;
   }
+#else
+  if (NS_FAILED(rv)) {
+    return rv;
+  }
+#endif
 
   // Since we're getting OnDataAvailable directly on the parser thread,
   // there is no nsHtml5DataAvailable that would call PostLoadFlusher.
@@ -2261,10 +2333,18 @@ void nsHtml5StreamParser::PostLoadFlusher() {
   // that need flushing may have been flushed earlier even if the
   // flush right above here did nothing. (Is this still true?)
   nsCOMPtr<nsIRunnable> runnable(mLoadFlusher);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_h5sp2_load_disp_fail(static_cast<uint32_t>(
+          DispatchToMain(CreateRenderBlockingRunnable(runnable.forget())))) !=
+      0) {
+    NS_WARNING("failed to dispatch load flush event");
+  }
+#else
   if (NS_FAILED(
           DispatchToMain(CreateRenderBlockingRunnable(runnable.forget())))) {
     NS_WARNING("failed to dispatch load flush event");
   }
+#endif
 
   if ((mMode == VIEW_SOURCE_HTML || mMode == VIEW_SOURCE_XML) &&
       mTokenizer->ShouldFlushViewSource()) {
@@ -2277,9 +2357,16 @@ void nsHtml5StreamParser::PostLoadFlusher() {
     }
     if (r.unwrap()) {
       nsCOMPtr<nsIRunnable> runnable(mExecutorFlusher);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_h5sp2_vs_disp_fail(
+              static_cast<uint32_t>(DispatchToMain(runnable.forget()))) != 0) {
+        NS_WARNING("failed to dispatch executor flush event");
+      }
+#else
       if (NS_FAILED(DispatchToMain(runnable.forget()))) {
         NS_WARNING("failed to dispatch executor flush event");
       }
+#endif
     }
   }
 }
@@ -2317,9 +2404,16 @@ void nsHtml5StreamParser::FlushTreeOpsAndDisarmTimer() {
     MarkAsBroken(r.unwrapErr());
   }
   nsCOMPtr<nsIRunnable> runnable(mExecutorFlusher);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_h5sp2_fl_disp_fail(
+          static_cast<uint32_t>(DispatchToMain(runnable.forget()))) != 0) {
+    NS_WARNING("failed to dispatch executor flush event");
+  }
+#else
   if (NS_FAILED(DispatchToMain(runnable.forget()))) {
     NS_WARNING("failed to dispatch executor flush event");
   }
+#endif
 }
 
 void nsHtml5StreamParser::SwitchDecoderIfAsciiSoFar(
@@ -2786,10 +2880,17 @@ bool nsHtml5StreamParser::ProcessLookingForMetaCharset(bool aEof) {
                  "to dev tools below");
       for (auto&& buffer : mBufferedBytes) {
         nsresult rv = WriteStreamBytes(buffer);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_h5sp2_meta_wr_fail(static_cast<uint32_t>(rv)) != 0) {
+          MarkAsBroken(rv);
+          return false;
+        }
+#else
         if (NS_FAILED(rv)) {
           MarkAsBroken(rv);
           return false;
         }
+#endif
       }
     }
   } else if (!mLookingForMetaCharset && !mDecodingLocalFileWithoutTokenizing) {
@@ -2829,10 +2930,17 @@ bool nsHtml5StreamParser::ProcessLookingForMetaCharset(bool aEof) {
       // WriteStreamBytes() already passed the boundary while
       // mLookingForMetaCharset was still true.
       nsresult rv = CommitOrReDecodeLocalFile();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_h5sp2_meta_comm_fail(static_cast<uint32_t>(rv)) != 0) {
+        MarkAsBroken(rv);
+        return false;
+      }
+#else
       if (NS_FAILED(rv)) {
         MarkAsBroken(rv);
         return false;
       }
+#endif
       MOZ_ASSERT(!mBufferingBytes);
       mBufferedBytes.Clear();
     }

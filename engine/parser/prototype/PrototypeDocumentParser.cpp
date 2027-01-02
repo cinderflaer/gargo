@@ -92,11 +92,19 @@ PrototypeDocumentParser::Parse(nsIURI* aURL) {
     nsCOMPtr<nsIPrincipal> principal = mDocument->NodePrincipal();
     rv =
         PrepareToLoadPrototype(mDocumentURI, principal, getter_AddRefs(parser));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_pdp2_prep_fail(static_cast<uint32_t>(rv)) != 0) return rv;
+
+    nsCOMPtr<nsIStreamListener> listener = do_QueryInterface(parser, &rv);
+    NS_ASSERTION(NS_SUCCEEDED(rv), "parser doesn't support nsIStreamListener");
+    if (fb_xpcom_pdp2_qi_fail(static_cast<uint32_t>(rv)) != 0) return rv;
+#else
     if (NS_FAILED(rv)) return rv;
 
     nsCOMPtr<nsIStreamListener> listener = do_QueryInterface(parser, &rv);
     NS_ASSERTION(NS_SUCCEEDED(rv), "parser doesn't support nsIStreamListener");
     if (NS_FAILED(rv)) return rv;
+#endif
 
     mStreamListener = std::move(listener);
 
@@ -113,7 +121,11 @@ PrototypeDocumentParser::Parse(nsIURI* aURL) {
   RefPtr<PrototypeDocumentParser> self = this;
   rv = mCurrentPrototype->AwaitLoadDone(
       [self]() { self->OnPrototypeLoadDone(); }, &mPrototypeAlreadyLoaded);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pdp2_await_fail(static_cast<uint32_t>(rv)) != 0) return rv;
+#else
   if (NS_FAILED(rv)) return rv;
+#endif
 
   return NS_OK;
 }
@@ -170,6 +182,15 @@ nsresult PrototypeDocumentParser::PrepareToLoadPrototype(
 
   // Create a new prototype document.
   rv = NS_NewXULPrototypeDocument(getter_AddRefs(mCurrentPrototype));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pdp2_new_proto_fail(static_cast<uint32_t>(rv)) != 0) return rv;
+
+  rv = mCurrentPrototype->InitPrincipal(aURI, aDocumentPrincipal);
+  if (fb_xpcom_pdp2_init_prin_fail(static_cast<uint32_t>(rv)) != 0) {
+    mCurrentPrototype = nullptr;
+    return rv;
+  }
+#else
   if (NS_FAILED(rv)) return rv;
 
   rv = mCurrentPrototype->InitPrincipal(aURI, aDocumentPrincipal);
@@ -177,6 +198,7 @@ nsresult PrototypeDocumentParser::PrepareToLoadPrototype(
     mCurrentPrototype = nullptr;
     return rv;
   }
+#endif
 
   // Store the new prototype right away so if there are multiple requests
   // for the same document they all get the same prototype.
@@ -193,7 +215,11 @@ nsresult PrototypeDocumentParser::PrepareToLoadPrototype(
 
   rv = sink->Init(mDocument, mCurrentPrototype);
   NS_ASSERTION(NS_SUCCEEDED(rv), "Unable to initialize datasource sink");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pdp2_sink_init_fail(static_cast<uint32_t>(rv)) != 0) return rv;
+#else
   if (NS_FAILED(rv)) return rv;
+#endif
 
   nsCOMPtr<nsIParser> parser = new nsParser();
 
