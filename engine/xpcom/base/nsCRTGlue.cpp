@@ -209,11 +209,19 @@ const unsigned char nsLowerUpperUtils::kLower2Upper[256] = {
 // clang-format on
 
 bool NS_IsUpper(char aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_crt_is_upper(static_cast<uint8_t>(aChar)) != 0;
+#else
   return aChar != (char)nsLowerUpperUtils::kUpper2Lower[(unsigned char)aChar];
+#endif
 }
 
 bool NS_IsLower(char aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_crt_is_lower(static_cast<uint8_t>(aChar)) != 0;
+#else
   return aChar != (char)nsLowerUpperUtils::kLower2Upper[(unsigned char)aChar];
+#endif
 }
 
 #ifndef XPCOM_GLUE_AVOID_NSPR

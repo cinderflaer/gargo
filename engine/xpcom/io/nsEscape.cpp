@@ -61,14 +61,23 @@ static const unsigned char netCharType[256] =
 static const uint32_t ENCODE_MAX_LEN = 6;  // %uABCD
 
 static uint32_t AppendPercentHex(char* aBuffer, unsigned char aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_escape_append_pct_u8(reinterpret_cast<uint8_t*>(aBuffer),
+                                       aChar);
+#else
   uint32_t i = 0;
   aBuffer[i++] = '%';
   aBuffer[i++] = hexCharsUpper[aChar >> 4];   // high nibble
   aBuffer[i++] = hexCharsUpper[aChar & 0xF];  // low nibble
   return i;
+#endif
 }
 
 static uint32_t AppendPercentHex(char16_t* aBuffer, char16_t aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_escape_append_pct_u16(reinterpret_cast<uint16_t*>(aBuffer),
+                                        aChar);
+#else
   uint32_t i = 0;
   aBuffer[i++] = '%';
   if (aChar & 0xff00) {
@@ -79,6 +88,7 @@ static uint32_t AppendPercentHex(char16_t* aBuffer, char16_t aChar) {
   aBuffer[i++] = hexCharsUpper[(aChar >> 4) & 0xF];  // low-byte high nibble
   aBuffer[i++] = hexCharsUpper[aChar & 0xF];         // low-byte low nibble
   return i;
+#endif
 }
 
 //----------------------------------------------------------------------------------------

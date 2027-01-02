@@ -11333,6 +11333,55 @@ int32_t fb_media_find_is_space_u32(
 
 int32_t fb_media_ebml_bin_size(
     uint64_t bin);
+/* ---------- GARGO Wave 3: Snappy / Escape / CRT / Props / HTML5 / Locale ---------- */
+
+uint8_t fb_xpcom_snappy_write_chunk_type(
+    uint8_t chunk_type);
+
+uint32_t fb_xpcom_snappy_read_u24(
+    const uint8_t *buf_ptr);
+
+void fb_xpcom_snappy_write_u24(
+    uint8_t *buf_ptr,
+    uint32_t val);
+
+int32_t fb_xpcom_snappy_is_stream_id(
+    const uint8_t *data_ptr,
+    uint64_t data_len);
+
+uint32_t fb_xpcom_escape_append_pct_u8(
+    uint8_t *dst_ptr,
+    uint8_t ch);
+
+uint32_t fb_xpcom_escape_append_pct_u16(
+    uint16_t *dst_ptr,
+    uint16_t ch);
+
+int32_t fb_xpcom_crt_is_upper(
+    uint8_t ch);
+
+int32_t fb_xpcom_crt_is_lower(
+    uint8_t ch);
+
+int32_t fb_xpcom_props_parse_hex_digit(
+    uint16_t ch);
+
+int32_t fb_xpcom_props_is_ws_u16(
+    uint16_t ch);
+
+int32_t fb_xpcom_html5_equals_ascii_u16(
+    const uint16_t *str_ptr,
+    uint64_t str_len,
+    const uint8_t *lit_cstr);
+
+int32_t fb_xpcom_html5_lower_equals_ascii_u16(
+    const uint16_t *str_ptr,
+    uint64_t str_len,
+    const uint8_t *lit_cstr);
+
+int32_t fb_xpcom_intl_style_to_int(
+    uint8_t has_style,
+    uint8_t style_code);
 
 int32_t fb_dom_parse_link_types_u16(
     const uint16_t* src_ptr,

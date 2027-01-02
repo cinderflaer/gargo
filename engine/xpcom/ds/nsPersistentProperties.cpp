@@ -11,6 +11,9 @@
 #include "nsIProperties.h"
 #include "nsPrintfCString.h"
 #include "nsUnicharInputStream.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using mozilla::ArenaStrdup;
 
@@ -107,8 +110,12 @@ class MOZ_STACK_CLASS nsPropertiesParser {
 };
 
 inline bool IsWhiteSpace(char16_t aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_props_is_ws_u16(aChar) != 0;
+#else
   return (aChar == ' ') || (aChar == '\t') || (aChar == '\r') ||
          (aChar == '\n');
+#endif
 }
 
 inline bool IsEOL(char16_t aChar) { return (aChar == '\r') || (aChar == '\n'); }
@@ -225,6 +232,21 @@ bool nsPropertiesParser::ParseValueCharacter(char16_t aChar,
     // we're in the middle of parsing a 4-character unicode value
     // like \u5f39
     case eParserSpecial_Unicode:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (int32_t digit = fb_xpcom_props_parse_hex_digit(aChar); digit >= 0) {
+        mUnicodeValue = (mUnicodeValue << 4) | static_cast<uint16_t>(digit);
+      } else {
+        // non-hex character. Append what we have, and move on.
+        mValue += mUnicodeValue;
+        mSpecialState = eParserSpecial_None;
+
+        // leave aTokenStart at this unknown character, so it gets appended
+        aTokenStart = aCur;
+
+        // ensure parsing this non-hex character again
+        return false;
+      }
+#else
       if ('0' <= aChar && aChar <= '9') {
         mUnicodeValue = (mUnicodeValue << 4) | (aChar - '0');
       } else if ('a' <= aChar && aChar <= 'f') {
@@ -242,6 +264,7 @@ bool nsPropertiesParser::ParseValueCharacter(char16_t aChar,
         // ensure parsing this non-hex character again
         return false;
       }
+#endif
 
       if (++mUnicodeValuesRead >= 4) {
         aTokenStart = aCur + 1;

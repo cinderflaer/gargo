@@ -48,6 +48,10 @@ SnappyFrameUtils::ChunkType ReadChunkType(uint8_t aByte) {
 }
 
 void WriteChunkType(char* aDest, SnappyFrameUtils::ChunkType aType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *reinterpret_cast<unsigned char*>(aDest) =
+      fb_xpcom_snappy_write_chunk_type(static_cast<uint8_t>(aType));
+#else
   unsigned char* dest = reinterpret_cast<unsigned char*>(aDest);
   if (aType == SnappyFrameUtils::StreamIdentifier) {
     *dest = 0xff;
@@ -60,18 +64,27 @@ void WriteChunkType(char* aDest, SnappyFrameUtils::ChunkType aType) {
   } else {
     *dest = 0x02;
   }
+#endif
 }
 
 void WriteUInt24(char* aBuf, uint32_t aVal) {
   MOZ_ASSERT(!(aVal & 0xff000000));
+#ifdef MOZ_FIREBLOOD_GECKO
+  fb_xpcom_snappy_write_u24(reinterpret_cast<uint8_t*>(aBuf), aVal);
+#else
   uint32_t tmp = NativeEndian::swapToLittleEndian(aVal);
   memcpy(aBuf, &tmp, 3);
+#endif
 }
 
 uint32_t ReadUInt24(const char* aBuf) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_snappy_read_u24(reinterpret_cast<const uint8_t*>(aBuf));
+#else
   uint32_t val = 0;
   memcpy(&val, aBuf, 3);
   return NativeEndian::swapFromLittleEndian(val);
+#endif
 }
 
 // This mask is explicitly defined in the snappy framing_format.txt file.
@@ -200,11 +213,19 @@ nsresult SnappyFrameUtils::ParseStreamIdentifier(char*, size_t,
                                                  size_t* aBytesReadOut) {
   *aBytesWrittenOut = 0;
   *aBytesReadOut = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_snappy_is_stream_id(
+                     reinterpret_cast<const uint8_t*>(aData), aDataLength) ==
+                 0)) {
+    return NS_ERROR_CORRUPTED_CONTENT;
+  }
+#else
   if (NS_WARN_IF(aDataLength != kStreamIdentifierDataLength ||
                  aData[0] != 0x73 || aData[1] != 0x4e || aData[2] != 0x61 ||
                  aData[3] != 0x50 || aData[4] != 0x70 || aData[5] != 0x59)) {
     return NS_ERROR_CORRUPTED_CONTENT;
   }
+#endif
   *aBytesReadOut = aDataLength;
   return NS_OK;
 }

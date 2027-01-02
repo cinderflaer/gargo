@@ -57,13 +57,25 @@ void nsHtml5String::CopyToBuffer(char16_t* aBuffer) const {
 }
 
 bool nsHtml5String::LowerCaseEqualsASCII(const char* aLowerCaseLiteral) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_html5_lower_equals_ascii_u16(
+             reinterpret_cast<const uint16_t*>(AsPtr()), Length(),
+             reinterpret_cast<const uint8_t*>(aLowerCaseLiteral)) != 0;
+#else
   return !nsCharTraits<char16_t>::compareLowerCaseToASCIINullTerminated(
       AsPtr(), Length(), aLowerCaseLiteral);
+#endif
 }
 
 bool nsHtml5String::EqualsASCII(const char* aLiteral) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_html5_equals_ascii_u16(
+             reinterpret_cast<const uint16_t*>(AsPtr()), Length(),
+             reinterpret_cast<const uint8_t*>(aLiteral)) != 0;
+#else
   return !nsCharTraits<char16_t>::compareASCIINullTerminated(AsPtr(), Length(),
                                                              aLiteral);
+#endif
 }
 
 bool nsHtml5String::LowerCaseStartsWithASCII(

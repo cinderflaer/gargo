@@ -12,6 +12,9 @@
 #include "mozIOSPreferences.h"
 #include "nsContentUtils.h"
 #include "nsRFPService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #ifdef DEBUG
 #  include "nsThreadManager.h"
 #endif
@@ -116,6 +119,27 @@ nsresult AppDateTimeFormat::FormatForDocument(
  * an int, to be used as a caching key.
  */
 static int StyleToInt(const Maybe<DateTimeFormat::Style>& aStyle) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aStyle.isNothing()) {
+    return fb_xpcom_intl_style_to_int(0u, 0u);
+  }
+  uint8_t code = 0u;
+  switch (*aStyle) {
+    case DateTimeFormat::Style::Full:
+      code = 1u;
+      break;
+    case DateTimeFormat::Style::Long:
+      code = 2u;
+      break;
+    case DateTimeFormat::Style::Medium:
+      code = 3u;
+      break;
+    case DateTimeFormat::Style::Short:
+      code = 4u;
+      break;
+  }
+  return fb_xpcom_intl_style_to_int(1u, code);
+#else
   if (aStyle.isSome()) {
     switch (*aStyle) {
       case DateTimeFormat::Style::Full:
@@ -129,6 +153,7 @@ static int StyleToInt(const Maybe<DateTimeFormat::Style>& aStyle) {
     }
   }
   return 0;
+#endif
 }
 
 /*static*/
