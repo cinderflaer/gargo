@@ -14,6 +14,9 @@
 #include "nsPaperMargin.h"
 #include "nsPrintSettingsService.h"
 #include "nsServiceManagerUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using mozilla::dom::Promise;
@@ -217,11 +220,19 @@ nsPrinterBase::~nsPrinterBase() = default;
 const PaperInfo* nsPrinterBase::FindCommonPaperSize(
     const gfx::SizeDouble& aSize) const {
   for (const PaperInfo& paper : *mCommonPaperInfo) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_paper_size_matches(paper.mSize.width, paper.mSize.height,
+                                     aSize.width, aSize.height,
+                                     kPaperSizePointsEpsilon)) {
+      return &paper;
+    }
+#else
     if (std::abs(paper.mSize.width - aSize.width) <= kPaperSizePointsEpsilon &&
         std::abs(paper.mSize.height - aSize.height) <=
             kPaperSizePointsEpsilon) {
       return &paper;
     }
+#endif
   }
   return nullptr;
 }

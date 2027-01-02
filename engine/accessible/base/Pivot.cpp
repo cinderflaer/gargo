@@ -10,6 +10,9 @@
 #include "mozilla/a11y/Accessible.h"
 #include "nsAccUtils.h"
 #include "nsIAccessiblePivot.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::a11y;
@@ -230,6 +233,15 @@ PivotRoleRule::PivotRoleRule(mozilla::a11y::role aRole,
     : mRole(aRole), mDirectDescendantsFrom(aDirectDescendantsFrom) {}
 
 uint16_t PivotRoleRule::Match(Accessible* aAcc) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_a11y_pivot_role_filter(
+      nsAccUtils::MustPrune(aAcc) ? 1 : 0, mDirectDescendantsFrom ? 1 : 0,
+      aAcc == mDirectDescendantsFrom ? 1 : 0,
+      (aAcc && aAcc->Role() == mRole) ? 1 : 0,
+      nsIAccessibleTraversalRule::FILTER_IGNORE,
+      nsIAccessibleTraversalRule::FILTER_IGNORE_SUBTREE,
+      nsIAccessibleTraversalRule::FILTER_MATCH);
+#else
   uint16_t result = nsIAccessibleTraversalRule::FILTER_IGNORE;
 
   if (nsAccUtils::MustPrune(aAcc)) {
@@ -252,6 +264,7 @@ uint16_t PivotRoleRule::Match(Accessible* aAcc) {
   }
 
   return result;
+#endif
 }
 
 // State Rule
@@ -259,6 +272,14 @@ uint16_t PivotRoleRule::Match(Accessible* aAcc) {
 PivotStateRule::PivotStateRule(uint64_t aState) : mState(aState) {}
 
 uint16_t PivotStateRule::Match(Accessible* aAcc) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_a11y_pivot_state_filter(
+      nsAccUtils::MustPrune(aAcc) ? 1 : 0,
+      (aAcc && (aAcc->State() & mState)) ? 1 : 0,
+      nsIAccessibleTraversalRule::FILTER_IGNORE,
+      nsIAccessibleTraversalRule::FILTER_IGNORE_SUBTREE,
+      nsIAccessibleTraversalRule::FILTER_MATCH);
+#else
   uint16_t result = nsIAccessibleTraversalRule::FILTER_IGNORE;
 
   if (nsAccUtils::MustPrune(aAcc)) {
@@ -271,6 +292,7 @@ uint16_t PivotStateRule::Match(Accessible* aAcc) {
   }
 
   return result;
+#endif
 }
 
 // LocalAccInSameDocRule

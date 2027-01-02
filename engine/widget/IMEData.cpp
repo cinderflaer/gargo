@@ -17,6 +17,9 @@
 #include "nsIWidget.h"
 #include "nsPrintfCString.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef XP_WIN
 #  include <minwindef.h>  // for LONG
@@ -43,10 +46,17 @@ PrintStringDetail::PrintStringDetail(const nsAString& aString,
     return;
   }
   Assign("\"");
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t kFirstHalf = UINT32_MAX;
+  uint32_t kSecondHalf = 0;
+  fb_widget_ime_print_half_lens(aString.Length(), aMaxLength, &kFirstHalf,
+                                &kSecondHalf);
+#else
   const uint32_t kFirstHalf =
       aString.Length() <= aMaxLength ? UINT32_MAX : (aMaxLength + 1) / 2;
   const uint32_t kSecondHalf =
       aString.Length() <= aMaxLength ? 0 : aMaxLength / 2;
+#endif
   for (uint32_t i = 0; i < aString.Length(); i++) {
     if (i > 0) {
       AppendLiteral(" ");
@@ -163,6 +173,18 @@ nsCString PrintStringDetail::PrintCharData(char32_t aChar) {
     case 0xFEFF:
       return "ZERO WIDTH NO-BREAK SPACE (0xFEFF)"_ns;
     default: {
+#ifdef MOZ_FIREBLOOD_GECKO
+      const uint8_t cls = fb_widget_ime_char_class(aChar);
+      if (cls == 1) {
+        return nsPrintfCString("Control (0x%04X)", aChar);
+      }
+      if (cls == 2) {
+        return nsPrintfCString("High Surrogate (0x%04X)", aChar);
+      }
+      if (cls == 3) {
+        return nsPrintfCString("Low Surrogate (0x%04X)", aChar);
+      }
+#else
       if (aChar < ' ' || (aChar >= 0x80 && aChar < 0xA0)) {
         return nsPrintfCString("Control (0x%04X)", aChar);
       }
@@ -172,6 +194,7 @@ nsCString PrintStringDetail::PrintCharData(char32_t aChar) {
       if (mozilla::IsLowSurrogate(aChar)) {
         return nsPrintfCString("Low Surrogate (0x%04X)", aChar);
       }
+#endif
       if (gfxFontUtils::IsVarSelector(aChar)) {
         return mozilla::IsInBMP(aChar)
                    ? nsPrintfCString("Variant Selector (0x%04X)", aChar)
@@ -300,6 +323,24 @@ bool InputContext::HasSameURI(nsIURI* aURI) const {
 }
 
 bool InputContext::Equals(const InputContext& aOther) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_ime_ctx_eq_scalars(
+          static_cast<int32_t>(mIMEState.mEnabled),
+          static_cast<int32_t>(aOther.mIMEState.mEnabled),
+          static_cast<int32_t>(mIMEState.mOpen),
+          static_cast<int32_t>(aOther.mIMEState.mOpen),
+          mIMEState.IsEditable() ? 1 : 0, static_cast<int32_t>(mOrigin),
+          static_cast<int32_t>(aOther.mOrigin), mInPrivateBrowsing ? 1 : 0,
+          aOther.mInPrivateBrowsing ? 1 : 0, mHasHandledUserInput ? 1 : 0,
+          aOther.mHasHandledUserInput ? 1 : 0, mAutocorrect ? 1 : 0,
+          aOther.mAutocorrect ? 1 : 0)) {
+    return false;
+  }
+  return HasSameURI(aOther.mURI) && mHTMLInputType == aOther.mHTMLInputType &&
+         mHTMLInputMode == aOther.mHTMLInputMode &&
+         mActionHint == aOther.mActionHint &&
+         mAutocapitalize == aOther.mAutocapitalize;
+#else
   if (mIMEState.mEnabled != aOther.mIMEState.mEnabled ||
       mOrigin != aOther.mOrigin ||
       mInPrivateBrowsing != aOther.mInPrivateBrowsing ||
@@ -312,6 +353,7 @@ bool InputContext::Equals(const InputContext& aOther) const {
     return false;
   }
   return !mIMEState.IsEditable() || mIMEState.mOpen == aOther.mIMEState.mOpen;
+#endif
 }
 
 std::ostream& operator<<(std::ostream& aStream, const InputContext& aContext) {
@@ -602,6 +644,19 @@ void IMENotification::TextChangeData::MergeWith(
   // |mAddedEndOffset| for updating stored text.
 
   mComposition.MergeWith(aOther.mComposition);
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t newStart = mStartOffset;
+  uint32_t newRemovedEnd = mRemovedEndOffset;
+  uint32_t newAddedEnd = mAddedEndOffset;
+  fb_widget_ime_text_change_merge(mStartOffset, mRemovedEndOffset,
+                                  mAddedEndOffset, aOther.mStartOffset,
+                                  aOther.mRemovedEndOffset,
+                                  aOther.mAddedEndOffset, &newStart,
+                                  &newRemovedEnd, &newAddedEnd);
+  mStartOffset = newStart;
+  mRemovedEndOffset = newRemovedEnd;
+  mAddedEndOffset = newAddedEnd;
+#else
   mStartOffset = std::min(mStartOffset, aOther.mStartOffset);
   // Both offsets are in the text between the two changes. Extend the
   // earlier end by the unchanged suffix up to the later end.
@@ -616,6 +671,7 @@ void IMENotification::TextChangeData::MergeWith(
   }
   mRemovedEndOffset = removedEnd;
   mAddedEndOffset = addedEnd;
+#endif
 }
 
 }  // namespace widget

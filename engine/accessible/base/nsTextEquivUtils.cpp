@@ -10,6 +10,9 @@
 #include "mozilla/dom/ChildIterator.h"
 #include "mozilla/dom/Text.h"
 #include "nsCoreUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::a11y;
@@ -45,6 +48,12 @@ static nsTHashSet<const Accessible*>& GetReferencedAccs() {
 bool nsTextEquivUtils::HasNameRule(const Accessible* aAccessible,
                                    ETextEquivRule aRule) {
   uint32_t rule = GetRoleRule(aAccessible->Role());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_a11y_text_equiv_has_rule(
+             rule, aAccessible->IsHTMLTableRow() ? 1 : 0,
+             aAccessible->HasStrongARIARole() ? 1 : 0,
+             eNameFromSubtreeIfReqRule, aRule) != 0;
+#else
   if (aAccessible->IsHTMLTableRow() && !aAccessible->HasStrongARIARole()) {
     // For table row accessibles, we only want to calculate the name from the
     // sub tree if an ARIA role is present.
@@ -52,6 +61,7 @@ bool nsTextEquivUtils::HasNameRule(const Accessible* aAccessible,
   }
 
   return (rule & aRule) == aRule;
+#endif
 }
 
 nsresult nsTextEquivUtils::GetNameFromSubtree(const Accessible* aAccessible,

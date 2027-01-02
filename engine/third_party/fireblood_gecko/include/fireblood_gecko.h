@@ -14753,6 +14753,116 @@ uint32_t fb_widget_editor_sel_save_delta(
     uint32_t target_count,
     uint8_t *out_mode);
 
+/* Wave 20: a11y ARIAStateMap/nsTextEquivUtils/Pivot & widget IME/HTMLFmt/Printer/TouchSwipe */
+uint64_t fb_widget_a11y_aria_enum_state(
+    int32_t match_idx,
+    uint64_t cur_state,
+    uint64_t clear_state,
+    uint64_t s0,
+    uint64_t s1,
+    uint64_t s2,
+    uint64_t default_state);
+
+uint64_t fb_widget_a11y_aria_token_state(
+    uint64_t cur_state,
+    uint64_t permanent_state,
+    uint64_t true_state,
+    uint64_t false_state,
+    uint8_t is_mixed_type,
+    uint8_t is_def_if_absent,
+    uint8_t has_token,
+    uint8_t token_kind);
+
+uint64_t fb_widget_a11y_aria_readonly_until_editable(
+    uint64_t cur_state,
+    uint64_t editable_bit,
+    uint64_t readonly_bit);
+
+uint8_t fb_widget_a11y_text_equiv_has_rule(
+    uint32_t role_rule,
+    uint8_t is_html_table_row,
+    uint8_t has_strong_aria_role,
+    uint32_t subtree_if_req_rule,
+    uint32_t target_rule);
+
+uint16_t fb_widget_a11y_pivot_role_filter(
+    uint8_t must_prune,
+    uint8_t has_direct_from,
+    uint8_t eq_direct_from,
+    uint8_t role_matches,
+    uint16_t flag_ignore,
+    uint16_t flag_ignore_subtree,
+    uint16_t flag_match);
+
+uint16_t fb_widget_a11y_pivot_state_filter(
+    uint8_t must_prune,
+    uint8_t state_overlap,
+    uint16_t flag_ignore,
+    uint16_t flag_ignore_subtree,
+    uint16_t flag_match);
+
+uint8_t fb_widget_ime_print_half_lens(
+    uint32_t len,
+    uint32_t max_len,
+    uint32_t *out_first,
+    uint32_t *out_second);
+
+uint8_t fb_widget_ime_char_class(
+    uint32_t ch);
+
+uint8_t fb_widget_ime_ctx_eq_scalars(
+    int32_t enabled_a,
+    int32_t enabled_b,
+    int32_t open_a,
+    int32_t open_b,
+    uint8_t is_editable,
+    int32_t origin_a,
+    int32_t origin_b,
+    uint8_t priv_a,
+    uint8_t priv_b,
+    uint8_t user_in_a,
+    uint8_t user_in_b,
+    uint8_t autocorrect_a,
+    uint8_t autocorrect_b);
+
+uint8_t fb_widget_ime_text_change_merge(
+    uint32_t start_a,
+    uint32_t rem_end_a,
+    uint32_t add_end_a,
+    uint32_t start_b,
+    uint32_t rem_end_b,
+    uint32_t add_end_b,
+    uint32_t *out_start,
+    uint32_t *out_rem_end,
+    uint32_t *out_add_end);
+
+uint8_t fb_widget_html_fmt_can_convert(
+    const uint8_t *from_ptr,
+    uint64_t from_len,
+    const uint8_t *to_ptr,
+    uint64_t to_len);
+
+uint8_t fb_widget_html_fmt_utf16_byte_len(
+    uint64_t char_len,
+    uint64_t max_bytes,
+    uint64_t *out_bytes);
+
+uint8_t fb_widget_paper_size_matches(
+    double w_a,
+    double h_a,
+    double w_b,
+    double h_b,
+    double eps);
+
+uint8_t fb_widget_touch_swipe_next_phase(
+    uint8_t phase,
+    uint32_t count);
+
+uint8_t fb_widget_touch_swipe_skip_win(
+    uint8_t is_idle,
+    uint8_t is_touch_start,
+    uint32_t count);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,

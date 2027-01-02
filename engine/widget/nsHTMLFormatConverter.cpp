@@ -16,6 +16,10 @@
 #include "nsContentUtils.h"
 #include "nsIDocumentEncoder.h"
 #include "nsPrimitiveHelpers.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include <cstring>
+#  include "fireblood_gecko.h"
+#endif
 
 nsHTMLFormatConverter::nsHTMLFormatConverter() = default;
 
@@ -61,6 +65,15 @@ nsHTMLFormatConverter::CanConvert(const char* aFromDataFlavor,
   if (!_retval) return NS_ERROR_INVALID_ARG;
 
   *_retval = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aFromDataFlavor && aToDataFlavor) {
+    *_retval = fb_widget_html_fmt_can_convert(
+                   reinterpret_cast<const uint8_t*>(aFromDataFlavor),
+                   std::strlen(aFromDataFlavor),
+                   reinterpret_cast<const uint8_t*>(aToDataFlavor),
+                   std::strlen(aToDataFlavor)) != 0;
+  }
+#else
   if (!nsCRT::strcmp(aFromDataFlavor, kHTMLMime)) {
     if (!nsCRT::strcmp(aToDataFlavor, kHTMLMime)) {
       *_retval = true;
@@ -68,6 +81,7 @@ nsHTMLFormatConverter::CanConvert(const char* aFromDataFlavor,
       *_retval = true;
     }
   }
+#endif
   return NS_OK;
 
 }  // CanConvert
@@ -125,10 +139,21 @@ nsHTMLFormatConverter::Convert(const char* aFromDataFlavor,
       }
 
       auto len = outStr.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+      uint64_t dataLen64 = 0;
+      if (!fb_widget_html_fmt_utf16_byte_len(
+              static_cast<uint64_t>(len),
+              static_cast<uint64_t>(std::numeric_limits<size_t>::max()),
+              &dataLen64)) {
+        return NS_ERROR_FAILURE;
+      }
+      size_t dataLen = static_cast<size_t>(dataLen64);
+#else
       if (len > std::numeric_limits<size_t>::max() / 2) {
         return NS_ERROR_FAILURE;
       }
       size_t dataLen = len * 2;
+#endif
       nsPrimitiveHelpers::CreatePrimitiveForData(toFlavor, outStr.get(),
                                                  dataLen, aToData);
       return NS_OK;

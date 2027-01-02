@@ -10,6 +10,9 @@
 #include "mozilla/DebugOnly.h"
 #include "mozilla/Maybe.h"
 #include "mozilla/layers/TouchCounter.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -64,6 +67,38 @@ ScreenIntPoint TouchSwipeState::GetDelta(const ScreenIntPoint& point) {
 // nsEventStatus_eConsumeNoDefault. See InputQueue::ReceiveTouchInput.
 void TouchSwipeState::ChangePhaseForConsumedTouchInput() {
   const auto count = touchCounter.GetActiveTouchCount();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (phase == TouchSwipeState::Phase::WaitingForAPZ) {
+    MOZ_ASSERT_UNREACHABLE(
+        "Inputs are queued while waiting for APZ and handled after Start()");
+    return;
+  }
+  uint8_t curPhase = 0;
+  switch (phase) {
+    case TouchSwipeState::Phase::Idle:
+      curPhase = 0;
+      break;
+    case TouchSwipeState::Phase::Pending:
+      curPhase = 1;
+      break;
+    case TouchSwipeState::Phase::Tracking:
+      curPhase = 2;
+      break;
+    case TouchSwipeState::Phase::Rejected:
+      curPhase = 3;
+      break;
+    case TouchSwipeState::Phase::WaitingForAPZ:
+      curPhase = 4;
+      break;
+  }
+  const uint8_t nextPhase = fb_widget_touch_swipe_next_phase(curPhase, count);
+  if (nextPhase == 5) {
+    Reset();
+  } else if (nextPhase == 3) {
+    phase = TouchSwipeState::Phase::Rejected;
+  }
+  return;
+#else
   switch (phase) {
     case TouchSwipeState::Phase::Idle:
       if (count > 0) {
@@ -90,6 +125,7 @@ void TouchSwipeState::ChangePhaseForConsumedTouchInput() {
           "Inputs are queued while waiting for APZ and handled after Start()");
       return;
   }
+#endif
 }
 
 // A temporal measure for addressing Windows widget bugs (bug 2089005 and bug
@@ -102,8 +138,15 @@ void TouchSwipeState::ChangePhaseForConsumedTouchInput() {
 bool TouchSwipeState::ShouldSkipInputOnWindows(
     const MultiTouchInput& aInput) const {
   const uint32_t count = touchCounter.GetActiveTouchCount();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_touch_swipe_skip_win(
+             phase == TouchSwipeState::Phase::Idle ? 1 : 0,
+             aInput.mType == MultiTouchInput::MULTITOUCH_START ? 1 : 0,
+             count) != 0;
+#else
   return phase == TouchSwipeState::Phase::Idle
              ? aInput.mType != MultiTouchInput::MULTITOUCH_START
              : aInput.mType == MultiTouchInput::MULTITOUCH_START && count == 1;
+#endif
 }
 }  // namespace mozilla

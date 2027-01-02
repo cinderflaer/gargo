@@ -6,6 +6,9 @@
 #include "States.h"
 #include "mozilla/dom/Element.h"
 #include "nsAccUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::a11y;
@@ -277,7 +280,12 @@ bool aria::MapToState(EStateRule aRule, dom::Element* aElement,
     }
 
     case eReadonlyUntilEditable: {
+#ifdef MOZ_FIREBLOOD_GECKO
+      *aState = fb_widget_a11y_aria_readonly_until_editable(
+          *aState, states::EDITABLE, states::READONLY);
+#else
       if (!(*aState & states::EDITABLE)) *aState |= states::READONLY;
+#endif
 
       return true;
     }
@@ -309,6 +317,14 @@ bool aria::MapToState(EStateRule aRule, dom::Element* aElement,
 
 static void MapEnumType(dom::Element* aElement, uint64_t* aState,
                         const EnumTypeData& aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t idx = nsAccUtils::FindARIAAttrValueIn(
+      aElement, aData.mAttrName, aData.mValues, eCaseMatters);
+  *aState = fb_widget_a11y_aria_enum_state(
+      idx, *aState, aData.mClearState, aData.mStates[0], aData.mStates[1],
+      aData.mStates[2], aData.mDefaultState);
+  return;
+#else
   switch (nsAccUtils::FindARIAAttrValueIn(aElement, aData.mAttrName,
                                           aData.mValues, eCaseMatters)) {
     case 0:
@@ -326,10 +342,31 @@ static void MapEnumType(dom::Element* aElement, uint64_t* aState,
       }
       return;
   }
+#endif
 }
 
 static void MapTokenType(dom::Element* aElement, uint64_t* aState,
                          const TokenTypeData& aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t hasToken =
+      nsAccUtils::HasDefinedARIAToken(aElement, aData.mAttrName) ? 1 : 0;
+  uint8_t tokenKind = 0;
+  if (hasToken) {
+    if (nsAccUtils::ARIAAttrValueIs(aElement, aData.mAttrName, nsGkAtoms::mixed,
+                                    eCaseMatters)) {
+      tokenKind = 2;
+    } else if (nsAccUtils::ARIAAttrValueIs(aElement, aData.mAttrName,
+                                           nsGkAtoms::_false, eCaseMatters)) {
+      tokenKind = 1;
+    }
+  }
+  static_assert(states::MIXED == 0x20, "states::MIXED ABI mismatch");
+  *aState = fb_widget_a11y_aria_token_state(
+      *aState, aData.mPermanentState, aData.mTrueState, aData.mFalseState,
+      (aData.mType & eMixedType) ? 1 : 0,
+      (aData.mType & eDefinedIfAbsent) ? 1 : 0, hasToken, tokenKind);
+  return;
+#else
   if (nsAccUtils::HasDefinedARIAToken(aElement, aData.mAttrName)) {
     if (nsAccUtils::ARIAAttrValueIs(aElement, aData.mAttrName, nsGkAtoms::mixed,
                                     eCaseMatters)) {
@@ -354,4 +391,5 @@ static void MapTokenType(dom::Element* aElement, uint64_t* aState,
   if (aData.mType & eDefinedIfAbsent) {
     *aState |= aData.mPermanentState | aData.mFalseState;
   }
+#endif
 }
