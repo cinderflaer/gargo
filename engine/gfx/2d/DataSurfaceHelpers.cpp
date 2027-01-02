@@ -106,6 +106,10 @@ uint8_t* DataAtOffset(DataSourceSurface* aSurface,
 // This check is safe against integer overflow.
 bool SurfaceContainsPoint(SourceSurface* aSurface, const IntPoint& aPoint) {
   IntSize size = aSurface->GetSize();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_surface_contains_point(aPoint.x, aPoint.y, size.width,
+                                       size.height) != 0;
+#endif
   return aPoint.x >= 0 && aPoint.x < size.width && aPoint.y >= 0 &&
          aPoint.y < size.height;
 }

@@ -9,14 +9,31 @@
 #include "BorderCache.h"
 #include "BorderConsts.h"
 #include "nsTHashMap.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
 using namespace gfx;
 
-static inline Float Square(Float x) { return x * x; }
+static inline Float Square(Float x) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dotted_square(x);
+#endif
+  return x * x;
+}
 
-static Point PointRotateCCW90(const Point& aP) { return Point(aP.y, -aP.x); }
+static Point PointRotateCCW90(const Point& aP) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  float ox = 0.0f;
+  float oy = 0.0f;
+  if (fb_gfx_dotted_rotate_ccw90(aP.x, aP.y, &ox, &oy) == 0) {
+    return Point(ox, oy);
+  }
+#endif
+  return Point(aP.y, -aP.x);
+}
 
 struct BestOverlap {
   Float overlap;
@@ -69,6 +86,10 @@ DottedCornerFinder::DottedCornerFinder(const Bezier& aOuterBezier,
 
 static bool IsSingleCurve(Float aMinR, Float aMaxR, Float aMinBorderRadius,
                           Float aMaxBorderRadius) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dotted_is_single_curve(aMinR, aMaxR, aMinBorderRadius,
+                                       aMaxBorderRadius) != 0;
+#endif
   return aMinR > 0.0f && aMinBorderRadius > aMaxR * 4.0f &&
          aMinBorderRadius / aMaxBorderRadius > 0.5f;
 }

@@ -5,6 +5,9 @@
 #include "AndroidVelocityTracker.h"
 
 #include "mozilla/StaticPrefs_apz.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace layers {
@@ -76,6 +79,9 @@ Maybe<float> AndroidVelocityTracker::AddPosition(ParentLayerCoord aPos,
 }
 
 static float VectorDot(const float* a, const float* b, uint32_t m) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_vec_dot_f32(a, b, m);
+#endif
   float r = 0;
   while (m--) {
     r += *(a++) * *(b++);
@@ -84,6 +90,9 @@ static float VectorDot(const float* a, const float* b, uint32_t m) {
 }
 
 static float VectorNorm(const float* a, uint32_t m) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_vec_norm_f32(a, m);
+#endif
   float r = 0;
   while (m--) {
     float t = *(a++);

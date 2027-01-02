@@ -43,6 +43,9 @@
 #include "mozilla/MouseEvents.h"        // for WidgetWheelEvent
 #include "mozilla/Preferences.h"        // for Preferences
 #include "mozilla/RecursiveMutex.h"     // for RecursiveMutexAutoLock, etc
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/RefPtr.h"             // for RefPtr
 #include "mozilla/ScrollTypes.h"
 #include "mozilla/ServoStyleConsts.h"  // for StyleComputedTimingFunction
@@ -2066,6 +2069,14 @@ OuterCSSCoord AsyncPanZoomController::ConvertScrollbarPoint(
 }
 
 static bool AllowsScrollingMoreThanOnePage(double aMultiplier) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_apz_allows_over_one_page(
+             StaticPrefs::mousewheel_allow_scrolling_more_than_one_page() ? 1
+                                                                          : 0,
+             aMultiplier,
+             EventStateManager::
+                 MIN_MULTIPLIER_VALUE_ALLOWING_OVER_ONE_PAGE_SCROLL) != 0;
+#endif
   return StaticPrefs::mousewheel_allow_scrolling_more_than_one_page() ||
          Abs(aMultiplier) >=
              EventStateManager::
@@ -4670,6 +4681,20 @@ CSSSize AsyncPanZoomController::CalculateDisplayPortSize(
  */
 static CSSSize ExpandDisplayPortToDangerZone(
     const CSSSize& aDisplayPortSize, const FrameMetrics& aFrameMetrics) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const CSSSize compSize =
+      aFrameMetrics.CalculateBoundedCompositedSizeInCssPixels();
+  const auto ppcp = aFrameMetrics.DisplayportPixelsPerCSSPixel();
+  float outW = 0.0f;
+  float outH = 0.0f;
+  if (fb_gfx_apz_expand_dp_danger_zone(
+          aDisplayPortSize.width, aDisplayPortSize.height, compSize.width,
+          compSize.height, StaticPrefs::apz_danger_zone_x(),
+          StaticPrefs::apz_danger_zone_y(), ppcp.xScale, ppcp.yScale, &outW,
+          &outH) == 0) {
+    return CSSSize(outW, outH);
+  }
+#endif
   CSSSize dangerZone(0.0f, 0.0f);
   if (aFrameMetrics.DisplayportPixelsPerCSSPixel().xScale != 0 &&
       aFrameMetrics.DisplayportPixelsPerCSSPixel().yScale != 0) {
@@ -4697,6 +4722,13 @@ static CSSSize ExpandDisplayPortToDangerZone(
  */
 static void RedistributeDisplayPortExcess(CSSSize& aDisplayPortSize,
                                           const CSSRect& aScrollableRect) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_apz_redistribute_dp_excess(
+          &aDisplayPortSize.width, &aDisplayPortSize.height,
+          aScrollableRect.Width(), aScrollableRect.Height()) == 0) {
+    return;
+  }
+#endif
   // As aDisplayPortSize.height * aDisplayPortSize.width does not change,
   // we are just scaling by the ratio and its inverse.
   if (aDisplayPortSize.height > aScrollableRect.Height()) {

@@ -12604,6 +12604,83 @@ int32_t fb_gfx_rect_intersect_nonempty(
 
 int32_t fb_gfx_text_is_space_tab_break(
     uint16_t ch);
+
+/* Wave 6 gfx/image/layout zero-alloc Pure-Blood replacements */
+float fb_gfx_vec_dot_f32(
+    const float *a_ptr,
+    const float *b_ptr,
+    uint32_t m);
+
+float fb_gfx_vec_norm_f32(
+    const float *a_ptr,
+    uint32_t m);
+
+float fb_gfx_autoscroll_accelerate(
+    float curr,
+    float start,
+    float widget_scale,
+    int32_t speed_mult);
+
+int32_t fb_gfx_apz_redistribute_dp_excess(
+    float *dp_w,
+    float *dp_h,
+    float sr_w,
+    float sr_h);
+
+int32_t fb_gfx_apz_expand_dp_danger_zone(
+    float dp_w,
+    float dp_h,
+    float comp_w,
+    float comp_h,
+    float dz_x,
+    float dz_y,
+    float sx,
+    float sy,
+    float *out_w,
+    float *out_h);
+
+int32_t fb_gfx_apz_allows_over_one_page(
+    int32_t allow_pref,
+    double multiplier,
+    double min_mult);
+
+int32_t fb_gfx_blur_inflate_stddev(
+    float std_dev,
+    float max_std_dev);
+
+int32_t fb_gfx_dotted_is_single_curve(
+    float min_r,
+    float max_r,
+    float min_br,
+    float max_br);
+
+int32_t fb_gfx_dotted_rotate_ccw90(
+    float x,
+    float y,
+    float *out_x,
+    float *out_y);
+
+float fb_gfx_dotted_square(
+    float x);
+
+int32_t fb_gfx_surface_contains_point(
+    int32_t px,
+    int32_t py,
+    int32_t w,
+    int32_t h);
+
+uint32_t fb_gfx_ico_and_mask_row_size(
+    uint32_t width);
+
+uint32_t fb_gfx_ico_and_mask_size(
+    uint32_t width,
+    uint32_t height);
+
+int32_t fb_gfx_text_is_segment_break(
+    uint16_t ch);
+
+int32_t fb_gfx_text_is_space_or_tab(
+    uint16_t ch);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

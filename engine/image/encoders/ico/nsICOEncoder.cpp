@@ -12,6 +12,9 @@
 #include "nsStreamUtils.h"
 #include "nsString.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::image;
@@ -145,8 +148,13 @@ nsICOEncoder::AddImageFrame(const uint8_t* aData, uint32_t aLength,
                                          VoidCString());
     NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t andMaskSize =
+        fb_gfx_ico_and_mask_size(GetRealWidth(), GetRealHeight());
+#else
     uint32_t andMaskSize = ((GetRealWidth() + 31) / 32) * 4 *  // row AND mask
                            GetRealHeight();                    // num rows
+#endif
 
     uint32_t BMPImageBufferSize;
     mContainedEncoder->GetImageBufferUsed(&BMPImageBufferSize);
@@ -182,7 +190,11 @@ nsICOEncoder::AddImageFrame(const uint8_t* aData, uint32_t aLength,
     mImageBufferCurr += BMPImageBufferSize - bmp::FILE_HEADER_LENGTH;
 
     // Calculate rowsize in DWORD's
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t rowSize = fb_gfx_ico_and_mask_row_size(GetRealWidth());
+#else
     uint32_t rowSize = ((GetRealWidth() + 31) / 32) * 4;  // + 31 to round up
+#endif
     int32_t currentLine = GetRealHeight();
 
     // Write out the AND mask

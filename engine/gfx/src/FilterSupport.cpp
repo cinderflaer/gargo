@@ -1425,6 +1425,9 @@ static nsIntRegion UnionOfRegions(const nsTArray<nsIntRegion>& aRegions) {
 }
 
 static int32_t InflateSizeForBlurStdDev(float aStdDev) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_blur_inflate_stddev(aStdDev, kMaxStdDeviation);
+#endif
   double size =
       std::min(aStdDev, kMaxStdDeviation) * (3 * sqrt(2 * M_PI) / 4) * 1.5;
   return uint32_t(floor(size + 0.5));

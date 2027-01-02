@@ -12,6 +12,9 @@
 #include "FrameMetrics.h"
 #include "Units.h"
 #include "mozilla/StaticPrefs_general.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace layers {
@@ -21,6 +24,11 @@ namespace layers {
 // addition is adjusting for DPI.
 static float Accelerate(ScreenCoord curr, ScreenCoord start,
                         const CSSToLayoutDeviceScale& widgetScale) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_autoscroll_accelerate(
+      curr, start, widgetScale.scale,
+      int(StaticPrefs::general_autoscroll_speed_multiplier()));
+#endif
   // |speed| is the divisor in |val| below, so a higher multiplier must make
   // |speed| smaller to produce a faster autoscroll. The multiplier is a
   // percentage (100 = default). Clamp to avoid a zero divisor.
