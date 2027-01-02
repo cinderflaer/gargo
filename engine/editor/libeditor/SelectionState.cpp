@@ -24,6 +24,10 @@
 #include "nsIContent.h"       // for nsIContent
 #include "nsISupportsImpl.h"  // for Range::Release
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 
 using namespace dom;
@@ -72,6 +76,21 @@ SelectionState::SelectionState(const AutoClonedSelectionRangeArray& aRanges)
 
 void SelectionState::SaveSelection(Selection& aSelection) {
   // if we need more items in the array, new them
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t saveMode = 0;
+  uint32_t saveVal = fb_widget_editor_sel_save_delta(
+      static_cast<uint32_t>(mArray.Length()), aSelection.RangeCount(),
+      &saveMode);
+  if (saveMode == 1) {
+    const uint32_t targetLen = mArray.Length() + saveVal;
+    for (uint32_t i = mArray.Length(); i < targetLen; i++) {
+      mArray.AppendElement();
+      mArray[i] = new RangeItem();
+    }
+  } else if (saveMode == 2) {
+    mArray.TruncateLength(saveVal);
+  }
+#else
   if (mArray.Length() < aSelection.RangeCount()) {
     for (uint32_t i = mArray.Length(); i < aSelection.RangeCount(); i++) {
       mArray.AppendElement();
@@ -81,6 +100,7 @@ void SelectionState::SaveSelection(Selection& aSelection) {
     // else if we have too many, delete them
     mArray.TruncateLength(aSelection.RangeCount());
   }
+#endif
 
   // now store the selection ranges
   const uint32_t rangeCount = aSelection.RangeCount();
@@ -137,6 +157,15 @@ void SelectionState::ApplyTo(AutoClonedSelectionRangeArray& aRanges) {
 }
 
 bool SelectionState::Equals(const SelectionState& aOther) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_editor_sel_state_eq_head(
+          static_cast<uint32_t>(mArray.Length()),
+          static_cast<uint32_t>(aOther.mArray.Length()),
+          static_cast<int32_t>(mDirection),
+          static_cast<int32_t>(aOther.mDirection))) {
+    return false;
+  }
+#else
   if (mArray.Length() != aOther.mArray.Length()) {
     return false;
   }
@@ -146,6 +175,7 @@ bool SelectionState::Equals(const SelectionState& aOther) const {
   if (mDirection != aOther.mDirection) {
     return false;
   }
+#endif
 
   for (uint32_t i : IntegerRange(mArray.Length())) {
     if (NS_WARN_IF(!mArray[i]) || NS_WARN_IF(!aOther.mArray[i]) ||
@@ -219,13 +249,25 @@ nsresult RangeUpdater::SelAdjCreateNode(
     if (NS_WARN_IF(!rangeItem)) {
       return NS_ERROR_FAILURE;
     }
-    if (rangeItem->mStartContainer == aPoint.GetContainer() &&
-        rangeItem->mStartOffset > aPoint.Offset()) {
-      rangeItem->mStartOffset++;
+    if (rangeItem->mStartContainer == aPoint.GetContainer()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      rangeItem->mStartOffset = fb_widget_editor_sel_adj_create_off(
+          rangeItem->mStartOffset, aPoint.Offset());
+#else
+      if (rangeItem->mStartOffset > aPoint.Offset()) {
+        rangeItem->mStartOffset++;
+      }
+#endif
     }
-    if (rangeItem->mEndContainer == aPoint.GetContainer() &&
-        rangeItem->mEndOffset > aPoint.Offset()) {
-      rangeItem->mEndOffset++;
+    if (rangeItem->mEndContainer == aPoint.GetContainer()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      rangeItem->mEndOffset = fb_widget_editor_sel_adj_create_off(
+          rangeItem->mEndOffset, aPoint.Offset());
+#else
+      if (rangeItem->mEndOffset > aPoint.Offset()) {
+        rangeItem->mEndOffset++;
+      }
+#endif
     }
   }
   return NS_OK;

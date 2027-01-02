@@ -37,6 +37,10 @@
 #include "nsIMathMLFrame.h"
 #include "nsLayoutUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::a11y;
 
@@ -183,7 +187,11 @@ uint32_t HyperTextAccessible::DOMPointToOffset(nsINode* aNode,
       // should only be the case for a very short time, so it shouldn't be a
       // real problem.
       NS_WARNING("Offset too large for text leaf");
+#ifdef MOZ_FIREBLOOD_GECKO
+      offset = fb_widget_a11y_clamp_text_offset(offset, length);
+#else
       offset = length;
+#endif
     }
   }
 
@@ -218,7 +226,12 @@ uint32_t HyperTextAccessible::TransformOffset(LocalAccessible* aDescendant,
               parent->AsHTMLListItem()->Bullet()) {
         offset = 0;
       } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+        offset = fb_widget_a11y_transform_end_flag(offset,
+                                                   descendant->IndexInParent());
+#else
         offset = (offset > 0 || descendant->IndexInParent() > 0) ? 1 : 0;
+#endif
       }
     } else {
       offset = 0;

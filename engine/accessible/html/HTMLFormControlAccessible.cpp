@@ -25,6 +25,10 @@
 #include "nsIFormControl.h"
 #include "nsTextEquivUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::dom;
 using namespace mozilla::a11y;
@@ -182,12 +186,21 @@ void HTMLButtonAccessible::Value(nsString& aValue) const {
         const nscolor& color = maybeColor.ref();
         Accessible::TranslateString(
             "a11y-input-color-value"_ns,
+#ifdef MOZ_FIREBLOOD_GECKO
+            {intl::FluentArg("red"_ns,
+                             fb_widget_a11y_color_chan_to_pct(NS_GET_R(color))),
+             intl::FluentArg("green"_ns,
+                             fb_widget_a11y_color_chan_to_pct(NS_GET_G(color))),
+             intl::FluentArg("blue"_ns,
+                             fb_widget_a11y_color_chan_to_pct(NS_GET_B(color)))},
+#else
             {intl::FluentArg("red"_ns,
                              static_cast<int>(NS_GET_R(color) / 2.55f)),
              intl::FluentArg("green"_ns,
                              static_cast<int>(NS_GET_G(color) / 2.55f)),
              intl::FluentArg("blue"_ns,
                              static_cast<int>(NS_GET_B(color) / 2.55f))},
+#endif
             aValue);
         return;
       }
@@ -401,6 +414,23 @@ uint64_t HTMLTextFieldAccessible::NativeState() const {
     nsAutoString autocomplete;
     mContent->AsElement()->GetAttr(nsGkAtoms::autocomplete, autocomplete);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_widget_a11y_is_autocomplete_off_u16(
+            reinterpret_cast<const uint16_t*>(autocomplete.get()),
+            static_cast<uint64_t>(autocomplete.Length()))) {
+      Element* formElement = input->GetFormInternal();
+      if (formElement) {
+        formElement->GetAttr(nsGkAtoms::autocomplete, autocomplete);
+      }
+
+      if (!formElement ||
+          !fb_widget_a11y_is_autocomplete_off_u16(
+              reinterpret_cast<const uint16_t*>(autocomplete.get()),
+              static_cast<uint64_t>(autocomplete.Length()))) {
+        state |= states::SUPPORTS_AUTOCOMPLETION;
+      }
+    }
+#else
     if (!autocomplete.LowerCaseEqualsLiteral("off")) {
       Element* formElement = input->GetFormInternal();
       if (formElement) {
@@ -411,6 +441,7 @@ uint64_t HTMLTextFieldAccessible::NativeState() const {
         state |= states::SUPPORTS_AUTOCOMPLETION;
       }
     }
+#endif
   }
 
   return state;
@@ -811,8 +842,12 @@ void HTMLProgressAccessible::Value(nsString& aValue) const {
   }
 
   // Treat the current value bigger than maximum as 100%.
+#ifdef MOZ_FIREBLOOD_GECKO
+  double percentValue = fb_widget_a11y_progress_pct(curValue, maxValue);
+#else
   double percentValue =
       (curValue < maxValue) ? (curValue / maxValue) * 100 : 100;
+#endif
 
   aValue.AppendFloat(percentValue);
   aValue.Append('%');
@@ -923,7 +958,11 @@ double HTMLMeterAccessible::MaxValue() const {
   double min = MinValue();
 
   if (!std::isnan(max)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_a11y_meter_effective_max(max, min);
+#else
     return max > min ? max : min;
+#endif
   }
 
   // If we didn't find a max value, check for the max attribute
@@ -932,11 +971,19 @@ double HTMLMeterAccessible::MaxValue() const {
     nsresult result = NS_OK;
     max = strValue.ToDouble(&result);
     if (NS_SUCCEEDED(result)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_widget_a11y_meter_effective_max(max, min);
+#else
       return max > min ? max : min;
+#endif
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_a11y_meter_effective_max(1.0, min);
+#else
   return 1 > min ? 1 : min;
+#endif
 }
 
 double HTMLMeterAccessible::MinValue() const {
@@ -980,11 +1027,15 @@ double HTMLMeterAccessible::CurValue() const {
   /* If we end up with a defined value, verify it falls between
    * our established min/max. Otherwise, snap it to the nearest boundary. */
   double maxValue = MaxValue();
+#ifdef MOZ_FIREBLOOD_GECKO
+  value = fb_widget_a11y_meter_clamp_value(value, minValue, maxValue);
+#else
   if (value > maxValue) {
     value = maxValue;
   } else if (value < minValue) {
     value = minValue;
   }
+#endif
 
   return value;
 }
@@ -1002,6 +1053,9 @@ int32_t HTMLMeterAccessible::ValueRegion() const {
   double low = elm->Low();
   double optimum = elm->Optimum();
   double value = elm->Value();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_a11y_meter_value_region(value, low, high, optimum);
+#else
   // For more information on how these regions are defined, see
   // "UA requirements for regions of the gauge"
   // https://html.spec.whatwg.org/multipage/form-elements.html#the-meter-element
@@ -1024,6 +1078,7 @@ int32_t HTMLMeterAccessible::ValueRegion() const {
   // Both upper and lower regions are considered equally
   // non-optimal.
   return 0;
+#endif
 }
 
 void HTMLMeterAccessible::DOMAttributeChanged(int32_t aNameSpaceID,

@@ -18,6 +18,10 @@
 #include "nsEventShell.h"
 #include "nsFrameSelection.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::a11y;
 using mozilla::dom::Selection;
@@ -235,12 +239,23 @@ void SelectionManager::ProcessSelectionChanged(SelData* aSelData) {
 /* static */
 bool SelectionManager::SelectionRangeChanged(SelectionType aType,
                                              const dom::AbstractRange& aRange) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_a11y_is_range_sel_type(
+          static_cast<uint32_t>(aType),
+          static_cast<uint32_t>(SelectionType::eSpellCheck),
+          static_cast<uint32_t>(SelectionType::eTargetText),
+          static_cast<uint32_t>(SelectionType::eHighlight))) {
+    // We don't need to handle range changes for this selection type.
+    return false;
+  }
+#else
   if (aType != SelectionType::eSpellCheck &&
       aType != SelectionType::eTargetText &&
       aType != SelectionType::eHighlight) {
     // We don't need to handle range changes for this selection type.
     return false;
   }
+#endif
   if (!GetAccService()) {
     return false;
   }

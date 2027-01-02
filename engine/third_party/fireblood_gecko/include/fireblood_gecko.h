@@ -14518,6 +14518,78 @@ uint8_t fb_widget_ipc_timespec_add_ms(
     int64_t *out_sec,
     int64_t *out_nsec);
 
+/* Wave 19: StyleInfo, HTMLFormControl, SelectionManager, HyperText, SelectionState (Pure Blood) */
+uint8_t fb_widget_a11y_format_rgb_u16(
+    uint8_t r,
+    uint8_t g,
+    uint8_t b,
+    uint16_t *dst_ptr,
+    uint64_t cap,
+    uint64_t *out_len);
+
+uint8_t fb_widget_a11y_text_dec_style_kind(
+    uint32_t val,
+    uint32_t none_v,
+    uint32_t solid_v,
+    uint32_t double_v,
+    uint32_t dotted_v,
+    uint32_t dashed_v,
+    uint32_t wavy_v);
+
+int32_t fb_widget_a11y_meter_value_region(
+    double value,
+    double low,
+    double high,
+    double optimum);
+
+double fb_widget_a11y_meter_clamp_value(
+    double value,
+    double min_val,
+    double max_val);
+
+double fb_widget_a11y_meter_effective_max(
+    double max_val,
+    double min_val);
+
+double fb_widget_a11y_progress_pct(
+    double cur_val,
+    double max_val);
+
+uint8_t fb_widget_a11y_is_autocomplete_off_u16(
+    const uint16_t *s_ptr,
+    uint64_t len);
+
+int32_t fb_widget_a11y_color_chan_to_pct(uint8_t chan);
+
+uint8_t fb_widget_a11y_is_range_sel_type(
+    uint32_t sel_type,
+    uint32_t spell_check,
+    uint32_t target_text,
+    uint32_t highlight);
+
+uint32_t fb_widget_a11y_transform_end_flag(
+    uint32_t offset,
+    uint32_t index_in_parent);
+
+uint32_t fb_widget_a11y_clamp_text_offset(
+    uint32_t offset,
+    uint32_t length);
+
+uint32_t fb_widget_editor_sel_adj_create_off(
+    uint32_t container_off,
+    uint32_t point_off);
+
+uint8_t fb_widget_editor_sel_state_eq_head(
+    uint32_t len_a,
+    uint32_t len_b,
+    int32_t dir_a,
+    int32_t dir_b);
+
+uint32_t fb_widget_editor_sel_save_delta(
+    uint32_t cur_len,
+    uint32_t target_count,
+    uint8_t *out_mode);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,
