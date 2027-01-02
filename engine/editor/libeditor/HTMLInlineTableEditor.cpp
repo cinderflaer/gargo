@@ -42,17 +42,35 @@ NS_IMETHODIMP HTMLEditor::GetIsInlineTableEditingActive(bool* aIsActive) {
 }
 
 nsresult HTMLEditor::ShowInlineTableEditingUIInternal(Element& aCellElement) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hite_not_cell(
+          HTMLEditUtils::IsTableCellElement(aCellElement) ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!HTMLEditUtils::IsTableCellElement(aCellElement))) {
+#endif
     return NS_OK;
   }
 
   const RefPtr<Element> editingHost = ComputeEditingHost();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hite_bad_host(
+          editingHost ? 1 : 0,
+          (editingHost && aCellElement.IsInclusiveDescendantOf(editingHost))
+              ? 1
+              : 0) != 0)) {
+#else
   if (NS_WARN_IF(!editingHost) ||
       NS_WARN_IF(!aCellElement.IsInclusiveDescendantOf(editingHost))) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hite_has_edited_cell(mInlineEditedCell ? 1 : 0) !=
+                 0)) {
+#else
   if (NS_WARN_IF(mInlineEditedCell)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -60,7 +78,11 @@ nsresult HTMLEditor::ShowInlineTableEditingUIInternal(Element& aCellElement) {
 
   // the resizers and the shadow will be anonymous children of the body
   RefPtr<Element> rootElement = GetRoot();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hite_no_root(rootElement ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!rootElement)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -81,14 +103,26 @@ nsresult HTMLEditor::ShowInlineTableEditingUIInternal(Element& aCellElement) {
     // won't run script actually. (That asserts in these method calls.)
     ManualNACPtr addColumnBeforeButton = CreateAnonymousElement(
         nsGkAtoms::a, *rootElement, u"mozTableAddColumnBefore"_ns, false);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_hite_btn_create_fail(
+            addColumnBeforeButton ? 1 : 0) != 0)) [[unlikely]] {
+#else
     if (NS_WARN_IF(!addColumnBeforeButton)) [[unlikely]] {
+#endif
       NS_WARNING(
           "HTMLEditor::CreateAnonymousElement(nsGkAtoms::a, "
           "mozTableAddColumnBefore) failed");
       break;  // Hide unnecessary buttons created above.
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_hite_btn_race(
+            mAddColumnBeforeButton ? 1 : 0,
+            reinterpret_cast<uintptr_t>(mInlineEditedCell.get()),
+            reinterpret_cast<uintptr_t>(&aCellElement)) != 0)) {
+#else
     if (NS_WARN_IF(mAddColumnBeforeButton) ||
         NS_WARN_IF(mInlineEditedCell != &aCellElement)) {
+#endif
       return NS_ERROR_FAILURE;  // Don't hide another set of buttons.
     }
     mAddColumnBeforeButton = std::move(addColumnBeforeButton);
@@ -224,22 +258,42 @@ nsresult HTMLEditor::DoInlineTableEditingAction(const Element& aElement) {
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hite_cell_state_bad(
+          mInlineEditedCell ? 1 : 0,
+          (mInlineEditedCell && mInlineEditedCell->IsInComposedDoc()) ? 1 : 0,
+          (mInlineEditedCell && mInlineEditedCell->GetParent()) ? 1 : 0,
+          (mInlineEditedCell && mInlineEditedCell->GetParent() &&
+           HTMLEditUtils::IsTableRowElement(*mInlineEditedCell->GetParent()))
+              ? 1
+              : 0) != 0)) {
+#else
   if (NS_WARN_IF(!mInlineEditedCell) ||
       NS_WARN_IF(!mInlineEditedCell->IsInComposedDoc()) ||
       NS_WARN_IF(!mInlineEditedCell->GetParent()) ||
       NS_WARN_IF(
           !HTMLEditUtils::IsTableRowElement(*mInlineEditedCell->GetParent()))) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
   AutoEditActionDataSetter editActionData(*this, EditAction::eNotEditing);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hite_cant_handle(editActionData.CanHandle() ? 1 : 0) !=
+                 0)) {
+#else
   if (NS_WARN_IF(!editActionData.CanHandle())) {
+#endif
     return NS_ERROR_NOT_INITIALIZED;
   }
 
   RefPtr<Element> tableElement =
       HTMLEditUtils::GetClosestAncestorTableElement(*mInlineEditedCell);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hite_no_table(tableElement ? 1 : 0) != 0) {
+#else
   if (!tableElement) {
+#endif
     NS_WARNING("HTMLEditor::GetClosestAncestorTableElement() returned nullptr");
     return NS_ERROR_FAILURE;
   }
@@ -251,7 +305,14 @@ nsresult HTMLEditor::DoInlineTableEditingAction(const Element& aElement) {
   }
 
   bool hideUI = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool hideResizersWithInlineTableUI =
+      fb_widget_hite_same_resized_tbl(
+          reinterpret_cast<uintptr_t>(mResizedObject.get()),
+          reinterpret_cast<uintptr_t>(tableElement.get())) != 0;
+#else
   bool hideResizersWithInlineTableUI = (mResizedObject == tableElement);
+#endif
 
 #ifdef MOZ_FIREBLOOD_GECKO
   const uint8_t tableUIAction = fb_widget_table_ui_action_u16(
@@ -371,7 +432,11 @@ nsresult HTMLEditor::DoInlineTableEditingAction(const Element& aElement) {
         NS_SUCCEEDED(rvIgnored),
         "HTMLEditor::DeleteSelectedTableColumnsWithTransaction(1) failed, but "
         "ignored");
+#ifdef MOZ_FIREBLOOD_GECKO
+    hideUI = fb_widget_hite_hide_ui_col(colCount) != 0;
+#else
     hideUI = (colCount == 1);
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
   } else if (tableUIAction == 6) {
 #else
@@ -390,18 +455,31 @@ nsresult HTMLEditor::DoInlineTableEditingAction(const Element& aElement) {
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rvIgnored),
                          "HTMLEditor::DeleteSelectedTableRowsWithTransaction(1)"
                          " failed, but ignored");
+#ifdef MOZ_FIREBLOOD_GECKO
+    hideUI = fb_widget_hite_hide_ui_row(rowCount) != 0;
+#else
     hideUI = (rowCount == 1);
+#endif
   } else {
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hite_is_destroyed(Destroyed() ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(Destroyed())) {
+#endif
     return NS_OK;
   }
 
   if (hideUI) {
     HideInlineTableEditingUIInternal();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hite_should_hide_resizers(
+            hideUI ? 1 : 0, hideResizersWithInlineTableUI ? 1 : 0) != 0) {
+#else
     if (hideResizersWithInlineTableUI) {
+#endif
       DebugOnly<nsresult> rvIgnored = HideResizersInternal();
       NS_WARNING_ASSERTION(
           NS_SUCCEEDED(rvIgnored),
@@ -413,7 +491,11 @@ nsresult HTMLEditor::DoInlineTableEditingAction(const Element& aElement) {
 }
 
 void HTMLEditor::AddPointerClickListener(Element* aElement) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hite_no_elem_listener(aElement ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!aElement)) {
+#endif
     return;
   }
   DebugOnly<nsresult> rvIgnored =
@@ -433,13 +515,22 @@ void HTMLEditor::RemovePointerClickListener(Element* aElement) {
 nsresult HTMLEditor::RefreshInlineTableEditingUIInternal() {
   MOZ_ASSERT(IsEditActionDataAvailable());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hite_no_cell_for_refresh(mInlineEditedCell ? 1 : 0) != 0) {
+#else
   if (!mInlineEditedCell) {
+#endif
     return NS_OK;
   }
 
   RefPtr<nsGenericHTMLElement> inlineEditingCellElement =
       nsGenericHTMLElement::FromNode(mInlineEditedCell);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hite_no_generic_cell(
+          inlineEditingCellElement ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!inlineEditingCellElement)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -452,8 +543,13 @@ nsresult HTMLEditor::RefreshInlineTableEditingUIInternal() {
   int32_t cellWidth = inlineEditingCellElement->OffsetWidth();
   int32_t cellHeight = inlineEditingCellElement->OffsetHeight();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t centerOfCellX = fb_widget_hite_cell_center(cellX, cellWidth);
+  int32_t centerOfCellY = fb_widget_hite_cell_center(cellY, cellHeight);
+#else
   int32_t centerOfCellX = cellX + cellWidth / 2;
   int32_t centerOfCellY = cellY + cellHeight / 2;
+#endif
 
   RefPtr<Element> tableElement =
       HTMLEditUtils::GetClosestAncestorTableElement(*mInlineEditedCell);
@@ -473,7 +569,11 @@ nsresult HTMLEditor::RefreshInlineTableEditingUIInternal() {
           MOZ_CAN_RUN_SCRIPT_FOR_DEFINITION -> nsresult {
     RefPtr<nsStyledElement> buttonStyledElement =
         nsStyledElement::FromNodeOrNull(aButtonElement.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hite_no_styled_btn(buttonStyledElement ? 1 : 0) != 0) {
+#else
     if (!buttonStyledElement) {
+#endif
       return NS_OK;
     }
     nsresult rv = SetAnonymousElementPositionWithoutTransaction(
@@ -484,9 +584,17 @@ nsresult HTMLEditor::RefreshInlineTableEditingUIInternal() {
           "failed");
       return rv;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    return NS_WARN_IF(fb_widget_hite_btn_mismatch(
+               reinterpret_cast<uintptr_t>(buttonStyledElement.get()),
+               reinterpret_cast<uintptr_t>(aButtonElement.get())) != 0)
+               ? NS_ERROR_FAILURE
+               : NS_OK;
+#else
     return NS_WARN_IF(buttonStyledElement != aButtonElement.get())
                ? NS_ERROR_FAILURE
                : NS_OK;
+#endif
   };
 
   // clang-format off

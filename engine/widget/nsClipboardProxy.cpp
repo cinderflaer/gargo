@@ -70,18 +70,36 @@ nsClipboardProxy::SetData(nsITransferable* aTransferable,
       mozilla::StaticPrefs::
           browser_contentanalysis_interception_point_clipboard_copy_enabled()) {
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_clpp_wc_discarded(aWindowContext->IsDiscarded() ? 1 : 0) !=
+        0) {
+#else
     if (aWindowContext->IsDiscarded()) {
+#endif
       return NS_ERROR_NOT_AVAILABLE;
     }
     RefPtr<ClipboardContentAnalysisChild> contentAnalysis =
         ClipboardContentAnalysisChild::GetOrCreate();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_clpp_no_ca_child(contentAnalysis ? 1 : 0) != 0) {
+#else
     if (!contentAnalysis) {
+#endif
       return NS_ERROR_FAILURE;
     }
     nsresult rv = NS_ERROR_FAILURE;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_clpp_send_set_fail(
+            contentAnalysis->SendSetClipboard(
+                std::move(ipcTransferable), aWhichClipboard,
+                aWindowContext->InnerWindowId(), &rv)
+                ? 1
+                : 0) != 0) {
+#else
     if (!contentAnalysis->SendSetClipboard(
             std::move(ipcTransferable), aWhichClipboard,
             aWindowContext->InnerWindowId(), &rv)) {
+#endif
       return NS_ERROR_FAILURE;
     }
     return rv;
@@ -134,9 +152,18 @@ nsClipboardProxy::GetData(nsITransferable* aTransferable,
     if (!contentAnalysis) {
       return NS_ERROR_FAILURE;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_clpp_send_get_fail(
+            contentAnalysis->SendGetClipboard(types, aWhichClipboard,
+                                              aWindowContext->InnerWindowId(),
+                                              &transferableOrError)
+                ? 1
+                : 0) != 0) {
+#else
     if (!contentAnalysis->SendGetClipboard(types, aWhichClipboard,
                                            aWindowContext->InnerWindowId(),
                                            &transferableOrError)) {
+#endif
       return NS_ERROR_FAILURE;
     }
   } else {
@@ -168,12 +195,20 @@ nsClipboardProxy::GetDataIfSmallerThan(
   }
 
   nsIGlobalObject* global = xpc::CurrentNativeGlobal(aJSContext);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_clpp_no_global(global ? 1 : 0) != 0) {
+#else
   if (!global) {
+#endif
     return NS_ERROR_UNEXPECTED;
   }
 
   RefPtr<Promise> promise = Promise::Create(global, IgnoreErrors());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_clpp_no_promise(promise ? 1 : 0) != 0) {
+#else
   if (!promise) {
+#endif
     return NS_ERROR_UNEXPECTED;
   }
 
@@ -183,7 +218,13 @@ nsClipboardProxy::GetDataIfSmallerThan(
   auto resolver = [promise,
                    transferable](const IPCTransferableDataOrError& result) {
     if (result.type() == IPCTransferableDataOrError::Tnsresult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_clpp_is_too_big_err(
+              static_cast<uint32_t>(result.get_nsresult()),
+              static_cast<uint32_t>(NS_ERROR_CLIPBOARD_TOO_BIG)) != 0) {
+#else
       if (result.get_nsresult() == NS_ERROR_CLIPBOARD_TOO_BIG) {
+#endif
         promise->MaybeResolve(false);
       } else {
         promise->MaybeReject(result.get_nsresult());
@@ -195,7 +236,11 @@ nsClipboardProxy::GetDataIfSmallerThan(
     nsresult rv = nsContentUtils::IPCTransferableDataToTransferable(
         ipcData, false, transferable, false);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_clpp_xfer_fail(NS_FAILED(rv) ? 1 : 0) != 0) {
+#else
     if (NS_FAILED(rv)) {
+#endif
       promise->MaybeReject(rv);
       return;
     }
@@ -281,7 +326,12 @@ NS_IMETHODIMP ClipboardDataSnapshotProxy::GetFlavorList(
 NS_IMETHODIMP ClipboardDataSnapshotProxy::GetData(
     nsITransferable* aTransferable,
     nsIAsyncClipboardRequestCallback* aCallback) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_clpp_snap_bad_args(aTransferable ? 1 : 0, aCallback ? 1 : 0) !=
+      0) {
+#else
   if (!aTransferable || !aCallback) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -300,7 +350,11 @@ NS_IMETHODIMP ClipboardDataSnapshotProxy::GetData(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_clpp_snap_cant_send(mActor->CanSend() ? 1 : 0) != 0) {
+#else
   if (!mActor->CanSend()) {
+#endif
     return aCallback->OnComplete(NS_ERROR_NOT_AVAILABLE);
   }
 
@@ -330,9 +384,19 @@ NS_IMETHODIMP ClipboardDataSnapshotProxy::GetData(
       },
       /* reject */
       [callback = nsCOMPtr{aCallback}](ResponseRejectReason aReason) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        callback->OnComplete(
+            fb_widget_clpp_is_actor_destroyed(
+                static_cast<uint32_t>(aReason),
+                static_cast<uint32_t>(ResponseRejectReason::ActorDestroyed)) !=
+                    0
+                ? NS_ERROR_NOT_AVAILABLE
+                : NS_ERROR_FAILURE);
+#else
         callback->OnComplete(ResponseRejectReason::ActorDestroyed == aReason
                                  ? NS_ERROR_NOT_AVAILABLE
                                  : NS_ERROR_FAILURE);
+#endif
       });
 
   return NS_OK;
@@ -340,7 +404,11 @@ NS_IMETHODIMP ClipboardDataSnapshotProxy::GetData(
 
 NS_IMETHODIMP ClipboardDataSnapshotProxy::GetDataSync(
     nsITransferable* aTransferable) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_clpp_snap_sync_no_xfer(aTransferable ? 1 : 0) != 0) {
+#else
   if (!aTransferable) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -365,7 +433,11 @@ NS_IMETHODIMP ClipboardDataSnapshotProxy::GetDataSync(
 
   IPCTransferableDataOrError ipcTransferableDataOrError;
   bool success = mActor->SendGetDataSync(flavors, &ipcTransferableDataOrError);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_clpp_snap_sync_fail(success ? 1 : 0) != 0) {
+#else
   if (!success) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   if (ipcTransferableDataOrError.type() ==
@@ -397,9 +469,17 @@ CreateClipboardDataSnapshotProxy(
       aClipboardReadRequestOrError.get_ClipboardReadRequest();
   auto requestChild = MakeRefPtr<ClipboardReadRequestChild>(
       std::move(request.availableTypes()));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_clpp_bind_ep_fail(
+          ContentChild::GetSingleton()->BindPClipboardReadRequestEndpoint(
+              std::move(request.childEndpoint()), requestChild)
+              ? 1
+              : 0) != 0)) {
+#else
   if (NS_WARN_IF(
           !ContentChild::GetSingleton()->BindPClipboardReadRequestEndpoint(
               std::move(request.childEndpoint()), requestChild))) {
+#endif
     return Err(NS_ERROR_FAILURE);
   }
 
@@ -414,11 +494,23 @@ NS_IMETHODIMP nsClipboardProxy::GetDataSnapshot(
     mozilla::dom::WindowContext* aRequestingWindowContext,
     nsIPrincipal* aRequestingPrincipal,
     nsIClipboardGetDataSnapshotCallback* aCallback) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_clpp_get_snap_bad_args(aCallback ? 1 : 0,
+                                       aRequestingPrincipal ? 1 : 0,
+                                       aFlavorList.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (!aCallback || !aRequestingPrincipal || aFlavorList.IsEmpty()) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_clpp_type_unsupported(
+          nsIClipboard::IsClipboardTypeSupported(aWhichClipboard) ? 1 : 0) !=
+      0) {
+#else
   if (!nsIClipboard::IsClipboardTypeSupported(aWhichClipboard)) {
+#endif
     MOZ_CLIPBOARD_LOG("%s: clipboard %d is not supported.", __FUNCTION__,
                       aWhichClipboard);
     return NS_ERROR_FAILURE;
@@ -456,7 +548,11 @@ NS_IMETHODIMP nsClipboardProxy::GetDataSnapshotSync(
     nsIClipboardDataSnapshot** _retval) {
   *_retval = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_clpp_get_sync_empty(aFlavorList.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (aFlavorList.IsEmpty()) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -474,7 +570,11 @@ NS_IMETHODIMP nsClipboardProxy::GetDataSnapshotSync(
     bool result = contentAnalysis->SendGetAllClipboardDataSync(
         aFlavorList, aWhichClipboard, aRequestingWindowContext->InnerWindowId(),
         &ipcTransferableDataOrError);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_clpp_all_sync_fail(result ? 1 : 0) != 0) {
+#else
     if (!result) {
+#endif
       return NS_ERROR_FAILURE;
     }
     if (ipcTransferableDataOrError.type() ==
@@ -501,7 +601,11 @@ NS_IMETHODIMP nsClipboardProxy::GetDataSnapshotSync(
   contentChild->SendGetClipboardDataSnapshotSync(
       aFlavorList, aWhichClipboard, aRequestingWindowContext, &requestOrError);
   auto result = CreateClipboardDataSnapshotProxy(std::move(requestOrError));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_clpp_res_is_err(result.isErr() ? 1 : 0) != 0) {
+#else
   if (result.isErr()) {
+#endif
     return result.unwrapErr();
   }
 
@@ -530,6 +634,15 @@ nsClipboardProxy::HasDataMatchingFlavors(
 NS_IMETHODIMP
 nsClipboardProxy::IsClipboardTypeSupported(
     nsIClipboard::ClipboardType aWhichClipboard, bool* aIsSupported) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aIsSupported =
+      fb_widget_clpp_is_type_supported(
+          static_cast<uint32_t>(aWhichClipboard),
+          mClipboardCaps.supportsSelectionClipboard() ? 1 : 0,
+          mClipboardCaps.supportsFindClipboard() ? 1 : 0,
+          mClipboardCaps.supportsSelectionCache() ? 1 : 0) != 0;
+  return NS_OK;
+#else
   switch (aWhichClipboard) {
     case kGlobalClipboard:
       // We always support the global clipboard.
@@ -548,6 +661,7 @@ nsClipboardProxy::IsClipboardTypeSupported(
 
   *aIsSupported = false;
   return NS_OK;
+#endif
 }
 
 void nsClipboardProxy::SetCapabilities(
