@@ -6,6 +6,9 @@
 
 #include "Cookie.h"
 #include "nsIConsoleReportCollector.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 constexpr auto TIME_STRING_LENGTH = 40;
 
@@ -15,6 +18,23 @@ namespace net {
 LazyLogModule gCookieLog("cookie");
 
 static const char* SameSiteToString(uint32_t aSameSite) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_cookie_log_samesite_kind(
+      aSameSite, nsICookie::SAMESITE_NONE, nsICookie::SAMESITE_LAX,
+      nsICookie::SAMESITE_STRICT, nsICookie::SAMESITE_UNSET)) {
+    case 0:
+      return "none";
+    case 1:
+      return "lax";
+    case 2:
+      return "strict";
+    case 3:
+      return "unset";
+    default:
+      MOZ_CRASH("Invalid nsICookie sameSite value");
+      return "";
+  }
+#else
   switch (aSameSite) {
     case nsICookie::SAMESITE_NONE:
       return "none";
@@ -28,6 +48,7 @@ static const char* SameSiteToString(uint32_t aSameSite) {
       MOZ_CRASH("Invalid nsICookie sameSite value");
       return "";
   }
+#endif
 }
 
 // static
@@ -143,9 +164,22 @@ void CookieLogging::LogCookie(Cookie* aCookie) {
         gCookieLog, LogLevel::Debug,
         ("schemeMap %d (http: %s | https: %s | file: %s)\n",
          aCookie->SchemeMap(),
+#ifdef MOZ_FIREBLOOD_GECKO
+         (fb_cookie_log_scheme_mask(aCookie->SchemeMap(), nsICookie::SCHEME_HTTP)
+              ? "true"
+              : "false"),
+         (fb_cookie_log_scheme_mask(aCookie->SchemeMap(),
+                                    nsICookie::SCHEME_HTTPS)
+              ? "true"
+              : "false"),
+         (fb_cookie_log_scheme_mask(aCookie->SchemeMap(), nsICookie::SCHEME_FILE)
+              ? "true"
+              : "false")));
+#else
          (aCookie->SchemeMap() & nsICookie::SCHEME_HTTP ? "true" : "false"),
          (aCookie->SchemeMap() & nsICookie::SCHEME_HTTPS ? "true" : "false"),
          (aCookie->SchemeMap() & nsICookie::SCHEME_FILE ? "true" : "false")));
+#endif
 
     nsAutoCString suffix;
     aCookie->OriginAttributesRef().CreateSuffix(suffix);

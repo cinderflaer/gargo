@@ -8,6 +8,9 @@
 #include "mozpkix/pkixutil.h"
 #include "nsComponentManagerUtils.h"
 #include "secder.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 NS_IMPL_ISUPPORTS(X509CertValidity, nsIX509CertValidity)
 
@@ -37,14 +40,26 @@ X509CertValidity::X509CertValidity(Input certDER)
   // certificate (i.e. notBefore and notAfter, without the enclosing SEQUENCE
   // and length)
   Reader reader(cert.GetValidity());
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint8_t expectedTag =
+      fb_sec_x509_time_tag(reader.Peek(UTCTime) ? 1u : 0u, UTCTime,
+                           GENERALIZED_TIME);
+#else
   uint8_t expectedTag = reader.Peek(UTCTime) ? UTCTime : GENERALIZED_TIME;
+#endif
   Input notBefore;
   pkix::Result result = ExpectTagAndGetValue(reader, expectedTag, notBefore);
   if (result != Success) {
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  SECItemType notBeforeType = static_cast<SECItemType>(
+      fb_sec_x509_time_item_type(expectedTag, UTCTime, siUTCTime,
+                                 siGeneralizedTime));
+#else
   SECItemType notBeforeType =
       expectedTag == UTCTime ? siUTCTime : siGeneralizedTime;
+#endif
   SECItem notBeforeItem = {
       notBeforeType, const_cast<unsigned char*>(notBefore.UnsafeGetData()),
       notBefore.GetLength()};
@@ -52,14 +67,25 @@ X509CertValidity::X509CertValidity(Input certDER)
   if (srv != SECSuccess) {
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  expectedTag = fb_sec_x509_time_tag(reader.Peek(UTCTime) ? 1u : 0u, UTCTime,
+                                     GENERALIZED_TIME);
+#else
   expectedTag = reader.Peek(UTCTime) ? UTCTime : GENERALIZED_TIME;
+#endif
   Input notAfter;
   result = ExpectTagAndGetValue(reader, expectedTag, notAfter);
   if (result != Success) {
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  SECItemType notAfterType = static_cast<SECItemType>(
+      fb_sec_x509_time_item_type(expectedTag, UTCTime, siUTCTime,
+                                 siGeneralizedTime));
+#else
   SECItemType notAfterType =
       expectedTag == UTCTime ? siUTCTime : siGeneralizedTime;
+#endif
   SECItem notAfterItem = {notAfterType,
                           const_cast<unsigned char*>(notAfter.UnsafeGetData()),
                           notAfter.GetLength()};

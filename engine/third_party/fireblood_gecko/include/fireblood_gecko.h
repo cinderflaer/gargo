@@ -17446,6 +17446,126 @@ int32_t fb_http_ohttp_merge_action(
     uint8_t has_entry,
     uint8_t merge);
 
+/* Wave 68: 27 exports across 12 netwerk & security/manager/ssl files */
+int32_t fb_net_cdns_block_speculate(
+    uint8_t disable_prefetch,
+    uint32_t flags,
+    uint32_t speculate_flag);
+
+uint32_t fb_net_cdns_strip_offline_flag(
+    uint32_t flags,
+    uint32_t offline_flag);
+
+int32_t fb_net_cdns_is_pref_change_topic(
+    const uint8_t* topic_ptr,
+    size_t topic_len,
+    const uint8_t* exp_ptr,
+    size_t exp_len);
+
+int32_t fb_net_cdns_has_valid_origin_arg(
+    uint8_t argc,
+    uint8_t is_object);
+
+int32_t fb_net_dnsrc_can_get_canon(
+    uint32_t flags,
+    uint32_t canon_flag);
+
+int32_t fb_net_dnsrc_has_more(
+    uint32_t current,
+    size_t total);
+
+uint32_t fb_net_dnsrc_pick_type_code(
+    uint16_t rec_type,
+    uint32_t svcb_code,
+    uint32_t httpssvc_code);
+
+int32_t fb_net_dnsrc_next_addr_ok(
+    uint32_t current,
+    size_t total);
+
+int32_t fb_cookie_dbq_coalesce(
+    int32_t pending_op,
+    int32_t new_op);
+
+int32_t fb_cookie_dbq_should_schedule(
+    uint8_t is_empty,
+    uint8_t has_timer,
+    uint32_t in_flight);
+
+int32_t fb_cookie_dbq_batch_lists(
+    int32_t op);
+
+uint32_t fb_cookie_dbq_dec_inflight(
+    uint32_t in_flight);
+
+int32_t fb_cookie_log_samesite_kind(
+    uint32_t ss,
+    uint32_t v_none,
+    uint32_t v_lax,
+    uint32_t v_strict,
+    uint32_t v_unset);
+
+int32_t fb_cookie_log_scheme_mask(
+    uint32_t scheme_map,
+    uint32_t bit);
+
+uint32_t fb_cache_crypto_gcm_out_len(
+    uint32_t plain_len,
+    uint32_t tag_len);
+
+int32_t fb_cache_crypto_key_len_ok(
+    size_t actual_len,
+    uint32_t expected_len);
+
+int32_t fb_http_wt_is_bidi(
+    int32_t stream_type,
+    int32_t bidi_val);
+
+int32_t fb_http_wt_should_send(
+    uint8_t needed);
+
+int32_t fb_http_eh_is_anonymous(
+    int32_t cors_mode,
+    int32_t cors_anon);
+
+int32_t fb_http_eh_can_preconnect(
+    uint8_t enabled,
+    uint8_t has_io);
+
+uint8_t fb_sec_x509_time_tag(
+    uint8_t is_utc,
+    uint8_t utc_tag,
+    uint8_t gen_tag);
+
+uint32_t fb_sec_x509_time_item_type(
+    uint8_t expected_tag,
+    uint8_t utc_tag,
+    uint32_t si_utc,
+    uint32_t si_gen);
+
+int32_t fb_sec_pk11mod_is_root_module(
+    const uint8_t* name_ptr,
+    size_t name_len,
+    const uint8_t* root_ptr,
+    size_t root_len);
+
+int32_t fb_net_auth_can_set_username(
+    uint32_t flags,
+    uint32_t only_pw_flag);
+
+int32_t fb_net_auth_can_set_domain(
+    uint32_t flags,
+    uint32_t need_domain_flag);
+
+int32_t fb_cookie_notif_is_batch_deleted(
+    int32_t action,
+    int32_t batch_val);
+
+uint32_t fb_cache_iter_norm_close_status(
+    uint8_t succeeded,
+    uint32_t status,
+    uint32_t unexpected);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

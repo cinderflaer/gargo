@@ -19,6 +19,9 @@
 #include "nsQueryObject.h"
 #include "nsServiceManagerUtils.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -83,7 +86,12 @@ nsresult ChildDNSService::AsyncResolveInternal(
     return NS_ERROR_UNKNOWN_PROXY_HOST;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cdns_block_speculate(mDisablePrefetch ? 1u : 0u, flags,
+                                  RESOLVE_SPECULATE)) {
+#else
   if (mDisablePrefetch && (flags & RESOLVE_SPECULATE)) {
+#endif
     return NS_ERROR_DNS_LOOKUP_QUEUE_FULL;
   }
 
@@ -126,7 +134,12 @@ nsresult ChildDNSService::CancelAsyncResolveInternal(
     const nsACString& aHostname, uint16_t aType, nsIDNSService::DNSFlags aFlags,
     nsIDNSAdditionalInfo* aInfo, nsIDNSListener* aListener, nsresult aReason,
     const OriginAttributes& aOriginAttributes) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cdns_block_speculate(mDisablePrefetch ? 1u : 0u, aFlags,
+                                  RESOLVE_SPECULATE)) {
+#else
   if (mDisablePrefetch && (aFlags & RESOLVE_SPECULATE)) {
+#endif
     return NS_ERROR_DNS_LOOKUP_QUEUE_FULL;
   }
 
@@ -160,11 +173,21 @@ ChildDNSService::AsyncResolve(const nsACString& hostname,
                               nsICancelable** result) {
   OriginAttributes attrs;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_cdns_has_valid_origin_arg(
+          aArgc, aOriginAttributes.isObject() ? 1u : 0u)) {
+    return NS_ERROR_INVALID_ARG;
+  }
+  if (aArgc == 1 && !attrs.Init(aCx, aOriginAttributes)) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   if (aArgc == 1) {
     if (!aOriginAttributes.isObject() || !attrs.Init(aCx, aOriginAttributes)) {
       return NS_ERROR_INVALID_ARG;
     }
   }
+#endif
 
   return AsyncResolveInternal(hostname, aType, flags, aInfo, listener, target_,
                               attrs, result);
@@ -198,11 +221,21 @@ ChildDNSService::CancelAsyncResolve(const nsACString& aHostname,
                                     JSContext* aCx, uint8_t aArgc) {
   OriginAttributes attrs;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_cdns_has_valid_origin_arg(
+          aArgc, aOriginAttributes.isObject() ? 1u : 0u)) {
+    return NS_ERROR_INVALID_ARG;
+  }
+  if (aArgc == 1 && !attrs.Init(aCx, aOriginAttributes)) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   if (aArgc == 1) {
     if (!aOriginAttributes.isObject() || !attrs.Init(aCx, aOriginAttributes)) {
       return NS_ERROR_INVALID_ARG;
     }
   }
+#endif
 
   return CancelAsyncResolveInternal(aHostname, aType, aFlags, aInfo, aListener,
                                     aReason, attrs);
@@ -315,8 +348,13 @@ ChildDNSService::GetMyHostName(nsACString& result) {
 
 void ChildDNSService::NotifyRequestDone(DNSRequestSender* aDnsRequest) {
   // We need the original flags and listener for the pending requests hash.
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsIDNSService::DNSFlags originalFlags = static_cast<nsIDNSService::DNSFlags>(
+      fb_net_cdns_strip_offline_flag(aDnsRequest->mFlags, RESOLVE_OFFLINE));
+#else
   nsIDNSService::DNSFlags originalFlags =
       aDnsRequest->mFlags & ~RESOLVE_OFFLINE;
+#endif
   uintptr_t originalListenerAddr =
       reinterpret_cast<uintptr_t>(aDnsRequest->mListener.get());
   RefPtr<DNSListenerProxy> wrapper = do_QueryObject(aDnsRequest->mListener);
@@ -399,7 +437,15 @@ ChildDNSService::ResetExcludedSVCDomainName(const nsACString& aOwnerName) {
 NS_IMETHODIMP
 ChildDNSService::Observe(nsISupports* subject, const char* topic,
                          const char16_t* data) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  constexpr const char* kPrefTopic = NS_PREFBRANCH_PREFCHANGE_TOPIC_ID;
+  if (topic && fb_net_cdns_is_pref_change_topic(
+                   reinterpret_cast<const uint8_t*>(topic), strlen(topic),
+                   reinterpret_cast<const uint8_t*>(kPrefTopic),
+                   strlen(kPrefTopic))) {
+#else
   if (!strcmp(topic, NS_PREFBRANCH_PREFCHANGE_TOPIC_ID)) {
+#endif
     // Reread prefs
     ReadPrefs(NS_ConvertUTF16toUTF8(data).get());
   }

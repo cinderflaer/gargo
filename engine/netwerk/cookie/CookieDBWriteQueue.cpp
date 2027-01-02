@@ -9,6 +9,9 @@
 #include "CookiePersistentStorage.h"
 #include "mozilla/StaticPrefs_network.h"
 #include "nsITimer.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -38,6 +41,37 @@ void CookieDBWriteQueue::RowKey(const Cookie* aCookie, nsACString& aKey) {
 // static
 Maybe<CookieDBWriteQueue::OpType> CookieDBWriteQueue::Coalesce(OpType aPending,
                                                                OpType aNew) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  auto toInt = [](OpType aOp) -> int32_t {
+    switch (aOp) {
+      case OpType::Insert:
+        return 0;
+      case OpType::Update:
+        return 1;
+      case OpType::Remove:
+        return 2;
+      case OpType::RemoveAndInsert:
+        return 3;
+    }
+    MOZ_CRASH("Unhandled OpType");
+  };
+  int32_t res = fb_cookie_dbq_coalesce(toInt(aPending), toInt(aNew));
+  if (res < 0) {
+    return Nothing();
+  }
+  switch (res) {
+    case 0:
+      return Some(OpType::Insert);
+    case 1:
+      return Some(OpType::Update);
+    case 2:
+      return Some(OpType::Remove);
+    case 3:
+      return Some(OpType::RemoveAndInsert);
+    default:
+      MOZ_CRASH("Unhandled OpType");
+  }
+#else
   switch (aNew) {
     case OpType::Insert:
       // An insertion on top of a pending removal has to keep the removal: the
@@ -72,6 +106,7 @@ Maybe<CookieDBWriteQueue::OpType> CookieDBWriteQueue::Coalesce(OpType aPending,
   }
 
   MOZ_CRASH("Unhandled OpType");
+#endif
 }
 
 void CookieDBWriteQueue::Enqueue(Cookie* aCookie, OpType aOp) {
@@ -124,15 +159,26 @@ void CookieDBWriteQueue::FlushNow() {
 
 void CookieDBWriteQueue::OnFlushCompleted() {
   MOZ_ASSERT(mFlushesInFlight > 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mFlushesInFlight = fb_cookie_dbq_dec_inflight(mFlushesInFlight);
+#else
   --mFlushesInFlight;
+#endif
 
   MaybeScheduleFlush();
 }
 
 void CookieDBWriteQueue::MaybeScheduleFlush() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_cookie_dbq_should_schedule(mPending.IsEmpty() ? 1u : 0u,
+                                     mTimer ? 1u : 0u, mFlushesInFlight)) {
+    return;
+  }
+#else
   if (mPending.IsEmpty() || mTimer || mFlushesInFlight > 0) {
     return;
   }
+#endif
 
   NS_NewTimerWithFuncCallback(
       getter_AddRefs(mTimer),
@@ -164,6 +210,23 @@ void CookieDBWriteQueue::Flush() {
   for (const auto& entry : mPending) {
     const PendingOp& op = entry.GetData();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t opId = op.mType == OpType::Insert
+                       ? 0
+                       : (op.mType == OpType::Update
+                              ? 1
+                              : (op.mType == OpType::Remove ? 2 : 3));
+    int32_t mask = fb_cookie_dbq_batch_lists(opId);
+    if (mask & 1) {
+      removals.AppendElement(op.mCookie);
+    }
+    if (mask & 2) {
+      insertions.AppendElement(op.mCookie);
+    }
+    if (mask & 4) {
+      updates.AppendElement(op.mCookie);
+    }
+#else
     switch (op.mType) {
       case OpType::Insert:
         insertions.AppendElement(op.mCookie);
@@ -182,6 +245,7 @@ void CookieDBWriteQueue::Flush() {
         insertions.AppendElement(op.mCookie);
         break;
     }
+#endif
   }
 
   if (mStorage->ExecuteWriteBatch(removals, insertions, updates)) {

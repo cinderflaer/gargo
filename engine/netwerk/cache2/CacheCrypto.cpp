@@ -20,6 +20,9 @@
 #include "pk11pub.h"
 #include "pkcs11t.h"
 #include "secitem.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -253,7 +256,11 @@ already_AddRefed<CacheCrypto> CacheCrypto::LoadFromKeystore(
   }
 
   nsTArray<uint8_t> keyBytes = dek.unwrap();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_cache_crypto_key_len_ok(keyBytes.Length(), kKeyLength)) {
+#else
   if (keyBytes.Length() != kKeyLength) {
+#endif
     LOG(("CacheCrypto::LoadFromKeystore() - DEK is %zu bytes, expected %u",
          keyBytes.Length(), kKeyLength));
     SecureZero(keyBytes.Elements(), keyBytes.Length());
@@ -340,6 +347,16 @@ nsresult CacheCrypto::EncryptBlock(uint64_t aBlockNumber,
   // Layout: [ciphertext(aLen)][tag(kBlockTagLength)][nonce(kBlockNonceLength)].
   // ciphertext||tag are written contiguously by PK11_Encrypt; the nonce
   // follows.
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t gcmLen = fb_cache_crypto_gcm_out_len(aLen, kBlockTagLength);
+  uint8_t* nonce = aOut + gcmLen;
+  if (PK11_GenerateRandom(nonce, kBlockNonceLength) != SECSuccess) {
+    return NS_ERROR_FAILURE;
+  }
+
+  return AesGcmOp(mKeyBytes, aBlockNumber, nonce, /* aEncrypt */ true,
+                  aPlaintext, aLen, aOut, gcmLen, aAad, aAadLen);
+#else
   uint8_t* nonce = aOut + aLen + kBlockTagLength;
   if (PK11_GenerateRandom(nonce, kBlockNonceLength) != SECSuccess) {
     return NS_ERROR_FAILURE;
@@ -348,6 +365,7 @@ nsresult CacheCrypto::EncryptBlock(uint64_t aBlockNumber,
   return AesGcmOp(mKeyBytes, aBlockNumber, nonce, /* aEncrypt */ true,
                   aPlaintext, aLen, aOut, aLen + kBlockTagLength, aAad,
                   aAadLen);
+#endif
 }
 
 nsresult CacheCrypto::DecryptBlock(uint64_t aBlockNumber, uint8_t* aIn,
@@ -358,10 +376,18 @@ nsresult CacheCrypto::DecryptBlock(uint64_t aBlockNumber, uint8_t* aIn,
   }
 
   // aIn is [ciphertext(aLen)][tag(kBlockTagLength)][nonce(kBlockNonceLength)].
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t gcmLen = fb_cache_crypto_gcm_out_len(aLen, kBlockTagLength);
+  const uint8_t* nonce = aIn + gcmLen;
+
+  return AesGcmOp(mKeyBytes, aBlockNumber, nonce, /* aEncrypt */ false, aIn,
+                  gcmLen, aOut, aLen, aAad, aAadLen);
+#else
   const uint8_t* nonce = aIn + aLen + kBlockTagLength;
 
   return AesGcmOp(mKeyBytes, aBlockNumber, nonce, /* aEncrypt */ false, aIn,
                   aLen + kBlockTagLength, aOut, aLen, aAad, aAadLen);
+#endif
 }
 
 }  // namespace net

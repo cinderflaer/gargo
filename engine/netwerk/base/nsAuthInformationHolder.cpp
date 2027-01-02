@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsAuthInformationHolder.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 NS_IMPL_ISUPPORTS(nsAuthInformationHolder, nsIAuthInformation)
 
@@ -32,7 +35,11 @@ nsAuthInformationHolder::GetUsername(nsAString& aUserName) {
 
 NS_IMETHODIMP
 nsAuthInformationHolder::SetUsername(const nsAString& aUserName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_auth_can_set_username(mFlags, ONLY_PASSWORD)) mUser = aUserName;
+#else
   if (!(mFlags & ONLY_PASSWORD)) mUser = aUserName;
+#endif
   return NS_OK;
 }
 
@@ -56,6 +63,10 @@ nsAuthInformationHolder::GetDomain(nsAString& aDomain) {
 
 NS_IMETHODIMP
 nsAuthInformationHolder::SetDomain(const nsAString& aDomain) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_auth_can_set_domain(mFlags, NEED_DOMAIN)) mDomain = aDomain;
+#else
   if (mFlags & NEED_DOMAIN) mDomain = aDomain;
+#endif
   return NS_OK;
 }

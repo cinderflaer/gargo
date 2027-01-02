@@ -8,6 +8,9 @@
 #include "CacheLog.h"
 #include "mozilla/DebugOnly.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -64,9 +67,15 @@ nsresult CacheIndexIterator::CloseInternal(nsresult aStatus) {
 
   // Make sure status will be a failure
   MOZ_ASSERT(NS_FAILED(aStatus));
+#ifdef MOZ_FIREBLOOD_GECKO
+  aStatus = static_cast<nsresult>(fb_cache_iter_norm_close_status(
+      NS_SUCCEEDED(aStatus) ? 1u : 0u, static_cast<uint32_t>(aStatus),
+      static_cast<uint32_t>(NS_ERROR_UNEXPECTED)));
+#else
   if (NS_SUCCEEDED(aStatus)) {
     aStatus = NS_ERROR_UNEXPECTED;
   }
+#endif
 
   if (NS_FAILED(mStatus)) {
     return NS_ERROR_NOT_AVAILABLE;

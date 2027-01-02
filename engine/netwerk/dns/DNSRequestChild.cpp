@@ -15,6 +15,9 @@
 #include "nsNetAddr.h"
 #include "nsTArray.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::ipc;
 
@@ -76,7 +79,12 @@ ChildDNSRecord::ChildDNSRecord(const DNSRecord& reply,
 
 NS_IMETHODIMP
 ChildDNSRecord::GetCanonicalName(nsACString& result) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_dnsrc_can_get_canon(mFlags,
+                                  nsIDNSService::RESOLVE_CANONICAL_NAME)) {
+#else
   if (!(mFlags & nsIDNSService::RESOLVE_CANONICAL_NAME)) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
@@ -104,7 +112,11 @@ ChildDNSRecord::GetTrrFetchDurationNetworkOnly(double* aTime) {
 
 NS_IMETHODIMP
 ChildDNSRecord::GetNextAddr(uint16_t port, NetAddr* addr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_dnsrc_next_addr_ok(mCurrent, mAddresses.Length())) {
+#else
   if (mCurrent >= mAddresses.Length()) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
@@ -155,7 +167,11 @@ ChildDNSRecord::GetNextAddrAsString(nsACString& result) {
 
 NS_IMETHODIMP
 ChildDNSRecord::HasMore(bool* result) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *result = fb_net_dnsrc_has_more(mCurrent, mAddresses.Length()) != 0;
+#else
   *result = mCurrent < mAddresses.Length();
+#endif
   return NS_OK;
 }
 
@@ -260,9 +276,16 @@ ChildDNSByTypeRecord::GetType(uint32_t* aType) {
       },
       [](TypeRecordTxt&) { return nsIDNSService::RESOLVE_TYPE_TXT; },
       [&](TypeRecordHTTPSSVC&) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        return static_cast<nsIDNSService::ResolveType>(
+            fb_net_dnsrc_pick_type_code(mType,
+                                        nsIDNSService::RESOLVE_TYPE_SVCB,
+                                        nsIDNSService::RESOLVE_TYPE_HTTPSSVC));
+#else
         return mType == nsIDNSService::RESOLVE_TYPE_SVCB
                    ? nsIDNSService::RESOLVE_TYPE_SVCB
                    : nsIDNSService::RESOLVE_TYPE_HTTPSSVC;
+#endif
       });
   return NS_OK;
 }

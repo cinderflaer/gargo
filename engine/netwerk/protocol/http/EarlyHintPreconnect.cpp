@@ -10,6 +10,9 @@
 #include "mozilla/dom/Element.h"
 #include "nsIOService.h"
 #include "nsIURI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -67,6 +70,13 @@ EarlyHintsPreConnectOverride::GetAllow1918(bool* allow) {
 void EarlyHintPreconnect::MaybePreconnect(
     const LinkHeader& aHeader, nsIURI* aBaseURI,
     OriginAttributes&& aOriginAttributes) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_eh_can_preconnect(
+          StaticPrefs::network_early_hints_preconnect_enabled() ? 1u : 0u,
+          gIOService ? 1u : 0u)) {
+    return;
+  }
+#else
   if (!StaticPrefs::network_early_hints_preconnect_enabled()) {
     return;
   }
@@ -74,6 +84,7 @@ void EarlyHintPreconnect::MaybePreconnect(
   if (!gIOService) {
     return;
   }
+#endif
 
   nsCOMPtr<nsIURI> uri;
   if (NS_FAILED(aHeader.NewResolveHref(getter_AddRefs(uri), aBaseURI))) {
@@ -94,7 +105,13 @@ void EarlyHintPreconnect::MaybePreconnect(
   // preconnect attempts here.
   CORSMode corsMode = dom::Element::StringToCORSMode(aHeader.mCrossOrigin);
   gIOService->SpeculativeConnectWithOriginAttributesNative(
+#ifdef MOZ_FIREBLOOD_GECKO
+      uri, std::move(aOriginAttributes), callbacks,
+      fb_http_eh_is_anonymous(static_cast<int32_t>(corsMode),
+                              static_cast<int32_t>(CORS_ANONYMOUS)) != 0);
+#else
       uri, std::move(aOriginAttributes), callbacks, corsMode == CORS_ANONYMOUS);
+#endif
 }
 
 }  // namespace mozilla::net

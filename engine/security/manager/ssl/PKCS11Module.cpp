@@ -9,6 +9,9 @@
 #include "nsComponentManagerUtils.h"
 #include "nsNSSCertHelper.h"
 #include "nsNSSComponent.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::psm;
 
@@ -26,7 +29,15 @@ PKCS11Module::PKCS11Module(SECMODModule* module) {
 static nsresult NormalizeModuleNameOut(const char* moduleNameIn,
                                        nsACString& moduleNameOut) {
   // Easy case: this isn't the builtin roots module.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_pk11mod_is_root_module(
+          reinterpret_cast<const uint8_t*>(moduleNameIn),
+          moduleNameIn ? strlen(moduleNameIn) : 0,
+          reinterpret_cast<const uint8_t*>(kRootModuleName.get()),
+          kRootModuleName.Length())) {
+#else
   if (nsDependentCString(moduleNameIn) != kRootModuleName) {
+#endif
     moduleNameOut.Assign(moduleNameIn);
     return NS_OK;
   }

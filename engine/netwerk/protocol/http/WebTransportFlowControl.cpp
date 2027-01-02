@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "WebTransportFlowControl.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -14,7 +17,14 @@ SenderFlowControlStreamType::CreateStreamsBlockedCapsule() {
   }
 
   Capsule capsule = Capsule::WebTransportStreamsBlocked(
+#ifdef MOZ_FIREBLOOD_GECKO
+      *blockedNeeded,
+      fb_http_wt_is_bidi(static_cast<int32_t>(mType),
+                         static_cast<int32_t>(WebTransportStreamType::BiDi)) !=
+          0);
+#else
       *blockedNeeded, mType == WebTransportStreamType::BiDi);
+#endif
   CapsuleEncoder encoder;
   encoder.EncodeCapsule(capsule);
   BlockedSent();
@@ -50,13 +60,24 @@ SenderFlowControlSession::CreateSessionDataBlockedCapsule() {
 }
 
 Maybe<CapsuleEncoder> ReceiverFlowControlStreamType::CreateMaxStreamsCapsule() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_wt_should_send(CapsuleNeeded() ? 1u : 0u)) {
+#else
   if (!CapsuleNeeded()) {
+#endif
     return Nothing();
   }
 
   uint64_t maxStreams = NextLimit();
   Capsule capsule = Capsule::WebTransportMaxStreams(
+#ifdef MOZ_FIREBLOOD_GECKO
+      maxStreams,
+      fb_http_wt_is_bidi(static_cast<int32_t>(mType),
+                         static_cast<int32_t>(WebTransportStreamType::BiDi)) !=
+          0);
+#else
       maxStreams, mType == WebTransportStreamType::BiDi);
+#endif
   CapsuleEncoder encoder;
   encoder.EncodeCapsule(capsule);
   CapsuleSent(maxStreams);

@@ -6,6 +6,9 @@
 
 #include "mozilla/dom/BrowsingContext.h"
 #include "nsICookieNotification.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -41,8 +44,17 @@ NS_IMETHODIMP CookieNotification::GetIsThirdParty(bool* aResult) {
 NS_IMETHODIMP
 CookieNotification::GetBatchDeletedCookies(nsIArray** aResult) {
   NS_ENSURE_ARG_POINTER(aResult);
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_TRUE(
+      fb_cookie_notif_is_batch_deleted(
+          static_cast<int32_t>(mAction),
+          static_cast<int32_t>(nsICookieNotification::COOKIES_BATCH_DELETED)) !=
+          0,
+      NS_ERROR_NOT_AVAILABLE);
+#else
   NS_ENSURE_TRUE(mAction == nsICookieNotification::COOKIES_BATCH_DELETED,
                  NS_ERROR_NOT_AVAILABLE);
+#endif
 
   *aResult = mBatchDeletedCookies;
   NS_IF_ADDREF(*aResult);
