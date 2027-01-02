@@ -742,6 +742,30 @@ static void Tokenize(
     }
   };
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (input && inputLen > 0) {
+    uint64_t offset = 0;
+    const uint64_t total = static_cast<uint64_t>(inputLen);
+    while (offset <= total) {
+      FbTokenItemBounds fb{};
+      const uint64_t rem = total - offset;
+      if (fb_http_next_tokenized_item_bounds(
+              reinterpret_cast<const uint8_t*>(input + offset), rem,
+              static_cast<uint8_t>(token), &fb) != FB_OK ||
+          fb.end > rem || fb.start > fb.end || fb.next_pos > rem) {
+        break;
+      }
+      consumer(input + offset + fb.start,
+               static_cast<uint32_t>(fb.end - fb.start));
+      if (!fb.found) {
+        return;
+      }
+      offset += fb.next_pos;
+    }
+    return;
+  }
+#endif
+
   const char* first = input;
   bool inQuote = false;
   const char* result = nullptr;
@@ -785,6 +809,28 @@ ParsedHeaderValueList::ParsedHeaderValueList(const char* t, uint32_t len,
 
 void ParsedHeaderValueList::ParseNameAndValue(const char* input,
                                               bool allowInvalidValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (input) {
+    FbNameValueBounds fb{};
+    const uint64_t len = static_cast<uint64_t>(strlen(input));
+    if (fb_http_parse_name_and_value_bounds(
+            reinterpret_cast<const uint8_t*>(input), len,
+            allowInvalidValue ? 1u : 0u, &fb) == FB_OK &&
+        fb.name_end <= len && fb.val_end <= len) {
+      if (fb.flags & FB_NV_SKIP) {
+        return;
+      }
+      const bool fbQuoted = (fb.flags & FB_NV_IS_QUOTED) != 0;
+      const char* fbValPtr =
+          (fb.val_end > fb.val_start) ? (input + fb.val_start) : nullptr;
+      const int32_t fbValLen = static_cast<int32_t>(fb.val_end - fb.val_start);
+      mValues.AppendElement(ParsedHeaderPair(
+          input + fb.name_start, static_cast<int32_t>(fb.name_end - fb.name_start),
+          fbValPtr, fbValLen, fbQuoted));
+      return;
+    }
+  }
+#endif
   const char* nameStart = input;
   const char* nameEnd = nullptr;
   const char* valueStart = input;

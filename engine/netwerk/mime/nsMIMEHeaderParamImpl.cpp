@@ -210,6 +210,24 @@ nsresult nsMIMEHeaderParamImpl::DoGetParameter(
 // remove backslash-encoded sequences from quoted-strings
 // modifies aValue, potentially shortening it
 void RemoveQuotedStringEscapes(nsCString& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!aValue.IsEmpty()) {
+    nsAutoCString unescaped;
+    const uint64_t cap = static_cast<uint64_t>(aValue.Length());
+    if (unescaped.SetLength(cap, mozilla::fallible)) {
+      uint64_t outLen = 0;
+      if (fb_http_unescape_quoted_string(
+              reinterpret_cast<const uint8_t*>(aValue.BeginReading()), cap,
+              reinterpret_cast<uint8_t*>(unescaped.BeginWriting()), cap,
+              &outLen) == FB_OK &&
+          outLen <= cap) {
+        unescaped.SetLength(static_cast<nsCString::size_type>(outLen));
+        aValue = std::move(unescaped);
+        return;
+      }
+    }
+  }
+#endif
   nsAutoCString unescaped;
   unescaped.SetCapacity(aValue.Length());
 
@@ -365,6 +383,12 @@ bool addContinuation(nsTArray<Continuation>& aArray, uint32_t aIndex,
 
 // parse a segment number; return -1 on error
 int32_t parseSegmentNumber(const char* aValue, int32_t aLen) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aLen >= 0) {
+    return fb_mime_parse_segment_number(
+        reinterpret_cast<const uint8_t*>(aValue), static_cast<uint64_t>(aLen));
+  }
+#endif
   if (aLen < 1) {
     NS_WARNING("segment number missing");
     return -1;
@@ -1036,6 +1060,25 @@ nsMIMEHeaderParamImpl::DecodeParameter(const nsACString& aParamValue,
 // Decode Q encoding (RFC 2047). Returns Nothing() on bad syntax.
 // static
 Maybe<nsCString> DecodeQ(const char* in, uint32_t length) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (length > 0 && in) {
+    nsCString dest;
+    const uint64_t cap = static_cast<uint64_t>(length);
+    if (dest.SetLength(cap, mozilla::fallible)) {
+      uint64_t outLen = 0;
+      const int32_t fbRc = fb_mime_decode_q(
+          reinterpret_cast<const uint8_t*>(in), cap,
+          reinterpret_cast<uint8_t*>(dest.BeginWriting()), cap, &outLen);
+      if (fbRc == 1 && outLen <= cap) {
+        dest.SetLength(static_cast<nsCString::size_type>(outLen));
+        return Some(std::move(dest));
+      }
+      if (fbRc == 0) {
+        return Nothing();
+      }
+    }
+  }
+#endif
   nsCString dest;
   dest.SetCapacity(length);
 

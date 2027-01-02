@@ -211,6 +211,26 @@ void CookieParser::GetTokenValue(nsACString::const_char_iterator& aIter,
                                  nsDependentCSubstring& aTokenString,
                                  nsDependentCSubstring& aTokenValue,
                                  bool& aEqualsFound) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aIter < aEndIter) {
+    FbTokenValueBounds fb{};
+    const uint64_t rem = static_cast<uint64_t>(aEndIter - aIter);
+    if (fb_cookie_parse_token_value_bounds(
+            reinterpret_cast<const uint8_t*>(&(*aIter)), rem, &fb) == FB_OK &&
+        fb.tok_end <= rem && fb.val_end <= rem && fb.next_pos <= rem) {
+      aTokenString.Rebind(aIter + fb.tok_start, aIter + fb.tok_end);
+      if (fb.eq_found) {
+        aEqualsFound = true;
+        aTokenValue.Rebind(aIter + fb.val_start, aIter + fb.val_end);
+      } else {
+        aEqualsFound = false;
+        aTokenValue.Rebind(aIter, aIter);
+      }
+      aIter += fb.next_pos;
+      return;
+    }
+  }
+#endif
   nsACString::const_char_iterator start;
   nsACString::const_char_iterator lastSpace;
   // initialize value string to clear garbage
@@ -269,6 +289,16 @@ void CookieParser::GetTokenValue(nsACString::const_char_iterator& aIter,
 // Tests for control characters, defined by RFC 5234 to be %x00-1F / %x7F.
 // An exception is made for HTAB as the cookie spec treats that as whitespace.
 static bool ContainsControlChars(const nsACString& aString) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_cookie_contains_ctl(
+        reinterpret_cast<const uint8_t*>(aString.BeginReading()),
+        static_cast<uint64_t>(aString.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   const auto* start = aString.BeginReading();
   const auto* end = aString.EndReading();
 
