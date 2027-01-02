@@ -1521,13 +1521,22 @@ nsresult nsHttpChannelAuthProvider::PromptForIdentity(
   }
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcap4_prompt_add_domain(
+          authFlags, nsIHttpAuthenticator::IDENTITY_INCLUDES_DOMAIN) != 0) {
+    promptFlags |= nsIAuthInformation::NEED_DOMAIN;
+  }
+  if (fb_http_hcap4_prompt_add_cross_origin(mCrossOrigin ? 1u : 0u) != 0) {
+    promptFlags |= nsIAuthInformation::CROSS_ORIGIN_SUB_RESOURCE;
+  }
+#else
   if (authFlags & nsIHttpAuthenticator::IDENTITY_INCLUDES_DOMAIN) {
     promptFlags |= nsIAuthInformation::NEED_DOMAIN;
   }
-
   if (mCrossOrigin) {
     promptFlags |= nsIAuthInformation::CROSS_ORIGIN_SUB_RESOURCE;
   }
+#endif
 
   RefPtr<nsHTTPAuthInformation> holder =
       new nsHTTPAuthInformation(promptFlags, realmU, authType);
@@ -1539,9 +1548,11 @@ nsresult nsHttpChannelAuthProvider::PromptForIdentity(
   rv = authPrompt->AsyncPromptAuth(channel, this, nullptr, level, holder,
                                    getter_AddRefs(mAsyncPromptAuthCancelable));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcap4_prompt_fallback_sync(NS_SUCCEEDED(rv) ? 1u : 0u) == 0) {
+#else
   if (NS_SUCCEEDED(rv)) {
-    // indicate using this error code that authentication prompt
-    // result is expected asynchronously
+#endif
     rv = NS_ERROR_IN_PROGRESS;
   } else {
     // Fall back to synchronous prompt
@@ -1627,8 +1638,12 @@ NS_IMETHODIMP nsHttpChannelAuthProvider::OnAuthAvailable(
   nsCString creds;
   rv = GenCredsAndSetEntry(auth, mProxyAuth, scheme, host, port, path, realm,
                            mCurrentChallenge, *ident, sessionStateGrip, creds);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcap4_on_auth_avail_in_progress(
+          (rv == NS_ERROR_IN_PROGRESS) ? 1u : 0u) != 0) {
+#else
   if (rv == NS_ERROR_IN_PROGRESS) {
-    // OnCredsGenerated will be called and needs mCurrentChallenge.
+#endif
     return NS_OK;
   }
 
@@ -1671,8 +1686,15 @@ NS_IMETHODIMP nsHttpChannelAuthProvider::OnAuthCancelled(nsISupports* aContext,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcap4_auth_cancelled_should_retry(
+          userCancel ? 1u : 0u, mRemainingChallenges.IsEmpty() ? 1u : 0u) !=
+      0) {
+    if (true) {
+#else
   if (userCancel) {
     if (!mRemainingChallenges.IsEmpty()) {
+#endif
       // there are still some challenges to process, do so
 
       // Get rid of current continuationState to avoid reusing it in
@@ -1693,7 +1715,12 @@ NS_IMETHODIMP nsHttpChannelAuthProvider::OnAuthCancelled(nsISupports* aContext,
         mRemainingChallenges.Truncate();
         return ContinueOnAuthAvailable(creds);
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_http_hcap4_creds_gen_is_in_progress(
+              (rv == NS_ERROR_IN_PROGRESS) ? 1u : 0u) != 0) {
+#else
       if (rv == NS_ERROR_IN_PROGRESS) {
+#endif
         // GetCredentials successfully queued another authprompt for
         // a challenge from the list, we are now waiting for the user
         // to provide the credentials
@@ -1772,7 +1799,11 @@ NS_IMETHODIMP nsHttpChannelAuthProvider::OnCredsGenerated(
 nsresult nsHttpChannelAuthProvider::ContinueOnAuthAvailable(
     const nsACString& creds) {
   nsresult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcap4_continue_is_proxy(mProxyAuth ? 1u : 0u) != 0) {
+#else
   if (mProxyAuth) {
+#endif
     rv = mAuthChannel->SetProxyCredentials(creds);
   } else {
     rv = mAuthChannel->SetWWWCredentials(creds);
@@ -1803,7 +1834,12 @@ void nsHttpChannelAuthProvider::SetAuthorizationHeader(
   nsISupports** continuationState;
 
   nsAutoCString suffix;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcap4_set_auth_hdr_is_proxy(
+          (header == nsHttp::Proxy_Authorization) ? 1u : 0u) != 0) {
+#else
   if (header == nsHttp::Proxy_Authorization) {
+#endif
     continuationState = &mProxyAuthContinuationState;
 
     if (mProxyInfo) {
@@ -1836,17 +1872,21 @@ void nsHttpChannelAuthProvider::SetAuthorizationHeader(
     // stored in the cache since that is most likely to be valid.
     if (header == nsHttp::Authorization && entry->Domain()[0] == '\0') {
       GetIdentityFromURI(0, ident);
-      // if the usernames match, then clear the ident so we will pick
-      // up the one from the auth cache instead.
-      // when this is undesired, specify LOAD_EXPLICIT_CREDENTIALS load
-      // flag.
-      if (ident.User() == entry->User()) {
-        uint32_t loadFlags;
-        if (NS_SUCCEEDED(mAuthChannel->GetLoadFlags(&loadFlags)) &&
-            !(loadFlags & nsIChannel::LOAD_EXPLICIT_CREDENTIALS)) {
-          ident.Clear();
-        }
+      uint32_t loadFlags = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (NS_SUCCEEDED(mAuthChannel->GetLoadFlags(&loadFlags)) &&
+          fb_http_hcap4_match_cached_user(
+              1u, 1u, (ident.User() == entry->User()) ? 1u : 0u, loadFlags,
+              nsIChannel::LOAD_EXPLICIT_CREDENTIALS) != 0) {
+        ident.Clear();
       }
+#else
+      if (ident.User() == entry->User() &&
+          NS_SUCCEEDED(mAuthChannel->GetLoadFlags(&loadFlags)) &&
+          !(loadFlags & nsIChannel::LOAD_EXPLICIT_CREDENTIALS)) {
+        ident.Clear();
+      }
+#endif
     }
     bool identFromURI;
     if (ident.IsEmpty()) {
@@ -1862,7 +1902,13 @@ void nsHttpChannelAuthProvider::SetAuthorizationHeader(
     // stored credentials or a stored challenge from which to derive
     // credentials.  if the identity is from the URI, then we cannot use
     // the stored credentials.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_hcap4_preemptive_need_gen(
+            creds.IsEmpty() ? 1u : 0u, identFromURI ? 1u : 0u,
+            entry->Challenge().IsEmpty() ? 1u : 0u) != 0) {
+#else
     if ((creds.IsEmpty() || identFromURI) && !entry->Challenge().IsEmpty()) {
+#endif
       nsCOMPtr<nsIHttpAuthenticator> auth;
       nsAutoCString unused;
       rv = GetAuthenticator(entry->Challenge(), unused, getter_AddRefs(auth));

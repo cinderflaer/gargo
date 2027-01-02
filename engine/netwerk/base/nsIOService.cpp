@@ -2086,7 +2086,12 @@ IOServiceProxyCallback::OnProxyAvailable(nsICancelable* request,
 
   nsLoadFlags loadFlags = 0;
   channel->GetLoadFlags(&loadFlags);
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool anonymous =
+      fb_net_ios5_spec_is_anon(loadFlags, nsIRequest::LOAD_ANONYMOUS) != 0;
+#else
   bool anonymous = !!(loadFlags & nsIRequest::LOAD_ANONYMOUS);
+#endif
   if (mOriginAttributes) {
     speculativeHandler->SpeculativeConnectWithOriginAttributesNative(
         uri, std::move(mOriginAttributes.ref()), mCallbacks, anonymous);
@@ -2167,9 +2172,18 @@ nsresult nsIOService::SpeculativeConnectInternal(
                          nsIContentPolicy::TYPE_SPECULATIVE));
 
     // Check if https-only, or https-first would upgrade the request
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool upg1 =
+        nsHTTPSOnlyUtils::ShouldUpgradeRequest(aURI, httpsOnlyCheckLoadInfo);
+    const bool upg2 = !upg1 && nsHTTPSOnlyUtils::ShouldUpgradeHttpsFirstRequest(
+                                   aURI, httpsOnlyCheckLoadInfo);
+    if (fb_net_ios5_spec_need_https_upgrade(upg1 ? 1u : 0u, upg2 ? 1u : 0u) !=
+        0) {
+#else
     if (nsHTTPSOnlyUtils::ShouldUpgradeRequest(aURI, httpsOnlyCheckLoadInfo) ||
         nsHTTPSOnlyUtils::ShouldUpgradeHttpsFirstRequest(
             aURI, httpsOnlyCheckLoadInfo)) {
+#endif
       rv = NS_GetSecureUpgradedURI(aURI, getter_AddRefs(httpsURI));
       NS_ENSURE_SUCCESS(rv, rv);
       aURI = httpsURI.get();
@@ -2205,7 +2219,12 @@ nsresult nsIOService::SpeculativeConnectInternal(
     // DNS lookup, so we should return early to avoid that.
     bool hasProxyFilterRegistered = false;
     (void)pps->GetHasProxyFilterRegistered(&hasProxyFilterRegistered);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_ios5_spec_no_cb_filter_err(
+            0u, hasProxyFilterRegistered ? 1u : 0u) != 0) {
+#else
     if (hasProxyFilterRegistered) {
+#endif
       return NS_ERROR_FAILURE;
     }
   } else {
@@ -2237,7 +2256,13 @@ NS_IMETHODIMP nsIOService::SpeculativeConnectWithOriginAttributes(
     nsIURI* aURI, JS::Handle<JS::Value> aOriginAttributes,
     nsIInterfaceRequestor* aCallbacks, bool aAnonymous, JSContext* aCx) {
   OriginAttributes attrs;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isObj = aOriginAttributes.isObject();
+  const bool initOk = isObj && attrs.Init(aCx, aOriginAttributes);
+  if (fb_net_ios5_spec_obj_init_ok(isObj ? 1u : 0u, initOk ? 1u : 0u) == 0) {
+#else
   if (!aOriginAttributes.isObject() || !attrs.Init(aCx, aOriginAttributes)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -2264,12 +2289,15 @@ nsIOService::RegisterProtocolHandler(const nsACString& aScheme,
                                      nsIProtocolHandler* aHandler,
                                      uint32_t aProtocolFlags,
                                      int32_t aDefaultPort) {
-  if (mShutdown) {
-    return NS_ERROR_NOT_AVAILABLE;
-  }
-  if (aScheme.IsEmpty()) {
-    return NS_ERROR_INVALID_ARG;
-  }
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t blk = fb_net_ios5_reg_proto_blocked(
+      mShutdown ? 1u : 0u, aScheme.IsEmpty() ? 1u : 0u);
+  if (blk == 1u) return NS_ERROR_NOT_AVAILABLE;
+  if (blk == 2u) return NS_ERROR_INVALID_ARG;
+#else
+  if (mShutdown) return NS_ERROR_NOT_AVAILABLE;
+  if (aScheme.IsEmpty()) return NS_ERROR_INVALID_ARG;
+#endif
 
   nsAutoCString scheme(aScheme);
   ToLowerCase(scheme);
@@ -2298,12 +2326,15 @@ nsIOService::RegisterProtocolHandler(const nsACString& aScheme,
 
 NS_IMETHODIMP
 nsIOService::UnregisterProtocolHandler(const nsACString& aScheme) {
-  if (mShutdown) {
-    return NS_OK;
-  }
-  if (aScheme.IsEmpty()) {
-    return NS_ERROR_INVALID_ARG;
-  }
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t ust = fb_net_ios5_unreg_proto_state(
+      mShutdown ? 1u : 0u, aScheme.IsEmpty() ? 1u : 0u);
+  if (ust == 1u) return NS_OK;
+  if (ust == 2u) return NS_ERROR_INVALID_ARG;
+#else
+  if (mShutdown) return NS_OK;
+  if (aScheme.IsEmpty()) return NS_ERROR_INVALID_ARG;
+#endif
 
   nsAutoCString scheme(aScheme);
   ToLowerCase(scheme);
@@ -2320,7 +2351,11 @@ nsIOService::SetSimpleURIUnknownRemoteSchemes(
   LOG(("nsIOService::SetSimpleUriUnknownRemoteSchemes"));
   mSimpleURIUnknownSchemes.SetAndMergeRemoteSchemes(aRemoteSchemes);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ios5_simple_uri_broadcast(XRE_IsParentProcess() ? 1u : 0u) != 0) {
+#else
   if (XRE_IsParentProcess()) {
+#endif
     // since we only expect parent and content processes to create URLs
     // that need to check the bypass list
     // we only broadcast the list to content processes
@@ -2343,15 +2378,20 @@ nsIOService::GetOverridenIpAddressSpace(
     nsILoadInfo::IPAddressSpace* aIpAddressSpace, const NetAddr& aAddr) {
   nsAutoCString addrPortString;
 
-  if (!StaticPrefs::network_lna_enabled()) {
-    return NS_ERROR_FAILURE;
-  }
-
   {
     AutoReadLock lock(mLock);
-    if (mPublicAddressSpaceOverridesList.IsEmpty() &&
-        mPrivateAddressSpaceOverridesList.IsEmpty() &&
-        mLocalAddressSpaceOverrideList.IsEmpty()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_ios5_lna_override_check(
+            StaticPrefs::network_lna_enabled() ? 1u : 0u,
+            mPublicAddressSpaceOverridesList.IsEmpty() ? 1u : 0u,
+            mPrivateAddressSpaceOverridesList.IsEmpty() ? 1u : 0u,
+            mLocalAddressSpaceOverrideList.IsEmpty() ? 1u : 0u) == 0) {
+#else
+    if (!StaticPrefs::network_lna_enabled() ||
+        (mPublicAddressSpaceOverridesList.IsEmpty() &&
+         mPrivateAddressSpaceOverridesList.IsEmpty() &&
+         mLocalAddressSpaceOverrideList.IsEmpty())) {
+#endif
       return NS_ERROR_FAILURE;
     }
   }
@@ -2361,7 +2401,12 @@ nsIOService::GetOverridenIpAddressSpace(
   AutoReadLock lock(mLock);
 
   for (const auto& ipAddr : mPublicAddressSpaceOverridesList) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_ios5_lna_match_space(addrPortString.Equals(ipAddr) ? 1u : 0u,
+                                    0u, 0u) == 1u) {
+#else
     if (addrPortString.Equals(ipAddr)) {
+#endif
       *aIpAddressSpace = nsILoadInfo::IPAddressSpace::Public;
       return NS_OK;
     }
@@ -2436,7 +2481,11 @@ nsIOService::ParseCacheControlHeader(const nsACString& aCacheControlHeader,
 
   uint32_t maxAge = 0;
   didParseValue = parser.MaxAge(&maxAge);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_ios5_cc_has_val(didParseValue ? 1u : 0u) != 0) {
+#else
   if (didParseValue) {
+#endif
     result.mMaxAge = maxAge;
   }
 

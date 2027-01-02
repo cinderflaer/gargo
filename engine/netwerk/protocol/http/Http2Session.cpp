@@ -3822,7 +3822,13 @@ nsresult Http2Session::WriteSegmentsAgain(nsAHttpSegmentWriter* writer,
   if (mInputFrameDataRead != mInputFrameDataSize) return NS_OK;
 
   MOZ_ASSERT(mInputFrameType != FRAME_TYPE_DATA);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s8_control_fn_in_range(
+          mInputFrameType, static_cast<uint32_t>(std::size(sControlFunctions))) !=
+      0) {
+#else
   if (mInputFrameType < std::size(sControlFunctions)) {
+#endif
     rv = sControlFunctions[mInputFrameType](this);
   } else {
     // Section 4.1 requires this to be ignored; though protocol_error would
@@ -3836,7 +3842,12 @@ nsresult Http2Session::WriteSegmentsAgain(nsAHttpSegmentWriter* writer,
   MOZ_ASSERT(NS_FAILED(rv) || mDownstreamState != BUFFERING_CONTROL_FRAME,
              "Control Handler returned OK but did not change state");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s8_should_close_goaway(mShouldGoAway ? 1u : 0u,
+                                       IsDone() ? 1u : 0u) != 0) {
+#else
   if (mShouldGoAway && IsDone()) {
+#endif
     Close(NS_OK);
   }
   return rv;
@@ -3922,11 +3933,19 @@ nsresult Http2Session::ProcessSlowConsumer(Http2StreamBase* slowConsumer,
         " %d\n",
         this, slowConsumer->StreamID(), static_cast<uint32_t>(rv),
         *countWritten));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s8_slow_consumer_eof(NS_SUCCEEDED(rv) ? 1u : 0u, *countWritten,
+                                     slowConsumer->RecvdFin() ? 1u : 0u) != 0) {
+    rv = NS_BASE_STREAM_CLOSED;
+  }
+  if (fb_http_h2s8_slow_consumer_fed(NS_SUCCEEDED(rv) ? 1u : 0u,
+                                     *countWritten) != 0) {
+#else
   if (NS_SUCCEEDED(rv) && !*countWritten && slowConsumer->RecvdFin()) {
     rv = NS_BASE_STREAM_CLOSED;
   }
-
   if (NS_SUCCEEDED(rv) && (*countWritten > 0)) {
+#endif
     // There have been buffered bytes successfully fed into the
     // formerly blocked consumer. Repeat until buffer empty or
     // consumer is blocked again.
@@ -3968,11 +3987,17 @@ void Http2Session::UpdateLocalStreamWindow(Http2StreamBase* stream,
        "unacked=%" PRIu64 " localWindow=%" PRId64 "\n",
        this, stream->StreamID(), bytes, unacked, localWindow));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s8_stream_win_should_ack(unacked, kMinimumToAck, localWindow,
+                                         kEmergencyWindowThreshold) == 0) {
+    return;
+  }
+#else
   if (!unacked) return;
-
   if ((unacked < kMinimumToAck) && (localWindow > kEmergencyWindowThreshold)) {
     return;
   }
+#endif
 
   if (!stream->HasSink()) {
     LOG3(
@@ -3984,7 +4009,11 @@ void Http2Session::UpdateLocalStreamWindow(Http2StreamBase* stream,
 
   // Generate window updates directly out of session instead of the stream
   // in order to avoid queue delays in getting the 'ACK' out.
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t toack = fb_http_h2s8_clamp_win_update(unacked);
+#else
   uint32_t toack = (unacked <= 0x7fffffffU) ? unacked : 0x7fffffffU;
+#endif
 
   LOG3(
       ("Http2Session::UpdateLocalStreamWindow Ack this=%p id=0x%X acksize=%d\n",
@@ -4020,14 +4049,22 @@ void Http2Session::UpdateLocalSessionWindow(uint32_t bytes) {
 
   // Don't necessarily ack every data packet. Only do it
   // after a significant amount of data.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s8_session_win_should_ack(mLocalSessionWindow, mInitialRwin,
+                                          kMinimumToAck,
+                                          kEmergencyWindowThreshold) == 0) {
+    return;
+  }
+  uint64_t toack64 = mInitialRwin - mLocalSessionWindow;
+  uint32_t toack = fb_http_h2s8_clamp_win_update(toack64);
+#else
   if ((mLocalSessionWindow > (mInitialRwin - kMinimumToAck)) &&
       (mLocalSessionWindow > kEmergencyWindowThreshold)) {
     return;
   }
-
-  // Only send max  bits of window updates at a time.
   uint64_t toack64 = mInitialRwin - mLocalSessionWindow;
   uint32_t toack = (toack64 <= 0x7fffffffU) ? toack64 : 0x7fffffffU;
+#endif
 
   LOG3(("Http2Session::UpdateLocalSessionWindow Ack this=%p acksize=%u\n", this,
         toack));
@@ -4087,6 +4124,17 @@ void Http2Session::Close(nsresult aReason) {
   mStreamTransactionHash.Clear();
   mTunnelStreams.Clear();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t goAwayReason = fb_http_h2s8_close_goaway_reason(
+      mGoAwayReason, NO_HTTP_ERROR, PROTOCOL_ERROR, INTERNAL_ERROR,
+      NS_SUCCEEDED(aReason) ? 1u : 0u,
+      (aReason == NS_ERROR_NET_HTTP2_SENT_GOAWAY ||
+       aReason == psm::GetXPCOMFromNSSError(
+                      SSL_ERROR_RENEGOTIATION_NOT_ALLOWED))
+          ? 1u
+          : 0u,
+      mCleanShutdown ? 1u : 0u);
+#else
   uint32_t goAwayReason;
   if (mGoAwayReason != NO_HTTP_ERROR) {
     goAwayReason = mGoAwayReason;
@@ -4101,6 +4149,7 @@ void Http2Session::Close(nsresult aReason) {
   } else {
     goAwayReason = INTERNAL_ERROR;
   }
+#endif
   if (!mAttemptingEarlyData) {
     GenerateGoAway(goAwayReason);
   }
@@ -4204,9 +4253,15 @@ nsresult Http2Session::OnReadSegment(const char* buf, uint32_t count,
 }
 
 bool Http2Session::OutputQueueHasRoom(uint32_t aCount) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_h2s8_output_queue_has_room(mOutputQueueUsed, aCount,
+                                            kQueueReserved,
+                                            mOutputQueueSize) != 0;
+#else
   CheckedInt<uint32_t> needed =
       CheckedInt<uint32_t>(mOutputQueueUsed) + aCount + kQueueReserved;
   return needed.isValid() && needed.value() <= mOutputQueueSize;
+#endif
 }
 
 nsresult Http2Session::CommitToSegmentSize(uint32_t count,
@@ -4394,15 +4449,19 @@ Http2Session::ALPNCallback(nsITLSSocketControl* tlsSocketControl) {
     int16_t version = tlsSocketControl->GetSSLVersionOffered();
     LOG3(("Http2Session::ALPNCallback version=%x\n", version));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_http_h2s8_alpn_version_ok(
+               version, nsITLSSocketControl::TLS_VERSION_1_2,
+               gHttpHandler->IsH2MandatorySuiteEnabled() ? 1u : 0u) != 0;
+#else
     if (version == nsITLSSocketControl::TLS_VERSION_1_2 &&
         !gHttpHandler->IsH2MandatorySuiteEnabled()) {
-      LOG3(("Http2Session::ALPNCallback Mandatory Cipher Suite Unavailable\n"));
       return false;
     }
-
     if (version >= nsITLSSocketControl::TLS_VERSION_1_2) {
       return true;
     }
+#endif
   }
   return false;
 }

@@ -996,7 +996,12 @@ bool TRRService::ConfirmationContext::HandleEvent(ConfirmationEvent aEvent,
     }
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_trrs3_confirm_skip_mode(
+            service->mConfirmationNS.Equals("skip"_ns) ? 1u : 0u) != 0) {
+#else
     if (service->mConfirmationNS.Equals("skip"_ns)) {
+#endif
       LOG((
           "mConfirmationNS == skip. mConfirmation.mState -> CONFIRM_DISABLED"));
       SetState(CONFIRM_DISABLED);
@@ -1020,7 +1025,13 @@ bool TRRService::ConfirmationContext::HandleEvent(ConfirmationEvent aEvent,
 
   auto maybeConfirm = [&](const char* aReason) {
     service->mLock.AssertCurrentThreadOwns();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_trrs3_maybe_confirm_skip(
+            TRR_DISABLED(mode) ? 1u : 0u,
+            (mState == CONFIRM_DISABLED) ? 1u : 0u, mTask ? 1u : 0u) != 0) {
+#else
     if (TRR_DISABLED(mode) || mState == CONFIRM_DISABLED || mTask) {
+#endif
       LOG(
           ("TRRService:MaybeConfirm(%s) mode=%d, mTask=%p "
            "mState=%d\n",
@@ -1139,11 +1150,15 @@ bool TRRService::ConfirmationContext::HandleEvent(ConfirmationEvent aEvent,
       LOG(("Setting timer to reconfirm %u", uint32_t(mRetryInterval)));
       NS_NewTimerWithCallback(getter_AddRefs(mTimer), this, mRetryInterval,
                               nsITimer::TYPE_ONE_SHOT);
-      // double the interval up to this point
+#ifdef MOZ_FIREBLOOD_GECKO
+      mRetryInterval = fb_net_trrs3_confirm_retry_interval(
+          mRetryInterval, StaticPrefs::network_trr_max_retry_timeout_ms());
+#else
       mRetryInterval *= 2;
       if (mRetryInterval > StaticPrefs::network_trr_max_retry_timeout_ms()) {
         mRetryInterval = StaticPrefs::network_trr_max_retry_timeout_ms();
       }
+#endif
       break;
     default:
       MOZ_ASSERT_UNREACHABLE("Unexpected ConfirmationEvent");
@@ -1155,7 +1170,13 @@ bool TRRService::ConfirmationContext::HandleEvent(ConfirmationEvent aEvent,
 bool TRRService::MaybeBootstrap(const nsACString& aPossible,
                                 nsACString& aResult) {
   MutexAutoLock lock(mLock);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_trrs3_bootstrap_skip(
+          (mMode == nsIDNSService::MODE_TRROFF) ? 1u : 0u,
+          mBootstrapAddr.IsEmpty() ? 1u : 0u) != 0) {
+#else
   if (mMode == nsIDNSService::MODE_TRROFF || mBootstrapAddr.IsEmpty()) {
+#endif
     return false;
   }
 
@@ -1195,7 +1216,11 @@ bool TRRService::IsDomainBlocked(const nsACString& aHost,
     int32_t until =
         *val + int32_t(StaticPrefs::network_trr_temp_blocklist_duration_sec());
     int32_t expire = NowInSeconds();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_trrs3_domain_blocked_active(until, expire) != 0) {
+#else
     if (until > expire) {
+#endif
       LOG(("Host [%s] is TRR blocklisted\n", PromiseFlatCString(aHost).get()));
       return true;
     }
@@ -1213,14 +1238,18 @@ bool TRRService::IsTemporarilyBlocked(const nsACString& aHost,
                                       bool aPrivateBrowsing,
                                       bool aParentsToo)  // false if domain
 {
-  if (!StaticPrefs::network_trr_temp_blocklist()) {
-    LOG(("TRRService::IsTemporarilyBlocked temp blocklist disabled by pref"));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_trrs3_temp_blocked_skip(
+          StaticPrefs::network_trr_temp_blocklist() ? 1u : 0u,
+          (mMode == nsIDNSService::MODE_TRRONLY) ? 1u : 0u) != 0) {
     return false;
   }
-
-  if (mMode == nsIDNSService::MODE_TRRONLY) {
-    return false;  // might as well try
+#else
+  if (!StaticPrefs::network_trr_temp_blocklist() ||
+      mMode == nsIDNSService::MODE_TRRONLY) {
+    return false;
   }
+#endif
 
   LOG(("Checking if host [%s] is blocklisted",
        nsPromiseFlatCString(aHost).get()));
@@ -1266,11 +1295,24 @@ bool TRRService::IsExcludedFromTRR_unlocked(const nsACString& aHost,
   // The effective resolver mode for this lookup is TRR-only when either the
   // request explicitly asked for TRR_ONLY_MODE, or the request doesn't
   // override the mode and the global mode is MODE_TRRONLY.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool trrOnly =
+      fb_net_trrs3_excl_trr_only(
+          aRequestMode, nsIRequest::TRR_ONLY_MODE, nsIRequest::TRR_DEFAULT_MODE,
+          (mMode == nsIDNSService::MODE_TRRONLY) ? 1u : 0u) != 0;
+  const bool checkDNSSuffix =
+      fb_net_trrs3_excl_check_dns_suffix(
+          trrOnly ? 1u : 0u,
+          StaticPrefs::network_trr_exclude_dns_suffix_in_mode_trronly() ? 1u
+                                                                        : 0u) !=
+      0;
+#else
   const bool trrOnly = aRequestMode == nsIRequest::TRR_ONLY_MODE ||
                        (aRequestMode == nsIRequest::TRR_DEFAULT_MODE &&
                         mMode == nsIDNSService::MODE_TRRONLY);
   const bool checkDNSSuffix =
       !trrOnly || StaticPrefs::network_trr_exclude_dns_suffix_in_mode_trronly();
+#endif
 
   int32_t dot = 0;
   // iteratively check the sub-domain of |aHost|
@@ -1376,38 +1418,40 @@ static char StatusToChar(nsresult aLookupStatus, nsresult aChannelStatus) {
   // aChannelStatus. Otherwise, we parse the response - if it's not a valid DNS
   // packet or doesn't contain the correct responses aLookupStatus will be a
   // failure code.
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool hasConnectiviy = true;
+  if (aChannelStatus != NS_OK) {
+    if (nsCOMPtr<nsIIOService> ios = do_GetIOService()) {
+      ios->GetConnectivity(&hasConnectiviy);
+    }
+  }
+  return static_cast<char>(fb_net_trrs3_status_char(
+      (aChannelStatus == NS_OK) ? 1u : 0u, (aLookupStatus == NS_OK) ? 1u : 0u,
+      hasConnectiviy ? 1u : 0u,
+      (aChannelStatus == NS_ERROR_NET_TIMEOUT_EXTERNAL) ? 1u : 0u,
+      (aChannelStatus == NS_ERROR_UNKNOWN_HOST) ? 1u : 0u,
+      (NS_ERROR_GET_MODULE(aChannelStatus) == NS_ERROR_MODULE_NETWORK) ? 1u
+                                                                       : 0u));
+#else
   if (aChannelStatus == NS_OK) {
-    // Return + if confirmation was OK, or - if confirmation failed
     return aLookupStatus == NS_OK ? '+' : '-';
   }
-
   if (nsCOMPtr<nsIIOService> ios = do_GetIOService()) {
     bool hasConnectiviy = true;
     ios->GetConnectivity(&hasConnectiviy);
-    if (!hasConnectiviy) {
-      // Browser has no active network interfaces = is offline.
-      return 'o';
-    }
+    if (!hasConnectiviy) return 'o';
   }
-
   switch (aChannelStatus) {
     case NS_ERROR_NET_TIMEOUT_EXTERNAL:
-      // TRR timeout expired
       return 't';
     case NS_ERROR_UNKNOWN_HOST:
-      // TRRServiceChannel failed to due to unresolved host
       return 'd';
     default:
       break;
   }
-
-  // The error is a network error
-  if (NS_ERROR_GET_MODULE(aChannelStatus) == NS_ERROR_MODULE_NETWORK) {
-    return 'n';
-  }
-
-  // Some other kind of failure.
+  if (NS_ERROR_GET_MODULE(aChannelStatus) == NS_ERROR_MODULE_NETWORK) return 'n';
   return '?';
+#endif
 }
 
 void TRRService::RetryTRRConfirm() {
@@ -1440,15 +1484,26 @@ void TRRService::ConfirmationContext::RecordTRRStatus(TRR* aTrrRequest) {
     mLastConfirmationStatus = channelStatus;
   }
 
-  if (NS_SUCCEEDED(channelStatus)) {
-    LOG(("TRRService::RecordTRRStatus channel success"));
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t recAct = fb_net_trrs3_record_status_reset(
+      NS_SUCCEEDED(channelStatus) ? 1u : 0u,
+      (OwningObject()->Mode() == nsIDNSService::MODE_TRRFIRST) ? 1u : 0u);
+  if (recAct == 1u) {
     mTRRFailures = 0;
     return;
   }
-
+  if (recAct == 2u) {
+    return;
+  }
+#else
+  if (NS_SUCCEEDED(channelStatus)) {
+    mTRRFailures = 0;
+    return;
+  }
   if (OwningObject()->Mode() != nsIDNSService::MODE_TRRFIRST) {
     return;
   }
+#endif
 
   // only count failures while in OK state
   if (State() != CONFIRM_OK) {

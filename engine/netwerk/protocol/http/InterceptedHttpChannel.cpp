@@ -1506,13 +1506,18 @@ InterceptedHttpChannel::RetargetDeliveryTo(nsISerialEventTarget* aNewTarget) {
   NS_ENSURE_ARG(aNewTarget);
 
   // If retargeting to the main thread, do nothing.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ihc4_retarget_is_same_thread(
+          aNewTarget->IsOnCurrentThread() ? 1u : 0u) != 0) {
+    return NS_OK;
+  }
+  if (fb_http_ihc4_has_pump(mPump ? 1u : 0u) == 0) {
+#else
   if (aNewTarget->IsOnCurrentThread()) {
     return NS_OK;
   }
-
-  // Retargeting is only valid during OnStartRequest for nsIChannels.  So
-  // we should only be called if we have a pump.
   if (!mPump) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
@@ -1551,7 +1556,11 @@ InterceptedHttpChannel::CheckListenerChain() {
 // methods while the saved mSynthesizedCacheInfo does not exist.
 NS_IMETHODIMP
 InterceptedHttpChannel::IsFromCache(bool* value) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ihc4_cache_info_present(mSynthesizedCacheInfo ? 1u : 0u) != 0) {
+#else
   if (mSynthesizedCacheInfo) {
+#endif
     return mSynthesizedCacheInfo->IsFromCache(value);
   }
   *value = false;
@@ -1765,7 +1774,14 @@ void InterceptedHttpChannel::InterceptionTimeStamps::Init(
   mStatus = Initialized;
 
   mIsNonSubresourceRequest = nsContentUtils::IsNonSubresourceRequest(aChannel);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mKey = fb_http_ihc4_ts_init_key_is_nav(mIsNonSubresourceRequest ? 1u : 0u) !=
+                 0
+             ? "navigation"_ns
+             : "subresource"_ns;
+#else
   mKey = mIsNonSubresourceRequest ? "navigation"_ns : "subresource"_ns;
+#endif
   nsCOMPtr<nsIInterceptedChannel> interceptedChannel =
       do_QueryInterface(aChannel);
   // It must be a InterceptedHttpChannel
@@ -1782,14 +1798,27 @@ void InterceptedHttpChannel::InterceptionTimeStamps::RecordTime(
   // method.
   MOZ_ASSERT(aStatus == Synthesized || aStatus == Reset ||
              aStatus == Canceled || aStatus == Redirected);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ihc4_ts_record_allowed(static_cast<uint32_t>(mStatus),
+                                     static_cast<uint32_t>(Canceled)) == 0) {
+    return;
+  }
+  const uint32_t nextSt = fb_http_ihc4_ts_next_status(
+      static_cast<uint32_t>(mStatus), static_cast<uint32_t>(aStatus),
+      static_cast<uint32_t>(Initialized), static_cast<uint32_t>(Synthesized),
+      static_cast<uint32_t>(Reset), static_cast<uint32_t>(Redirected),
+      static_cast<uint32_t>(Created),
+      static_cast<uint32_t>(CanceledAfterSynthesized),
+      static_cast<uint32_t>(CanceledAfterReset),
+      static_cast<uint32_t>(CanceledAfterRedirected));
+  if (nextSt == UINT32_MAX) {
+    return;
+  }
+  mStatus = static_cast<Status>(nextSt);
+#else
   if (mStatus == Canceled) {
     return;
   }
-
-  // If current status is not Initialized, only Canceled can be recorded.
-  // That means it is canceled after other operation is done, ex. synthesized.
-  MOZ_ASSERT(mStatus == Initialized || aStatus == Canceled);
-
   switch (mStatus) {
     case Initialized:
       mStatus = aStatus;
@@ -1803,14 +1832,13 @@ void InterceptedHttpChannel::InterceptionTimeStamps::RecordTime(
     case Redirected:
       mStatus = CanceledAfterRedirected;
       break;
-    // Channel is cancelled before calling AsyncOpenInternal(), no need to
-    // record the cancel time stamp.
     case Created:
       return;
     default:
       MOZ_ASSERT(false);
       break;
   }
+#endif
 
   RecordTimeInternal(std::move(aTimeStamp));
 }
@@ -1828,7 +1856,14 @@ void InterceptedHttpChannel::InterceptionTimeStamps::RecordTimeInternal(
     TimeStamp&& aTimeStamp) {
   MOZ_ASSERT(mStatus != Created);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_ihc4_ts_should_collapse_cancel(
+          static_cast<uint32_t>(mStatus), static_cast<uint32_t>(Canceled),
+          static_cast<uint32_t>(mStage),
+          static_cast<uint32_t>(InterceptionFinish)) != 0) {
+#else
   if (mStatus == Canceled && mStage != InterceptionFinish) {
+#endif
     mFetchHandlerStart = aTimeStamp;
     mFetchHandlerFinish = aTimeStamp;
     mStage = InterceptionFinish;
@@ -1920,6 +1955,39 @@ void InterceptedHttpChannel::InterceptionTimeStamps::GenKeysWithStatus(
 void InterceptedHttpChannel::InterceptionTimeStamps::SaveTimeStamps() {
   MOZ_ASSERT(mStatus != Initialized && mStatus != Created);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t saveKind = fb_http_ihc4_save_ts_kind(
+      static_cast<uint32_t>(mStatus), static_cast<uint32_t>(Reset),
+      static_cast<uint32_t>(Synthesized));
+  const bool recSub = fb_http_ihc4_save_subres_record(
+                          mIsNonSubresourceRequest ? 1u : 0u,
+                          mSubresourceKey.IsEmpty() ? 1u : 0u) != 0;
+  if (saveKind == 1u) {
+    glean::service_worker::fetch_event_channel_reset.Get(mKey)
+        .AccumulateRawDuration(mInterceptionFinish - mFetchHandlerFinish);
+    if (recSub) {
+      glean::service_worker::fetch_event_channel_reset.Get(mSubresourceKey)
+          .AccumulateRawDuration(mInterceptionFinish - mFetchHandlerFinish);
+    }
+  } else if (saveKind == 2u) {
+    glean::service_worker::fetch_event_finish_synthesized_response.Get(mKey)
+        .AccumulateRawDuration(mInterceptionFinish - mFetchHandlerFinish);
+    if (recSub) {
+      glean::service_worker::fetch_event_finish_synthesized_response
+          .Get(mSubresourceKey)
+          .AccumulateRawDuration(mInterceptionFinish - mFetchHandlerFinish);
+    }
+  }
+  if (fb_http_ihc4_ts_has_fetch_start(mFetchHandlerStart.IsNull() ? 1u : 0u) !=
+      0) {
+    glean::service_worker::fetch_event_dispatch.Get(mKey).AccumulateRawDuration(
+        mFetchHandlerStart - mInterceptionStart);
+    if (recSub) {
+      glean::service_worker::fetch_event_dispatch.Get(mSubresourceKey)
+          .AccumulateRawDuration(mFetchHandlerStart - mInterceptionStart);
+    }
+  }
+#else
   if (mStatus == Reset) {
     glean::service_worker::fetch_event_channel_reset.Get(mKey)
         .AccumulateRawDuration(mInterceptionFinish - mFetchHandlerFinish);
@@ -1936,16 +2004,15 @@ void InterceptedHttpChannel::InterceptionTimeStamps::SaveTimeStamps() {
           .AccumulateRawDuration(mInterceptionFinish - mFetchHandlerFinish);
     }
   }
-
   if (!mFetchHandlerStart.IsNull()) {
     glean::service_worker::fetch_event_dispatch.Get(mKey).AccumulateRawDuration(
         mFetchHandlerStart - mInterceptionStart);
-
     if (!mIsNonSubresourceRequest && !mSubresourceKey.IsEmpty()) {
       glean::service_worker::fetch_event_dispatch.Get(mSubresourceKey)
           .AccumulateRawDuration(mFetchHandlerStart - mInterceptionStart);
     }
   }
+#endif
 
   nsAutoCString key, subresourceKey;
   GenKeysWithStatus(key, subresourceKey);
