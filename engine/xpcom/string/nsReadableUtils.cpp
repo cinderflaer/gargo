@@ -535,6 +535,30 @@ bool AsciiCaseInsensitiveFindInReadable(
 bool AsciiCaseInsensitiveFindInReadable(const nsAString& aPattern,
                                         nsAString::const_iterator& aSearchStart,
                                         nsAString::const_iterator& aSearchEnd) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const char16_t* begin = aSearchStart.get();
+    const char16_t* end = aSearchEnd.get();
+    if (end >= begin) {
+      uint64_t fbOff = 0;
+      const int32_t fbRc = fb_str_find_in_readable_ci_u16(
+          reinterpret_cast<const uint16_t*>(begin),
+          static_cast<uint64_t>(end - begin),
+          reinterpret_cast<const uint16_t*>(aPattern.BeginReading()),
+          static_cast<uint64_t>(aPattern.Length()), &fbOff);
+      if (fbRc == 0) {
+        aSearchStart = aSearchEnd;
+        return false;
+      }
+      if (fbRc == 1) {
+        aSearchStart.advance(static_cast<ptrdiff_t>(fbOff));
+        aSearchEnd = aSearchStart;
+        aSearchEnd.advance(aPattern.Length());
+        return true;
+      }
+    }
+  }
+#endif
   return FindInReadableWith(aPattern, aSearchStart, aSearchEnd,
                             AsciiCaseInsensitiveComparator());
 }
@@ -665,6 +689,23 @@ bool FindCharInReadable(char16_t aChar, nsAString::const_iterator& aSearchStart,
 bool FindCharInReadable(char aChar, nsACString::const_iterator& aSearchStart,
                         const nsACString::const_iterator& aSearchEnd) {
   ptrdiff_t fragmentLength = aSearchEnd.get() - aSearchStart.get();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fragmentLength >= 0) {
+    uint64_t fbOff = 0;
+    const int32_t fbRc = fb_str_find_char_in_readable(
+        reinterpret_cast<const uint8_t*>(aSearchStart.get()),
+        static_cast<uint64_t>(fragmentLength), static_cast<uint8_t>(aChar),
+        &fbOff);
+    if (fbRc == 1) {
+      aSearchStart.advance(static_cast<ptrdiff_t>(fbOff));
+      return true;
+    }
+    if (fbRc == 0) {
+      aSearchStart.advance(fragmentLength);
+      return false;
+    }
+  }
+#endif
 
   const char* charFoundAt =
       nsCharTraits<char>::find(aSearchStart.get(), fragmentLength, aChar);
@@ -678,6 +719,18 @@ bool FindCharInReadable(char aChar, nsACString::const_iterator& aSearchStart,
 }
 
 bool StringBeginsWith(const nsAString& aSource, const nsAString& aSubstring) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_str_begins_with_u16(
+        reinterpret_cast<const uint16_t*>(aSource.BeginReading()),
+        static_cast<uint64_t>(aSource.Length()),
+        reinterpret_cast<const uint16_t*>(aSubstring.BeginReading()),
+        static_cast<uint64_t>(aSubstring.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   nsAString::size_type src_len = aSource.Length(),
                        sub_len = aSubstring.Length();
   if (sub_len > src_len) {
@@ -697,6 +750,18 @@ bool StringBeginsWith(const nsAString& aSource, const nsAString& aSubstring,
 }
 
 bool StringBeginsWith(const nsACString& aSource, const nsACString& aSubstring) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_str_begins_with(
+        reinterpret_cast<const uint8_t*>(aSource.BeginReading()),
+        static_cast<uint64_t>(aSource.Length()),
+        reinterpret_cast<const uint8_t*>(aSubstring.BeginReading()),
+        static_cast<uint64_t>(aSubstring.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   nsACString::size_type src_len = aSource.Length(),
                         sub_len = aSubstring.Length();
   if (sub_len > src_len) {
@@ -716,6 +781,18 @@ bool StringBeginsWith(const nsACString& aSource, const nsACString& aSubstring,
 }
 
 bool StringEndsWith(const nsAString& aSource, const nsAString& aSubstring) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_str_ends_with_u16(
+        reinterpret_cast<const uint16_t*>(aSource.BeginReading()),
+        static_cast<uint64_t>(aSource.Length()),
+        reinterpret_cast<const uint16_t*>(aSubstring.BeginReading()),
+        static_cast<uint64_t>(aSubstring.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   nsAString::size_type src_len = aSource.Length(),
                        sub_len = aSubstring.Length();
   if (sub_len > src_len) {
@@ -736,6 +813,18 @@ bool StringEndsWith(const nsAString& aSource, const nsAString& aSubstring,
 }
 
 bool StringEndsWith(const nsACString& aSource, const nsACString& aSubstring) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_str_ends_with(
+        reinterpret_cast<const uint8_t*>(aSource.BeginReading()),
+        static_cast<uint64_t>(aSource.Length()),
+        reinterpret_cast<const uint8_t*>(aSubstring.BeginReading()),
+        static_cast<uint64_t>(aSubstring.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   nsACString::size_type src_len = aSource.Length(),
                         sub_len = aSubstring.Length();
   if (sub_len > src_len) {

@@ -10333,6 +10333,45 @@ int32_t fb_str_find_char_in_readable_u16(
     uint16_t needle,
     uint64_t *out_off);
 
+/* ---------- Wave 31: nsReadableUtils (FindChar, BeginsWith/EndsWith, CI Find u16) ---------- */
+
+int32_t fb_str_find_char_in_readable(
+    const uint8_t *hay_ptr,
+    uint64_t hay_len,
+    uint8_t needle,
+    uint64_t *out_off);
+
+int32_t fb_str_begins_with(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    const uint8_t *sub_ptr,
+    uint64_t sub_len);
+
+int32_t fb_str_ends_with(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    const uint8_t *sub_ptr,
+    uint64_t sub_len);
+
+int32_t fb_str_begins_with_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len,
+    const uint16_t *sub_ptr,
+    uint64_t sub_len);
+
+int32_t fb_str_ends_with_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len,
+    const uint16_t *sub_ptr,
+    uint64_t sub_len);
+
+int32_t fb_str_find_in_readable_ci_u16(
+    const uint16_t *hay_ptr,
+    uint64_t hay_len,
+    const uint16_t *ndl_ptr,
+    uint64_t ndl_len,
+    uint64_t *out_off);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
