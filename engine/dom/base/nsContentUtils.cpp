@@ -2063,6 +2063,26 @@ bool nsContentUtils::GetPseudoAttributeValue(const nsString& aSource,
                                              nsAtom* aName, nsAString& aValue) {
   aValue.Truncate();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const char16_t* nameBuf = aName->GetUTF16String();
+    const uint64_t nameLen = static_cast<uint64_t>(aName->GetLength());
+    uint64_t fbOff = 0;
+    uint64_t fbLen = 0;
+    const int32_t fbRc = fb_dom_get_pseudo_attr_bounds_u16(
+        reinterpret_cast<const uint16_t*>(aSource.get()),
+        static_cast<uint64_t>(aSource.Length()),
+        reinterpret_cast<const uint16_t*>(nameBuf), nameLen, &fbOff, &fbLen);
+    if (fbRc == 0) {
+      return false;
+    }
+    if (fbRc == 1 && fbOff + fbLen <= static_cast<uint64_t>(aSource.Length())) {
+      aValue.Assign(aSource.get() + fbOff, static_cast<uint32_t>(fbLen));
+      return true;
+    }
+  }
+#endif
+
   const char16_t* start = aSource.get();
   const char16_t* end = start + aSource.Length();
   const char16_t* iter;

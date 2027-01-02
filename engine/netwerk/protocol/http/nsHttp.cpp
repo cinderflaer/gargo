@@ -1270,11 +1270,25 @@ uint8_t GetWebTransportErrorFromNSResult(nsresult aResult) {
 }
 
 uint64_t WebTransportErrorToHttp3Error(uint32_t aErrorCode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_wt_err_to_h3(aErrorCode);
+#else
   return kWebTransportErrorCodeStart + aErrorCode +
          static_cast<uint64_t>(aErrorCode) / 0x1e;
+#endif
 }
 
 Maybe<uint32_t> Http3ErrorToWebTransportError(uint64_t aErrorCode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t fbWt = 0;
+  const int32_t fbRc = fb_http_h3_err_to_wt(aErrorCode, &fbWt);
+  if (fbRc == 1) {
+    return Some(fbWt);
+  }
+  if (fbRc == 0) {
+    return Nothing();
+  }
+#endif
   // Outside the range reserved for WT_APPLICATION_ERROR, or one of the
   // reserved (GREASE) codepoints inside it: not an application error code.
   if (aErrorCode < kWebTransportErrorCodeStart ||

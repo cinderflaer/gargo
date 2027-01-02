@@ -4277,6 +4277,20 @@ nsresult HasRootDomain(const nsACString& aInput, const nsACString& aHost,
 
   *aResult = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_net_has_root_domain(
+        reinterpret_cast<const uint8_t*>(aInput.BeginReading()),
+        static_cast<uint64_t>(aInput.Length()),
+        reinterpret_cast<const uint8_t*>(aHost.BeginReading()),
+        static_cast<uint64_t>(aHost.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      *aResult = fbRc == 1;
+      return NS_OK;
+    }
+  }
+#endif
+
   // If the strings are the same, we obviously have a match.
   if (aInput == aHost) {
     *aResult = true;

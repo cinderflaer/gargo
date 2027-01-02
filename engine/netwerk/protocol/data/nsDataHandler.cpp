@@ -111,6 +111,25 @@ nsDataHandler::AllowPort(int32_t port, const char* scheme, bool* _retval) {
 namespace {
 
 bool TrimSpacesAndBase64(nsACString& aMimeType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t fbStart = 0;
+    uint64_t fbEnd = 0;
+    const int32_t fbRc = fb_data_uri_trim_and_base64_bounds(
+        reinterpret_cast<const uint8_t*>(aMimeType.BeginReading()),
+        static_cast<uint64_t>(aMimeType.Length()), &fbStart, &fbEnd);
+    if (fbRc == 0 || fbRc == 1) {
+      if (fbEnd <= fbStart) {
+        aMimeType.Truncate();
+      } else {
+        aMimeType.Assign(
+            Substring(aMimeType, static_cast<size_t>(fbStart),
+                      static_cast<size_t>(fbEnd - fbStart)));
+      }
+      return fbRc == 1;
+    }
+  }
+#endif
   const char* beg = aMimeType.BeginReading();
   const char* end = aMimeType.EndReading();
 

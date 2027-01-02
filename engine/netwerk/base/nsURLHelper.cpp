@@ -652,6 +652,14 @@ void net_ToLowerCase(char* str, uint32_t length) {
 }
 
 void net_ToLowerCase(char* str) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (str &&
+      fb_url_to_lower_cstr_inplace(reinterpret_cast<uint8_t*>(str),
+                                   static_cast<uint64_t>(strlen(str))) ==
+          FB_OK) {
+    return;
+  }
+#endif
   for (; *str; ++str) ToLower(*str);
 }
 

@@ -10183,6 +10183,39 @@ int32_t fb_url_to_lower_inplace(
     uint8_t *buf_ptr,
     uint64_t buf_len);
 
+/* ---------- Wave 27: Data URI Trim/Base64, Root Domain, WT<->H3 Err, PseudoAttr, LowerCstr ---------- */
+
+int32_t fb_data_uri_trim_and_base64_bounds(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_start,
+    uint64_t *out_end);
+
+int32_t fb_net_has_root_domain(
+    const uint8_t *input_ptr,
+    uint64_t input_len,
+    const uint8_t *host_ptr,
+    uint64_t host_len);
+
+uint64_t fb_http_wt_err_to_h3(
+    uint32_t wt_code);
+
+int32_t fb_http_h3_err_to_wt(
+    uint64_t h3_code,
+    uint32_t *out_wt);
+
+int32_t fb_dom_get_pseudo_attr_bounds_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len,
+    const uint16_t *name_ptr,
+    uint64_t name_len,
+    uint64_t *out_off,
+    uint64_t *out_len);
+
+int32_t fb_url_to_lower_cstr_inplace(
+    uint8_t *buf_ptr,
+    uint64_t max_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
