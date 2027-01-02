@@ -27485,6 +27485,58 @@ int32_t fb_http_h3s_set_resp_state(uint32_t interim, int32_t reading_interim, in
 int32_t fb_http_h3s_is_would_block(uint32_t rv_is_wb);
 uint64_t fb_http_h3s_total_sent_add(uint64_t total_sent, uint64_t delta);
 
+/* Wave 97: nsHttpConnectionMgr, nsClientAuthRemember, ContentSignatureVerifier */
+int32_t fb_http_cmgr_ensure_sts_skip(uint32_t has_lock, uint32_t shutting_down);
+int32_t fb_http_cmgr_sts_result(uint32_t has_sts, int32_t ok_rv, int32_t unavail_rv);
+int32_t fb_http_cmgr_can_post_event(uint32_t has_target);
+uint32_t fb_http_cmgr_prune_delay_ms(uint32_t time_in_sec);
+uint64_t fb_http_cmgr_next_wakeup_sec(uint64_t time_in_sec, uint64_t now_sec);
+int32_t fb_http_cmgr_keep_prune_timer(uint32_t idle_conns, uint32_t active_conns, uint32_t h2_enabled);
+int32_t fb_http_cmgr_stop_timeout_tick(uint32_t armed, uint32_t active_conns);
+int32_t fb_http_cmgr_observe_timer_kind(uint32_t is_prune, uint32_t is_timeout, uint32_t is_traffic, uint32_t is_throttle, uint32_t is_resume);
+uint32_t fb_http_cmgr_tx_runnable_prio(uint32_t is_trr, uint32_t normal_prio, uint32_t high_prio);
+int32_t fb_http_cmgr_has_conn_info(uint32_t has_ci);
+int32_t fb_http_cmgr_spec_refuse_local(uint32_t allow_1918, uint32_t has_ci, uint32_t is_local_ip);
+uint32_t fb_http_cmgr_spec_caps(uint32_t caps, uint32_t is_anon, uint32_t anon_flag, uint32_t soft_err_flag);
+uint32_t fb_http_cmgr_pack_param(uint32_t name, uint32_t value);
+int32_t fb_http_cmgr_should_schedule_pq(uint32_t already_scheduled);
+int32_t fb_http_cmgr_should_evict_entry(uint32_t is_empty);
+int32_t fb_http_cmgr_close_idle_guard(uint32_t has_ci, uint32_t has_entry, uint32_t close_ok);
+int32_t fb_http_cmgr_is_shutdown_ready(uint32_t has_target);
+int32_t fb_http_cmgr_need_psm_init(uint32_t is_child, uint32_t is_main_thread);
+int32_t fb_http_cmgr_duration_nonzero(uint32_t is_zero);
+int32_t fb_http_cmgr_has_url_len(uint64_t len);
+int32_t fb_sec_car_init_guard(uint32_t is_main_thread);
+int32_t fb_sec_car_init_has_mgr(uint32_t has_mgr);
+int32_t fb_sec_car_init_has_list(uint32_t has_list);
+int32_t fb_sec_car_comma_found(int32_t idx, int32_t not_found);
+int32_t fb_sec_car_non_empty(uint32_t is_empty);
+int32_t fb_sec_car_is_rememberable_type(int32_t type_val, int32_t persistent_val, int32_t temp_val);
+int32_t fb_sec_car_oa_obj_valid(uint32_t is_object, uint32_t init_ok);
+int32_t fb_sec_car_priv_match(uint32_t is_priv_ctx, uint32_t is_priv_dec);
+int32_t fb_sec_car_host_match(uint32_t host_eq);
+int32_t fb_sec_car_is_once_duration(int32_t dur, int32_t once_val);
+int32_t fb_sec_car_has_client_cert(uint32_t has_cert);
+int32_t fb_sec_car_migrate_needed(uint32_t already_migrated);
+int32_t fb_sec_car_is_persistent(int32_t type_val, int32_t persistent_val);
+int32_t fb_sec_car_should_populate_oa(uint32_t suffix_empty);
+int32_t fb_sec_car_rv_failed(uint32_t rv_failed);
+int32_t fb_sec_csv_has_global(uint32_t has_global);
+int32_t fb_sec_csv_should_report_err(uint64_t fp_len);
+int32_t fb_sec_csv_is_invalid_sig_rv(uint32_t is_invalid_sig);
+int32_t fb_sec_csv_callback_action(uint32_t rv_failed);
+int32_t fb_sec_csv_pem_token_action(uint32_t in_block, uint32_t is_footer, uint32_t is_header);
+int32_t fb_sec_csv_pem_chain_valid(uint32_t in_block, uint32_t cert_found);
+int32_t fb_sec_csv_chain_non_empty(uint64_t chain_len);
+int32_t fb_sec_csv_sec_ok(int32_t srv, int32_t sec_success);
+int32_t fb_sec_csv_cert_chain_err_val(uint32_t is_expired, uint32_t is_not_yet_valid);
+int32_t fb_sec_csv_is_fatal_pkix(uint32_t is_fatal);
+int32_t fb_sec_csv_has_spki(uint32_t has_spki);
+int32_t fb_sec_csv_has_pubkey(uint32_t has_key);
+int32_t fb_sec_csv_pkix_ok(uint32_t res_ok);
+int32_t fb_sec_csv_token_empty(uint32_t is_empty);
+uint32_t fb_sec_csv_default_err_code(void);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

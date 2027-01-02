@@ -80,7 +80,11 @@ ContentSignatureVerifier::AsyncVerifyContentSignature(
   NS_ENSURE_ARG_POINTER(aCx);
 
   nsIGlobalObject* globalObject = xpc::CurrentNativeGlobal(aCx);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(!fb_sec_csv_has_global(globalObject ? 1u : 0u))) {
+#else
   if (NS_WARN_IF(!globalObject)) {
+#endif
     return NS_ERROR_UNEXPECTED;
   }
 
@@ -115,20 +119,34 @@ nsresult VerifyContentSignatureTask::CalculateResult() {
   // 3 is the default, non-specific, "something failed" error.
   nsAutoCString errorLabel("otherError"_ns);
   nsAutoCString certFingerprint;
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t errorValue = fb_sec_csv_default_err_code();
+#else
   uint32_t errorValue = 3;
+#endif
   nsresult rv = VerifyContentSignatureInternal(
       mData, mCSHeader, mCertChain, mHostname, mTrustedRoot, errorLabel,
       certFingerprint, errorValue);
   if (NS_FAILED(rv)) {
     CSVerifier_LOG(("CSVerifier: Signature verification failed"));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_sec_csv_should_report_err(
+            static_cast<uint64_t>(certFingerprint.Length()))) {
+#else
     if (certFingerprint.Length() > 0) {
+#endif
       glean::security::content_signature_verification_errors
           .Get(certFingerprint, errorLabel)
           .Add();
     }
     glean::security::content_signature_verification_status
         .AccumulateSingleSample(errorValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_sec_csv_is_invalid_sig_rv(rv == NS_ERROR_INVALID_SIGNATURE ? 1u
+                                                                      : 0u)) {
+#else
     if (rv == NS_ERROR_INVALID_SIGNATURE) {
+#endif
       return NS_OK;
     }
     return rv;
@@ -142,7 +160,11 @@ nsresult VerifyContentSignatureTask::CalculateResult() {
 }
 
 void VerifyContentSignatureTask::CallCallback(nsresult rv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_csv_callback_action(NS_FAILED(rv) ? 1u : 0u) == 0) {
+#else
   if (NS_FAILED(rv)) {
+#endif
     mPromise->MaybeReject(rv);
   } else {
     mPromise->MaybeResolve(mSignatureVerified);
@@ -170,6 +192,33 @@ nsresult ReadChainIntoCertList(const nsACString& aCertChain,
   nsAutoCString blockData;
   while (tokenizer.hasMoreTokens()) {
     nsDependentCSubstring token = tokenizer.nextToken();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_sec_csv_token_empty(token.IsEmpty() ? 1u : 0u)) {
+      continue;
+    }
+    const int32_t pemAct = fb_sec_csv_pem_token_action(
+        inBlock ? 1u : 0u, (inBlock && token.Equals(footer)) ? 1u : 0u,
+        (!inBlock && token.Equals(header)) ? 1u : 0u);
+    if (pemAct == 1) {
+      inBlock = false;
+      certFound = true;
+      nsAutoCString derString;
+      nsresult rv = Base64Decode(blockData, derString);
+      if (NS_FAILED(rv)) {
+        CSVerifier_LOG(("CSVerifier: decoding the signature failed"));
+        return rv;
+      }
+      nsTArray<uint8_t> derBytes(derString.Data(), derString.Length());
+      aCertList.AppendElement(std::move(derBytes));
+    } else if (pemAct == 2) {
+      blockData.Append(token);
+    } else if (pemAct == 3) {
+      inBlock = true;
+      blockData = "";
+    }
+  }
+  if (!fb_sec_csv_pem_chain_valid(inBlock ? 1u : 0u, certFound ? 1u : 0u)) {
+#else
     if (token.IsEmpty()) {
       continue;
     }
@@ -195,6 +244,7 @@ nsresult ReadChainIntoCertList(const nsACString& aCertChain,
     }
   }
   if (inBlock || !certFound) {
+#endif
     // the PEM data did not end; bad data.
     CSVerifier_LOG(("CSVerifier: supplied chain contains bad data"));
     return NS_ERROR_FAILURE;
@@ -221,7 +271,11 @@ static nsresult VerifyContentSignatureInternal(
   if (NS_FAILED(rv)) {
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_csv_chain_non_empty(static_cast<uint64_t>(certList.Length()))) {
+#else
   if (certList.Length() < 1) {
+#endif
     return NS_ERROR_FAILURE;
   }
   // The 0th element should be the end-entity that issued the content
@@ -230,7 +284,11 @@ static nsresult VerifyContentSignatureInternal(
   Input certInput;
   mozilla::pkix::Result result =
       certInput.Init(certBytes.Elements(), certBytes.Length());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_csv_pkix_ok(result == Success ? 1u : 0u)) {
+#else
   if (result != Success) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -239,7 +297,12 @@ static nsresult VerifyContentSignatureInternal(
   SECStatus srv =
       PK11_HashBuf(SEC_OID_SHA256, fingerprint, certInput.UnsafeGetData(),
                    certInput.GetLength());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_csv_sec_ok(static_cast<int32_t>(srv),
+                         static_cast<int32_t>(SECSuccess))) {
+#else
   if (srv != SECSuccess) {
+#endif
     return NS_ERROR_FAILURE;
   }
   SECItem fingerprintItem = {siBuffer, fingerprint, SHA256_LENGTH};
@@ -269,6 +332,23 @@ static nsresult VerifyContentSignatureInternal(
       CertPolicyId::anyPolicy, nullptr /*stapledOCSPResponse*/);
   if (result != Success) {
     // if there was a library error, return an appropriate error
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_sec_csv_is_fatal_pkix(IsFatalError(result) ? 1u : 0u)) {
+      return NS_ERROR_FAILURE;
+    }
+    const int32_t errVal = fb_sec_csv_cert_chain_err_val(
+        result == mozilla::pkix::Result::ERROR_EXPIRED_CERTIFICATE ? 1u : 0u,
+        result == mozilla::pkix::Result::ERROR_NOT_YET_VALID_CERTIFICATE ? 1u
+                                                                         : 0u);
+    aErrorValue = static_cast<uint32_t>(errVal);
+    if (errVal == 4) {
+      aErrorLabel = "expiredCert"_ns;
+    } else if (errVal == 5) {
+      aErrorLabel = "certNotValidYet"_ns;
+    } else {
+      aErrorLabel = "buildCertChainFailed"_ns;
+    }
+#else
     if (IsFatalError(result)) {
       return NS_ERROR_FAILURE;
     }
@@ -285,6 +365,7 @@ static nsresult VerifyContentSignatureInternal(
       aErrorLabel = "buildCertChainFailed"_ns;
       aErrorValue = 6;
     }
+#endif
     CSVerifier_LOG(("CSVerifier: The supplied chain is bad (%s)",
                     MapResultToName(result)));
     return NS_ERROR_INVALID_SIGNATURE;
@@ -323,14 +404,22 @@ static nsresult VerifyContentSignatureInternal(
                       spkiInput.GetLength()};
   UniqueCERTSubjectPublicKeyInfo spki(
       SECKEY_DecodeDERSubjectPublicKeyInfo(&spkiItem));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_csv_has_spki(spki ? 1u : 0u)) {
+#else
   if (!spki) {
+#endif
     aErrorLabel = "extractKeyError"_ns;
     aErrorValue = 8;
     CSVerifier_LOG(("CSVerifier: couldn't decode spki"));
     return NS_ERROR_INVALID_SIGNATURE;
   }
   mozilla::UniqueSECKEYPublicKey key(SECKEY_ExtractPublicKey(spki.get()));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_csv_has_pubkey(key ? 1u : 0u)) {
+#else
   if (!key) {
+#endif
     aErrorLabel = "extractKeyError"_ns;
     aErrorValue = 8;
     CSVerifier_LOG(("CSVerifier: unable to extract a key"));

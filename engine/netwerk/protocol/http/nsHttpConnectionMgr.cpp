@@ -80,12 +80,21 @@ struct UrlMarker : public BaseMarkerType<UrlMarker> {
       mozilla::baseprofiler::SpliceableJSONWriter& aWriter,
       const mozilla::ProfilerString8View& aURL, const TimeDuration& aDuration,
       uint64_t aChannelId) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_cmgr_has_url_len(static_cast<uint64_t>(aURL.Length()))) {
+      aWriter.StringProperty("url", aURL);
+    }
+    if (fb_http_cmgr_duration_nonzero(aDuration.IsZero() ? 1u : 0u)) {
+      aWriter.DoubleProperty("duration", aDuration.ToMilliseconds());
+    }
+#else
     if (aURL.Length() != 0) {
       aWriter.StringProperty("url", aURL);
     }
     if (!aDuration.IsZero()) {
       aWriter.DoubleProperty("duration", aDuration.ToMilliseconds());
     }
+#endif
     aWriter.IntProperty("channelId", static_cast<int64_t>(aChannelId));
   }
 
@@ -131,11 +140,23 @@ nsresult nsHttpConnectionMgr::EnsureSocketThreadTarget() {
   auto lock = mSocketThreadTarget.Lock();
 
   // do nothing if already initialized or if we've shut down
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr_ensure_sts_skip(*lock ? 1u : 0u, mIsShuttingDown ? 1u : 0u)) {
+    return NS_OK;
+  }
+
+  *lock = sts;
+
+  return static_cast<nsresult>(fb_http_cmgr_sts_result(
+      sts ? 1u : 0u, static_cast<int32_t>(NS_OK),
+      static_cast<int32_t>(NS_ERROR_NOT_AVAILABLE)));
+#else
   if (*lock || mIsShuttingDown) return NS_OK;
 
   *lock = sts;
 
   return sts ? NS_OK : NS_ERROR_NOT_AVAILABLE;
+#endif
 }
 
 nsresult nsHttpConnectionMgr::Init(
@@ -223,7 +244,13 @@ nsresult nsHttpConnectionMgr::Shutdown() {
     auto lock = mSocketThreadTarget.Lock();
 
     // do nothing if already shutdown
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_http_cmgr_is_shutdown_ready(*lock ? 1u : 0u)) {
+      return NS_OK;
+    }
+#else
     if (!*lock) return NS_OK;
+#endif
 
     // Copy the target, then clear it to prevent further PostEvent calls from
     // succeeding.  This is how we indicate that we are shutting down.
@@ -260,7 +287,11 @@ nsresult nsHttpConnectionMgr::PostEvent(nsConnEventHandler handler,
     target = *lock;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_cmgr_can_post_event(target ? 1u : 0u)) {
+#else
   if (!target) {
+#endif
     NS_WARNING("cannot post event if not initialized");
     return NS_ERROR_NOT_INITIALIZED;
   }
@@ -278,8 +309,16 @@ void nsHttpConnectionMgr::PruneDeadConnectionsAfter(uint32_t timeInSeconds) {
   // failure to create a timer is not a fatal error, but idle connections
   // will not be cleaned up until we try to use them.
   if (mTimer) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    mTimeOfNextWakeUp = fb_http_cmgr_next_wakeup_sec(
+        static_cast<uint64_t>(timeInSeconds),
+        static_cast<uint64_t>(NowInSeconds()));
+    mTimer->Init(this, fb_http_cmgr_prune_delay_ms(timeInSeconds),
+                 nsITimer::TYPE_ONE_SHOT);
+#else
     mTimeOfNextWakeUp = timeInSeconds + NowInSeconds();
     mTimer->Init(this, timeInSeconds * 1000, nsITimer::TYPE_ONE_SHOT);
+#endif
   } else {
     NS_WARNING("failed to create: timer for pruning the dead connections!");
   }
@@ -288,10 +327,21 @@ void nsHttpConnectionMgr::PruneDeadConnectionsAfter(uint32_t timeInSeconds) {
 void nsHttpConnectionMgr::ConditionallyStopPruneDeadConnectionsTimer() {
   // Leave the timer in place if there are connections that potentially
   // need management
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t h2En =
+      (!mNumIdleConns && mNumActiveConns &&
+       StaticPrefs::network_http_http2_enabled())
+          ? 1u
+          : 0u;
+  if (fb_http_cmgr_keep_prune_timer(mNumIdleConns, mNumActiveConns, h2En)) {
+    return;
+  }
+#else
   if (mNumIdleConns ||
       (mNumActiveConns && StaticPrefs::network_http_http2_enabled())) {
     return;
   }
+#endif
 
   LOG(("nsHttpConnectionMgr::StopPruneDeadConnectionsTimer\n"));
 
@@ -309,9 +359,16 @@ void nsHttpConnectionMgr::ConditionallyStopTimeoutTick() {
        "armed=%d active=%d\n",
        mTimeoutTickArmed, mNumActiveConns));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_cmgr_stop_timeout_tick(mTimeoutTickArmed ? 1u : 0u,
+                                      mNumActiveConns)) {
+    return;
+  }
+#else
   if (!mTimeoutTickArmed) return;
 
   if (mNumActiveConns) return;
+#endif
 
   LOG(("nsHttpConnectionMgr::ConditionallyStopTimeoutTick stop==true\n"));
 
@@ -340,6 +397,27 @@ nsHttpConnectionMgr::Observe(nsISupports* subject, const char* topic,
 
   if (0 == strcmp(topic, NS_TIMER_CALLBACK_TOPIC)) {
     nsCOMPtr<nsITimer> timer = do_QueryInterface(subject);
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t timerKind = fb_http_cmgr_observe_timer_kind(
+        timer == mTimer ? 1u : 0u, timer == mTimeoutTick ? 1u : 0u,
+        timer == mTrafficTimer ? 1u : 0u, timer == mThrottleTicker ? 1u : 0u,
+        timer == mDelayedResumeReadTimer ? 1u : 0u);
+    if (timerKind == 1) {
+      (void)PruneDeadConnections();
+    } else if (timerKind == 2) {
+      TimeoutTick();
+    } else if (timerKind == 3) {
+      (void)PruneNoTraffic();
+    } else if (timerKind == 4) {
+      ThrottlerTick();
+    } else if (timerKind == 5) {
+      ResumeBackgroundThrottledTransactions();
+    } else {
+      MOZ_ASSERT(false, "unexpected timer-callback");
+      LOG(("Unexpected timer object\n"));
+      return NS_ERROR_UNEXPECTED;
+    }
+#else
     if (timer == mTimer) {
       (void)PruneDeadConnections();
     } else if (timer == mTimeoutTick) {
@@ -355,6 +433,7 @@ nsHttpConnectionMgr::Observe(nsISupports* subject, const char* topic,
       LOG(("Unexpected timer object\n"));
       return NS_ERROR_UNEXPECTED;
     }
+#endif
   }
 
   return NS_OK;
@@ -367,11 +446,18 @@ nsresult nsHttpConnectionMgr::AddTransaction(HttpTransactionShell* trans,
   LOG(("nsHttpConnectionMgr::AddTransaction [trans=%p %d]\n", trans, priority));
   // Make sure a transaction is not in a pending queue.
   CheckTransInPendingQueue(trans->AsHttpTransaction());
-  uint32_t runnablePriority = nsIRunnablePriority::PRIORITY_NORMAL;
   nsHttpTransaction* httpTrans = trans->AsHttpTransaction();
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t runnablePriority = fb_http_cmgr_tx_runnable_prio(
+      (httpTrans && httpTrans->IsTRRTransaction()) ? 1u : 0u,
+      nsIRunnablePriority::PRIORITY_NORMAL,
+      nsIRunnablePriority::PRIORITY_MEDIUMHIGH);
+#else
+  uint32_t runnablePriority = nsIRunnablePriority::PRIORITY_NORMAL;
   if (httpTrans && httpTrans->IsTRRTransaction()) {
     runnablePriority = nsIRunnablePriority::PRIORITY_MEDIUMHIGH;
   }
+#endif
   return PostEvent(&nsHttpConnectionMgr::OnMsgNewTransaction, priority,
                    trans->AsHttpTransaction(), runnablePriority);
 }
@@ -493,7 +579,11 @@ nsresult nsHttpConnectionMgr::DoShiftReloadConnectionCleanup() {
 
 nsresult nsHttpConnectionMgr::DoShiftReloadConnectionCleanupWithConnInfo(
     nsHttpConnectionInfo* aCI) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_cmgr_has_conn_info(aCI ? 1u : 0u)) {
+#else
   if (!aCI) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -509,7 +599,11 @@ nsresult nsHttpConnectionMgr::CloseAllIdleConnections() {
 
 nsresult nsHttpConnectionMgr::DoSingleConnectionCleanup(
     nsHttpConnectionInfo* aCI, uint32_t aPriority) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_cmgr_has_conn_info(aCI ? 1u : 0u)) {
+#else
   if (!aCI) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -536,7 +630,12 @@ class SpeculativeConnectArgs : public ARefBase {
 nsresult nsHttpConnectionMgr::SpeculativeConnect(
     nsHttpConnectionInfo* ci, nsIInterfaceRequestor* callbacks, uint32_t caps,
     SpeculativeTransaction* aTransaction, bool aFetchHTTPSRR) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr_need_psm_init(IsNeckoChild() ? 1u : 0u,
+                                 NS_IsMainThread() ? 1u : 0u)) {
+#else
   if (!IsNeckoChild() && NS_IsMainThread()) {
+#endif
     // HACK: make sure PSM gets initialized on the main thread.
     net_EnsurePSMInit();
   }
@@ -551,7 +650,14 @@ nsresult nsHttpConnectionMgr::SpeculativeConnect(
 
   // Hosts that are Local IP Literals should not be speculatively
   // connected - Bug 853423.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t isLocal =
+      (!allow1918 && ci && ci->HostIsLocalIPLiteral()) ? 1u : 0u;
+  if (fb_http_cmgr_spec_refuse_local(allow1918 ? 1u : 0u, ci ? 1u : 0u,
+                                     isLocal)) {
+#else
   if ((!allow1918) && ci && ci->HostIsLocalIPLiteral()) {
+#endif
     LOG(
         ("nsHttpConnectionMgr::SpeculativeConnect skipping RFC1918 "
          "address [%s]",
@@ -572,8 +678,13 @@ nsresult nsHttpConnectionMgr::SpeculativeConnect(
   NS_NewInterfaceRequestorAggregation(callbacks, nullptr,
                                       getter_AddRefs(wrappedCallbacks));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  caps = fb_http_cmgr_spec_caps(caps, ci->GetAnonymous() ? 1u : 0u,
+                                NS_HTTP_LOAD_ANONYMOUS, NS_HTTP_ERROR_SOFTLY);
+#else
   caps |= ci->GetAnonymous() ? NS_HTTP_LOAD_ANONYMOUS : 0;
   caps |= NS_HTTP_ERROR_SOFTLY;
+#endif
   args->mTrans = aTransaction
                      ? aTransaction
                      : new SpeculativeTransaction(ci, wrappedCallbacks, caps);
@@ -662,7 +773,12 @@ nsresult nsHttpConnectionMgr::CompleteUpgrade(
 }
 
 nsresult nsHttpConnectionMgr::UpdateParam(nsParamName name, uint16_t value) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t param = fb_http_cmgr_pack_param(static_cast<uint32_t>(name),
+                                           static_cast<uint32_t>(value));
+#else
   uint32_t param = (uint32_t(name) << 16) | uint32_t(value);
+#endif
   return PostEvent(&nsHttpConnectionMgr::OnMsgUpdateParam,
                    static_cast<int32_t>(param), nullptr);
 }
@@ -670,7 +786,12 @@ nsresult nsHttpConnectionMgr::UpdateParam(nsParamName name, uint16_t value) {
 void nsHttpConnectionMgr::ProcessPendingQForEntry(ConnectionEntry* aEntry) {
   LOG(("nsHttpConnectionMgr::ProcessPendingQForEntry [aEntry=%p]\n", aEntry));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_cmgr_should_schedule_pq(aEntry->mPendingQProcessingScheduled ? 1u
+                                                                            : 0u)) {
+#else
   if (aEntry->mPendingQProcessingScheduled) {
+#endif
     return;
   }
   aEntry->mPendingQProcessingScheduled = true;
@@ -734,7 +855,11 @@ void nsHttpConnectionMgr::OnMsgClearConnectionHistory(int32_t,
 
   for (auto iter = mCT.Iter(); !iter.Done(); iter.Next()) {
     RefPtr<ConnectionEntry> ent = iter.Data();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_cmgr_should_evict_entry(ent->IsEmpty() ? 1u : 0u)) {
+#else
     if (ent->IsEmpty()) {
+#endif
       mPendingQEntries.Remove(ent.get());
       iter.Remove();
     }
@@ -745,6 +870,17 @@ nsresult nsHttpConnectionMgr::CloseIdleConnection(nsHttpConnection* conn) {
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
   LOG(("nsHttpConnectionMgr::CloseIdleConnection %p conn=%p", this, conn));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t hasCI = conn->ConnectionInfo() ? 1u : 0u;
+  ConnectionEntry* ent =
+      hasCI ? mCT.GetWeak(conn->ConnectionInfo()->HashKey()) : nullptr;
+  const uint32_t hasEnt = ent ? 1u : 0u;
+  const uint32_t closeOk =
+      (hasEnt && NS_SUCCEEDED(ent->CloseIdleConnection(conn))) ? 1u : 0u;
+  if (!fb_http_cmgr_close_idle_guard(hasCI, hasEnt, closeOk)) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   if (!conn->ConnectionInfo()) {
     return NS_ERROR_UNEXPECTED;
   }
@@ -754,6 +890,7 @@ nsresult nsHttpConnectionMgr::CloseIdleConnection(nsHttpConnection* conn) {
   if (!ent || NS_FAILED(ent->CloseIdleConnection(conn))) {
     return NS_ERROR_UNEXPECTED;
   }
+#endif
 
   return NS_OK;
 }

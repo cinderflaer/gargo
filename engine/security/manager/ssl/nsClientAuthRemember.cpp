@@ -78,25 +78,42 @@ nsClientAuthRemember::GetEntryKey(/*out*/ nsACString& aEntryKey) {
 }
 
 nsresult nsClientAuthRememberService::Init() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_car_init_guard(NS_IsMainThread() ? 1u : 0u)) {
+#else
   if (!NS_IsMainThread()) {
+#endif
     NS_ERROR("nsClientAuthRememberService::Init called off the main thread");
     return NS_ERROR_NOT_SAME_THREAD;
   }
 
   nsCOMPtr<nsIDataStorageManager> dataStorageManager(
       do_GetService("@mozilla.org/security/datastoragemanager;1"));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_car_init_has_mgr(dataStorageManager ? 1u : 0u)) {
+#else
   if (!dataStorageManager) {
+#endif
     return NS_ERROR_FAILURE;
   }
   nsresult rv =
       dataStorageManager->Get(nsIDataStorageManager::ClientAuthRememberList,
                               getter_AddRefs(mClientAuthRememberList));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_car_rv_failed(NS_FAILED(rv) ? 1u : 0u)) {
+    return rv;
+  }
+  if (!fb_sec_car_init_has_list(mClientAuthRememberList ? 1u : 0u)) {
+    return NS_ERROR_FAILURE;
+  }
+#else
   if (NS_FAILED(rv)) {
     return rv;
   }
   if (!mClientAuthRememberList) {
     return NS_ERROR_FAILURE;
   }
+#endif
 
   return NS_OK;
 }
@@ -117,6 +134,19 @@ nsClientAuthRememberService::ForgetRememberedDecision(const nsACString& key) {
   nsAutoCString host(key);
   int32_t firstComma = host.FindChar(',');
   OriginAttributesPattern pattern;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_car_comma_found(firstComma, kNotFound)) {
+    // OA suffix starts two characters after the first comma (skip ",,").
+    OriginAttributes oa;
+    nsDependentCSubstring oaSuffix = Substring(key, firstComma + 2);
+    if (fb_sec_car_should_populate_oa(oaSuffix.IsEmpty() ? 1u : 0u)) {
+      (void)oa.PopulateFromSuffix(oaSuffix);
+    }
+    pattern = PatternForExactOA(oa);
+    host.Truncate(firstComma);
+  }
+  if (fb_sec_car_non_empty(host.IsEmpty() ? 1u : 0u)) {
+#else
   if (firstComma != kNotFound) {
     // OA suffix starts two characters after the first comma (skip ",,").
     OriginAttributes oa;
@@ -128,6 +158,7 @@ nsClientAuthRememberService::ForgetRememberedDecision(const nsACString& key) {
     host.Truncate(firstComma);
   }
   if (!host.IsEmpty()) {
+#endif
     mozilla::net::SSLTokensCache::ClearSessionCacheAndTokensForHost(host,
                                                                     pattern);
   }
@@ -149,8 +180,15 @@ nsClientAuthRememberService::GetDecisions(
     if (NS_FAILED(rv)) {
       return rv;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_sec_car_is_rememberable_type(
+            static_cast<int32_t>(type),
+            static_cast<int32_t>(nsIDataStorage::DataType::Persistent),
+            static_cast<int32_t>(nsIDataStorage::DataType::Temporary))) {
+#else
     if (type == nsIDataStorage::DataType::Persistent ||
         type == nsIDataStorage::DataType::Temporary) {
+#endif
       nsAutoCString key;
       rv = decision->GetKey(key);
       if (NS_FAILED(rv)) {
@@ -184,7 +222,14 @@ nsClientAuthRememberService::DeleteDecisionsByHost(
     const nsACString& aHostName, JS::Handle<JS::Value> aOriginAttributes,
     JSContext* aCx) {
   OriginAttributes attrs;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t isObj = aOriginAttributes.isObject() ? 1u : 0u;
+  const uint32_t initOk =
+      (isObj && attrs.Init(aCx, aOriginAttributes)) ? 1u : 0u;
+  if (!fb_sec_car_oa_obj_valid(isObj, initOk)) {
+#else
   if (!aOriginAttributes.isObject() || !attrs.Init(aCx, aOriginAttributes)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
   bool isPrivateContext = attrs.IsPrivateBrowsing();
@@ -202,7 +247,12 @@ nsClientAuthRememberService::DeleteDecisionsByHost(
       return rv;
     }
     bool isPrivateDecision = type == nsIDataStorage::DataType::Private;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_sec_car_priv_match(isPrivateContext ? 1u : 0u,
+                              isPrivateDecision ? 1u : 0u)) {
+#else
     if (isPrivateContext == isPrivateDecision) {
+#endif
       nsAutoCString key;
       rv = decision->GetKey(key);
       if (NS_FAILED(rv)) {
@@ -216,7 +266,11 @@ nsClientAuthRememberService::DeleteDecisionsByHost(
       RefPtr tmp = MakeRefPtr<nsClientAuthRemember>(key, value);
       nsAutoCString asciiHost;
       tmp->GetAsciiHost(asciiHost);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_sec_car_host_match(asciiHost.Equals(aHostName) ? 1u : 0u)) {
+#else
       if (asciiHost.Equals(aHostName)) {
+#endif
         rv = mClientAuthRememberList->Remove(key, type);
         if (NS_FAILED(rv)) {
           return rv;
@@ -252,6 +306,17 @@ nsClientAuthRememberService::RememberDecision(
 
   // If a decision is to only be used once, it doesn't need to be remembered in
   // any way.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_car_is_once_duration(
+          static_cast<int32_t>(aDuration),
+          static_cast<int32_t>(nsIClientAuthRememberService::Duration::Once))) {
+    return NS_OK;
+  }
+
+  // aClientCert == nullptr means: remember that user does not want to use a
+  // cert
+  if (fb_sec_car_has_client_cert(aClientCert ? 1u : 0u)) {
+#else
   if (aDuration == nsIClientAuthRememberService::Duration::Once) {
     return NS_OK;
   }
@@ -259,6 +324,7 @@ nsClientAuthRememberService::RememberDecision(
   // aClientCert == nullptr means: remember that user does not want to use a
   // cert
   if (aClientCert) {
+#endif
     nsAutoCString dbkey;
     nsresult rv = aClientCert->GetDbKey(dbkey);
     if (NS_FAILED(rv)) {
@@ -322,7 +388,11 @@ nsresult CheckForPreferredCertificate(const nsACString& aHostName,
 
 void nsClientAuthRememberService::Migrate() {
   auto migrated = mMigrated.Lock();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_sec_car_migrate_needed(*migrated ? 1u : 0u)) {
+#else
   if (*migrated) {
+#endif
     return;
   }
   *migrated = true;
@@ -337,7 +407,13 @@ void nsClientAuthRememberService::Migrate() {
     if (NS_FAILED(decision->GetType(&type))) {
       continue;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_sec_car_is_persistent(
+            static_cast<int32_t>(type),
+            static_cast<int32_t>(nsIDataStorage::DataType::Persistent))) {
+#else
     if (type != nsIDataStorage::DataType::Persistent) {
+#endif
       continue;
     }
     nsAutoCString key;
