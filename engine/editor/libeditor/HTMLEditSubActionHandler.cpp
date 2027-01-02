@@ -10508,8 +10508,15 @@ nsresult HTMLEditor::ReapplyCachedStyles() {
   // been removed.  If so, add typeinstate for them, so that they will be
   // reinserted when new content is added.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa5_reapply_no_cache_or_range(
+          TopLevelEditSubActionDataRef().mCachedPendingStyles->IsEmpty() ? 1
+                                                                         : 0,
+          SelectionRef().RangeCount())) {
+#else
   if (TopLevelEditSubActionDataRef().mCachedPendingStyles->IsEmpty() ||
       !SelectionRef().RangeCount()) {
+#endif
     return NS_OK;
   }
 
@@ -10519,8 +10526,17 @@ nsresult HTMLEditor::ReapplyCachedStyles() {
   const RangeBoundary& atStartOfSelection =
       SelectionRef().GetRangeAt(0)->StartRef();
   const RefPtr<Element> startContainerElement =
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_widget_hesa5_reapply_start_elem_ok(
+          atStartOfSelection.GetContainer() ? 1 : 0,
+          (atStartOfSelection.GetContainer() &&
+           atStartOfSelection.GetContainer()->IsContent())
+              ? 1
+              : 0)
+#else
       atStartOfSelection.GetContainer() &&
               atStartOfSelection.GetContainer()->IsContent()
+#endif
           ? atStartOfSelection.GetContainer()->GetAsElementOrParentElement()
           : nullptr;
   if (NS_WARN_IF(!startContainerElement)) {
@@ -10545,7 +10561,13 @@ nsresult HTMLEditor::ReapplyCachedStyles() {
     bool isFirst = false, isAny = false, isAll = false;
     nsAutoString currentValue;
     const EditorInlineStyle inlineStyle = styleCacheBeforeEdit.ToInlineStyle();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa5_reapply_css_check(
+            useCSS ? 1 : 0,
+            inlineStyle.IsCSSSettable(*startContainerElement) ? 1 : 0)) {
+#else
     if (useCSS && inlineStyle.IsCSSSettable(*startContainerElement)) {
+#endif
       // check computed style first in css case
       // MOZ_KnownLive(styleCacheBeforeEdit.*) because they are nsStaticAtom
       // and its instances are alive until shutting down.
@@ -10571,17 +10593,36 @@ nsresult HTMLEditor::ReapplyCachedStyles() {
     // This style has disappeared through deletion.  Let's add the styles to
     // mPendingStylesToApplyToNewContent when same style isn't applied to the
     // node already.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa5_reapply_skip_still_applied(
+            isAny ? 1 : 0,
+            IsPendingStyleCachePreservingSubAction(GetTopLevelEditSubAction())
+                ? 1
+                : 0)) {
+#else
     if (isAny &&
         !IsPendingStyleCachePreservingSubAction(GetTopLevelEditSubAction())) {
+#endif
       continue;
     }
     AutoPendingStyleCacheArray::index_type index =
         styleCacheArrayAtInsertionPoint.IndexOf(
             styleCacheBeforeEdit.TagRef(), styleCacheBeforeEdit.GetAttribute());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa5_reapply_preserve_changed(
+            index == AutoPendingStyleCacheArray::NoIndex ? 1 : 0,
+            (index != AutoPendingStyleCacheArray::NoIndex &&
+             styleCacheBeforeEdit.AttributeValueOrCSSValueRef() ==
+                 styleCacheArrayAtInsertionPoint.ElementAt(index)
+                     .AttributeValueOrCSSValueRef())
+                ? 1
+                : 0)) {
+#else
     if (index == AutoPendingStyleCacheArray::NoIndex ||
         styleCacheBeforeEdit.AttributeValueOrCSSValueRef() !=
             styleCacheArrayAtInsertionPoint.ElementAt(index)
                 .AttributeValueOrCSSValueRef()) {
+#endif
       mPendingStylesToApplyToNewContent->PreserveStyle(styleCacheBeforeEdit);
     }
   }
@@ -10603,9 +10644,17 @@ nsresult HTMLEditor::InsertBRElementToEmptyListItemsAndTableCellsInRange(
         MOZ_ASSERT(Element::FromNode(&aNode));
         MOZ_ASSERT(aSelf);
         Element& element = *aNode.AsElement();
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_hesa5_ins_br_empty_skip_node(
+                EditorUtils::IsEditableContent(element, EditorType::HTML) ? 1
+                                                                          : 0,
+                HTMLEditUtils::IsListItemElement(element) ? 1 : 0,
+                HTMLEditUtils::IsTableCellOrCaptionElement(element) ? 1 : 0)) {
+#else
         if (!EditorUtils::IsEditableContent(element, EditorType::HTML) ||
             (!HTMLEditUtils::IsListItemElement(element) &&
              !HTMLEditUtils::IsTableCellOrCaptionElement(element))) {
+#endif
           return false;
         }
         return HTMLEditUtils::IsEmptyNode(
@@ -10637,7 +10686,11 @@ nsresult HTMLEditor::InsertBRElementToEmptyListItemsAndTableCellsInRange(
         {SuggestCaret::OnlyIfHasSuggestion,
          SuggestCaret::OnlyIfTransactionsAllowedToDoIt});
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa5_ins_br_empty_collapse(pointToPutCaret.IsSet() ? 1 : 0)) {
+#else
   if (pointToPutCaret.IsSet()) {
+#endif
     nsresult rv = CollapseSelectionTo(pointToPutCaret);
     if (MOZ_UNLIKELY(rv == NS_ERROR_EDITOR_DESTROYED)) {
       NS_WARNING(
@@ -10680,7 +10733,14 @@ void HTMLEditor::SetSelectionInterlinePosition() {
                 {LeafNodeOption::IgnoreNonEditableNode,
                  LeafNodeOption::TreatChildBlockAsLeafNode},
                 BlockInlineCheck::UseComputedDisplayStyle, editingHost)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hesa5_interline_prev_is_br(
+              previousEditableContentInBlock->IsHTMLElement(nsGkAtoms::br)
+                  ? 1
+                  : 0)) {
+#else
       if (previousEditableContentInBlock->IsHTMLElement(nsGkAtoms::br)) {
+#endif
         DebugOnly<nsresult> rvIgnored = SelectionRef().SetInterlinePosition(
             InterlinePosition::StartOfNextLine);
         NS_WARNING_ASSERTION(
@@ -10704,9 +10764,18 @@ void HTMLEditor::SetSelectionInterlinePosition() {
           HTMLEditUtils::GetPreviousSibling(
               *atCaret.GetChild(), {LeafNodeOption::IgnoreNonEditableNode},
               BlockInlineCheck::UseComputedDisplayOutsideStyle)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa5_interline_prev_is_blk(
+            HTMLEditUtils::IsBlockElement(
+                *previousEditableContentInBlockAtCaret,
+                BlockInlineCheck::UseComputedDisplayStyle)
+                ? 1
+                : 0)) {
+#else
     if (HTMLEditUtils::IsBlockElement(
             *previousEditableContentInBlockAtCaret,
             BlockInlineCheck::UseComputedDisplayStyle)) {
+#endif
       DebugOnly<nsresult> rvIgnored = SelectionRef().SetInterlinePosition(
           InterlinePosition::StartOfNextLine);
       NS_WARNING_ASSERTION(NS_SUCCEEDED(rvIgnored),
@@ -10724,9 +10793,18 @@ void HTMLEditor::SetSelectionInterlinePosition() {
           HTMLEditUtils::GetNextSibling(
               *atCaret.GetChild(), {LeafNodeOption::IgnoreNonEditableNode},
               BlockInlineCheck::UseComputedDisplayOutsideStyle)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa5_interline_next_is_blk(
+            HTMLEditUtils::IsBlockElement(
+                *nextEditableContentInBlockAtCaret,
+                BlockInlineCheck::UseComputedDisplayStyle)
+                ? 1
+                : 0)) {
+#else
     if (HTMLEditUtils::IsBlockElement(
             *nextEditableContentInBlockAtCaret,
             BlockInlineCheck::UseComputedDisplayStyle)) {
+#endif
       DebugOnly<nsresult> rvIgnored =
           SelectionRef().SetInterlinePosition(InterlinePosition::EndOfLine);
       NS_WARNING_ASSERTION(NS_SUCCEEDED(rvIgnored),
@@ -10764,11 +10842,25 @@ nsresult HTMLEditor::AdjustCaretPositionAndEnsurePaddingBRElement(
               *point.ContainerAs<nsIContent>(),
               HTMLEditUtils::ClosestEditableBlockElement,
               BlockInlineCheck::UseComputedDisplayStyle)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa5_adj_caret_empty_blk_ok(
+            editableBlockElement ? 1 : 0,
+            (editableBlockElement &&
+             HTMLEditUtils::IsEmptyNode(
+                 *editableBlockElement,
+                 {EmptyCheckOption::TreatSingleBRElementAsVisible}))
+                ? 1
+                : 0,
+            HTMLEditUtils::CanNodeContain(*point.GetContainer(), *nsGkAtoms::br)
+                ? 1
+                : 0)) {
+#else
     if (editableBlockElement &&
         HTMLEditUtils::IsEmptyNode(
             *editableBlockElement,
             {EmptyCheckOption::TreatSingleBRElementAsVisible}) &&
         HTMLEditUtils::CanNodeContain(*point.GetContainer(), *nsGkAtoms::br)) {
+#endif
       Element* bodyOrDocumentElement = GetRoot();
       if (NS_WARN_IF(!bodyOrDocumentElement)) {
         return NS_ERROR_FAILURE;
@@ -10840,6 +10932,32 @@ nsresult HTMLEditor::AdjustCaretPositionAndEnsurePaddingBRElement(
             BlockInlineCheck::UseComputedDisplayStyle);
     // If previous editable content of caret is in same block and a `<br>`
     // element, we need to adjust interline position.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa5_adj_caret_prev_same_blk(
+            blockElementContainingCaret ? 1 : 0,
+            blockElementContainingCaret ==
+                    blockElementContainingPreviousEditableContent
+                ? 1
+                : 0,
+            point.ContainerAs<nsIContent>()->GetEditingHost() ==
+                    previousEditableContent->GetEditingHost()
+                ? 1
+                : 0,
+            previousEditableContent ? 1 : 0,
+            (previousEditableContent &&
+             previousEditableContent->IsHTMLElement(nsGkAtoms::br))
+                ? 1
+                : 0)) {
+      if (fb_widget_hesa5_adj_caret_need_pad_br(
+              HTMLEditUtils::IsBRElementFollowedByBlockBoundary(
+                  *previousEditableContent)
+                  ? 1
+                  : 0,
+              EditorUtils::IsPaddingBRElementForEmptyLastLine(
+                  *previousEditableContent)
+                  ? 1
+                  : 0)) {
+#else
     if (blockElementContainingCaret &&
         blockElementContainingCaret ==
             blockElementContainingPreviousEditableContent &&
@@ -10853,6 +10971,7 @@ nsresult HTMLEditor::AdjustCaretPositionAndEnsurePaddingBRElement(
               *previousEditableContent) &&
           !EditorUtils::IsPaddingBRElementForEmptyLastLine(
               *previousEditableContent)) {
+#endif
         AutoEditorDOMPointChildInvalidator lockOffset(point);
         Result<CreateElementResult, nsresult> insertPaddingBRElementResult =
             InsertPaddingBRElementForEmptyLastLineWithTransaction(point);
@@ -10903,10 +11022,21 @@ nsresult HTMLEditor::AdjustCaretPositionAndEnsurePaddingBRElement(
               {LeafNodeOption::IgnoreNonEditableNode,
                LeafNodeOption::TreatChildBlockAsLeafNode},
               BlockInlineCheck::UseComputedDisplayStyle, editingHost)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa5_adj_caret_prev_fine(
+            previousEditableContentInBlock->IsHTMLElement(nsGkAtoms::br) ? 1
+                                                                         : 0,
+            previousEditableContentInBlock->IsText() ? 1 : 0,
+            HTMLEditUtils::IsImageElement(*previousEditableContentInBlock) ? 1
+                                                                           : 0,
+            previousEditableContentInBlock->IsHTMLElement(nsGkAtoms::hr) ? 1
+                                                                         : 0)) {
+#else
     if (previousEditableContentInBlock->IsHTMLElement(nsGkAtoms::br) ||
         previousEditableContentInBlock->IsText() ||
         HTMLEditUtils::IsImageElement(*previousEditableContentInBlock) ||
         previousEditableContentInBlock->IsHTMLElement(nsGkAtoms::hr)) {
+#endif
       return NS_OK;
     }
   }
@@ -10919,9 +11049,18 @@ nsresult HTMLEditor::AdjustCaretPositionAndEnsurePaddingBRElement(
               {LeafNodeOption::IgnoreNonEditableNode,
                LeafNodeOption::TreatChildBlockAsLeafNode},
               BlockInlineCheck::UseComputedDisplayStyle, editingHost)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa5_adj_caret_next_fine(
+            nextEditableContentInBlock->IsText() ? 1 : 0,
+            nextEditableContentInBlock->IsAnyOfHTMLElements(
+                nsGkAtoms::br, nsGkAtoms::img, nsGkAtoms::hr)
+                ? 1
+                : 0)) {
+#else
     if (nextEditableContentInBlock->IsText() ||
         nextEditableContentInBlock->IsAnyOfHTMLElements(
             nsGkAtoms::br, nsGkAtoms::img, nsGkAtoms::hr)) {
+#endif
       return NS_OK;
     }
   }
@@ -10932,8 +11071,15 @@ nsresult HTMLEditor::AdjustCaretPositionAndEnsurePaddingBRElement(
   // XXX Why do we treat `nsIEditor::ePreviousWord` etc as forward direction?
   nsIContent* nearEditableContent = HTMLEditUtils::GetAdjacentContentToPutCaret(
       point,
-      aDirectionAndAmount == nsIEditor::ePrevious ? WalkTreeDirection::Backward
-                                                  : WalkTreeDirection::Forward,
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_widget_hesa5_adj_caret_walk_dir(
+          static_cast<int32_t>(aDirectionAndAmount),
+          static_cast<int32_t>(nsIEditor::ePrevious))
+#else
+      aDirectionAndAmount == nsIEditor::ePrevious
+#endif
+          ? WalkTreeDirection::Backward
+          : WalkTreeDirection::Forward,
       *editingHost);
   if (!nearEditableContent) {
     return NS_OK;
@@ -10975,8 +11121,16 @@ nsresult HTMLEditor::RemoveEmptyNodesIn(const EditorDOMRange& aRange) {
     // If the range is not collapsed and end of the range is start of a
     // container, it means that the inclusive ancestor empty element may be
     // created by splitting the left nodes.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa5_rm_empty_end_fast(
+            aRange.Collapsed() ? 1 : 0, aRange.IsInContentNodes() ? 1 : 0,
+            (aRange.IsInContentNodes() && aRange.EndRef().IsStartOfContainer())
+                ? 1
+                : 0)) {
+#else
     if (aRange.Collapsed() || !aRange.IsInContentNodes() ||
         !aRange.EndRef().IsStartOfContainer()) {
+#endif
       return aRange.EndRef().ToRawRangeBoundary();
     }
     nsINode* const commonAncestor =
@@ -10990,8 +11144,14 @@ nsresult HTMLEditor::RemoveEmptyNodesIn(const EditorDOMRange& aRange) {
     for (nsIContent* content : aRange.EndRef()
                                    .ContainerAs<nsIContent>()
                                    ->InclusiveAncestorsOfType<nsIContent>()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hesa5_rm_empty_stop_anc(
+              HTMLEditUtils::IsSimplyEditableNode(*content) ? 1 : 0,
+              content == commonAncestor ? 1 : 0)) {
+#else
       if (!HTMLEditUtils::IsSimplyEditableNode(*content) ||
           content == commonAncestor) {
+#endif
         break;
       }
       if (aRange.StartRef().ContainerAs<nsIContent>() == content) {
@@ -11039,7 +11199,12 @@ nsresult HTMLEditor::RemoveEmptyNodesIn(const EditorDOMRange& aRange) {
       nsIContent* parentContent = content->GetParent();
 
       const bool isKnownNonEmpty =
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_widget_hesa5_rm_empty_known_non_empty(
+              nonEmptyAncestors.SafeLastElement(nullptr) == content ? 1 : 0);
+#else
           nonEmptyAncestors.SafeLastElement(nullptr) == content;
+#endif
       if (isKnownNonEmpty) {
         nonEmptyAncestors.RemoveLastElement();
       }
@@ -11055,16 +11220,34 @@ nsresult HTMLEditor::RemoveEmptyNodesIn(const EditorDOMRange& aRange) {
             // Don't delete the body
             return false;
           }
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_widget_hesa5_rm_empty_cand_direct(
+                  isMailCite ? 1 : 0,
+                  element.IsHTMLElement(nsGkAtoms::a) ? 1 : 0,
+                  HTMLEditUtils::IsInlineStyleElement(element) ? 1 : 0,
+                  HTMLEditUtils::IsListElement(element) ? 1 : 0,
+                  element.IsHTMLElement(nsGkAtoms::div) ? 1 : 0)) {
+#else
           if (isMailCite || element.IsHTMLElement(nsGkAtoms::a) ||
               HTMLEditUtils::IsInlineStyleElement(element) ||
               HTMLEditUtils::IsListElement(element) ||
               element.IsHTMLElement(nsGkAtoms::div)) {
+#endif
             // Only consider certain nodes to be empty for purposes of removal
             return true;
           }
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_widget_hesa5_rm_empty_cand_sel(
+                  HTMLEditUtils::IsFormatElementForFormatBlockCommand(element)
+                      ? 1
+                      : 0,
+                  HTMLEditUtils::IsListItemElement(element) ? 1 : 0,
+                  element.IsHTMLElement(nsGkAtoms::blockquote) ? 1 : 0)) {
+#else
           if (HTMLEditUtils::IsFormatElementForFormatBlockCommand(element) ||
               HTMLEditUtils::IsListItemElement(element) ||
               element.IsHTMLElement(nsGkAtoms::blockquote)) {
+#endif
             // These node types are candidates if selection is not in them.  If
             // it is one of these, don't delete if selection inside.  This is so
             // we can create empty headings, etc., for the user to type into.
@@ -11106,14 +11289,28 @@ nsresult HTMLEditor::RemoveEmptyNodesIn(const EditorDOMRange& aRange) {
         // editing.  So, we shouldn't delete non-editable nodes which were
         // there before editing.  Additionally, if the element is some special
         // elements such as <body>, we shouldn't delete it.
+#ifdef MOZ_FIREBLOOD_GECKO
+        else if (fb_widget_hesa5_rm_empty_can_del_other(
+                     HTMLEditUtils::IsSimplyEditableNode(*content) ? 1 : 0,
+                     HTMLEditUtils::IsRemovableNode(*content) ? 1 : 0)) {
+#else
         else if (HTMLEditUtils::IsSimplyEditableNode(*content) &&
                  HTMLEditUtils::IsRemovableNode(*content)) {
+#endif
           arrayOfEmptyContents.AppendElement(*content);
         }
         return true;
       }();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hesa5_rm_empty_push_non_empty(
+              isEmptyNode ? 1 : 0, parentContent ? 1 : 0,
+              nonEmptyAncestors.SafeLastElement(nullptr) == parentContent
+                  ? 1
+                  : 0)) {
+#else
       if (!isEmptyNode && parentContent &&
           nonEmptyAncestors.SafeLastElement(nullptr) != parentContent) {
+#endif
         nonEmptyAncestors.AppendElement(parentContent);
       }
     }  // end of the for-loop iterating with postOrderIter
@@ -11167,7 +11364,12 @@ nsresult HTMLEditor::RemoveEmptyNodesIn(const EditorDOMRange& aRange) {
     }
   }
   // XXX Is this intentional selection change?
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa5_rm_empty_cite_set_caret(pointToPutCaret.IsSet() ? 1
+                                                                      : 0)) {
+#else
   if (pointToPutCaret.IsSet()) {
+#endif
     nsresult rv = CollapseSelectionTo(pointToPutCaret);
     if (MOZ_UNLIKELY(rv == NS_ERROR_EDITOR_DESTROYED)) {
       NS_WARNING(
@@ -11187,12 +11389,26 @@ nsresult HTMLEditor::LiftUpListItemElement(
     LiftUpFromAllParentListElements aLiftUpFromAllParentListElements) {
   MOZ_ASSERT(IsEditActionDataAvailable());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa5_lift_li_not_item(
+          HTMLEditUtils::IsListItemElement(aListItemElement) ? 1 : 0)) {
+#else
   if (!HTMLEditUtils::IsListItemElement(aListItemElement)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hesa5_lift_li_parent_bad(
+          aListItemElement.GetParentElement() ? 1 : 0,
+          (aListItemElement.GetParentElement() &&
+           aListItemElement.GetParentElement()->GetParentNode())
+              ? 1
+              : 0))) {
+#else
   if (NS_WARN_IF(!aListItemElement.GetParentElement()) ||
       NS_WARN_IF(!aListItemElement.GetParentElement()->GetParentNode())) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -11212,7 +11428,12 @@ nsresult HTMLEditor::LiftUpListItemElement(
 
   // If it's at middle of parent list element, split the parent list element.
   // Then, aListItem becomes the first list item of the right list element.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa5_lift_li_need_split(isFirstListItem ? 1 : 0,
+                                         isLastListItem ? 1 : 0)) {
+#else
   if (!isFirstListItem && !isLastListItem) {
+#endif
     EditorDOMPoint atListItemElement(&aListItemElement);
     if (NS_WARN_IF(!atListItemElement.IsSet())) {
       return NS_ERROR_FAILURE;
@@ -11280,9 +11501,18 @@ nsresult HTMLEditor::LiftUpListItemElement(
   // XXX If aListItemElement is <dl> or <dd> and current parent is <ul> or <ol>,
   //     the list items won't be unwrapped.  If aListItemElement is <li> and its
   //     current parent is <dl>, there is same issue.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa5_lift_li_unwrap_orphan(
+          HTMLEditUtils::IsListElement(
+              *pointToInsertListItem.ContainerAs<nsIContent>())
+              ? 1
+              : 0,
+          HTMLEditUtils::IsListItemElement(aListItemElement) ? 1 : 0)) {
+#else
   if (!HTMLEditUtils::IsListElement(
           *pointToInsertListItem.ContainerAs<nsIContent>()) &&
       HTMLEditUtils::IsListItemElement(aListItemElement)) {
+#endif
     Result<EditorDOMPoint, nsresult> unwrapOrphanListItemElementResult =
         RemoveBlockContainerWithTransaction(aListItemElement);
     if (MOZ_UNLIKELY(unwrapOrphanListItemElementResult.isErr())) {
@@ -11313,7 +11543,13 @@ nsresult HTMLEditor::LiftUpListItemElement(
         "EditorBase::CollapseSelectionTo() failed, but ignored");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa5_lift_li_stop_recurse(
+          static_cast<int32_t>(aLiftUpFromAllParentListElements),
+          static_cast<int32_t>(LiftUpFromAllParentListElements::No))) {
+#else
   if (aLiftUpFromAllParentListElements == LiftUpFromAllParentListElements::No) {
+#endif
     return NS_OK;
   }
   // XXX If aListItemElement is moved to unexpected element by mutation event
@@ -11336,7 +11572,12 @@ nsresult HTMLEditor::DestroyListStructureRecursively(Element& aListElement) {
   while (aListElement.GetFirstChild()) {
     const OwningNonNull<nsIContent> child = *aListElement.GetFirstChild();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa5_destroy_list_is_item(
+            HTMLEditUtils::IsListItemElement(*child) ? 1 : 0)) {
+#else
     if (HTMLEditUtils::IsListItemElement(*child)) {
+#endif
       // XXX Using LiftUpListItemElement() is too expensive for this purpose.
       //     Looks like the reason why this method uses it is, only this loop
       //     wants to work with first child of aListElement.  However, what it
@@ -11357,7 +11598,12 @@ nsresult HTMLEditor::DestroyListStructureRecursively(Element& aListElement) {
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa5_destroy_list_is_list(
+            HTMLEditUtils::IsListElement(*child) ? 1 : 0)) {
+#else
     if (HTMLEditUtils::IsListElement(*child)) {
+#endif
       nsresult rv =
           DestroyListStructureRecursively(MOZ_KnownLive(*child->AsElement()));
       if (NS_FAILED(rv)) {
@@ -11386,7 +11632,13 @@ nsresult HTMLEditor::DestroyListStructureRecursively(Element& aListElement) {
     return unwrapListElementResult.inspectErr();
   }
   const EditorDOMPoint& pointToPutCaret = unwrapListElementResult.inspect();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa5_destroy_list_skip_caret(
+          AllowsTransactionsToChangeSelection() ? 1 : 0,
+          pointToPutCaret.IsSet() ? 1 : 0)) {
+#else
   if (!AllowsTransactionsToChangeSelection() || !pointToPutCaret.IsSet()) {
+#endif
     return NS_OK;
   }
   nsresult rv = CollapseSelectionTo(pointToPutCaret);
@@ -11417,12 +11669,22 @@ nsresult HTMLEditor::EnsureSelectionInBodyOrDocumentElement() {
   // Check that selection start container is inside the <body> element.
   // XXXsmaug this code is insane.
   nsINode* temp = atCaret.GetContainer();
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_widget_hesa5_ensure_body_loop_cont(
+      temp ? 1 : 0,
+      (temp && temp->IsHTMLElement(nsGkAtoms::body)) ? 1 : 0)) {
+#else
   while (temp && !temp->IsHTMLElement(nsGkAtoms::body)) {
+#endif
     temp = temp->GetParentOrShadowHostNode();
   }
 
   // If we aren't in the <body> element, force the issue.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa5_ensure_body_missing(temp ? 1 : 0)) {
+#else
   if (!temp) {
+#endif
     nsresult rv = CollapseSelectionToStartOf(*bodyOrDocumentElement);
     if (MOZ_UNLIKELY(rv == NS_ERROR_EDITOR_DESTROYED)) {
       NS_WARNING(
@@ -11481,17 +11743,36 @@ HTMLEditor::InsertPaddingBRElementIfInEmptyBlock(
           HTMLEditUtils::ClosestEditableBlockElement,
           BlockInlineCheck::UseComputedDisplayStyle);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa5_pad_br_blk_skip(
+          editableBlockElement ? 1 : 0,
+          (editableBlockElement &&
+           HTMLEditUtils::IsEmptyNode(
+               *editableBlockElement,
+               {EmptyCheckOption::TreatSingleBRElementAsVisible,
+                EmptyCheckOption::TreatBlockAsVisible}))
+              ? 1
+              : 0)) {
+#else
   if (!editableBlockElement ||
       !HTMLEditUtils::IsEmptyNode(
           *editableBlockElement,
           {EmptyCheckOption::TreatSingleBRElementAsVisible,
            EmptyCheckOption::TreatBlockAsVisible})) {
+#endif
     return CreateLineBreakResult::NotHandled();
   }
 
   EditorDOMPoint pointToInsertLineBreak;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa5_pad_br_blk_strip(
+          static_cast<int32_t>(aDeleteEmptyInlines),
+          static_cast<int32_t>(nsIEditor::eStrip),
+          aPoint.ContainerAs<nsIContent>() == editableBlockElement ? 1 : 0)) {
+#else
   if (aDeleteEmptyInlines == nsIEditor::eStrip &&
       aPoint.ContainerAs<nsIContent>() != editableBlockElement) {
+#endif
     nsCOMPtr<nsIContent> emptyInlineAncestor =
         HTMLEditUtils::GetMostDistantAncestorEditableEmptyInlineElement(
             *aPoint.ContainerAs<nsIContent>(),
@@ -11555,11 +11836,26 @@ HTMLEditor::InsertPaddingBRElementIfNeeded(
       const WSScanResult nextVisibleThing =
           WSRunScanner::ScanInclusiveNextVisibleNodeOrBlockBoundary(
               {WSRunScanner::Option::OnlyEditableNodes}, aPoint);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hesa5_pad_br_needed_mail_cite(
+              nextVisibleThing.ReachedBlockBoundary() ? 1 : 0,
+              (nextVisibleThing.ReachedBlockBoundary() &&
+               HTMLEditUtils::IsMailCiteElement(*nextVisibleThing.ElementPtr()))
+                  ? 1
+                  : 0,
+              (nextVisibleThing.ReachedBlockBoundary() &&
+               HTMLEditUtils::IsInlineContent(
+                   *nextVisibleThing.ElementPtr(),
+                   BlockInlineCheck::UseHTMLDefaultStyle))
+                  ? 1
+                  : 0)) {
+#else
       if (nextVisibleThing.ReachedBlockBoundary() &&
           HTMLEditUtils::IsMailCiteElement(*nextVisibleThing.ElementPtr()) &&
           HTMLEditUtils::IsInlineContent(
               *nextVisibleThing.ElementPtr(),
               BlockInlineCheck::UseHTMLDefaultStyle)) {
+#endif
         return nextVisibleThing.ReachedCurrentBlockBoundary()
                    ? EditorDOMPoint::AtEndOf(*nextVisibleThing.ElementPtr())
                    : EditorDOMPoint(nextVisibleThing.ElementPtr());
@@ -11571,6 +11867,22 @@ HTMLEditor::InsertPaddingBRElementIfNeeded(
   if (!pointToInsertPaddingBR.IsSet()) {
     return CreateLineBreakResult::NotHandled();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa5_pad_br_needed_strip(
+          static_cast<int32_t>(aDeleteEmptyInlines),
+          static_cast<int32_t>(nsIEditor::eStrip),
+          pointToInsertPaddingBR.IsContainerElement() ? 1 : 0,
+          (pointToInsertPaddingBR.IsContainerElement() &&
+           HTMLEditUtils::IsEmptyInlineContainer(
+               *pointToInsertPaddingBR.ContainerAs<Element>(),
+               {EmptyCheckOption::TreatSingleBRElementAsVisible,
+                EmptyCheckOption::TreatBlockAsVisible,
+                EmptyCheckOption::TreatListItemAsVisible,
+                EmptyCheckOption::TreatTableCellAsVisible},
+               BlockInlineCheck::UseComputedDisplayStyle))
+              ? 1
+              : 0)) {
+#else
   if (aDeleteEmptyInlines == nsIEditor::eStrip &&
       pointToInsertPaddingBR.IsContainerElement() &&
       HTMLEditUtils::IsEmptyInlineContainer(
@@ -11580,6 +11892,7 @@ HTMLEditor::InsertPaddingBRElementIfNeeded(
            EmptyCheckOption::TreatListItemAsVisible,
            EmptyCheckOption::TreatTableCellAsVisible},
           BlockInlineCheck::UseComputedDisplayStyle)) {
+#endif
     RefPtr<Element> emptyInlineAncestor =
         HTMLEditUtils::GetMostDistantAncestorEditableEmptyInlineElement(
             *pointToInsertPaddingBR.ContainerAs<nsIContent>(),
@@ -11629,7 +11942,13 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::RemoveAlignFromDescendants(
   // children). We break on tables and don't look at their children.
   nsCOMPtr<nsIContent> nextSibling;
   for (nsIContent* content =
+#ifdef MOZ_FIREBLOOD_GECKO
+           fb_widget_hesa5_rm_align_start_target(
+               static_cast<int32_t>(aEditTarget),
+               static_cast<int32_t>(EditTarget::NodeAndDescendantsExceptTable))
+#else
            aEditTarget == EditTarget::NodeAndDescendantsExceptTable
+#endif
                ? &aElement
                : aElement.GetFirstChild();
        content; content = nextSibling) {
@@ -11642,7 +11961,12 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::RemoveAlignFromDescendants(
                       ? nullptr
                       : content->GetNextSibling();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa5_rm_align_is_center(
+            content->IsHTMLElement(nsGkAtoms::center) ? 1 : 0)) {
+#else
     if (content->IsHTMLElement(nsGkAtoms::center)) {
+#endif
       OwningNonNull<Element> centerElement = *content->AsElement();
       {
         Result<EditorDOMPoint, nsresult> pointToPutCaretOrError =
@@ -11710,9 +12034,18 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::RemoveAlignFromDescendants(
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa5_rm_align_skip_non_blk(
+            HTMLEditUtils::IsBlockElement(
+                *content, BlockInlineCheck::UseHTMLDefaultStyle)
+                ? 1
+                : 0,
+            content->IsHTMLElement(nsGkAtoms::hr) ? 1 : 0)) {
+#else
     if (!HTMLEditUtils::IsBlockElement(*content,
                                        BlockInlineCheck::UseHTMLDefaultStyle) &&
         !content->IsHTMLElement(nsGkAtoms::hr)) {
+#endif
       continue;
     }
 
@@ -11728,8 +12061,16 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::RemoveAlignFromDescendants(
       }
     }
     if (useCSS) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hesa5_rm_align_use_css_tbl_hr(
+              blockOrHRElement->IsAnyOfHTMLElements(nsGkAtoms::table,
+                                                    nsGkAtoms::hr)
+                  ? 1
+                  : 0)) {
+#else
       if (blockOrHRElement->IsAnyOfHTMLElements(nsGkAtoms::table,
                                                 nsGkAtoms::hr)) {
+#endif
         nsresult rv = SetAttributeOrEquivalent(
             blockOrHRElement, nsGkAtoms::align, aAlignType, false);
         if (NS_WARN_IF(Destroyed())) {
@@ -11764,7 +12105,12 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::RemoveAlignFromDescendants(
         }
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa5_rm_align_recurse_not_tbl(
+            blockOrHRElement->IsHTMLElement(nsGkAtoms::table) ? 1 : 0)) {
+#else
     if (!blockOrHRElement->IsHTMLElement(nsGkAtoms::table)) {
+#endif
       // unless this is a table, look at children
       Result<EditorDOMPoint, nsresult> pointToPutCaretOrError =
           RemoveAlignFromDescendants(blockOrHRElement, aAlignType,
@@ -11795,9 +12141,18 @@ HTMLEditor::EnsureHardLineBeginsWithFirstChildOf(
     return CreateElementResult::NotHandled();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa5_hard_line_first_skip(
+          HTMLEditUtils::IsBlockElement(
+              *firstEditableChild, BlockInlineCheck::UseComputedDisplayStyle)
+              ? 1
+              : 0,
+          firstEditableChild->IsHTMLElement(nsGkAtoms::br) ? 1 : 0)) {
+#else
   if (HTMLEditUtils::IsBlockElement(
           *firstEditableChild, BlockInlineCheck::UseComputedDisplayStyle) ||
       firstEditableChild->IsHTMLElement(nsGkAtoms::br)) {
+#endif
     return CreateElementResult::NotHandled();
   }
 
@@ -11808,10 +12163,20 @@ HTMLEditor::EnsureHardLineBeginsWithFirstChildOf(
     return CreateElementResult::NotHandled();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa5_hard_line_prev_skip(
+          HTMLEditUtils::IsBlockElement(
+              *previousEditableContent,
+              BlockInlineCheck::UseComputedDisplayStyle)
+              ? 1
+              : 0,
+          previousEditableContent->IsHTMLElement(nsGkAtoms::br) ? 1 : 0)) {
+#else
   if (HTMLEditUtils::IsBlockElement(
           *previousEditableContent,
           BlockInlineCheck::UseComputedDisplayStyle) ||
       previousEditableContent->IsHTMLElement(nsGkAtoms::br)) {
+#endif
     return CreateElementResult::NotHandled();
   }
 
@@ -11842,9 +12207,18 @@ HTMLEditor::EnsureHardLineEndsWithLastChildOf(
     return CreateElementResult::NotHandled();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa5_hard_line_last_skip(
+          HTMLEditUtils::IsBlockElement(
+              *firstEditableContent, BlockInlineCheck::UseComputedDisplayStyle)
+              ? 1
+              : 0,
+          firstEditableContent->IsHTMLElement(nsGkAtoms::br) ? 1 : 0)) {
+#else
   if (HTMLEditUtils::IsBlockElement(
           *firstEditableContent, BlockInlineCheck::UseComputedDisplayStyle) ||
       firstEditableContent->IsHTMLElement(nsGkAtoms::br)) {
+#endif
     return CreateElementResult::NotHandled();
   }
 
@@ -11855,9 +12229,18 @@ HTMLEditor::EnsureHardLineEndsWithLastChildOf(
     return CreateElementResult::NotHandled();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa5_hard_line_next_skip(
+          HTMLEditUtils::IsBlockElement(
+              *nextEditableContent, BlockInlineCheck::UseComputedDisplayStyle)
+              ? 1
+              : 0,
+          nextEditableContent->IsHTMLElement(nsGkAtoms::br) ? 1 : 0)) {
+#else
   if (HTMLEditUtils::IsBlockElement(
           *nextEditableContent, BlockInlineCheck::UseComputedDisplayStyle) ||
       nextEditableContent->IsHTMLElement(nsGkAtoms::br)) {
+#endif
     return CreateElementResult::NotHandled();
   }
 
@@ -11887,7 +12270,12 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::SetBlockElementAlign(
              HTMLEditUtils::IsAlignAttrSupported(aBlockOrHRElement));
 
   EditorDOMPoint pointToPutCaret;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa5_set_blk_align_not_tbl(
+          aBlockOrHRElement.IsHTMLElement(nsGkAtoms::table) ? 1 : 0)) {
+#else
   if (!aBlockOrHRElement.IsHTMLElement(nsGkAtoms::table)) {
+#endif
     Result<EditorDOMPoint, nsresult> pointToPutCaretOrError =
         RemoveAlignFromDescendants(aBlockOrHRElement, aAlignType, aEditTarget);
     if (MOZ_UNLIKELY(pointToPutCaretOrError.isErr())) {
@@ -11934,7 +12322,13 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::ChangeMarginStart(
   if (!f) {
     unit = nsGkAtoms::px;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  int8_t multiplier = static_cast<int8_t>(fb_widget_hesa5_chg_margin_mult(
+      static_cast<int32_t>(aChangeMargin),
+      static_cast<int32_t>(ChangeMargin::Increase)));
+#else
   int8_t multiplier = aChangeMargin == ChangeMargin::Increase ? 1 : -1;
+#endif
   if (nsGkAtoms::in == unit) {
     f += NS_EDITOR_INDENT_INCREMENT_IN * multiplier;
   } else if (nsGkAtoms::cm == unit) {
@@ -11998,8 +12392,14 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::ChangeMarginStart(
   }
 
   // Remove unnecessary divs
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa5_chg_margin_skip_rm_div(
+          aElement.IsHTMLElement(nsGkAtoms::div) ? 1 : 0,
+          HTMLEditUtils::ElementHasAttribute(aElement) ? 1 : 0)) {
+#else
   if (!aElement.IsHTMLElement(nsGkAtoms::div) ||
       HTMLEditUtils::ElementHasAttribute(aElement)) {
+#endif
     return EditorDOMPoint();
   }
   // Don't touch editing host nor node which is outside of it.
