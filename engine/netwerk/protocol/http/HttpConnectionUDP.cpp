@@ -18,6 +18,9 @@
 #include "ASpdySession.h"
 #include "ConnectionHandle.h"
 #include "Http3Session.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "HttpConnectionUDP.h"
 #include "TunnelSetupTransaction.h"
 #include "mozilla/StaticPrefs_network.h"
@@ -813,6 +816,12 @@ bool HttpConnectionUDP::CanReuse() {
     return false;
   }
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_udp_can_reuse(
+             NS_FAILED(mErrorBeforeConnect) ? 1u : 0u, mDontReuse ? 1u : 0u,
+             mHttp3Session ? 1u : 0u,
+             (mHttp3Session && mHttp3Session->CanReuse()) ? 1u : 0u) == 1;
+#else
   if (NS_FAILED(mErrorBeforeConnect)) {
     return false;
   }
@@ -824,6 +833,7 @@ bool HttpConnectionUDP::CanReuse() {
     return mHttp3Session->CanReuse();
   }
   return false;
+#endif
 }
 
 bool HttpConnectionUDP::IsConnectedAndUnusable() {
@@ -832,7 +842,12 @@ bool HttpConnectionUDP::IsConnectedAndUnusable() {
   // report !CanReuse() transiently). Combined with !CanReuse() this identifies
   // a connection that was usable and can no longer serve new transactions
   // (either DontReuse'd or its Http3Session went away, e.g. GOAWAY).
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_udp_is_connected_unusable(mExperienced ? 1u : 0u,
+                                           CanReuse() ? 1u : 0u) == 1;
+#else
   return mExperienced && !CanReuse();
+#endif
 }
 
 bool HttpConnectionUDP::CanDirectlyActivate() {
@@ -840,10 +855,15 @@ bool HttpConnectionUDP::CanDirectlyActivate() {
   // time through Activate(). In practice this means this is a healthy SPDY
   // connection with room for more concurrent streams.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_udp_can_direct_activate(mHttp3Session ? 1u : 0u,
+                                         CanReuse() ? 1u : 0u) == 1;
+#else
   if (mHttp3Session) {
     return CanReuse();
   }
   return false;
+#endif
 }
 
 //----------------------------------------------------------------------------

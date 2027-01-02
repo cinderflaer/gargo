@@ -8,6 +8,9 @@
 #include "CryptoTask.h"
 #include "NSSCertDBTrustDomain.h"
 #include "ScopedNSSTypes.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "SharedCertVerifier.h"
 #include "certdb.h"
 #include "cms.h"
@@ -423,6 +426,13 @@ nsresult ReadLine(/*in/out*/ const char*& nextLineStart,
 
     // The spec says "No line may be longer than 72 bytes (not characters)"
     // in its UTF8-encoded form.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_sec_jar_line_within_limits(
+            static_cast<uint64_t>(currentLength - previousLength),
+            static_cast<uint64_t>(currentLength)) == 0) {
+      return NS_ERROR_SIGNED_JAR_MANIFEST_INVALID;
+    }
+#else
     static const size_t lineLimit = 72;
     if (currentLength - previousLength > lineLimit) {
       return NS_ERROR_SIGNED_JAR_MANIFEST_INVALID;
@@ -433,6 +443,7 @@ nsresult ReadLine(/*in/out*/ const char*& nextLineStart,
     if (currentLength > 65535) {
       return NS_ERROR_SIGNED_JAR_MANIFEST_INVALID;
     }
+#endif
 
     if (*eol == '\r') {
       ++eol;
@@ -470,6 +481,18 @@ nsresult ReadLine(/*in/out*/ const char*& nextLineStart,
 nsresult ParseAttribute(const nsAutoCString& curLine,
                         /*out*/ nsAutoCString& attrName,
                         /*out*/ nsAutoCString& attrValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t nameEnd = 0;
+  uint64_t valStart = 0;
+  if (fb_sec_jar_parse_attr_bounds(
+          reinterpret_cast<const uint8_t*>(curLine.BeginReading()),
+          static_cast<uint64_t>(curLine.Length()), &nameEnd, &valStart) != 0) {
+    return NS_ERROR_SIGNED_JAR_MANIFEST_INVALID;
+  }
+  curLine.Left(attrName, static_cast<size_t>(nameEnd));
+  curLine.Right(attrValue, curLine.Length() - static_cast<size_t>(valStart));
+  return NS_OK;
+#else
   // Find the colon that separates the name from the value.
   int32_t colonPos = curLine.FindChar(':');
   if (colonPos == kNotFound) {
@@ -497,6 +520,7 @@ nsresult ParseAttribute(const nsAutoCString& curLine,
   curLine.Right(attrValue, curLineLength - valueStart);
 
   return NS_OK;
+#endif
 }
 
 // Parses the version line of the MF or SF header.
@@ -510,9 +534,19 @@ nsresult CheckManifestVersion(const char*& nextLineStart,
   if (NS_FAILED(rv)) {
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_jar_mf_header_eq(
+          reinterpret_cast<const uint8_t*>(curLine.BeginReading()),
+          static_cast<uint64_t>(curLine.Length()),
+          reinterpret_cast<const uint8_t*>(expectedHeader.BeginReading()),
+          static_cast<uint64_t>(expectedHeader.Length())) == 0) {
+    return NS_ERROR_SIGNED_JAR_MANIFEST_INVALID;
+  }
+#else
   if (!curLine.Equals(expectedHeader)) {
     return NS_ERROR_SIGNED_JAR_MANIFEST_INVALID;
   }
+#endif
   return NS_OK;
 }
 

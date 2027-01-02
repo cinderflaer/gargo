@@ -9,6 +9,9 @@
 #include "mozilla/Casting.h"
 #include "mozilla/Components.h"
 #include "mozilla/Logging.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/ScopeExit.h"
 #include "mozilla/StaticPrefs_network.h"
 #include "mozilla/glean/NetwerkMetrics.h"
@@ -632,6 +635,15 @@ bool BackgroundFileSaver::CheckCompletion() {
     if (NS_SUCCEEDED(mStatus)) {
       failed = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_bgfs_pending_ops(
+              mFinishRequested ? 1u : 0u,
+              (mInitialTarget && !mActualTarget) ? 1u : 0u,
+              (mRenamedTarget && mRenamedTarget != mActualTarget) ? 1u : 0u) ==
+          1) {
+        return false;
+      }
+#else
       // We did not incur in an error, so we must determine if we can stop now.
       // If the Finish method has not been called, we can just continue now.
       if (!mFinishRequested) {
@@ -646,6 +658,7 @@ bool BackgroundFileSaver::CheckCompletion() {
           (mRenamedTarget && mRenamedTarget != mActualTarget)) {
         return false;
       }
+#endif
 
       // If we still have data to write to the output file, allow the copy
       // operation to resume.  The Available getter may return an error if one

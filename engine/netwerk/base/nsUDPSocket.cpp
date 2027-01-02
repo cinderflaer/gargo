@@ -7,6 +7,9 @@
 #include "HttpConnectionUDP.h"
 #include "MockNetworkLayer.h"
 #include "mozilla/Components.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/HoldDropJSObjects.h"
 #include "mozilla/ProfilerBandwidthCounter.h"
 #include "mozilla/StaticPrefs_network.h"
@@ -76,6 +79,20 @@ static nsresult ResolveHost(const nsACString& host,
 static nsresult CheckIOStatus(const NetAddr* aAddr) {
   MOZ_ASSERT(gIOService);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t rc = fb_net_udp_offline_block(
+      gIOService->IsNetTearingDown() ? 1u : 0u,
+      gIOService->IsOffline() ? 1u : 0u,
+      StaticPrefs::network_disable_localhost_when_offline() ? 1u : 0u,
+      (aAddr && aAddr->IsLoopbackAddr()) ? 1u : 0u);
+  if (rc == 1) {
+    return NS_ERROR_FAILURE;
+  }
+  if (rc == 2) {
+    return NS_ERROR_OFFLINE;
+  }
+  return NS_OK;
+#else
   if (gIOService->IsNetTearingDown()) {
     return NS_ERROR_FAILURE;
   }
@@ -87,6 +104,7 @@ static nsresult CheckIOStatus(const NetAddr* aAddr) {
   }
 
   return NS_OK;
+#endif
 }
 
 //-----------------------------------------------------------------------------

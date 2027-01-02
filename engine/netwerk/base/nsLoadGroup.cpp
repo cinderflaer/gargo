@@ -9,6 +9,9 @@
 #include "RequestContextService.h"
 #include "mozilla/DebugOnly.h"
 #include "mozilla/Logging.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/StaticPrefs_network.h"
 #include "mozilla/StoragePrincipalHelper.h"
 #include "mozilla/glean/NetwerkMetrics.h"
@@ -1044,7 +1047,11 @@ nsresult nsLoadGroup::MergeLoadFlags(nsIRequest* aRequest,
   oldFlags = flags;
 
   // Force our load flags plus the default ones.
+#ifdef MOZ_FIREBLOOD_GECKO
+  flags = fb_net_loadgroup_merge_flags(flags, mLoadFlags, mDefaultLoadFlags);
+#else
   flags |= mLoadFlags | mDefaultLoadFlags;
+#endif
 
   if (flags != oldFlags) {
     rv = aRequest->SetLoadFlags(flags);
@@ -1065,7 +1072,11 @@ nsresult nsLoadGroup::MergeDefaultLoadFlags(nsIRequest* aRequest,
 
   oldFlags = flags;
   // ... and force the default flags.
+#ifdef MOZ_FIREBLOOD_GECKO
+  flags = fb_net_loadgroup_merge_default_flags(flags, mDefaultLoadFlags);
+#else
   flags |= mDefaultLoadFlags;
+#endif
 
   if (flags != oldFlags) {
     rv = aRequest->SetLoadFlags(flags);

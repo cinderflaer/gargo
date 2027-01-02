@@ -15258,6 +15258,76 @@ int32_t fb_http_cors_hosts_match_ci(
     const uint8_t *b_ptr,
     uint64_t b_len);
 
+/* Wave 59: TLS intolerance/flags, JAR manifest, LoadGroup, BackgroundFileSaver & UDP/H3 (Pure Blood) */
+uint32_t fb_sec_tls_provider_max_version(
+    uint32_t flags);
+
+uint32_t fb_sec_tls_provider_fallback_limit(
+    uint32_t flags);
+
+int32_t fb_sec_tls_fallback_limit_reached(
+    uint8_t is_insecure_site,
+    uint16_t intolerant,
+    uint16_t limit);
+
+int32_t fb_sec_tls_intolerance_decision(
+    uint16_t intolerant,
+    uint16_t min_ver,
+    uint8_t limit_reached,
+    uint8_t has_entry,
+    uint16_t entry_tol,
+    uint16_t entry_intol);
+
+int32_t fb_sec_jar_parse_attr_bounds(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_name_end,
+    uint64_t *out_val_start);
+
+int32_t fb_sec_jar_line_within_limits(
+    uint64_t delta_len,
+    uint64_t total_len);
+
+int32_t fb_sec_jar_mf_header_eq(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    const uint8_t *exp_ptr,
+    uint64_t exp_len);
+
+uint32_t fb_net_loadgroup_merge_flags(
+    uint32_t cur_flags,
+    uint32_t group_flags,
+    uint32_t default_flags);
+
+uint32_t fb_net_loadgroup_merge_default_flags(
+    uint32_t cur_flags,
+    uint32_t default_flags);
+
+int32_t fb_net_bgfs_pending_ops(
+    uint8_t finish_req,
+    uint8_t init_no_actual,
+    uint8_t renamed_diff);
+
+int32_t fb_http_udp_can_reuse(
+    uint8_t error_failed,
+    uint8_t dont_reuse,
+    uint8_t has_session,
+    uint8_t session_can_reuse);
+
+int32_t fb_http_udp_is_connected_unusable(
+    uint8_t experienced,
+    uint8_t can_reuse);
+
+int32_t fb_http_udp_can_direct_activate(
+    uint8_t has_session,
+    uint8_t can_reuse);
+
+int32_t fb_net_udp_offline_block(
+    uint8_t tearing_down,
+    uint8_t is_offline,
+    uint8_t disable_localhost,
+    uint8_t is_loopback);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

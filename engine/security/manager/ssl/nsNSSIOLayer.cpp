@@ -12,6 +12,9 @@
 #include "NSSCertDBTrustDomain.h"
 #include "NSSErrorsService.h"
 #include "NSSSocketControl.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "PKCS11ModuleDB.h"
 #include "SSLServerCertVerification.h"
 #include "ScopedNSSTypes.h"
@@ -110,11 +113,19 @@ enum {
 };
 
 static uint32_t getTLSProviderFlagMaxVersion(uint32_t flags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_sec_tls_provider_max_version(flags);
+#else
   return (flags & 0x07);
+#endif
 }
 
 static uint32_t getTLSProviderFlagFallbackLimit(uint32_t flags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_sec_tls_provider_fallback_limit(flags);
+#else
   return (flags & 0x38) >> 3;
+#endif
 }
 
 void getSiteKey(const nsACString& hostName, uint16_t port,
@@ -229,21 +240,39 @@ void nsSSLIOLayerHelpers::forgetIntolerance(const nsACString& hostName,
 
 bool nsSSLIOLayerHelpers::fallbackLimitReached(const nsACString& hostName,
                                                uint16_t intolerant) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_sec_tls_fallback_limit_reached(
+             isInsecureFallbackSite(hostName) ? 1u : 0u, intolerant,
+             mVersionFallbackLimit) == 1;
+#else
   if (isInsecureFallbackSite(hostName)) {
     return intolerant <= SSL_LIBRARY_VERSION_TLS_1_0;
   }
   return intolerant <= mVersionFallbackLimit;
+#endif
 }
 
 // returns true if we should retry the handshake
 bool nsSSLIOLayerHelpers::rememberIntolerantAtVersion(
     const nsACString& hostName, uint16_t port, uint16_t minVersion,
     uint16_t intolerant, PRErrorCode intoleranceReason) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool limitReached = fallbackLimitReached(hostName, intolerant);
+  if (intolerant <= minVersion || limitReached) {
+    if (fb_sec_tls_intolerance_decision(intolerant, minVersion,
+                                        limitReached ? 1u : 0u, 0u, 0u,
+                                        0u) == 0) {
+      forgetIntolerance(hostName, port);
+      return false;
+    }
+  }
+#else
   if (intolerant <= minVersion || fallbackLimitReached(hostName, intolerant)) {
     // We can't fall back any further. Assume that intolerance isn't the issue.
     forgetIntolerance(hostName, port);
     return false;
   }
+#endif
 
   nsCString key;
   getSiteKey(hostName, port, key);
