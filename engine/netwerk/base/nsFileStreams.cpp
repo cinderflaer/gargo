@@ -34,6 +34,9 @@
 #include "nsReadLine.h"
 #include "nsXULAppAPI.h"
 #include "private/pprio.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using FileHandleType = mozilla::ipc::FileDescriptor::PlatformHandleType;
 
@@ -142,11 +145,15 @@ nsFileStreamBase::GetLastModified(int64_t* _retval) {
   }
 
   int64_t modTime = int64_t(info.modifyTime);
+#ifdef MOZ_FIREBLOOD_GECKO
+  *_retval = fb_net_file_modtime_ms(modTime);
+#else
   if (modTime == 0) {
     *_retval = 0;
   } else {
     *_retval = modTime / int64_t(PR_USEC_PER_MSEC);
   }
+#endif
 
   return NS_OK;
 }

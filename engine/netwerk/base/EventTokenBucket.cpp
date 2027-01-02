@@ -12,6 +12,9 @@
 #include "nsServiceManagerUtils.h"
 #include "nsSocketTransportService2.h"
 #include "nsWeakReference.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef DEBUG
 #  include "MainThreadUtils.h"
@@ -135,6 +138,10 @@ void EventTokenBucket::SetRate(uint32_t eventsPerSecond, uint32_t burstSize) {
   SOCKET_LOG(("EventTokenBucket::SetRate %p %u %u\n", this, eventsPerSecond,
               burstSize));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mUnitCost = fb_net_tb_unit_cost(eventsPerSecond, kMaxHz, kUsecPerSec);
+  mMaxCredit = fb_net_tb_max_credit(mUnitCost, burstSize, kUsecPerSec * 60 * 15);
+#else
   if (eventsPerSecond > kMaxHz) {
     eventsPerSecond = kMaxHz;
     SOCKET_LOG(("  eventsPerSecond out of range\n"));
@@ -151,6 +158,7 @@ void EventTokenBucket::SetRate(uint32_t eventsPerSecond, uint32_t burstSize) {
     SOCKET_LOG(("  burstSize out of range\n"));
     mMaxCredit = kUsecPerSec * 60 * 15;
   }
+#endif
   mCredit = mMaxCredit;
   mLastUpdate = TimeStamp::Now();
 }
@@ -163,7 +171,11 @@ void EventTokenBucket::ClearCredits() {
 
 uint32_t EventTokenBucket::BurstEventsAvailable() {
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_tb_burst_avail(mCredit, mUnitCost);
+#else
   return static_cast<uint32_t>(mCredit / mUnitCost);
+#endif
 }
 
 uint32_t EventTokenBucket::QueuedEvents() {
@@ -234,7 +246,11 @@ nsresult EventTokenBucket::SubmitEvent(ATokenBucketEvent* event,
 }
 
 bool EventTokenBucket::TryImmediateDispatch(TokenBucketCancelable* cancelable) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_tb_can_dispatch(mCredit, mUnitCost) != 1) return false;
+#else
   if (mCredit < mUnitCost) return false;
+#endif
 
   mCredit -= mUnitCost;
   cancelable->Fire();
@@ -276,6 +292,9 @@ void EventTokenBucket::UpdateTimer() {
   // one more event and set the timer for that point. Always round it
   // up because firing early doesn't help.
   //
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t msecWait = fb_net_tb_timer_wait_ms(mCredit, mUnitCost, kUsecPerMsec);
+#else
   uint64_t deficit = mUnitCost - mCredit;
   uint64_t msecWait = (deficit + (kUsecPerMsec - 1)) / kUsecPerMsec;
 
@@ -284,6 +303,7 @@ void EventTokenBucket::UpdateTimer() {
   } else if (msecWait > 60000) {  // maximum wait
     msecWait = 60000;
   }
+#endif
 
 #ifdef XP_WIN
   FineGrainTimers();
@@ -331,8 +351,13 @@ void EventTokenBucket::UpdateCredits() {
   TimeDuration elapsed = now - mLastUpdate;
   mLastUpdate = now;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mCredit = fb_net_tb_add_credit(
+      mCredit, static_cast<uint64_t>(elapsed.ToMicroseconds()), mMaxCredit);
+#else
   mCredit += static_cast<uint64_t>(elapsed.ToMicroseconds());
   if (mCredit > mMaxCredit) mCredit = mMaxCredit;
+#endif
   SOCKET_LOG(("EventTokenBucket::UpdateCredits %p to %" PRIu64 " (%" PRIu64
               " each.. %3.2f)\n",
               this, mCredit, mUnitCost, (double)mCredit / mUnitCost));

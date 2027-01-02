@@ -7,6 +7,9 @@
 #include "mozilla/net/NeckoChannelParams.h"
 #include "nsCOMPtr.h"
 #include "nsIProtocolProxyService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -43,6 +46,40 @@ nsProxyInfo::nsProxyInfo(const nsACString& aType, const nsACString& aHost,
       mResolveFlags(aResolveFlags),
       mTimeout(aTimeout),
       mNext(nullptr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_net_proxy_type_id(
+      reinterpret_cast<const uint8_t*>(aType.BeginReading()),
+      static_cast<uint64_t>(aType.Length()))) {
+    case 1:
+      mType = kProxyType_HTTP;
+      break;
+    case 2:
+      mType = kProxyType_HTTPS;
+      break;
+    case 3:
+      mType = kProxyType_SOCKS;
+      break;
+    case 4:
+      mType = kProxyType_SOCKS4;
+      break;
+    case 5:
+      mType = kProxyType_SOCKS5;
+      break;
+    case 6:
+      mType = kProxyType_PROXY;
+      break;
+    case 7:
+      mType = kProxyType_MASQUE;
+      break;
+    default:
+      mType = kProxyType_DIRECT;
+      break;
+  }
+
+  mResolveFlags = fb_net_proxy_resolve_flags(
+      mFlags, mResolveFlags, nsIProxyInfo::ALWAYS_TUNNEL_VIA_PROXY,
+      nsIProtocolProxyService::RESOLVE_ALWAYS_TUNNEL);
+#else
   if (aType.EqualsASCII(kProxyType_HTTP)) {
     mType = kProxyType_HTTP;
   } else if (aType.EqualsASCII(kProxyType_HTTPS)) {
@@ -64,6 +101,7 @@ nsProxyInfo::nsProxyInfo(const nsACString& aType, const nsACString& aHost,
   if (mFlags & nsIProxyInfo::ALWAYS_TUNNEL_VIA_PROXY) {
     mResolveFlags |= nsIProtocolProxyService::RESOLVE_ALWAYS_TUNNEL;
   }
+#endif
 }
 
 NS_IMETHODIMP

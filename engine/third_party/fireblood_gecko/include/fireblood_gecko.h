@@ -12382,6 +12382,68 @@ uint8_t fb_http_wt_err_from_nsresult(
     uint32_t base,
     uint32_t end);
 
+/* Wave 50: EventTokenBucket, ThrottleQueue, SimpleBuffer, ProxyInfo & FileStreams (Pure Blood) */
+uint64_t fb_net_tb_unit_cost(
+    uint32_t events_per_sec,
+    uint32_t max_hz,
+    uint64_t usec_per_sec);
+
+uint64_t fb_net_tb_max_credit(
+    uint64_t unit_cost,
+    uint32_t burst_size,
+    uint64_t max_credit_cap);
+
+uint32_t fb_net_tb_burst_avail(
+    uint64_t credit,
+    uint64_t unit_cost);
+
+int32_t fb_net_tb_can_dispatch(
+    uint64_t credit,
+    uint64_t unit_cost);
+
+uint32_t fb_net_tb_timer_wait_ms(
+    uint64_t credit,
+    uint64_t unit_cost,
+    uint64_t usec_per_ms);
+
+uint64_t fb_net_tb_add_credit(
+    uint64_t credit,
+    uint64_t elapsed_us,
+    uint64_t max_credit);
+
+int32_t fb_net_throttle_valid_rate(
+    uint32_t mean_bps,
+    uint32_t max_bps);
+
+uint32_t fb_net_throttle_slice_avail(
+    uint32_t total_bytes,
+    uint32_t slice_bytes,
+    uint32_t remaining);
+
+uint64_t fb_net_simple_buf_write_chunk(
+    uint64_t page_size,
+    uint64_t write_off,
+    uint64_t req_len);
+
+uint64_t fb_net_simple_buf_read_chunk(
+    uint64_t write_off,
+    uint64_t read_off,
+    uint64_t max_len,
+    uint64_t already_read);
+
+uint32_t fb_net_proxy_type_id(
+    const uint8_t *type_ptr,
+    uint64_t type_len);
+
+uint32_t fb_net_proxy_resolve_flags(
+    uint32_t flags,
+    uint32_t resolve_flags,
+    uint32_t tunnel_flag,
+    uint32_t always_tunnel);
+
+int64_t fb_net_file_modtime_ms(
+    int64_t mod_usec);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

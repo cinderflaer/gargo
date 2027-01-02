@@ -11,6 +11,9 @@
 #include "nsNetUtil.h"
 #include "nsSocketTransportService2.h"
 #include "nsStreamUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -292,21 +295,32 @@ ThrottleQueue::Available(uint32_t aRemaining, uint32_t* aAvailable) {
   uint32_t thisSliceBytes =
       mMeanBytesPerSecond - spread + static_cast<uint32_t>(2 * spread * prob);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aAvailable = fb_net_throttle_slice_avail(totalBytes, thisSliceBytes,
+                                            aRemaining);
+#else
   if (totalBytes >= thisSliceBytes) {
     *aAvailable = 0;
   } else {
     *aAvailable = std::min(thisSliceBytes, aRemaining);
   }
+#endif
   return NS_OK;
 }
 
 NS_IMETHODIMP
 ThrottleQueue::Init(uint32_t aMeanBytesPerSecond, uint32_t aMaxBytesPerSecond) {
   // Can be called on any thread.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_throttle_valid_rate(aMeanBytesPerSecond, aMaxBytesPerSecond) != 1) {
+    return NS_ERROR_ILLEGAL_VALUE;
+  }
+#else
   if (aMeanBytesPerSecond == 0 || aMaxBytesPerSecond == 0 ||
       aMaxBytesPerSecond < aMeanBytesPerSecond) {
     return NS_ERROR_ILLEGAL_VALUE;
   }
+#endif
 
   mMeanBytesPerSecond = aMeanBytesPerSecond;
   mMaxBytesPerSecond = aMaxBytesPerSecond;

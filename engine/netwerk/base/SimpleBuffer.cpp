@@ -7,6 +7,9 @@
 #include <algorithm>
 
 #include "mozilla/fallible.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -31,9 +34,14 @@ nsresult SimpleBuffer::Write(char* src, size_t len) {
       }
       mBufferList.insertBack(p);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    size_t toWrite = static_cast<size_t>(fb_net_simple_buf_write_chunk(
+        SimpleBufferPage::kSimpleBufferPageSize, p->mWriteOffset, len));
+#else
     size_t roomOnPage =
         SimpleBufferPage::kSimpleBufferPageSize - p->mWriteOffset;
     size_t toWrite = std::min(roomOnPage, len);
+#endif
     memcpy(p->mBuffer + p->mWriteOffset, src, toWrite);
     src += toWrite;
     len -= toWrite;
@@ -52,8 +60,14 @@ size_t SimpleBuffer::Read(char* dest, size_t maxLen) {
   size_t rv = 0;
   for (SimpleBufferPage* p = mBufferList.getFirst(); p && (rv < maxLen);
        p = mBufferList.getFirst()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    size_t toRead = static_cast<size_t>(
+        fb_net_simple_buf_read_chunk(p->mWriteOffset, p->mReadOffset, maxLen,
+                                     rv));
+#else
     size_t avail = p->mWriteOffset - p->mReadOffset;
     size_t toRead = std::min(avail, (maxLen - rv));
+#endif
     memcpy(dest + rv, p->mBuffer + p->mReadOffset, toRead);
     rv += toRead;
     p->mReadOffset += toRead;
