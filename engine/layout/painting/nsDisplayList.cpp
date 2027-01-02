@@ -5276,9 +5276,16 @@ bool nsDisplayOpacity::CanApplyToChildren(WebRenderLayerManager* aManager,
  * opacity. In this case the opacity item can be optimized away.
  */
 bool nsDisplayOpacity::ApplyToMask() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_dspl3_apply_to_mask_len_ok(
+          static_cast<uint32_t>(mList.Length()))) {
+    return false;
+  }
+#else
   if (mList.Length() != 1) {
     return false;
   }
+#endif
 
   nsDisplayItem* item = mList.GetBottom();
   if (item->Frame() != mFrame) {
@@ -5641,7 +5648,14 @@ bool nsDisplayOwnLayer::IsRootScrollbarContainer() const {
 }
 
 bool nsDisplayOwnLayer::IsScrollbarLayerForRoot() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dspl3_is_sb_layer_for_root(
+             IsScrollbarLayerForRoot(mFrame, mScrollbarData.mTargetViewId)
+                 ? 1
+                 : 0) != 0;
+#else
   return IsScrollbarLayerForRoot(mFrame, mScrollbarData.mTargetViewId);
+#endif
 }
 
 /* static */
@@ -5709,7 +5723,12 @@ bool nsDisplayOwnLayer::HasDynamicToolbar(nsIFrame* aFrame) {
 }
 
 bool nsDisplayOwnLayer::HasDynamicToolbar() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dspl3_has_dynamic_toolbar(
+             HasDynamicToolbar(mFrame) ? 1 : 0) != 0;
+#else
   return HasDynamicToolbar(mFrame);
+#endif
 }
 
 WebRenderCommandsResult nsDisplayOwnLayer::CreateWebRenderCommands(
@@ -6089,7 +6108,13 @@ bool nsDisplayFixedPosition::UpdateScrollData(
 }
 
 bool nsDisplayFixedPosition::ShouldGetFixedAnimationId() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dspl3_fixed_should_anim_id(
+             ShouldGetFixedAnimationId(mFrame, GetScrollTargetId()) ? 1 : 0) !=
+         0;
+#else
   return ShouldGetFixedAnimationId(mFrame, GetScrollTargetId());
+#endif
 }
 
 /* static */
@@ -6321,7 +6346,12 @@ bool nsDisplayStickyPosition::ShouldGetStickyAnimationId(
 }
 
 bool nsDisplayStickyPosition::ShouldGetStickyAnimationId() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dspl3_sticky_should_anim_id(
+             ShouldGetStickyAnimationId(mFrame) ? 1 : 0) != 0;
+#else
   return ShouldGetStickyAnimationId(mFrame);
+#endif
 }
 
 nsDisplayScrollInfoLayer::nsDisplayScrollInfoLayer(
@@ -6807,14 +6837,26 @@ Matrix4x4 nsDisplayTransform::GetResultingTransformMatrixInternal(
 }
 
 bool nsDisplayOpacity::CanUseAsyncAnimations() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dspl3_opacity_can_async_anim(
+             CanUseAsyncAnimations(mFrame) ? 1 : 0) != 0;
+#else
   return CanUseAsyncAnimations(mFrame);
+#endif
 }
 
 /* static */
 bool nsDisplayOpacity::CanUseAsyncAnimations(nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_dspl3_opacity_async_is_animated(
+          ActiveLayerTracker::IsOpacityAnimated(aFrame) ? 1 : 0) != 0) {
+    return true;
+  }
+#else
   if (ActiveLayerTracker::IsOpacityAnimated(aFrame)) {
     return true;
   }
+#endif
 
   EffectCompositor::SetPerformanceWarning(
       aFrame, nsCSSPropertyIDSet::OpacityProperties(),
@@ -8551,6 +8593,14 @@ nsDisplayMasksAndClipPaths::nsDisplayMasksAndClipPaths(
 }
 
 static bool CanMergeDisplayMaskFrame(nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isClone =
+      aFrame->StyleBorder()->mBoxDecorationBreak ==
+      StyleBoxDecorationBreak::Clone;
+  const bool hasMask = !isClone && aFrame->StyleSVGReset()->HasMask();
+  return fb_gfx_dspl3_can_merge_mask_frame(isClone ? 1 : 0, hasMask ? 1 : 0) !=
+         0;
+#else
   // Do not merge items for box-decoration-break:clone elements,
   // since each box should have its own mask in that case.
   if (aFrame->StyleBorder()->mBoxDecorationBreak ==
@@ -8565,6 +8615,7 @@ static bool CanMergeDisplayMaskFrame(nsIFrame* aFrame) {
   }
 
   return true;
+#endif
 }
 
 bool nsDisplayMasksAndClipPaths::CanMerge(const nsDisplayItem* aItem) const {
@@ -8591,9 +8642,15 @@ bool nsDisplayMasksAndClipPaths::CanMerge(const nsDisplayItem* aItem) const {
 }
 
 bool nsDisplayMasksAndClipPaths::IsValidMask() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_dspl3_is_valid_mask_gate(ValidateSVGFrame() ? 1 : 0)) {
+    return false;
+  }
+#else
   if (!ValidateSVGFrame()) {
     return false;
   }
+#endif
 
   return SVGUtils::DetermineMaskUsage(mFrame, false).UsingMaskOrClipPath();
 }
@@ -9268,7 +9325,14 @@ void nsDisplayFilters::PaintWithContentsPaintCallback(
 }
 
 bool nsDisplayFilters::CanCreateWebRenderCommands() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dspl3_filters_can_wr(
+             SVGIntegrationUtils::CanCreateWebRenderFiltersForFrame(mFrame)
+                 ? 1
+                 : 0) != 0;
+#else
   return SVGIntegrationUtils::CanCreateWebRenderFiltersForFrame(mFrame);
+#endif
 }
 
 WebRenderCommandsResult nsDisplayFilters::CreateWebRenderCommands(

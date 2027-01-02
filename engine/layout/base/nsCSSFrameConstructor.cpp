@@ -265,7 +265,11 @@ static MOZ_ALWAYS_INLINE void AssertAnonymousFlexOrGridItemParent(
  * needs to terminate it).
  */
 static bool IsInlineFrame(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cfc2_is_inline_frame(aFrame->IsLineParticipant() ? 1 : 0) != 0;
+#else
   return aFrame->IsLineParticipant();
+#endif
 }
 
 /**
@@ -336,6 +340,14 @@ static bool ShouldSuppressFloatingOfDescendants(nsIFrame* aFrame) {
 // context). Basically, this is testing whether aFrame establishes a new block
 // formatting context or not.
 static bool ShouldSuppressColumnSpanDescendants(nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isCol =
+      aFrame->Style()->GetPseudoType() == PseudoStyleType::MozColumnContent;
+  const bool isInline = !isCol && aFrame->IsInlineFrame();
+  if (fb_gfx_cfc2_suppress_colspan_skip(isCol ? 1 : 0, isInline ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (aFrame->Style()->GetPseudoType() == PseudoStyleType::MozColumnContent) {
     // Never suppress column-span under ::-moz-column-content frames.
     return false;
@@ -345,6 +357,7 @@ static bool ShouldSuppressColumnSpanDescendants(nsIFrame* aFrame) {
     // Allow inline frames to have column-span block children.
     return false;
   }
+#endif
 
   if (!aFrame->IsBlockFrameOrSubclass() ||
       aFrame->HasAnyStateBits(NS_BLOCK_BFC | NS_FRAME_OUT_OF_FLOW) ||
@@ -1974,9 +1987,16 @@ void nsCSSFrameConstructor::CreateGeneratedContentItem(
 // will be the one we can examine to see whether the wrapper was a pseudo-frame.
 static bool IsTablePseudo(nsIFrame* aFrame) {
   auto pseudoType = aFrame->Style()->GetPseudoType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cfc2_is_table_pseudo_not_pseudo(
+          pseudoType == PseudoStyleType::NotPseudo ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (pseudoType == PseudoStyleType::NotPseudo) {
     return false;
   }
+#endif
   return pseudoType == PseudoStyleType::MozTable ||
          pseudoType == PseudoStyleType::MozInlineTable ||
          pseudoType == PseudoStyleType::MozTableColumnGroup ||
@@ -6812,7 +6832,12 @@ static bool AllChildListsAreEffectivelyEmpty(nsIFrame* aFrame) {
 }
 
 static bool SafeToInsertPseudoNeedingChildren(nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cfc2_safe_to_insert_pseudo(
+             AllChildListsAreEffectivelyEmpty(aFrame) ? 1 : 0) != 0;
+#else
   return AllChildListsAreEffectivelyEmpty(aFrame);
+#endif
 }
 
 // Returns true if aFrame is the only meaningful child of aParent (which is
@@ -7771,7 +7796,15 @@ nsCSSFrameConstructor::InsertionPoint nsCSSFrameConstructor::GetInsertionPoint(
 
 static bool IsWhitespaceFrame(nsIFrame* aFrame) {
   MOZ_ASSERT(aFrame, "invalid argument");
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isText = aFrame->IsTextFrame();
+  return fb_gfx_cfc2_is_whitespace_frame(
+             isText ? 1 : 0,
+             isText ? (aFrame->GetContent()->TextIsOnlyWhitespace() ? 1 : 0)
+                    : 0) != 0;
+#else
   return aFrame->IsTextFrame() && aFrame->GetContent()->TextIsOnlyWhitespace();
+#endif
 }
 
 static nsIFrame* FindNextNonWhitespaceSibling(nsIFrame* aFrame) {
@@ -8169,7 +8202,14 @@ void nsCSSFrameConstructor::RecreateFramesForContent(
 
 bool nsCSSFrameConstructor::DestroyFramesFor(nsIContent* aContent) {
   MOZ_ASSERT(aContent && aContent->GetParentNode());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cfc2_destroy_frames_for(
+             ContentWillBeRemoved(aContent, RemovalKind::ForReconstruction)
+                 ? 1
+                 : 0) != 0;
+#else
   return ContentWillBeRemoved(aContent, RemovalKind::ForReconstruction);
+#endif
 }
 
 //////////////////////////////////////////////////////////////////////
@@ -8208,7 +8248,14 @@ bool nsCSSFrameConstructor::ShouldHaveFirstLetterStyle(
 bool nsCSSFrameConstructor::HasFirstLetterStyle(nsIFrame* aBlockFrame) {
   MOZ_ASSERT(aBlockFrame, "Need a frame");
   NS_ASSERTION(aBlockFrame->IsBlockFrameOrSubclass(), "Not a block frame?");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cfc2_has_first_letter_style(
+             aBlockFrame->HasAnyStateBits(NS_BLOCK_HAS_FIRST_LETTER_STYLE)
+                 ? 1
+                 : 0) != 0;
+#else
   return aBlockFrame->HasAnyStateBits(NS_BLOCK_HAS_FIRST_LETTER_STYLE);
+#endif
 }
 
 bool nsCSSFrameConstructor::ShouldHaveFirstLineStyle(

@@ -356,10 +356,18 @@ bool nsIFrame::CheckAndClearDisplayListState() {
 }
 
 bool nsIFrame::IsVisibleConsideringAncestors(uint32_t aFlags) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool vis = StyleVisibility()->IsVisible();
+  const bool nondisp = vis && HasAnyStateBits(NS_FRAME_IS_NONDISPLAY);
+  if (fb_gfx_ifrm3_vis_anc_early_false(vis ? 1 : 0, nondisp ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (!StyleVisibility()->IsVisible() ||
       HasAnyStateBits(NS_FRAME_IS_NONDISPLAY)) {
     return false;
   }
+#endif
 
   if (PresShell()->IsUnderHiddenEmbedderElement()) {
     return false;
@@ -1249,13 +1257,23 @@ void nsIFrame::AddDisplayItem(nsDisplayItem* aItem) {
 }
 
 bool nsIFrame::RemoveDisplayItem(nsDisplayItem* aItem) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ifrm3_remove_display_item(
+             mDisplayItems.RemoveElement(aItem) ? 1 : 0) != 0;
+#else
   return mDisplayItems.RemoveElement(aItem);
+#endif
 }
 
 bool nsIFrame::HasDisplayItems() { return !mDisplayItems.IsEmpty(); }
 
 bool nsIFrame::HasDisplayItem(nsDisplayItem* aItem) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ifrm3_has_display_item(mDisplayItems.Contains(aItem) ? 1 : 0) !=
+         0;
+#else
   return mDisplayItems.Contains(aItem);
+#endif
 }
 
 bool nsIFrame::HasDisplayItem(uint32_t aKey) {
@@ -1911,7 +1929,12 @@ bool nsIFrame::HasAnimationOfTransform() const {
 }
 
 bool nsIFrame::ChildrenHavePerspective() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ifrm3_children_have_persp(
+             StyleDisplay()->HasPerspective(this) ? 1 : 0) != 0;
+#else
   return StyleDisplay()->HasPerspective(this);
+#endif
 }
 
 bool nsIFrame::HasAnimationOfOpacity(EffectSet* aEffectSet) const {
@@ -2155,29 +2178,52 @@ bool nsIFrame::GetBorderRadii(const nsSize& aFrameSize,
 
 bool nsIFrame::GetBorderRadii(nsRectCornerRadii& aRadii) const {
   nsSize sz = GetSize();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ifrm3_border_radii_gate(
+             GetBorderRadii(sz, sz, GetSkipSides(), aRadii) ? 1 : 0) != 0;
+#else
   return GetBorderRadii(sz, sz, GetSkipSides(), aRadii);
+#endif
 }
 
 bool nsIFrame::GetMarginBoxBorderRadii(nsRectCornerRadii& aRadii) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ifrm3_margin_radii_gate(GetBorderRadii(aRadii) ? 1 : 0)) {
+    return false;
+  }
+#else
   if (!GetBorderRadii(aRadii)) {
     return false;
   }
+#endif
   aRadii.AdjustOutwards(GetUsedMargin());
   return true;
 }
 
 bool nsIFrame::GetPaddingBoxBorderRadii(nsRectCornerRadii& aRadii) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ifrm3_padding_radii_gate(GetBorderRadii(aRadii) ? 1 : 0)) {
+    return false;
+  }
+#else
   if (!GetBorderRadii(aRadii)) {
     return false;
   }
+#endif
   aRadii.AdjustInwards(GetUsedBorder());
   return true;
 }
 
 bool nsIFrame::GetContentBoxBorderRadii(nsRectCornerRadii& aRadii) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ifrm3_content_radii_gate(GetBorderRadii(aRadii) ? 1 : 0)) {
+    return false;
+  }
+#else
   if (!GetBorderRadii(aRadii)) {
     return false;
   }
+#endif
   aRadii.AdjustInwards(GetUsedBorderAndPadding());
   return true;
 }
@@ -2549,9 +2595,18 @@ static nsIFrame* GetActiveSelectionFrame(nsPresContext* aPresContext,
 }
 
 bool nsIFrame::ShouldHandleSelectionMovementEvents(ForSelectionStart aType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ifrm3_handle_sel_move_off(
+          GetDisplaySelection() == nsISelectionController::SELECTION_OFF
+              ? 1
+              : 0) != 0) {
+    return false;
+  }
+#else
   if (GetDisplaySelection() == nsISelectionController::SELECTION_OFF) {
     return false;
   }
+#endif
   if (UsedUserSelect(this, aType) == StyleUserSelect::None) {
     // Check whether style allows selection.
     return false;
@@ -3140,9 +3195,15 @@ class AutoTrackStackingContextBits {
 
 bool nsIFrame::IsSelfOrAncestorApzAware() const {
   nsIContent* node = GetContent();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ifrm3_self_apz_aware_no_node(node ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (!node) {
     return false;
   }
+#endif
 
   do {
     if (node->IsNodeApzAware()) {
@@ -5189,12 +5250,18 @@ bool nsIFrame::IsSelectable(StyleUserSelect* aSelectStyle) const {
 }
 
 bool nsIFrame::ShouldPaintNormalSelection() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ifrm3_paint_normal_sel(IsSelectable() ? 1 : 0) != 0) {
+    return true;
+  }
+#else
   if (IsSelectable()) {
     // NOTE: Ideally, we should return false if display selection is "OFF".
     // However, here is a hot path at painting.  Therefore, it should be checked
     // before and we shouldn't need to check it.
     return true;
   }
+#endif
   // If we're not selectable by user, we should paint selection only while the
   // normal selection is styled as "attention" by "Find in Page" or something.
   return GetDisplaySelection() == nsISelectionController::SELECTION_ATTENTION;
@@ -6686,9 +6753,15 @@ nsIFrame::ContentOffsets nsIFrame::CalcContentOffsetsFromFramePoint(
 
 bool nsIFrame::AssociateImage(const StyleImage& aImage) {
   imgRequestProxy* req = aImage.GetImageRequest();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ifrm3_associate_image_no_req(req ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (!req) {
     return false;
   }
+#endif
 
   PresContext()->Document()->EnsureStyleImageLoader().AssociateRequestToFrame(
       req, this);
@@ -8169,9 +8242,15 @@ bool nsIFrame::IsHiddenByContentVisibilityOnAnyAncestor(
 }
 
 bool nsIFrame::HasSelectionInSubtree() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ifrm3_has_sel_subtree_self(IsSelected() ? 1 : 0) != 0) {
+    return true;
+  }
+#else
   if (IsSelected()) {
     return true;
   }
+#endif
 
   RefPtr<nsFrameSelection> frameSelection = GetFrameSelection();
   if (!frameSelection) {
@@ -8852,6 +8931,24 @@ void nsIFrame::InvalidateFrameWithRect(const nsRect& aRect,
 }
 
 bool nsIFrame::IsInvalid(nsRect& aRect) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool needs = HasAnyStateBits(NS_FRAME_NEEDS_PAINT);
+  const bool hasRect = needs && HasAnyStateBits(NS_FRAME_HAS_INVALID_RECT);
+  const int32_t gate =
+      fb_gfx_ifrm3_is_invalid_gate(needs ? 1 : 0, hasRect ? 1 : 0);
+  if (gate == 0) {
+    return false;
+  }
+  if (gate == 2) {
+    nsRect* rect = GetProperty(InvalidationRect());
+    NS_ASSERTION(
+        rect, "Must have an invalid rect if NS_FRAME_HAS_INVALID_RECT is set!");
+    aRect = *rect;
+  } else {
+    aRect.SetEmpty();
+  }
+  return true;
+#else
   if (!HasAnyStateBits(NS_FRAME_NEEDS_PAINT)) {
     return false;
   }
@@ -8865,6 +8962,7 @@ bool nsIFrame::IsInvalid(nsRect& aRect) {
     aRect.SetEmpty();
   }
   return true;
+#endif
 }
 
 void nsIFrame::SchedulePaint(PaintType aType, bool aFrameChanged) {
@@ -9362,7 +9460,11 @@ bool nsIFrame::IsInlineFrameOrSubclass() const {
 
 bool nsIFrame::IsImageFrameOrSubclass() const {
   const nsImageFrame* asImage = do_QueryFrame(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ifrm3_is_image_frame_sub(asImage ? 1 : 0) != 0;
+#else
   return !!asImage;
+#endif
 }
 
 // Unlike its neighbours this must not use do_QueryFrame(), because
@@ -9867,7 +9969,12 @@ bool nsIFrame::IsVisibleOrCollapsedForPainting() const {
 
 /* virtual */
 bool nsIFrame::IsEmpty() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ifrm3_is_empty(
+             IsHiddenByContentVisibilityOfInFlowParentForLayout() ? 1 : 0) != 0;
+#else
   return IsHiddenByContentVisibilityOfInFlowParentForLayout();
+#endif
 }
 
 bool nsIFrame::CachedIsEmpty() {
@@ -9875,12 +9982,21 @@ bool nsIFrame::CachedIsEmpty() {
                    IsHiddenByContentVisibilityOfInFlowParentForLayout(),
                "Must only be called on reflowed lines or those hidden by "
                "content-visibility.");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ifrm3_cached_is_empty(IsEmpty() ? 1 : 0) != 0;
+#else
   return IsEmpty();
+#endif
 }
 
 /* virtual */
 bool nsIFrame::IsSelfEmpty() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ifrm3_is_self_empty(
+             IsHiddenByContentVisibilityOfInFlowParentForLayout() ? 1 : 0) != 0;
+#else
   return IsHiddenByContentVisibilityOfInFlowParentForLayout();
+#endif
 }
 
 nsISelectionController* nsIFrame::GetSelectionController() const {
@@ -10475,8 +10591,14 @@ static bool ShouldWordSelectionEatSpace(const PeekOffsetStruct& aPos) {
     // aPos->mWordMovementType possible values:
     //       eEndWord: eat the space if we're moving backwards
     //       eStartWord: eat the space if we're moving forwards
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_ifrm3_word_sel_eat_space(
+               aPos.mWordMovementType == eEndWord ? 1 : 0,
+               aPos.mDirection == eDirPrevious ? 1 : 0) != 0;
+#else
     return (aPos.mWordMovementType == eEndWord) ==
            (aPos.mDirection == eDirPrevious);
+#endif
   }
   // Use the hidden preference which is based on operating system
   // behavior. This pref only affects whether moving forward by word
@@ -11317,9 +11439,16 @@ a11y::AccType nsIFrame::AccessibleType() {
 #endif
 
 bool nsIFrame::ClearOverflowRects() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ifrm3_clear_overflow_noop(
+          mOverflow.mType == OverflowStorageType::None ? 1 : 0) != 0) {
+    return false;
+  }
+#else
   if (mOverflow.mType == OverflowStorageType::None) {
     return false;
   }
+#endif
   if (mOverflow.mType == OverflowStorageType::Large) {
     RemoveProperty(OverflowAreasProperty());
   }

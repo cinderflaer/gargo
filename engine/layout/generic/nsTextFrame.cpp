@@ -2014,6 +2014,18 @@ void BuildTextRunsScanner::AccumulateRunInfo(nsTextFrame* aFrame) {
 }
 
 static bool HasTerminalNewline(const nsTextFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t len = aFrame->GetContentLength();
+  if (len == 0) {
+    return fb_gfx_txtf3_has_terminal_nl(0, 0) != 0;
+  }
+  const CharacterDataBuffer& characterDataBuffer =
+      aFrame->CharacterDataBuffer();
+  const bool lastNl =
+      characterDataBuffer.CharAt(
+          AssertedCast<uint32_t>(aFrame->GetContentEnd()) - 1) == '\n';
+  return fb_gfx_txtf3_has_terminal_nl(len, lastNl ? 1 : 0) != 0;
+#else
   if (aFrame->GetContentLength() == 0) {
     return false;
   }
@@ -2021,6 +2033,7 @@ static bool HasTerminalNewline(const nsTextFrame* aFrame) {
       aFrame->CharacterDataBuffer();
   return characterDataBuffer.CharAt(
              AssertedCast<uint32_t>(aFrame->GetContentEnd()) - 1) == '\n';
+#endif
 }
 
 static gfxFont::Metrics GetFirstFontMetrics(gfxFontGroup* aFontGroup,
@@ -3634,6 +3647,16 @@ static int32_t FindChar(const CharacterDataBuffer& characterDataBuffer,
 }
 
 static bool IsChineseOrJapanese(const nsTextFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aFrame->ShouldSuppressLineBreak()) {
+    return fb_gfx_txtf3_is_cjk_ja_zh(1, 0, 0) != 0;
+  }
+  nsAtom* language = aFrame->StyleFont()->GetLangAtom();
+  const bool isJaZh =
+      language && (nsStyleUtil::MatchesLanguagePrefix(language, u"ja") ||
+                   nsStyleUtil::MatchesLanguagePrefix(language, u"zh"));
+  return fb_gfx_txtf3_is_cjk_ja_zh(0, language ? 1 : 0, isJaZh ? 1 : 0) != 0;
+#else
   if (aFrame->ShouldSuppressLineBreak()) {
     // Always treat ruby as CJ language so that those characters can
     // be expanded properly even when surrounded by other language.
@@ -3646,6 +3669,7 @@ static bool IsChineseOrJapanese(const nsTextFrame* aFrame) {
   }
   return nsStyleUtil::MatchesLanguagePrefix(language, u"ja") ||
          nsStyleUtil::MatchesLanguagePrefix(language, u"zh");
+#endif
 }
 
 #ifdef DEBUG
@@ -5320,11 +5344,19 @@ void nsTextFrame::SetTextRun(gfxTextRun* aTextRun, TextRunType aWhichTextRun,
 }
 
 bool nsTextFrame::RemoveTextRun(gfxTextRun* aTextRun) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_txtf3_remove_text_run_same(aTextRun == mTextRun ? 1 : 0) != 0) {
+    mTextRun = nullptr;
+    mFontMetrics = nullptr;
+    return true;
+  }
+#else
   if (aTextRun == mTextRun) {
     mTextRun = nullptr;
     mFontMetrics = nullptr;
     return true;
   }
+#endif
   if (HasAnyStateBits(TEXT_HAS_FONT_INFLATION) &&
       GetProperty(UninflatedTextRunProperty()) == aTextRun) {
     RemoveProperty(UninflatedTextRunProperty());
@@ -9602,19 +9634,37 @@ nsIFrame::FrameSearchResult nsTextFrame::PeekOffsetCharacter(
 
 bool ClusterIterator::IsInlineWhitespace() const {
   NS_ASSERTION(mCharIndex >= 0, "No cluster selected");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txtf3_cluster_is_ws(
+             IsSelectionInlineWhitespace(*mCharacterDataBuffer, mCharIndex)
+                 ? 1
+                 : 0) != 0;
+#else
   return IsSelectionInlineWhitespace(*mCharacterDataBuffer, mCharIndex);
+#endif
 }
 
 bool ClusterIterator::IsNewline() const {
   NS_ASSERTION(mCharIndex >= 0, "No cluster selected");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txtf3_cluster_is_nl(
+             IsSelectionNewline(*mCharacterDataBuffer, mCharIndex) ? 1 : 0) !=
+         0;
+#else
   return IsSelectionNewline(*mCharacterDataBuffer, mCharIndex);
+#endif
 }
 
 bool ClusterIterator::IsPunctuation() const {
   NS_ASSERTION(mCharIndex >= 0, "No cluster selected");
   const char16_t ch =
       mCharacterDataBuffer->CharAt(AssertedCast<uint32_t>(mCharIndex));
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txtf3_cluster_is_punct(
+             IsPunctuationForWordSelect(ch) ? 1 : 0) != 0;
+#else
   return IsPunctuationForWordSelect(ch);
+#endif
 }
 
 intl::Script ClusterIterator::ScriptCode() const {
@@ -9648,9 +9698,15 @@ int32_t ClusterIterator::GetAfterInternal() const {
 }
 
 bool ClusterIterator::NextCluster() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_txtf3_cluster_next_dir_ok(mDirection != 0 ? 1 : 0)) {
+    return false;
+  }
+#else
   if (!mDirection) {
     return false;
   }
+#endif
   const gfxTextRun* textRun = mTextFrame->GetTextRun(nsTextFrame::eInflated);
 
   mHaveWordBreak = false;
@@ -10228,10 +10284,17 @@ static uint32_t FindStartAfterSkippingWhitespace(
 }
 
 float nsTextFrame::GetFontSizeInflation() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasInf = HasFontSizeInflation();
+  return fb_gfx_txtf3_font_size_inflation(
+      hasInf ? 1 : 0,
+      hasInf ? GetProperty(FontSizeInflationProperty()) : 1.0f);
+#else
   if (!HasFontSizeInflation()) {
     return 1.0f;
   }
   return GetProperty(FontSizeInflationProperty());
+#endif
 }
 
 void nsTextFrame::SetFontSizeInflation(float aInflation) {
@@ -10261,9 +10324,16 @@ nscoord nsTextFrame::GetHangableISize() const {
   MOZ_ASSERT(!!(mPropertyFlags & PropertyFlags::HangableWS) ==
                  HasProperty(HangableWhitespaceProperty()),
              "flag/property mismatch!");
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasProp = bool(mPropertyFlags & PropertyFlags::HangableWS);
+  return fb_gfx_txtf3_hangable_isize(
+      hasProp ? 1 : 0,
+      hasProp ? GetProperty(HangableWhitespaceProperty()) : 0);
+#else
   return (mPropertyFlags & PropertyFlags::HangableWS)
              ? GetProperty(HangableWhitespaceProperty())
              : 0;
+#endif
 }
 
 void nsTextFrame::ClearHangableISize() {
@@ -10535,7 +10605,12 @@ void nsTextFrame::AddInlineMinISizeForFlow(gfxContext* aRenderingContext,
 }
 
 bool nsTextFrame::IsCurrentFontInflation(float aInflation) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txtf3_is_current_inflation(aInflation,
+                                           GetFontSizeInflation()) != 0;
+#else
   return fabsf(aInflation - GetFontSizeInflation()) < 1e-6;
+#endif
 }
 
 void nsTextFrame::MaybeSplitFramesForFirstLetter() {
@@ -10611,8 +10686,16 @@ void nsTextFrame::MaybeSplitFramesForFirstLetter() {
 }
 
 static bool IsUnreflowedLetterFrame(nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isLetter = aFrame->IsLetterFrame();
+  return fb_gfx_txtf3_unreflowed_letter(
+             isLetter ? 1 : 0,
+             isLetter ? (aFrame->HasAnyStateBits(NS_FRAME_FIRST_REFLOW) ? 1 : 0)
+                      : 0) != 0;
+#else
   return aFrame->IsLetterFrame() &&
          aFrame->HasAnyStateBits(NS_FRAME_FIRST_REFLOW);
+#endif
 }
 
 // XXX Need to do something here to avoid incremental reflow bugs due to
@@ -11215,13 +11298,27 @@ void nsTextFrame::SetFirstLetterLength(int32_t aLength) {
 
 bool nsTextFrame::IsFloatingFirstLetterChild() const {
   nsIFrame* frame = GetParent();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txtf3_floating_first_letter(
+             frame ? 1 : 0,
+             frame ? (frame->IsFloatingFirstLetterFrame() ? 1 : 0) : 0) != 0;
+#else
   return frame && frame->IsFloatingFirstLetterFrame();
+#endif
 }
 
 bool nsTextFrame::IsInitialLetterChild() const {
   nsIFrame* frame = GetParent();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const float sz =
+      frame ? frame->StyleTextReset()->mInitialLetter.size : 0.0f;
+  const bool isLetter = (frame && sz != 0.0f) && frame->IsLetterFrame();
+  return fb_gfx_txtf3_initial_letter_child(frame ? 1 : 0, sz,
+                                           isLetter ? 1 : 0) != 0;
+#else
   return frame && frame->StyleTextReset()->mInitialLetter.size != 0.0f &&
          frame->IsLetterFrame();
+#endif
 }
 
 struct nsTextFrame::NewlineProperty {
