@@ -4,6 +4,10 @@
 
 #include "LocalStorageCache.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "LocalStorageManager.h"
 #include "Storage.h"
 #include "StorageDBThread.h"
@@ -485,7 +489,11 @@ int64_t LocalStorageCache::GetOriginQuotaUsage(
 }
 
 void LocalStorageCache::UnloadItems(uint32_t aUnloadFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_lsc_unload_default(aUnloadFlags, kUnloadDefault)) {
+#else
   if (aUnloadFlags & kUnloadDefault) {
+#endif
     // Must wait for preload to pass correct usage to ProcessUsageDelta
     // XXX this is not technically needed right now since there is just
     // per-origin isolated quota handling, but when we introduce super-
@@ -497,13 +505,21 @@ void LocalStorageCache::UnloadItems(uint32_t aUnloadFlags) {
     ProcessUsageDelta(kDefaultSet, -mData[kDefaultSet].mOriginQuotaUsage);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_lsc_unload_session(aUnloadFlags, kUnloadSession)) {
+#else
   if (aUnloadFlags & kUnloadSession) {
+#endif
     mData[kSessionSet].mKeys.Clear();
     ProcessUsageDelta(kSessionSet, -mData[kSessionSet].mOriginQuotaUsage);
   }
 
 #ifdef DOM_STORAGE_TESTS
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_lsc_test_reload(aUnloadFlags, kTestReload)) {
+#else
   if (aUnloadFlags & kTestReload) {
+#endif
     WaitForPreload();
 
     mData[kDefaultSet].mKeys.Clear();

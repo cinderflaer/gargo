@@ -4,6 +4,10 @@
 
 #include "FuzzingFunctions.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "base/process_util.h"
 #include "js/GCAPI.h"
 #include "mozilla/ErrorResult.h"
@@ -119,7 +123,11 @@ Modifiers FuzzingFunctions::ActivateModifiers(
     nsIWidget* aWidget, ErrorResult& aRv) {
   MOZ_ASSERT(aTextInputProcessor);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ff_mods_none(aModifiers, MODIFIER_NONE)) {
+#else
   if (aModifiers == MODIFIER_NONE) {
+#endif
     return MODIFIER_NONE;
   }
 
@@ -165,7 +173,11 @@ Modifiers FuzzingFunctions::InactivateModifiers(
     nsIWidget* aWidget, ErrorResult& aRv) {
   MOZ_ASSERT(aTextInputProcessor);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ff_mods_none(aModifiers, MODIFIER_NONE)) {
+#else
   if (aModifiers == MODIFIER_NONE) {
+#endif
     return MODIFIER_NONE;
   }
 
@@ -240,6 +252,20 @@ void FuzzingFunctions::SynthesizeKeyboardEvents(
     event.mModifiers |= aValue;     \
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  event.mModifiers = fb_dom_ff_set_ctrl(event.mModifiers, aDict.mCtrlKey, MODIFIER_CONTROL);
+  event.mModifiers = fb_dom_ff_set_shift(event.mModifiers, aDict.mShiftKey, MODIFIER_SHIFT);
+  event.mModifiers = fb_dom_ff_set_alt(event.mModifiers, aDict.mAltKey, MODIFIER_ALT);
+  event.mModifiers = fb_dom_ff_set_meta(event.mModifiers, aDict.mMetaKey, MODIFIER_META);
+  event.mModifiers = fb_dom_ff_set_altgraph(event.mModifiers, aDict.mModifierAltGraph, MODIFIER_ALTGRAPH);
+  event.mModifiers = fb_dom_ff_set_capslock(event.mModifiers, aDict.mModifierCapsLock, MODIFIER_CAPSLOCK);
+  event.mModifiers = fb_dom_ff_set_fn(event.mModifiers, aDict.mModifierFn, MODIFIER_FN);
+  event.mModifiers = fb_dom_ff_set_fnlock(event.mModifiers, aDict.mModifierFnLock, MODIFIER_FNLOCK);
+  event.mModifiers = fb_dom_ff_set_numlock(event.mModifiers, aDict.mModifierNumLock, MODIFIER_NUMLOCK);
+  event.mModifiers = fb_dom_ff_set_scrolllock(event.mModifiers, aDict.mModifierScrollLock, MODIFIER_SCROLLLOCK);
+  event.mModifiers = fb_dom_ff_set_symbol(event.mModifiers, aDict.mModifierSymbol, MODIFIER_SYMBOL);
+  event.mModifiers = fb_dom_ff_set_symbollock(event.mModifiers, aDict.mModifierSymbolLock, MODIFIER_SYMBOLLOCK);
+#else
   SET_MODIFIER(CtrlKey, MODIFIER_CONTROL)
   SET_MODIFIER(ShiftKey, MODIFIER_SHIFT)
   SET_MODIFIER(AltKey, MODIFIER_ALT)
@@ -252,6 +278,7 @@ void FuzzingFunctions::SynthesizeKeyboardEvents(
   SET_MODIFIER(ModifierScrollLock, MODIFIER_SCROLLLOCK)
   SET_MODIFIER(ModifierSymbol, MODIFIER_SYMBOL)
   SET_MODIFIER(ModifierSymbolLock, MODIFIER_SYMBOLLOCK)
+#endif
 
 #undef SET_MODIFIER
 
@@ -282,7 +309,12 @@ void FuzzingFunctions::SynthesizeKeyboardEvents(
               event.mKeyValue, maybeNonStandardLocation);
       if (!event.mKeyCode) {
         // Prevent to recompute keyCode in TextInputProcessor.
-        flags |= nsITextInputProcessor::KEY_KEEP_KEYCODE_ZERO;
+    #ifdef MOZ_FIREBLOOD_GECKO
+    flags = fb_dom_ff_add_key_keep_zero(
+        flags, nsITextInputProcessor::KEY_KEEP_KEYCODE_ZERO);
+#else
+    flags |= nsITextInputProcessor::KEY_KEEP_KEYCODE_ZERO;
+#endif
       }
     }
   }

@@ -4,6 +4,10 @@
 
 #include "ClientNavigateOpChild.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "ClientSource.h"
 #include "ClientSourceChild.h"
 #include "ClientState.h"
@@ -43,8 +47,14 @@ class NavigateLoadListener final : public nsIWebProgressListener,
   NS_IMETHOD
   OnStateChange(nsIWebProgress* aWebProgress, nsIRequest* aRequest,
                 uint32_t aStateFlags, nsresult aResult) override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_dom_cnoc_state_is_doc(aStateFlags, STATE_IS_DOCUMENT) ||
+        !fb_dom_cnoc_state_stop_or_xfer(aStateFlags, STATE_STOP,
+                                        STATE_TRANSFERRING)) {
+#else
     if (!(aStateFlags & STATE_IS_DOCUMENT) ||
         !(aStateFlags & (STATE_STOP | STATE_TRANSFERRING))) {
+#endif
       return NS_OK;
     }
 

@@ -4,6 +4,10 @@
 
 #include "MouseEvent.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/BasePrincipal.h"
 #include "mozilla/EventForwards.h"
 #include "mozilla/MouseEvents.h"
@@ -117,9 +121,17 @@ void MouseEvent::InitMouseEventInternal(
 
   InitMouseEventInternal(
       aType, aCanBubble, aCancelable, aView, aDetail, aScreenX, aScreenY,
+#ifdef MOZ_FIREBLOOD_GECKO
+      aClientX, aClientY, fb_dom_me_has_ctrl(modifiers, MODIFIER_CONTROL) != 0,
+      fb_dom_me_has_alt(modifiers, MODIFIER_ALT) != 0,
+      fb_dom_me_has_shift(modifiers, MODIFIER_SHIFT) != 0,
+      fb_dom_me_has_meta(modifiers, MODIFIER_META) != 0, aButton,
+      aRelatedTarget);
+#else
       aClientX, aClientY, (modifiers & MODIFIER_CONTROL) != 0,
       (modifiers & MODIFIER_ALT) != 0, (modifiers & MODIFIER_SHIFT) != 0,
       (modifiers & MODIFIER_META) != 0, aButton, aRelatedTarget);
+#endif
 
   switch (mEvent->mClass) {
     case eMouseEventClass:

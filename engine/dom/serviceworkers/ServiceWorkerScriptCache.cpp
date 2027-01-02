@@ -4,6 +4,10 @@
 
 #include "ServiceWorkerScriptCache.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "ServiceWorkerManager.h"
 #include "js/Array.h"               // JS::GetArrayLength
 #include "js/PropertyAndElement.h"  // JS_GetElement
@@ -647,11 +651,21 @@ nsresult CompareNetwork::Initialize(nsIPrincipal* aPrincipal,
   ServiceWorkerUpdateViaCache uvc = mRegistration->GetUpdateViaCache();
   if (uvc == ServiceWorkerUpdateViaCache::None ||
       (uvc == ServiceWorkerUpdateViaCache::Imports && mIsMainScript)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    mLoadFlags = fb_dom_swsc_add_validate_always(mLoadFlags,
+                                                 nsIRequest::VALIDATE_ALWAYS);
+#else
     mLoadFlags |= nsIRequest::VALIDATE_ALWAYS;
+#endif
   }
 
   if (mRegistration->IsLastUpdateCheckTimeOverOneDay()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    mLoadFlags = fb_dom_swsc_add_bypass_cache(mLoadFlags,
+                                              nsIRequest::LOAD_BYPASS_CACHE);
+#else
     mLoadFlags |= nsIRequest::LOAD_BYPASS_CACHE;
+#endif
   }
 
   // Different settings are needed for fetching imported scripts, since they

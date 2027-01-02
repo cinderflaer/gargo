@@ -10,6 +10,10 @@
 
 #include "nsImageLoadingContent.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "Orientation.h"
 #include "imgIContainer.h"
 #include "imgLoader.h"
@@ -1160,7 +1164,12 @@ void nsImageLoadingContent::ForceReload(bool aNotify, ErrorResult& aError) {
   // We keep this flag around along with the old URI even for failed requests
   // without a live request object
   ImageLoadType loadType =
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_dom_ilc_cur_is_imageset(RequireImageLoadData().mCurrentRequestFlags,
+                                 REQUEST_IS_IMAGESET)
+#else
       (RequireImageLoadData().mCurrentRequestFlags & REQUEST_IS_IMAGESET)
+#endif
           ? eImageLoadType_Imageset
           : eImageLoadType_Normal;
   nsresult rv = LoadImage(currentURI, true, aNotify, loadType,
@@ -1719,7 +1728,12 @@ RefPtr<imgRequestProxy>& nsImageLoadingContent::PrepareCurrentRequest(
   ClearCurrentRequest(NS_BINDING_ABORTED, Some(OnNonvisible::DiscardImages));
 
   if (aImageLoadType == eImageLoadType_Imageset) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    loadData.mCurrentRequestFlags = fb_dom_ilc_set_cur_imageset(
+        loadData.mCurrentRequestFlags, REQUEST_IS_IMAGESET);
+#else
     loadData.mCurrentRequestFlags |= REQUEST_IS_IMAGESET;
+#endif
   }
 
   // Return a reference.
@@ -1733,7 +1747,12 @@ RefPtr<imgRequestProxy>& nsImageLoadingContent::PreparePendingRequest(
   ClearPendingRequest(NS_BINDING_ABORTED, Some(OnNonvisible::DiscardImages));
 
   if (aImageLoadType == eImageLoadType_Imageset) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    loadData.mPendingRequestFlags = fb_dom_ilc_set_pend_imageset(
+        loadData.mPendingRequestFlags, REQUEST_IS_IMAGESET);
+#else
     loadData.mPendingRequestFlags |= REQUEST_IS_IMAGESET;
+#endif
   }
 
   // Return a reference.
@@ -1781,7 +1800,12 @@ void nsImageLoadingContent::MakePendingRequestCurrent() {
   // the image to be discarded!
   ImageRequestAutoLock autoLock(loadData.mCurrentRequest);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  ImageLoadType loadType = fb_dom_ilc_pend_is_imageset(
+      loadData.mPendingRequestFlags, REQUEST_IS_IMAGESET)
+#else
   ImageLoadType loadType = (loadData.mPendingRequestFlags & REQUEST_IS_IMAGESET)
+#endif
                                ? eImageLoadType_Imageset
                                : eImageLoadType_Normal;
 
@@ -1942,13 +1966,27 @@ void nsImageLoadingContent::TrackImage(imgIRequest* aImage,
   }
 
   if (aImage == loadData.mCurrentRequest &&
+#ifdef MOZ_FIREBLOOD_GECKO
+      !fb_dom_ilc_cur_is_tracked(loadData.mCurrentRequestFlags,
+                                 REQUEST_IS_TRACKED)) {
+    loadData.mCurrentRequestFlags = fb_dom_ilc_set_cur_tracked(
+        loadData.mCurrentRequestFlags, REQUEST_IS_TRACKED);
+#else
       !(loadData.mCurrentRequestFlags & REQUEST_IS_TRACKED)) {
     loadData.mCurrentRequestFlags |= REQUEST_IS_TRACKED;
+#endif
     doc->TrackImage(loadData.mCurrentRequest);
   }
   if (aImage == loadData.mPendingRequest &&
+#ifdef MOZ_FIREBLOOD_GECKO
+      !fb_dom_ilc_pend_is_tracked(loadData.mPendingRequestFlags,
+                                  REQUEST_IS_TRACKED)) {
+    loadData.mPendingRequestFlags = fb_dom_ilc_set_pend_tracked(
+        loadData.mPendingRequestFlags, REQUEST_IS_TRACKED);
+#else
       !(loadData.mPendingRequestFlags & REQUEST_IS_TRACKED)) {
     loadData.mPendingRequestFlags |= REQUEST_IS_TRACKED;
+#endif
     doc->TrackImage(loadData.mPendingRequest);
   }
 }
@@ -1969,8 +2007,15 @@ void nsImageLoadingContent::UntrackImage(
   // discarding the image here, since this is the only chance we have.
   Document* doc = GetOurCurrentDoc();
   if (aImage == loadData.mCurrentRequest) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (doc && fb_dom_ilc_cur_is_tracked(loadData.mCurrentRequestFlags,
+                                         REQUEST_IS_TRACKED)) {
+      loadData.mCurrentRequestFlags = fb_dom_ilc_clear_cur_tracked(
+          loadData.mCurrentRequestFlags, REQUEST_IS_TRACKED);
+#else
     if (doc && (loadData.mCurrentRequestFlags & REQUEST_IS_TRACKED)) {
       loadData.mCurrentRequestFlags &= ~REQUEST_IS_TRACKED;
+#endif
       doc->UntrackImage(loadData.mCurrentRequest,
                         aNonvisibleAction == Some(OnNonvisible::DiscardImages)
                             ? Document::RequestDiscard::Yes
@@ -1981,8 +2026,15 @@ void nsImageLoadingContent::UntrackImage(
     }
   }
   if (aImage == loadData.mPendingRequest) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (doc && fb_dom_ilc_pend_is_tracked(loadData.mPendingRequestFlags,
+                                          REQUEST_IS_TRACKED)) {
+      loadData.mPendingRequestFlags = fb_dom_ilc_clear_pend_tracked(
+          loadData.mPendingRequestFlags, REQUEST_IS_TRACKED);
+#else
     if (doc && (loadData.mPendingRequestFlags & REQUEST_IS_TRACKED)) {
       loadData.mPendingRequestFlags &= ~REQUEST_IS_TRACKED;
+#endif
       doc->UntrackImage(loadData.mPendingRequest,
                         aNonvisibleAction == Some(OnNonvisible::DiscardImages)
                             ? Document::RequestDiscard::Yes

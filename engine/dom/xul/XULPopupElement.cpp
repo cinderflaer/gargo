@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/XULPopupElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "XULMenuParentElement.h"
 #include "mozilla/AppUnits.h"
 #include "mozilla/AsyncEventDispatcher.h"
@@ -128,6 +132,12 @@ void XULPopupElement::HidePopup(bool aCancel) {
 
 static Modifiers ConvertModifiers(const ActivateMenuItemOptions& aModifiers) {
   Modifiers modifiers = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  modifiers = fb_dom_xpe_add_ctrl(modifiers, aModifiers.mCtrlKey, MODIFIER_CONTROL);
+  modifiers = fb_dom_xpe_add_alt(modifiers, aModifiers.mAltKey, MODIFIER_ALT);
+  modifiers = fb_dom_xpe_add_shift(modifiers, aModifiers.mShiftKey, MODIFIER_SHIFT);
+  modifiers = fb_dom_xpe_add_meta(modifiers, aModifiers.mMetaKey, MODIFIER_META);
+#else
   if (aModifiers.mCtrlKey) {
     modifiers |= MODIFIER_CONTROL;
   }
@@ -140,6 +150,7 @@ static Modifiers ConvertModifiers(const ActivateMenuItemOptions& aModifiers) {
   if (aModifiers.mMetaKey) {
     modifiers |= MODIFIER_META;
   }
+#endif
   return modifiers;
 }
 

@@ -4,6 +4,10 @@
 
 #include "ClientOpenWindowUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "ClientInfo.h"
 #include "ClientManager.h"
 #include "ClientState.h"
@@ -67,8 +71,14 @@ class WebProgressListener final : public nsIWebProgressListener,
   NS_IMETHOD
   OnStateChange(nsIWebProgress* aWebProgress, nsIRequest* aRequest,
                 uint32_t aStateFlags, nsresult aStatus) override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_dom_cowu_state_is_window(aStateFlags, STATE_IS_WINDOW) ||
+        !fb_dom_cowu_state_stop_or_xfer(aStateFlags, STATE_STOP,
+                                        STATE_TRANSFERRING)) {
+#else
     if (!(aStateFlags & STATE_IS_WINDOW) ||
         !(aStateFlags & (STATE_STOP | STATE_TRANSFERRING))) {
+#endif
       return NS_OK;
     }
 

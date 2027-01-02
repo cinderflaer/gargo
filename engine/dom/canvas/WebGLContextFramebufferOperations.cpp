@@ -3,6 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "GLContext.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "GLScreenBuffer.h"
 #include "WebGLContext.h"
 #include "WebGLFormats.h"
@@ -27,7 +31,12 @@ void WebGLContext::Clear(GLbitfield mask) {
         "Calling gl.clear() with RASTERIZER_DISCARD enabled has no effects.");
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wglfbo_has_color_bit(mask, LOCAL_GL_COLOR_BUFFER_BIT) &&
+      mBoundDrawFramebuffer) {
+#else
   if (mask & LOCAL_GL_COLOR_BUFFER_BIT && mBoundDrawFramebuffer) {
+#endif
     for (const auto& cur : mBoundDrawFramebuffer->ColorDrawBuffers()) {
       const auto imageInfo = cur->GetImageInfo();
       if (!imageInfo || !imageInfo->mFormat) continue;
