@@ -115,7 +115,12 @@ void Http2StreamQueueManager::RemoveStreamFromAllQueue(
 
 void Http2StreamQueueManager::AddStreamToQueue(Http2StreamQueueType aType,
                                                Http2StreamBase* aStream) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s_stream_flag_set(GetQueueFlag(aType, aStream) ? 1u : 0u) !=
+      0) {
+#else
   if (GetQueueFlag(aType, aStream)) {
+#endif
     return;
   }
 
@@ -129,7 +134,13 @@ Http2StreamQueueManager::GetNextStreamFromQueue(Http2StreamQueueType aType) {
 
   while (!queue.IsEmpty()) {
     RefPtr<Http2StreamBase> stream = queue.Pop().get();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_h2s_should_pop_stream(
+            stream ? 1u : 0u,
+            (stream && GetQueueFlag(aType, stream)) ? 1u : 0u) != 0) {
+#else
     if (stream && GetQueueFlag(aType, stream)) {
+#endif
       SetQueueFlag(aType, stream, false);
       return stream.forget();
     }
@@ -157,7 +168,11 @@ const uint8_t Http2Session::kMagicHello[] = {
 Http2Session* Http2Session::CreateSession(nsISocketTransport* aSocketTransport,
                                           enum SpdyVersion version,
                                           bool attemptingEarlyData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s_need_handler_init(gHttpHandler ? 1u : 0u) != 0) {
+#else
   if (!gHttpHandler) {
+#endif
     RefPtr<nsHttpHandler> handler = nsHttpHandler::GetInstance();
     (void)handler.get();
   }
@@ -237,7 +252,12 @@ Http2Session::Http2Session(nsISocketTransport* aSocketTransport,
   mDecompressBuffer.SetCapacity(kDefaultBufferSize);
 
   mPushAllowance = gHttpHandler->SpdyPushAllowance();
+#ifdef MOZ_FIREBLOOD_GECKO
+  mInitialRwin =
+      fb_http_h2s_initial_rwin(gHttpHandler->SpdyPullAllowance(), mPushAllowance);
+#else
   mInitialRwin = std::max(gHttpHandler->SpdyPullAllowance(), mPushAllowance);
+#endif
   mMaxConcurrent = gHttpHandler->DefaultSpdyConcurrent();
   mSendingChunkSize = gHttpHandler->SpdySendingChunkSize();
 
@@ -271,6 +291,32 @@ void Http2Session::ShutdownStream(Http2StreamBase* aStream, nsresult aReason) {
   // server guarantees it was not partially processed. Streams that have not
   // registered an ID haven't actually been sent yet so they can always be
   // restarted.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t sdAct = fb_http_h2s_shutdown_stream_action(
+      mCleanShutdown ? 1u : 0u,
+      aStream->StreamID() > mGoAwayID ? 1u : 0u,
+      aStream->HasRegisteredID() ? 1u : 0u,
+      aStream->RecvdData() ? 1u : 0u,
+      aReason == psm::GetXPCOMFromNSSError(SSL_ERROR_RENEGOTIATION_NOT_ALLOWED)
+          ? 1u
+          : 0u,
+      mGoAwayReason == INADEQUATE_SECURITY ? 1u : 0u,
+      mGoAwayReason != NO_HTTP_ERROR ? 1u : 0u,
+      (!mCleanShutdown && PossibleZeroRTTRetryError(aReason)) ? 1u : 0u);
+  if (sdAct == 0) {
+    CloseStream(aStream, NS_ERROR_NET_RESET);
+  } else if (sdAct == 1) {
+    CloseStream(aStream, NS_ERROR_NET_PARTIAL_TRANSFER);
+  } else if (sdAct == 2 || sdAct == 5) {
+    CloseStream(aStream, aReason);
+  } else if (sdAct == 3) {
+    CloseStream(aStream, NS_ERROR_NET_INADEQUATE_SECURITY);
+  } else if (sdAct == 4) {
+    CloseStream(aStream, NS_ERROR_NET_HTTP2_SENT_GOAWAY);
+  } else {
+    CloseStream(aStream, NS_ERROR_NET_UNCLEAN_SHUTDOWN);
+  }
+#else
   if (mCleanShutdown &&
       (aStream->StreamID() > mGoAwayID || !aStream->HasRegisteredID())) {
     CloseStream(aStream, NS_ERROR_NET_RESET);  // can be restarted
@@ -293,6 +339,7 @@ void Http2Session::ShutdownStream(Http2StreamBase* aStream, nsresult aReason) {
     // it on a new connection.
     CloseStream(aStream, NS_ERROR_NET_UNCLEAN_SHUTDOWN);
   }
+#endif
 }
 
 Http2Session::~Http2Session() {
@@ -302,7 +349,11 @@ Http2Session::~Http2Session() {
 
   Shutdown(NS_OK);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s_has_trr_streams(mTrrStreams) != 0) {
+#else
   if (mTrrStreams) {
+#endif
     mozilla::glean::networking::trr_request_count_per_conn
         .Get(nsPrintfCString("%s_h2", mTrrHost.get()))
         .Add(static_cast<int32_t>(mTrrStreams));
@@ -324,7 +375,13 @@ inline nsresult Http2Session::SessionError(enum errorType reason) {
         this, reason, mPeerGoAwayReason));
   mGoAwayReason = reason;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s_session_error_is_inadequate(reason == INADEQUATE_SECURITY ? 1u
+                                                                            : 0u) !=
+      0) {
+#else
   if (reason == INADEQUATE_SECURITY) {
+#endif
     // This one is special, as we have an error page just for this
     return NS_ERROR_NET_INADEQUATE_SECURITY;
   }
@@ -352,6 +409,17 @@ void Http2Session::LogIO(Http2Session* self, Http2StreamBase* stream,
   linebuf[127] = 0;
 
   for (index = 0; index < datalen; ++index) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_h2s_should_log_line(index) != 0) {
+      if (fb_http_h2s_need_flush_line(index) != 0) {
+        *line = 0;
+        MOZ_LOG(gHttpIOLog, LogLevel::Verbose, ("%s", linebuf));
+      }
+      line = linebuf;
+      snprintf(line, 128, "%08X: ", index);
+      line += 10;
+    }
+#else
     if (!(index % 16)) {
       if (index) {
         *line = 0;
@@ -361,11 +429,16 @@ void Http2Session::LogIO(Http2Session* self, Http2StreamBase* stream,
       snprintf(line, 128, "%08X: ", index);
       line += 10;
     }
+#endif
     snprintf(line, 128 - (line - linebuf), "%02X ",
              (reinterpret_cast<const uint8_t*>(data))[index]);
     line += 3;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s_log_tail_nonempty(index) != 0) {
+#else
   if (index) {
+#endif
     *line = 0;
     MOZ_LOG(gHttpIOLog, LogLevel::Verbose, ("%s", linebuf));
   }

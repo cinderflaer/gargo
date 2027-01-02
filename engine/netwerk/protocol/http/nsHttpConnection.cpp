@@ -62,9 +62,13 @@ nsHttpConnection::nsHttpConnection() : mHttpHandler(gHttpHandler) {
   // the default timeout is for when this connection has not yet processed a
   // transaction
   static const PRIntervalTime k5Sec = PR_SecondsToInterval(5);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mIdleTimeout = fb_http_hcon_pick_idle_timeout(k5Sec, gHttpHandler->IdleTimeout());
+#else
   mIdleTimeout = (k5Sec < gHttpHandler->IdleTimeout())
                      ? k5Sec
                      : gHttpHandler->IdleTimeout();
+#endif
 }
 
 nsHttpConnection::~nsHttpConnection() {
@@ -92,7 +96,11 @@ nsHttpConnection::~nsHttpConnection() {
   }
 
   if (mTotalBytesRead) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t totalKBRead = fb_http_hcon_bytes_to_kb(mTotalBytesRead);
+#else
     uint32_t totalKBRead = static_cast<uint32_t>(mTotalBytesRead >> 10);
+#endif
     LOG(("nsHttpConnection %p read %dkb on connection spdy=%d\n", this,
          totalKBRead, mEverUsedSpdy));
     if (mEverUsedSpdy) {
@@ -147,7 +155,12 @@ nsresult nsHttpConnection::Init(
   InitCallbacks(callbacks, "nsHttpConnection::mCallbacks");
 
   mErrorBeforeConnect = status;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcon_init_conn_ok(NS_SUCCEEDED(mErrorBeforeConnect) ? 1u : 0u) !=
+      0) {
+#else
   if (NS_SUCCEEDED(mErrorBeforeConnect)) {
+#endif
     mSocketTransport->SetEventSink(this, nullptr);
     mSocketTransport->SetSecurityCallbacks(this);
     ChangeConnectionState(ConnectionState::INITED);
@@ -163,7 +176,12 @@ nsresult nsHttpConnection::TryTakeSubTransactions(
     nsTArray<RefPtr<nsAHttpTransaction> >& list) {
   nsresult rv = mTransaction->TakeSubTransactions(list);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcon_is_already_opened(rv == NS_ERROR_ALREADY_OPENED ? 1u : 0u) !=
+      0) {
+#else
   if (rv == NS_ERROR_ALREADY_OPENED) {
+#endif
     // Has the interface for TakeSubTransactions() changed?
     LOG(
         ("TakeSubTransactions somehow called after "
@@ -175,7 +193,13 @@ nsresult nsHttpConnection::TryTakeSubTransactions(
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcon_is_unexpected_subtx_rv(
+          NS_FAILED(rv) ? 1u : 0u, rv == NS_ERROR_NOT_IMPLEMENTED ? 1u : 0u) !=
+      0) {
+#else
   if (NS_FAILED(rv) && rv != NS_ERROR_NOT_IMPLEMENTED) {
+#endif
     // Has the interface for TakeSubTransactions() changed?
     LOG(("unexpected rv from nnsAHttpTransaction::TakeSubTransactions()"));
     MOZ_ASSERT(false,
@@ -198,7 +222,12 @@ void nsHttpConnection::ResetTransaction(RefPtr<nsAHttpTransaction>&& trans,
     // Only do this when this is for websocket or webtransport over HTTP/2.
     trans->SetResettingForTunnelConn(true);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcon_reset_tx_is_fallback(trans->IsForFallback() ? 1u : 0u) !=
+      0) {
+#else
   if (trans->IsForFallback()) {
+#endif
     trans->InvokeCallback();
     trans->Close(NS_OK);
   } else {
@@ -215,7 +244,14 @@ nsresult nsHttpConnection::MoveTransactionsToSpdy(
     // it to put it in the pending queue. Once we know if the server supports
     // websocket or not, the pending queue will be processed.
     nsHttpTransaction* trans = mTransaction->QueryHttpTransaction();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_hcon_move_tx_is_upgrade(
+            trans ? 1u : 0u,
+            (trans && trans->IsWebsocketUpgrade()) ? 1u : 0u,
+            (trans && trans->IsForWebTransport()) ? 1u : 0u) != 0) {
+#else
     if (trans && (trans->IsWebsocketUpgrade() || trans->IsForWebTransport())) {
+#endif
       LOG(
           ("nsHttpConnection resetting transaction for websocket or "
            "webtransport upgrade"));
@@ -246,7 +282,11 @@ nsresult nsHttpConnection::MoveTransactionsToSpdy(
          "into SpdySession %p\n",
          count, mSpdySession.get()));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_hcon_move_tx_list_empty(count) != 0) {
+#else
     if (!count) {
+#endif
       mTransaction->Close(NS_ERROR_ABORT);
       return NS_ERROR_ABORT;
     }
@@ -289,7 +329,13 @@ void nsHttpConnection::Start0RTTSpdy(SpdyVersion spdyVersion) {
   if (mTransaction) {
     nsTArray<RefPtr<nsAHttpTransaction> > list;
     nsresult rv = TryTakeSubTransactions(list);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_hcon_start0rtt_skip_subtx(
+            NS_FAILED(rv) ? 1u : 0u, rv == NS_ERROR_NOT_IMPLEMENTED ? 1u : 0u) !=
+        0) {
+#else
     if (NS_FAILED(rv) && rv != NS_ERROR_NOT_IMPLEMENTED) {
+#endif
       LOG(
           ("nsHttpConnection::Start0RTTSpdy [this=%p] failed taking "
            "subtransactions rv=%" PRIx32,
@@ -329,7 +375,11 @@ void nsHttpConnection::StartSpdy(nsITLSSocketControl* sslControl,
         ASpdySession::NewSpdySession(spdyVersion, mSocketTransport, false);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcon_should_report_spdy(mReportedSpdy ? 1u : 0u) != 0) {
+#else
   if (!mReportedSpdy) {
+#endif
     mReportedSpdy = true;
     // See bug 1797729.
     // It's possible that we already have a HTTP/3 connection that can be
@@ -369,8 +419,15 @@ void nsHttpConnection::StartSpdy(nsITLSSocketControl* sslControl,
   }
 
   nsresult rv = NS_OK;
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool spdyProxy =
+      fb_http_hcon_is_spdy_proxy(mConnInfo->UsingHttpsProxy() ? 1u : 0u,
+                                 mConnInfo->UsingConnect() ? 1u : 0u,
+                                 mHasTLSTransportLayer ? 1u : 0u) != 0;
+#else
   bool spdyProxy = mConnInfo->UsingHttpsProxy() && mConnInfo->UsingConnect() &&
                    !mHasTLSTransportLayer;
+#endif
   // For Happy Eyeballs, leave the wildcard conversion and transaction handling
   // to HappyEyeballsConnectionAttempt (see MaybeDispatchOuterProxyConn).
   bool isHE = mTransaction && mTransaction->IsHappyEyeballsTransaction();
@@ -387,6 +444,37 @@ void nsHttpConnection::StartSpdy(nsITLSSocketControl* sslControl,
     MOZ_ASSERT(mConnInfo);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t startAct = fb_http_hcon_spdy_start_branch(
+      mDid0RTTSpdy ? 1u : 0u, mTransaction ? 1u : 0u, spdyProxy ? 1u : 0u,
+      isHE ? 1u : 0u, NS_FAILED(status) ? 1u : 0u);
+  if (startAct == 1) {
+    mSpdySession->SetConnection(mTransaction->Connection());
+    mTransaction->SetConnection(nullptr);
+    mTransaction->DoNotRemoveAltSvc();
+    mTransaction->InvokeCallback();
+    mTransaction->Close(NS_OK);
+    mTransaction = nullptr;
+  } else if (startAct == 2) {
+    mTransaction->MakeRestartable();
+    ResetTransaction(std::move(mTransaction), true);
+    mTransaction = nullptr;
+  } else if (startAct == 3) {
+    for (const auto& trans : list) {
+      if (!mSpdySession->Connection()) {
+        mSpdySession->SetConnection(trans->Connection());
+      }
+      trans->SetConnection(nullptr);
+      trans->DoNotRemoveAltSvc();
+      trans->Close(NS_ERROR_NET_RESET);
+    }
+  } else if (startAct == 4) {
+    rv = MoveTransactionsToSpdy(status, list);
+    if (NS_FAILED(rv)) {
+      return;
+    }
+  }
+#else
   if (!mDid0RTTSpdy && mTransaction) {
     if (spdyProxy && isHE) {
       // Don't reset (NET_RESET would look like a connection failure to HE) or
@@ -423,6 +511,7 @@ void nsHttpConnection::StartSpdy(nsITLSSocketControl* sslControl,
       }
     }
   }
+#endif
 
   // Disable TCP Keepalives - use SPDY ping instead.
   rv = DisableTCPKeepalives();

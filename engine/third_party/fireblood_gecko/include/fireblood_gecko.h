@@ -28088,6 +28088,60 @@ int32_t fb_http_cmgr3_limit_per_host_hit(uint32_t total_count, uint32_t max_pers
 int32_t fb_http_cmgr3_restrict_conn_block(uint32_t disallow_spdy, uint32_t allow_keepalive, uint32_t restrict_conns);
 int32_t fb_http_cmgr3_global_at_cap(uint32_t num_idle, uint32_t num_active, uint32_t max_conns);
 
+/* Wave 100 (CENTENNIAL): Http2Session, nsHttpConnection, SSLTokensCache, TLSClientAuthCertSelection, ProxyAutoConfig */
+int32_t fb_http_h2s_should_pop_stream(uint32_t has_stream, uint32_t flag_set);
+int32_t fb_http_h2s_stream_flag_set(uint32_t flag_already);
+int32_t fb_http_h2s_shutdown_stream_action(uint32_t clean_sd, uint32_t stream_gt_goaway, uint32_t has_reg_id, uint32_t recvd_data, uint32_t is_reneg, uint32_t inadequate_sec, uint32_t goaway_non_zero, uint32_t zero_rtt_retry);
+int32_t fb_http_h2s_session_error_is_inadequate(uint32_t is_inadequate);
+int32_t fb_http_h2s_should_log_line(uint32_t index);
+int32_t fb_http_h2s_need_flush_line(uint32_t index);
+int32_t fb_http_h2s_log_tail_nonempty(uint32_t index);
+uint32_t fb_http_h2s_initial_rwin(uint32_t pull_allow, uint32_t push_allow);
+int32_t fb_http_h2s_need_handler_init(uint32_t has_handler);
+int32_t fb_http_h2s_has_trr_streams(uint32_t count);
+uint32_t fb_http_hcon_pick_idle_timeout(uint32_t k5sec, uint32_t handler_timeout);
+uint32_t fb_http_hcon_bytes_to_kb(uint64_t total_bytes);
+int32_t fb_http_hcon_init_conn_ok(uint32_t err_ok);
+int32_t fb_http_hcon_is_already_opened(uint32_t is_err);
+int32_t fb_http_hcon_is_unexpected_subtx_rv(uint32_t failed, uint32_t not_impl);
+int32_t fb_http_hcon_reset_tx_is_fallback(uint32_t is_fallback);
+int32_t fb_http_hcon_move_tx_is_upgrade(uint32_t has_tx, uint32_t is_ws, uint32_t is_wt);
+int32_t fb_http_hcon_move_tx_list_empty(int32_t count);
+int32_t fb_http_hcon_start0rtt_skip_subtx(uint32_t failed, uint32_t not_impl);
+int32_t fb_http_hcon_should_report_spdy(uint32_t already_reported);
+int32_t fb_http_hcon_is_spdy_proxy(uint32_t https_proxy, uint32_t using_connect, uint32_t has_tls_layer);
+int32_t fb_http_hcon_spdy_start_branch(uint32_t did_0rtt, uint32_t has_tx, uint32_t spdy_proxy, uint32_t is_he, uint32_t failed_status);
+int32_t fb_net_stkc_exp_equals(int64_t a, int64_t b);
+int32_t fb_net_stkc_exp_less_than(int64_t a, int64_t b);
+uint32_t fb_net_stkc_builtin_root_byte(uint32_t is_some, uint32_t val);
+int32_t fb_net_stkc_chain_len_ok(uint64_t chain_len, uint64_t max_len);
+int32_t fb_net_stkc_cert_len_ok(uint64_t der_len, uint64_t max_cert);
+int32_t fb_net_stkc_reader_has_bytes(uint64_t buf_len, uint64_t pos, uint64_t need);
+int32_t fb_net_stkc_reader_marker_valid(uint32_t marker);
+int32_t fb_net_stkc_reader_at_end(uint64_t pos, uint64_t buf_len);
+int32_t fb_net_stkc_decode_hashes_ok(uint32_t read1, uint32_t read2, uint32_t at_end, uint32_t has_hs);
+uint32_t fb_net_stkc_token_len_sat(uint64_t before_len, uint64_t after_len);
+uint64_t fb_net_stkc_record_size_add(uint64_t acc, uint64_t der_len);
+uint32_t fb_net_stkc_ev_status_byte(uint32_t is_ev);
+int32_t fb_sec_tcac_pref_is_auto(uint32_t rv_ok, uint32_t equals_auto);
+int32_t fb_sec_tcac_has_extensions(uint32_t has_ext);
+int32_t fb_sec_tcac_has_ca_names_ptr(uint32_t has_ptr);
+int32_t fb_sec_tcac_no_ca_names(uint64_t len);
+int32_t fb_sec_tcac_ca_name_matches(uint32_t issuer_eq, uint32_t subject_eq);
+int32_t fb_sec_tcac_has_cert_storage(uint32_t has_ptr);
+int32_t fb_sec_tcac_find_issuer_step(uint32_t rv_ok, uint32_t keep_going);
+int32_t fb_sec_tcac_key_usage_ok(uint32_t found_ok);
+int32_t fb_sec_tcac_der_init_ok(uint32_t rv_ok);
+int32_t fb_sec_tcac_ca_loop_valid(int32_t idx, int32_t nnames);
+int32_t fb_net_pac2_has_console_svc(uint32_t has_ptr);
+int32_t fb_net_pac2_report_has_msg(uint32_t has_msg);
+int32_t fb_net_pac2_has_running_pac(uint32_t has_ptr);
+int32_t fb_net_pac2_should_start_timer(uint32_t timeout_ms, uint32_t has_req);
+int32_t fb_net_pac2_resolve_addr_ok(uint32_t has_rec, uint32_t next_addr_ok);
+int32_t fb_net_pac2_dns_arg_is_string(uint32_t is_str);
+int32_t fb_net_pac2_main_thread_blocked(uint32_t is_main);
+int32_t fb_net_pac2_ctx_create_ok(uint32_t has_cx);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

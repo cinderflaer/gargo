@@ -141,7 +141,11 @@ NS_IMPL_ISUPPORTS(PACResolver, nsIDNSListener, nsITimerCallback, nsINamed)
 static void PACLogToConsole(nsString& aMessage) {
   nsCOMPtr<nsIConsoleService> consoleService =
       do_GetService(NS_CONSOLESERVICE_CONTRACTID);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pac2_has_console_svc(consoleService ? 1u : 0u) == 0) return;
+#else
   if (!consoleService) return;
+#endif
 
   consoleService->LogStringMessage(aMessage.get());
 }
@@ -152,7 +156,11 @@ static void PACLogErrorOrWarning(const nsAString& aKind,
   nsString formattedMessage(u"PAC Execution "_ns);
   formattedMessage += aKind;
   formattedMessage += u": "_ns;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pac2_report_has_msg(aReport->message() ? 1u : 0u) != 0) {
+#else
   if (aReport->message()) {
+#endif
     formattedMessage.Append(NS_ConvertUTF8toUTF16(aReport->message().c_str()));
   }
   formattedMessage += u" ["_ns;
@@ -196,7 +204,11 @@ class MOZ_STACK_CLASS AutoPACErrorReporter {
 // request will be canceled after aTimeout milliseconds
 static bool PACResolve(const nsACString& aHostName, NetAddr* aNetAddr,
                        unsigned int aTimeout) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pac2_has_running_pac(GetRunning() ? 1u : 0u) == 0) {
+#else
   if (!GetRunning()) {
+#endif
     NS_WARNING("PACResolve without a running ProxyAutoConfig object");
     return false;
   }
@@ -232,7 +244,12 @@ bool ProxyAutoConfig::ResolveAddress(const nsACString& aHostName,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pac2_should_start_timer(aTimeout, helper->mRequest ? 1u : 0u) !=
+      0) {
+#else
   if (aTimeout && helper->mRequest) {
+#endif
     if (!mTimer) mTimer = NS_NewTimer();
     if (mTimer) {
       mTimer->SetTarget(mMainThreadEventTarget);
@@ -269,7 +286,14 @@ bool ProxyAutoConfig::ResolveAddress(const nsACString& aHostName,
   }
 
   nsCOMPtr<nsIDNSAddrRecord> rec = do_QueryInterface(helper->mResponse);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t hasRec = rec ? 1u : 0u;
+  const uint32_t addrOk =
+      (hasRec && NS_SUCCEEDED(rec->GetNextAddr(0, aNetAddr))) ? 1u : 0u;
+  return fb_net_pac2_resolve_addr_ok(hasRec, addrOk) != 0;
+#else
   return !(!rec || NS_FAILED(rec->GetNextAddr(0, aNetAddr)));
+#endif
 }
 
 static bool PACResolveToString(const nsACString& aHostName,
@@ -285,7 +309,11 @@ static bool PACResolveToString(const nsACString& aHostName,
 static bool PACDnsResolve(JSContext* cx, unsigned int argc, JS::Value* vp) {
   JS::CallArgs args = CallArgsFromVp(argc, vp);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pac2_main_thread_blocked(NS_IsMainThread() ? 1u : 0u) != 0) {
+#else
   if (NS_IsMainThread()) {
+#endif
     NS_WARNING("DNS Resolution From PAC on Main Thread. How did that happen?");
     return false;
   }
@@ -296,7 +324,11 @@ static bool PACDnsResolve(JSContext* cx, unsigned int argc, JS::Value* vp) {
   // to string. A badly written PAC file oculd pass null or undefined here
   // which could lead to odd results if there are any hosts called "null"
   // on the network. See bug 1724345 comment 6.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pac2_dns_arg_is_string(args[0].isString() ? 1u : 0u) == 0) {
+#else
   if (!args[0].isString()) {
+#endif
     args.rval().setNull();
     return true;
   }
@@ -374,7 +406,11 @@ class JSContextWrapper {
  public:
   static JSContextWrapper* Create(uint32_t aExtraHeapSize) {
     JSContext* cx = JS_NewContext(JS::DefaultHeapMaxBytes + aExtraHeapSize);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_net_pac2_ctx_create_ok(cx ? 1u : 0u) == 0)) return nullptr;
+#else
     if (NS_WARN_IF(!cx)) return nullptr;
+#endif
 
     // PAC scripts are user-provided scripts that run in the parent process.
     // Disable Ion because we don't require it and it reduces attack surface.

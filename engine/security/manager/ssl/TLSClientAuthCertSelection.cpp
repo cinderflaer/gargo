@@ -83,6 +83,13 @@ UserCertChoice nsGetUserCertChoice() {
   nsAutoCString value;
   nsresult rv =
       Preferences::GetCString("security.default_personal_cert", value);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t rvOk = NS_SUCCEEDED(rv) ? 1u : 0u;
+  const uint32_t eqAuto =
+      (rvOk && value.EqualsLiteral("Select Automatically")) ? 1u : 0u;
+  return fb_sec_tcac_pref_is_auto(rvOk, eqAuto) != 0 ? UserCertChoice::Auto
+                                                     : UserCertChoice::Ask;
+#else
   if (NS_FAILED(rv)) {
     return UserCertChoice::Ask;
   }
@@ -94,18 +101,27 @@ UserCertChoice nsGetUserCertChoice() {
   //      but we no longer support this case.
   return value.EqualsLiteral("Select Automatically") ? UserCertChoice::Auto
                                                      : UserCertChoice::Ask;
+#endif
 }
 
 static bool hasExplicitKeyUsageNonRepudiation(CERTCertificate* cert) {
   // There is no extension, v1 or v2 certificate
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_tcac_has_extensions(cert->extensions ? 1u : 0u) == 0) return false;
+#else
   if (!cert->extensions) return false;
+#endif
 
   SECStatus srv;
   SECItem keyUsageItem;
   keyUsageItem.data = nullptr;
 
   srv = CERT_FindKeyUsageExtension(cert, &keyUsageItem);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_tcac_key_usage_ok(srv != SECFailure ? 1u : 0u) == 0) return false;
+#else
   if (srv == SECFailure) return false;
+#endif
 
   unsigned char keyUsage = keyUsageItem.data[0];
   PORT_Free(keyUsageItem.data);
@@ -150,11 +166,19 @@ nsTArray<nsTArray<uint8_t>> CollectCANames(CERTDistNames* caNames) {
   MOZ_ASSERT(caNames);
 
   nsTArray<nsTArray<uint8_t>> collectedCANames;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_tcac_has_ca_names_ptr(caNames ? 1u : 0u) == 0) {
+    return collectedCANames;
+  }
+
+  for (int i = 0; fb_sec_tcac_ca_loop_valid(i, caNames->nnames) != 0; i++) {
+#else
   if (!caNames) {
     return collectedCANames;
   }
 
   for (int i = 0; i < caNames->nnames; i++) {
+#endif
     nsTArray<uint8_t> caName;
     caName.AppendElements(caNames->names[i].data, caNames->names[i].len);
     collectedCANames.AppendElement(std::move(caName));
@@ -270,7 +294,11 @@ mozilla::pkix::Result ClientAuthCertNonverifyingTrustDomain::GetCertTrust(
     /*out*/ pkix::TrustLevel& trustLevel) {
   // If the server did not specify any CA names, all client certificates are
   // acceptable.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_tcac_no_ca_names(mCANames.Length()) != 0) {
+#else
   if (mCANames.Length() == 0) {
+#endif
     trustLevel = pkix::TrustLevel::TrustAnchor;
     return pkix::Success;
   }
@@ -291,11 +319,20 @@ mozilla::pkix::Result ClientAuthCertNonverifyingTrustDomain::GetCertTrust(
   for (const auto& caName : mCANames) {
     pkix::Input caNameInput;
     rv = caNameInput.Init(caName.Elements(), caName.Length());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_sec_tcac_der_init_ok(rv == pkix::Success ? 1u : 0u) == 0) {
+      continue;  // probably too big
+    }
+    if (fb_sec_tcac_ca_name_matches(
+            InputsAreEqual(issuer, caNameInput) ? 1u : 0u,
+            InputsAreEqual(subject, caNameInput) ? 1u : 0u) != 0) {
+#else
     if (rv != pkix::Success) {
       continue;  // probably too big
     }
     if (InputsAreEqual(issuer, caNameInput) ||
         InputsAreEqual(subject, caNameInput)) {
+#endif
       trustLevel = pkix::TrustLevel::TrustAnchor;
       return pkix::Success;
     }
@@ -330,7 +367,11 @@ mozilla::pkix::Result ClientAuthCertNonverifyingTrustDomain::FindIssuer(
   }
 
   // Consider issuers from intermediate preloading.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_tcac_has_cert_storage(mCertStorage ? 1u : 0u) == 0) {
+#else
   if (!mCertStorage) {
+#endif
     return mozilla::pkix::Result::FATAL_ERROR_LIBRARY_FAILURE;
   }
   nsTArray<uint8_t> subject;
@@ -366,12 +407,24 @@ mozilla::pkix::Result ClientAuthCertNonverifyingTrustDomain::FindIssuer(
   bool keepGoing = true;
   for (pkix::Input candidate : geckoCandidates) {
     mozilla::pkix::Result rv = checker.Check(candidate, nullptr, keepGoing);
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t step =
+        fb_sec_tcac_find_issuer_step(rv == pkix::Success ? 1u : 0u,
+                                     keepGoing ? 1u : 0u);
+    if (step == 0) {
+      return rv;
+    }
+    if (step == 1) {
+      return pkix::Success;
+    }
+#else
     if (rv != pkix::Success) {
       return rv;
     }
     if (!keepGoing) {
       return pkix::Success;
     }
+#endif
   }
 
   nsTArray<UniqueSECMODModule> modules;

@@ -86,11 +86,20 @@ class ExpirationComparator {
  public:
   bool Equals(SSLTokensCache::TokenCacheRecord* a,
               SSLTokensCache::TokenCacheRecord* b) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_net_stkc_exp_equals(a->mExpirationTime, b->mExpirationTime) != 0;
+#else
     return a->mExpirationTime == b->mExpirationTime;
+#endif
   }
   bool LessThan(SSLTokensCache::TokenCacheRecord* a,
                 SSLTokensCache::TokenCacheRecord* b) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_net_stkc_exp_less_than(a->mExpirationTime, b->mExpirationTime) !=
+           0;
+#else
     return a->mExpirationTime < b->mExpirationTime;
+#endif
   }
 };
 
@@ -241,6 +250,23 @@ static nsTArray<uint8_t> SerializePayload(
 
   nsTArray<uint8_t> buf;
   AppendOptionalLE(buf, serverCertOffset);
+#ifdef MOZ_FIREBLOOD_GECKO
+  AppendLE(buf, fb_net_stkc_token_len_sat(tokenBeforeServerCert.Length(),
+                                          tokenAfterServerCert.Length()));
+  buf.AppendElements(tokenBeforeServerCert);
+  buf.AppendElements(tokenAfterServerCert);
+  buf.AppendElement(static_cast<uint8_t>(
+      fb_net_stkc_ev_status_byte(aInfo.mEVStatus == psm::EVStatus::EV ? 1u
+                                                                      : 0u)));
+  AppendLE(buf, aInfo.mCertificateTransparencyStatus);
+  buf.AppendElement(static_cast<uint8_t>(aInfo.mOverridableErrorCategory));
+  buf.AppendElement(static_cast<uint8_t>(fb_net_stkc_builtin_root_byte(
+      aInfo.mIsBuiltCertChainRootBuiltInRoot.isSome() ? 1u : 0u,
+      (aInfo.mIsBuiltCertChainRootBuiltInRoot.isSome() &&
+       *aInfo.mIsBuiltCertChainRootBuiltInRoot)
+          ? 1u
+          : 0u)));
+#else
   AppendLE(buf, AssertedCast<uint32_t>(tokenBeforeServerCert.Length() +
                                        tokenAfterServerCert.Length()));
   buf.AppendElements(tokenBeforeServerCert);
@@ -253,6 +279,7 @@ static nsTArray<uint8_t> SerializePayload(
   } else {
     buf.AppendElement(*aInfo.mIsBuiltCertChainRootBuiltInRoot ? 2 : 1);
   }
+#endif
 
   const auto hashChain = [&aCerts](
                              const Maybe<nsTArray<nsTArray<uint8_t>>>& aChain,
@@ -261,13 +288,21 @@ static nsTArray<uint8_t> SerializePayload(
       return true;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_stkc_chain_len_ok(aChain->Length(), kMaxCertsPerChain) == 0) {
+#else
     if (aChain->Length() > kMaxCertsPerChain) {
+#endif
       return false;
     }
 
     aOut.emplace();
     for (const auto& der : *aChain) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_stkc_cert_len_ok(der.Length(), kMaxCertSize) == 0) {
+#else
       if (der.Length() > kMaxCertSize) {
+#endif
         return false;
       }
 
@@ -317,7 +352,11 @@ struct PayloadReader {
     return Bytes(Span(out));
   }
   bool Bytes(Span<uint8_t> out) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_stkc_reader_has_bytes(buf.Length(), pos, out.Length()) == 0) {
+#else
     if (buf.Length() - pos < out.Length()) {
+#endif
       return false;
     }
     memcpy(out.Elements(), buf.Elements() + pos, out.Length());
@@ -326,7 +365,11 @@ struct PayloadReader {
   }
   bool ReadPresenceMarker(bool& aPresent) {
     uint8_t marker;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!Read(marker) || fb_net_stkc_reader_marker_valid(marker) == 0) {
+#else
     if (!Read(marker) || marker > 1) {
+#endif
       return false;
     }
     aPresent = marker == 1;
@@ -349,7 +392,13 @@ struct PayloadReader {
     out.emplace(value);
     return true;
   }
-  bool AtEnd() const { return pos == buf.Length(); }
+  bool AtEnd() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_net_stkc_reader_at_end(pos, buf.Length()) != 0;
+#else
+    return pos == buf.Length();
+#endif
+  }
 };
 
 static bool ReadChain(PayloadReader& aReader,
@@ -401,15 +450,27 @@ static bool DecodeCertHashes(Span<const uint8_t> aBuf,
 
   PayloadReader r{aBuf};
   // The hash-based format requires a present handshake chain.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t r1 = ReadChain(r, aSucceeded) ? 1u : 0u;
+  const uint32_t r2 = (r1 && ReadChain(r, aHandshake)) ? 1u : 0u;
+  const uint32_t atEnd = (r2 && r.AtEnd()) ? 1u : 0u;
+  const uint32_t hasHs = (atEnd && aHandshake.isSome()) ? 1u : 0u;
+  return fb_net_stkc_decode_hashes_ok(r1, r2, atEnd, hasHs) != 0;
+#else
   return ReadChain(r, aSucceeded) && ReadChain(r, aHandshake) && r.AtEnd() &&
          aHandshake.isSome();
+#endif
 }
 
 static size_t DecodedRecordSize(
     size_t aPayloadLen, const nsTArray<const nsTArray<uint8_t>*>& aCerts) {
   size_t size = aPayloadLen;
   for (const auto* der : aCerts) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    size = static_cast<size_t>(fb_net_stkc_record_size_add(size, der->Length()));
+#else
     size += der->Length();
+#endif
   }
   return size;
 }
