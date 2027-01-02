@@ -206,7 +206,11 @@ Result<HTMLEditor::TableSize, nsresult> HTMLEditor::TableSize::Create(
   }
   const int32_t rowCount = tableFrame->GetRowCount();
   const int32_t columnCount = tableFrame->GetColCount();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_htbl1_ts_bad_size(rowCount, columnCount) != 0)) {
+#else
   if (NS_WARN_IF(rowCount < 0) || NS_WARN_IF(columnCount < 0)) {
+#endif
     return Err(NS_ERROR_FAILURE);
   }
   return TableSize(rowCount, columnCount);
@@ -246,7 +250,11 @@ nsresult HTMLEditor::InsertCell(Element* aCell, int32_t aRowSpan,
     *aNewCell = do_AddRef(newCell).take();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl1_ic_has_rowspan(aRowSpan) != 0) {
+#else
   if (aRowSpan > 1) {
+#endif
     // Note: Do NOT use editor transaction for this
     nsAutoString newRowSpan;
     newRowSpan.AppendInt(aRowSpan, 10);
@@ -257,7 +265,11 @@ nsresult HTMLEditor::InsertCell(Element* aCell, int32_t aRowSpan,
         NS_SUCCEEDED(rvIgnored),
         "Element::SetAttr(nsGkAtoms::rawspan) failed, but ignored");
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl1_ic_has_colspan(aColSpan) != 0) {
+#else
   if (aColSpan > 1) {
+#endif
     // Note: Do NOT use editor transaction for this
     nsAutoString newColSpan;
     newColSpan.AppendInt(aColSpan, 10);
@@ -321,7 +333,11 @@ nsresult HTMLEditor::SetRowSpan(Element* aCell, int32_t aRowSpan) {
 
 NS_IMETHODIMP HTMLEditor::InsertTableCell(int32_t aNumberOfCellsToInsert,
                                           bool aInsertAfterSelectedCell) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl1_itc_skip_count(aNumberOfCellsToInsert) != 0) {
+#else
   if (aNumberOfCellsToInsert <= 0) {
+#endif
     return NS_OK;  // Just do nothing.
   }
 
@@ -334,8 +350,16 @@ NS_IMETHODIMP HTMLEditor::InsertTableCell(int32_t aNumberOfCellsToInsert,
   }
   const RefPtr<Element> editingHost =
       ComputeEditingHost(LimitInBodyElement::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_htbl1_itc_plain_text(
+                     editingHost != nullptr ? 1 : 0,
+                     editingHost && editingHost->IsContentEditablePlainTextOnly()
+                         ? 1
+                         : 0) != 0)) {
+#else
   if (NS_WARN_IF(editingHost &&
                  editingHost->IsContentEditablePlainTextOnly())) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   rv = editActionData.MaybeDispatchBeforeInputEvent();
@@ -361,7 +385,13 @@ NS_IMETHODIMP HTMLEditor::InsertTableCell(int32_t aNumberOfCellsToInsert,
     NS_WARNING("Found an orphan cell element");
     return NS_ERROR_FAILURE;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl1_itc_advance(aInsertAfterSelectedCell ? 1 : 0,
+                                  pointToInsert.IsEndOfContainer() ? 1 : 0) !=
+      0) {
+#else
   if (aInsertAfterSelectedCell && !pointToInsert.IsEndOfContainer()) {
+#endif
     DebugOnly<bool> advanced = pointToInsert.AdvanceOffset();
     NS_WARNING_ASSERTION(
         advanced,
@@ -531,8 +561,15 @@ Result<RefPtr<Element>, nsresult> HTMLEditor::GetFirstTableRowElement(
     }
     // <table> can have table section elements like <tbody>.  <tr> elements
     // may be children of them.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_htbl1_gtr_is_section(
+            tableChild->IsHTMLElement(nsGkAtoms::tbody) ? 1 : 0,
+            tableChild->IsHTMLElement(nsGkAtoms::thead) ? 1 : 0,
+            tableChild->IsHTMLElement(nsGkAtoms::tfoot) ? 1 : 0) != 0) {
+#else
     if (tableChild->IsAnyOfHTMLElements(nsGkAtoms::tbody, nsGkAtoms::thead,
                                         nsGkAtoms::tfoot)) {
+#endif
       for (nsIContent* tableSectionChild = tableChild->GetFirstChild();
            tableSectionChild;
            tableSectionChild = tableSectionChild->GetNextSibling()) {
@@ -580,8 +617,16 @@ Result<RefPtr<Element>, nsresult> HTMLEditor::GetNextTableRowElement(
        maybeNextTableSection = maybeNextTableSection->GetNextSibling()) {
     // If the sibling of parent of given <tr> is a table section element,
     // check its children.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_htbl1_ntr_is_section(
+            maybeNextTableSection->IsHTMLElement(nsGkAtoms::tbody) ? 1 : 0,
+            maybeNextTableSection->IsHTMLElement(nsGkAtoms::thead) ? 1 : 0,
+            maybeNextTableSection->IsHTMLElement(nsGkAtoms::tfoot) ? 1 : 0) !=
+        0) {
+#else
     if (maybeNextTableSection->IsAnyOfHTMLElements(
             nsGkAtoms::tbody, nsGkAtoms::thead, nsGkAtoms::tfoot)) {
+#endif
       for (nsIContent* maybeNextRow = maybeNextTableSection->GetFirstChild();
            maybeNextRow; maybeNextRow = maybeNextRow->GetNextSibling()) {
         if (maybeNextRow->IsHTMLElement(nsGkAtoms::tr)) {
@@ -603,7 +648,11 @@ Result<RefPtr<Element>, nsresult> HTMLEditor::GetNextTableRowElement(
 
 NS_IMETHODIMP HTMLEditor::InsertTableColumn(int32_t aNumberOfColumnsToInsert,
                                             bool aInsertAfterSelectedCell) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl1_icol_skip_count(aNumberOfColumnsToInsert) != 0) {
+#else
   if (aNumberOfColumnsToInsert <= 0) {
+#endif
     return NS_OK;  // XXX Traditional behavior
   }
 
@@ -616,8 +665,16 @@ NS_IMETHODIMP HTMLEditor::InsertTableColumn(int32_t aNumberOfColumnsToInsert,
   }
   const RefPtr<Element> editingHost =
       ComputeEditingHost(LimitInBodyElement::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_htbl1_icol_plain_text(
+                     editingHost != nullptr ? 1 : 0,
+                     editingHost && editingHost->IsContentEditablePlainTextOnly()
+                         ? 1
+                         : 0) != 0)) {
+#else
   if (NS_WARN_IF(editingHost &&
                  editingHost->IsContentEditablePlainTextOnly())) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   rv = editActionData.MaybeDispatchBeforeInputEvent();
@@ -643,7 +700,13 @@ NS_IMETHODIMP HTMLEditor::InsertTableColumn(int32_t aNumberOfColumnsToInsert,
     NS_WARNING("Found an orphan cell element");
     return NS_ERROR_FAILURE;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl1_icol_advance(aInsertAfterSelectedCell ? 1 : 0,
+                                   pointToInsert.IsEndOfContainer() ? 1 : 0) !=
+      0) {
+#else
   if (aInsertAfterSelectedCell && !pointToInsert.IsEndOfContainer()) {
+#endif
     DebugOnly<bool> advanced = pointToInsert.AdvanceOffset();
     NS_WARNING_ASSERTION(
         advanced,
@@ -668,9 +731,19 @@ nsresult HTMLEditor::InsertTableColumnsWithTransaction(
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_htbl1_icol_bad_point(
+                     aPointToInsert.IsInContentNode() ? 0 : 1,
+                     !aPointToInsert.IsInContentNode() ||
+                             !HTMLEditUtils::IsTableRowElement(
+                                 *aPointToInsert.ContainerAs<nsIContent>())
+                         ? 1
+                         : 0) != 0)) {
+#else
   if (NS_WARN_IF(!aPointToInsert.IsInContentNode()) ||
       NS_WARN_IF(!HTMLEditUtils::IsTableRowElement(
           *aPointToInsert.ContainerAs<nsIContent>()))) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -769,7 +842,12 @@ nsresult HTMLEditor::InsertTableColumnsWithTransaction(
   // XXX As far as I've tested, NormalizeTableInternal() always fails to
   //     normalize non-rectangular table.  So, the following CellData will
   //     fail if the table is not rectangle.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl1_icol_should_norm(referenceColumnIndexOrError.inspect(),
+                                       tableSize.mColumnCount) != 0) {
+#else
   if (referenceColumnIndexOrError.inspect() >= tableSize.mColumnCount) {
+#endif
     DebugOnly<nsresult> rv = NormalizeTableInternal(*tableElement);
     if (MOZ_UNLIKELY(Destroyed())) {
       NS_WARNING(
@@ -813,14 +891,28 @@ nsresult HTMLEditor::InsertTableColumnsWithTransaction(
         continue;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_htbl1_icol_spanned(
+              insertAfterPreviousCell ? 1 : 0,
+              cellData.IsSpannedFromOtherColumn() ? 1 : 0,
+              cellData.IsNextColumnSpannedFromOtherColumn() ? 1 : 0) != 0) {
+#else
       if ((!insertAfterPreviousCell && cellData.IsSpannedFromOtherColumn()) ||
           (insertAfterPreviousCell &&
            cellData.IsNextColumnSpannedFromOtherColumn())) {
+#endif
         // If we have a cell spanning this location, simply increase its
         // colspan to keep table rectangular.
         if (cellData.mColSpan > 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          DebugOnly<nsresult> rvIgnored = SetColSpan(
+              cellData.mElement,
+              fb_widget_htbl1_icol_add_colspan(cellData.mColSpan,
+                                               aNumberOfColumnsToInsert));
+#else
           DebugOnly<nsresult> rvIgnored = SetColSpan(
               cellData.mElement, cellData.mColSpan + aNumberOfColumnsToInsert);
+#endif
           NS_WARNING_ASSERTION(NS_SUCCEEDED(rvIgnored),
                                "HTMLEditor::SetColSpan() failed, but ignored");
         }
@@ -884,7 +976,11 @@ nsresult HTMLEditor::InsertTableColumnsWithTransaction(
 
 NS_IMETHODIMP HTMLEditor::InsertTableRow(int32_t aNumberOfRowsToInsert,
                                          bool aInsertAfterSelectedCell) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl1_irow_skip_count(aNumberOfRowsToInsert) != 0) {
+#else
   if (aNumberOfRowsToInsert <= 0) {
+#endif
     return NS_OK;
   }
 
@@ -897,8 +993,16 @@ NS_IMETHODIMP HTMLEditor::InsertTableRow(int32_t aNumberOfRowsToInsert,
   }
   const RefPtr<Element> editingHost =
       ComputeEditingHost(LimitInBodyElement::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_htbl1_irow_plain_text(
+                     editingHost != nullptr ? 1 : 0,
+                     editingHost && editingHost->IsContentEditablePlainTextOnly()
+                         ? 1
+                         : 0) != 0)) {
+#else
   if (NS_WARN_IF(editingHost &&
                  editingHost->IsContentEditablePlainTextOnly())) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   rv = editActionData.MaybeDispatchBeforeInputEvent();
@@ -995,8 +1099,14 @@ nsresult HTMLEditor::InsertTableRowsWithTransaction(
         : mCellElement(aCellElement), mNewRowSpan(aNewRowSpan) {}
   };
   AutoTArray<ElementWithNewRowSpan, 16> cellElementsToModifyRowSpan;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl1_irow_zero_rowspan(
+          aInsertPosition == InsertPosition::eAfterSelectedCell ? 1 : 0,
+          cellData.mRowSpan) != 0) {
+#else
   if (aInsertPosition == InsertPosition::eAfterSelectedCell &&
       !cellData.mRowSpan) {
+#endif
     // Detect when user is adding after a rowspan=0 case.
     // Assume they want to stop the "0" behavior and really add a new row.
     // Thus we set the rowspan to its true value.
@@ -1010,10 +1120,16 @@ nsresult HTMLEditor::InsertTableRowsWithTransaction(
     int32_t mOffsetInTRElementToPutCaret;
   };
   const auto referenceRowDataOrError = [&]() -> Result<TableRowData, nsresult> {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t startRowIndex = fb_widget_htbl1_irow_start_row(
+        aInsertPosition == InsertPosition::eBeforeSelectedCell ? 1 : 0,
+        cellData.mCurrent.mRow, cellData.mEffectiveRowSpan);
+#else
     const int32_t startRowIndex =
         aInsertPosition == InsertPosition::eBeforeSelectedCell
             ? cellData.mCurrent.mRow
             : cellData.mCurrent.mRow + cellData.mEffectiveRowSpan;
+#endif
     if (startRowIndex < tableSize.mRowCount) {
       // We are inserting above an existing row.  Get each cell in the insert
       // row to adjust for rowspan effects while we count how many cells are
@@ -1039,19 +1155,36 @@ nsresult HTMLEditor::InsertTableRowsWithTransaction(
           // Note that if rowspan is 0, we do nothing since that cell should
           // automatically extend into the new row.
           if (cellDataInStartRow.mRowSpan > 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+            cellElementsToModifyRowSpan.AppendElement(ElementWithNewRowSpan(
+                *cellDataInStartRow.mElement,
+                fb_widget_htbl1_irow_add_rowspan(cellDataInStartRow.mRowSpan,
+                                                 aNumberOfRowsToInsert)));
+#else
             cellElementsToModifyRowSpan.AppendElement(ElementWithNewRowSpan(
                 *cellDataInStartRow.mElement,
                 cellDataInStartRow.mRowSpan + aNumberOfRowsToInsert));
+#endif
           }
           colIndex = cellDataInStartRow.NextColumnIndex();
           continue;
         }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_htbl1_irow_inc_offset(
+                colIndex, cellDataInStartRow.mCurrent.mColumn) != 0) {
+#else
         if (colIndex < cellDataInStartRow.mCurrent.mColumn) {
+#endif
           offsetInTRElementToPutCaret++;
         }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        numberOfCellsInStartRow = fb_widget_htbl1_irow_add_cells(
+            numberOfCellsInStartRow, cellDataInStartRow.mEffectiveColSpan);
+#else
         numberOfCellsInStartRow += cellDataInStartRow.mEffectiveColSpan;
+#endif
         if (!referenceRowElement) {
           if (Element* maybeTableRowElement =
                   cellDataInStartRow.mElement->GetParentElement()) {
@@ -1081,7 +1214,12 @@ nsresult HTMLEditor::InsertTableRowsWithTransaction(
     int32_t offsetInTRElementToPutCaret = 0;
 
     // but we must compensate for all cells with rowspan = 0 in the last row.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const int32_t lastRowIndex =
+        fb_widget_htbl1_irow_last_row(tableSize.mRowCount);
+#else
     const int32_t lastRowIndex = tableSize.mRowCount - 1;
+#endif
     for (int32_t colIndex = 0;;) {
       const auto cellDataInLastRow = CellData::AtIndexInTableElement(
           *this, *tableElement, lastRowIndex, colIndex);
@@ -1092,7 +1230,12 @@ nsresult HTMLEditor::InsertTableRowsWithTransaction(
       if (!cellDataInLastRow.mRowSpan) {
         MOZ_ASSERT(numberOfCellsInStartRow >=
                    cellDataInLastRow.mEffectiveColSpan);
+#ifdef MOZ_FIREBLOOD_GECKO
+        numberOfCellsInStartRow = fb_widget_htbl1_irow_sub_cells(
+            numberOfCellsInStartRow, cellDataInLastRow.mEffectiveColSpan);
+#else
         numberOfCellsInStartRow -= cellDataInLastRow.mEffectiveColSpan;
+#endif
       } else if (colIndex < cellDataInLastRow.mCurrent.mColumn) {
         offsetInTRElementToPutCaret++;
       }
@@ -1130,7 +1273,13 @@ nsresult HTMLEditor::InsertTableRowsWithTransaction(
     // immediately after the given row element.
     Element* lastRowElement = nullptr;
     for (Element* rowElement = aCellElement.GetParentElement();
+#ifdef MOZ_FIREBLOOD_GECKO
+         fb_widget_htbl1_irow_loop_cond(
+             rowElement != nullptr ? 1 : 0,
+             rowElement != referenceRowData.mElement ? 1 : 0) != 0;) {
+#else
          rowElement && rowElement != referenceRowData.mElement;) {
+#endif
       lastRowElement = rowElement;
       const Result<RefPtr<Element>, nsresult> nextRowElementOrError =
           GetNextTableRowElement(*rowElement);
@@ -1222,8 +1371,17 @@ nsresult HTMLEditor::InsertTableRowsWithTransaction(
     if (MOZ_LIKELY(firstInsertedTRElementOrError.inspect())) {
       EditorRawDOMPoint point(firstInsertedTRElementOrError.inspect(),
                               referenceRowData.mOffsetInTRElementToPutCaret);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (MOZ_LIKELY(fb_widget_htbl1_irow_caret_valid(
+              point.IsSetAndValid() ? 1 : 0,
+              point.IsSetAndValid() &&
+                      HTMLEditUtils::IsTableCellElement(point.GetChild())
+                  ? 1
+                  : 0) != 0)) {
+#else
       if (MOZ_LIKELY(point.IsSetAndValid()) &&
           MOZ_LIKELY(HTMLEditUtils::IsTableCellElement(point.GetChild()))) {
+#endif
         return OwningNonNull<Element>(*point.GetChild()->AsElement());
       }
     }
@@ -1293,8 +1451,16 @@ NS_IMETHODIMP HTMLEditor::DeleteTable() {
   }
   const RefPtr<Element> editingHost =
       ComputeEditingHost(LimitInBodyElement::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_htbl1_dtbl_plain_text(
+                     editingHost != nullptr ? 1 : 0,
+                     editingHost && editingHost->IsContentEditablePlainTextOnly()
+                         ? 1
+                         : 0) != 0)) {
+#else
   if (NS_WARN_IF(editingHost &&
                  editingHost->IsContentEditablePlainTextOnly())) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   rv = editActionData.MaybeDispatchBeforeInputEvent();
@@ -1335,8 +1501,16 @@ NS_IMETHODIMP HTMLEditor::DeleteTableCell(int32_t aNumberOfCellsToDelete) {
   }
   const RefPtr<Element> editingHost =
       ComputeEditingHost(LimitInBodyElement::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_htbl1_dtc_plain_text(
+                     editingHost != nullptr ? 1 : 0,
+                     editingHost && editingHost->IsContentEditablePlainTextOnly()
+                         ? 1
+                         : 0) != 0)) {
+#else
   if (NS_WARN_IF(editingHost &&
                  editingHost->IsContentEditablePlainTextOnly())) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   rv = editActionData.MaybeDispatchBeforeInputEvent();
@@ -1367,7 +1541,12 @@ nsresult HTMLEditor::DeleteTableCellWithTransaction(
     NS_WARNING("HTMLEditor::GetCellContext() failed");
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl1_dtc_no_target(table != nullptr ? 1 : 0,
+                                    cell != nullptr ? 1 : 0) != 0) {
+#else
   if (!table || !cell) {
+#endif
     NS_WARNING(
         "HTMLEditor::GetCellContext() didn't return <table> and/or cell");
     // Don't fail if we didn't find a table or cell.
@@ -1407,8 +1586,14 @@ nsresult HTMLEditor::DeleteTableCellWithTransaction(
   // If only one cell is selected or no cell is selected, remove cells
   // starting from the first selected cell or a cell containing first
   // selection range.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl1_dtc_single_mode(
+          scanner.IsInTableCellSelectionMode() ? 1 : 0,
+          SelectionRef().RangeCount()) != 0) {
+#else
   if (!scanner.IsInTableCellSelectionMode() ||
       SelectionRef().RangeCount() == 1) {
+#endif
     for (int32_t i = 0; i < aNumberOfCellsToDelete; i++) {
       nsresult rv =
           GetCellContext(getter_AddRefs(table), getter_AddRefs(cell), nullptr,
@@ -1432,7 +1617,11 @@ nsresult HTMLEditor::DeleteTableCellWithTransaction(
       if (numberOfCellsInRow == 1) {
         // Remove <tr> or <table> if we're removing all cells in the row or
         // the table.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_htbl1_dtc_last_row(tableSize.mRowCount) != 0) {
+#else
         if (tableSize.mRowCount == 1) {
+#endif
           nsresult rv = DeleteTableElementAndChildrenWithTransaction(*table);
           NS_WARNING_ASSERTION(
               NS_SUCCEEDED(rv),
@@ -1456,7 +1645,12 @@ nsresult HTMLEditor::DeleteTableCellWithTransaction(
         // this is not in usual path of Firefox.  So, we can assume that
         // there are no mutation event listeners.
         MOZ_ASSERT(tableSize.mRowCount);
+#ifdef MOZ_FIREBLOOD_GECKO
+        tableSize.mRowCount =
+            fb_widget_htbl1_dtc_dec_count(tableSize.mRowCount);
+#else
         tableSize.mRowCount--;
+#endif
         continue;
       }
 
@@ -1548,7 +1742,11 @@ nsresult HTMLEditor::DeleteTableCellWithTransaction(
           break;  // XXX Seems like a dead path
         }
         // For the next cell: Subtract 1 for row we deleted
+#ifdef MOZ_FIREBLOOD_GECKO
+        startRowIndex = fb_widget_htbl1_dtc_prev_idx(nextRow);
+#else
         startRowIndex = nextRow - 1;
+#endif
         // Set true since we know we will look at a new row next
         checkToDeleteRow = true;
         continue;
@@ -1637,8 +1835,16 @@ NS_IMETHODIMP HTMLEditor::DeleteTableCellContents() {
   }
   const RefPtr<Element> editingHost =
       ComputeEditingHost(LimitInBodyElement::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_htbl1_dtcc_plain_text(
+                     editingHost != nullptr ? 1 : 0,
+                     editingHost && editingHost->IsContentEditablePlainTextOnly()
+                         ? 1
+                         : 0) != 0)) {
+#else
   if (NS_WARN_IF(editingHost &&
                  editingHost->IsContentEditablePlainTextOnly())) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   rv = editActionData.MaybeDispatchBeforeInputEvent();
@@ -1739,8 +1945,16 @@ NS_IMETHODIMP HTMLEditor::DeleteTableColumn(int32_t aNumberOfColumnsToDelete) {
   }
   const RefPtr<Element> editingHost =
       ComputeEditingHost(LimitInBodyElement::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_htbl1_dcol_plain_text(
+                     editingHost != nullptr ? 1 : 0,
+                     editingHost && editingHost->IsContentEditablePlainTextOnly()
+                         ? 1
+                         : 0) != 0)) {
+#else
   if (NS_WARN_IF(editingHost &&
                  editingHost->IsContentEditablePlainTextOnly())) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   rv = editActionData.MaybeDispatchBeforeInputEvent();
@@ -1771,7 +1985,12 @@ nsresult HTMLEditor::DeleteSelectedTableColumnsWithTransaction(
     NS_WARNING("HTMLEditor::GetCellContext() failed");
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl1_dcol_no_target(table != nullptr ? 1 : 0,
+                                     cell != nullptr ? 1 : 0) != 0) {
+#else
   if (!table || !cell) {
+#endif
     NS_WARNING(
         "HTMLEditor::GetCellContext() didn't return <table> and/or cell");
     // Don't fail if no cell found.
@@ -1800,7 +2019,12 @@ nsresult HTMLEditor::DeleteSelectedTableColumnsWithTransaction(
       "HTMLEditor::OnStartToHandleTopLevelEditSubAction() failed, but ignored");
 
   // Shortcut the case of deleting all columns in table
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl1_dcol_all_cols(startColIndex, aNumberOfColumnsToDelete,
+                                    tableSize.mColumnCount) != 0) {
+#else
   if (!startColIndex && aNumberOfColumnsToDelete >= tableSize.mColumnCount) {
+#endif
     nsresult rv = DeleteTableElementAndChildrenWithTransaction(*table);
     NS_WARNING_ASSERTION(
         NS_SUCCEEDED(rv),
@@ -1813,7 +2037,13 @@ nsresult HTMLEditor::DeleteSelectedTableColumnsWithTransaction(
   }
 
   SelectedTableCellScanner scanner(SelectionRef());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl1_dcol_multi_mode(
+          scanner.IsInTableCellSelectionMode() ? 1 : 0,
+          SelectionRef().RangeCount()) != 0) {
+#else
   if (scanner.IsInTableCellSelectionMode() && SelectionRef().RangeCount() > 1) {
+#endif
     const RefPtr<PresShell> presShell{GetPresShell()};
     // `MOZ_KnownLive(scanner.ElementsRef()[0])` is safe because `scanner`
     // grabs it until it's destroyed later.
@@ -1832,8 +2062,14 @@ nsresult HTMLEditor::DeleteSelectedTableColumnsWithTransaction(
 
   // If 2 or more cells are not selected, removing columns starting from
   // a column which contains first selection range.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl1_dcol_single_mode(
+          scanner.IsInTableCellSelectionMode() ? 1 : 0,
+          SelectionRef().RangeCount()) != 0) {
+#else
   if (!scanner.IsInTableCellSelectionMode() ||
       SelectionRef().RangeCount() == 1) {
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
     int32_t columnCountToRemove = fb_widget_table_delete_count(
         aNumberOfColumnsToDelete, tableSize.mColumnCount, startColIndex);
@@ -1905,15 +2141,26 @@ nsresult HTMLEditor::DeleteTableColumnWithTransaction(Element& aTableElement,
 
     // Find cells that don't start in column we are deleting.
     MOZ_ASSERT(cellData.mColSpan >= 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_htbl1_dct_skip_cell(
+            cellData.IsSpannedFromOtherColumn() ? 1 : 0, cellData.mColSpan) !=
+        0) {
+#else
     if (cellData.IsSpannedFromOtherColumn() || cellData.mColSpan != 1) {
+#endif
       // If we have a cell spanning this location, decrease its colspan to
       // keep table rectangular, but if colspan is 0, it'll be adjusted
       // automatically.
       if (cellData.mColSpan > 0) {
         NS_WARNING_ASSERTION(cellData.mColSpan > 1,
                              "colspan should be 2 or larger");
+#ifdef MOZ_FIREBLOOD_GECKO
+        DebugOnly<nsresult> rvIgnored = SetColSpan(
+            cellData.mElement, fb_widget_htbl1_dct_dec_span(cellData.mColSpan));
+#else
         DebugOnly<nsresult> rvIgnored =
             SetColSpan(cellData.mElement, cellData.mColSpan - 1);
+#endif
         NS_WARNING_ASSERTION(NS_SUCCEEDED(rvIgnored),
                              "HTMLEditor::SetColSpan() failed, but ignored");
       }
@@ -1970,7 +2217,11 @@ nsresult HTMLEditor::DeleteTableColumnWithTransaction(Element& aTableElement,
     }
     const TableSize& tableSize = tableSizeOrError.inspect();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_htbl1_dct_last_row(tableSize.mRowCount) != 0) {
+#else
     if (tableSize.mRowCount == 1) {
+#endif
       // We're deleting the last row.  So, let's remove the <table> now.
       nsresult rv = DeleteTableElementAndChildrenWithTransaction(aTableElement);
       NS_WARNING_ASSERTION(
@@ -2005,8 +2256,16 @@ NS_IMETHODIMP HTMLEditor::DeleteTableRow(int32_t aNumberOfRowsToDelete) {
   }
   const RefPtr<Element> editingHost =
       ComputeEditingHost(LimitInBodyElement::No);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_htbl1_drow_plain_text(
+                     editingHost != nullptr ? 1 : 0,
+                     editingHost && editingHost->IsContentEditablePlainTextOnly()
+                         ? 1
+                         : 0) != 0)) {
+#else
   if (NS_WARN_IF(editingHost &&
                  editingHost->IsContentEditablePlainTextOnly())) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
   rv = editActionData.MaybeDispatchBeforeInputEvent();
@@ -2037,7 +2296,12 @@ nsresult HTMLEditor::DeleteSelectedTableRowsWithTransaction(
     NS_WARNING("HTMLEditor::GetCellContext() failed");
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl1_drow_no_target(table != nullptr ? 1 : 0,
+                                     cell != nullptr ? 1 : 0) != 0) {
+#else
   if (!table || !cell) {
+#endif
     NS_WARNING(
         "HTMLEditor::GetCellContext() didn't return <table> and/or cell");
     // Don't fail if no cell found.
@@ -2066,7 +2330,12 @@ nsresult HTMLEditor::DeleteSelectedTableRowsWithTransaction(
       "HTMLEditor::OnStartToHandleTopLevelEditSubAction() failed, but ignored");
 
   // Shortcut the case of deleting all rows in table
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl1_drow_all_rows(startRowIndex, aNumberOfRowsToDelete,
+                                    tableSize.mRowCount) != 0) {
+#else
   if (!startRowIndex && aNumberOfRowsToDelete >= tableSize.mRowCount) {
+#endif
     nsresult rv = DeleteTableElementAndChildrenWithTransaction(*table);
     NS_WARNING_ASSERTION(
         NS_SUCCEEDED(rv),
@@ -2079,7 +2348,13 @@ nsresult HTMLEditor::DeleteSelectedTableRowsWithTransaction(
   }
 
   SelectedTableCellScanner scanner(SelectionRef());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl1_drow_multi_mode(
+          scanner.IsInTableCellSelectionMode() ? 1 : 0,
+          SelectionRef().RangeCount()) != 0) {
+#else
   if (scanner.IsInTableCellSelectionMode() && SelectionRef().RangeCount() > 1) {
+#endif
     // Fetch indexes again - may be different for selected cells
     const RefPtr<PresShell> presShell{GetPresShell()};
     // `MOZ_KnownLive(scanner.ElementsRef()[0])` is safe because `scanner`
@@ -2105,8 +2380,14 @@ nsresult HTMLEditor::DeleteSelectedTableRowsWithTransaction(
 
   // If 2 or more cells are not selected, removing rows starting from
   // a row which contains first selection range.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_htbl1_drow_single_mode(
+          scanner.IsInTableCellSelectionMode() ? 1 : 0,
+          SelectionRef().RangeCount()) != 0) {
+#else
   if (!scanner.IsInTableCellSelectionMode() ||
       SelectionRef().RangeCount() == 1) {
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
     int32_t rowCountToRemove = fb_widget_table_delete_count(
         aNumberOfRowsToDelete, tableSize.mRowCount, startRowIndex);
@@ -2211,8 +2492,14 @@ nsresult HTMLEditor::DeleteTableRowWithTransaction(Element& aTableElement,
   AutoTArray<SpanCell, 10> spanCellArray;
   RefPtr<Element> cellInDeleteRow;
   int32_t columnIndex = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_widget_htbl1_drt_in_bounds(aRowIndex, tableSize.mRowCount,
+                                       columnIndex,
+                                       tableSize.mColumnCount) != 0) {
+#else
   while (aRowIndex < tableSize.mRowCount &&
          columnIndex < tableSize.mColumnCount) {
+#endif
     const auto cellData = CellData::AtIndexInTableElement(
         *this, aTableElement, aRowIndex, columnIndex);
     if (NS_WARN_IF(cellData.FailedOrNotFound())) {
@@ -2245,12 +2532,21 @@ nsresult HTMLEditor::DeleteTableRowWithTransaction(Element& aTableElement,
             SpanCell(cellData.mElement, newRowSpanValue));
       }
     } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_htbl1_drt_split_cell(cellData.mRowSpan) != 0) {
+#else
       if (cellData.mRowSpan > 1) {
+#endif
         // Cell spans below row to delete, so we must insert new cells to
         // keep rows below.  Note that we test "rowSpan" so we don't do this
         // if rowSpan = 0 (automatic readjustment).
+#ifdef MOZ_FIREBLOOD_GECKO
+        int32_t aboveRowToInsertNewCellInto =
+            fb_widget_htbl1_drt_above_row(cellData.NumberOfPrecedingRows());
+#else
         int32_t aboveRowToInsertNewCellInto =
             cellData.NumberOfPrecedingRows() + 1;
+#endif
         nsresult rv = SplitCellIntoRows(
             &aTableElement, cellData.mFirst.mRow, cellData.mFirst.mColumn,
             aboveRowToInsertNewCellInto, cellData.NumberOfFollowingRows(),
