@@ -10,6 +10,9 @@
 #include "nsAccessibilityService.h"
 #include "nsCoreUtils.h"
 #include "nsLayoutUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::a11y;
@@ -20,11 +23,22 @@ using namespace mozilla::a11y;
 
 role HTMLListAccessible::NativeRole() const {
   a11y::role r = GetAccService()->MarkupRole(mContent);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<a11y::role>(fb_widget_a11y_list_role_or_default(
+      static_cast<uint32_t>(r), static_cast<uint32_t>(roles::NOTHING),
+      static_cast<uint32_t>(roles::LIST)));
+#else
   return r != roles::NOTHING ? r : roles::LIST;
+#endif
 }
 
 uint64_t HTMLListAccessible::NativeState() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_a11y_list_native_state(HyperTextAccessible::NativeState(),
+                                          states::READONLY);
+#else
   return HyperTextAccessible::NativeState() | states::READONLY;
+#endif
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -38,11 +52,22 @@ HTMLLIAccessible::HTMLLIAccessible(nsIContent* aContent, DocAccessible* aDoc)
 
 role HTMLLIAccessible::NativeRole() const {
   a11y::role r = GetAccService()->MarkupRole(mContent);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<a11y::role>(fb_widget_a11y_list_role_or_default(
+      static_cast<uint32_t>(r), static_cast<uint32_t>(roles::NOTHING),
+      static_cast<uint32_t>(roles::LISTITEM)));
+#else
   return r != roles::NOTHING ? r : roles::LISTITEM;
+#endif
 }
 
 uint64_t HTMLLIAccessible::NativeState() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_a11y_list_native_state(HyperTextAccessible::NativeState(),
+                                          states::READONLY);
+#else
   return HyperTextAccessible::NativeState() | states::READONLY;
+#endif
 }
 
 nsRect HTMLLIAccessible::BoundsInAppUnits() const {
@@ -80,7 +105,12 @@ role HTMLListBulletAccessible::NativeRole() const {
 }
 
 uint64_t HTMLListBulletAccessible::NativeState() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_a11y_list_native_state(TextLeafAccessible::NativeState(),
+                                          states::READONLY);
+#else
   return TextLeafAccessible::NativeState() | states::READONLY;
+#endif
 }
 
 already_AddRefed<AccAttributes> HTMLListBulletAccessible::NativeAttributes() {

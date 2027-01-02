@@ -27,6 +27,9 @@
 #include "mozilla/WidgetUtilsGtk.h"
 #include "mozilla/widget/DMABufDevice.h"
 #include "nsPrintfCString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::widget;
@@ -85,7 +88,11 @@ void BufferSurface::GetGlobalRefsSet(Span<const int> aRefCountFds,
   AutoTArray<struct pollfd, 32> pfds;
   pfds.SetCapacity(aRefCountFds.Length());
   for (int fd : aRefCountFds) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    pfds.AppendElement(pollfd{fb_widget_gtk_buf_poll_fd(fd), POLLIN, 0});
+#else
     pfds.AppendElement(pollfd{fd ? fd : -1, POLLIN, 0});
+#endif
   }
   aRefSet.SetCapacity(aRefCountFds.Length());
   bool ret = poll(pfds.Elements(), pfds.Length(), 0) > 0;

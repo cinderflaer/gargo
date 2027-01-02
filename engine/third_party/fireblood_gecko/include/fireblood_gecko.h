@@ -15352,6 +15352,87 @@ uint8_t fb_widget_ipc_shmem_size_fits(
     uint64_t max_size_t,
     uint64_t seg_size);
 
+/* Wave 23: HTMLLink/List/OuterDoc, Editor Transactions, ipc Endpoint/ProcessUtils, BufferSurface */
+uint64_t fb_widget_a11y_link_native_state(
+    uint64_t base_state,
+    uint64_t readonly_bit);
+
+uint64_t fb_widget_a11y_link_state(
+    uint8_t has_unvisited,
+    uint8_t has_visited,
+    uint8_t has_click_listener,
+    uint64_t linked_bit,
+    uint64_t traversed_bit);
+
+uint64_t fb_widget_a11y_link_inter_state(
+    uint64_t base_state,
+    uint8_t has_name_attr,
+    uint64_t selectable_bit);
+
+uint64_t fb_widget_a11y_list_native_state(
+    uint64_t base_state,
+    uint64_t readonly_bit);
+
+uint32_t fb_widget_a11y_list_role_or_default(
+    uint32_t markup_role,
+    uint32_t nothing_role,
+    uint32_t fallback_role);
+
+uint32_t fb_widget_a11y_outerdoc_child_count(
+    uint32_t local_len,
+    uint8_t has_remote);
+
+uint8_t fb_widget_a11y_outerdoc_use_remote_child(
+    uint8_t has_local,
+    uint32_t index);
+
+uint32_t fb_widget_editor_split_clamp_off(
+    uint32_t split_offset,
+    uint32_t content_len);
+
+uint8_t fb_widget_editor_insert_is_seq(
+    uint8_t same_node,
+    uint32_t other_off,
+    uint32_t cur_off,
+    uint32_t cur_len);
+
+uint8_t fb_widget_editor_delnode_can_do(
+    uint8_t has_content,
+    uint8_t has_editor,
+    uint8_t has_parent,
+    uint8_t is_text_editor,
+    uint8_t parent_editable);
+
+uint8_t fb_widget_editor_join_can_do(
+    uint8_t has_keep,
+    uint8_t has_rem,
+    uint8_t has_editor,
+    uint8_t rem_being_removed,
+    uint8_t keep_in_doc,
+    uint8_t rem_removable);
+
+uint8_t fb_widget_ipc_endpoint_mgr_match(
+    uint8_t valid,
+    uint8_t has_mgr,
+    int64_t mgr_id_a,
+    int64_t mgr_id_b,
+    int64_t mgr_type_a,
+    int64_t mgr_type_b);
+
+uint8_t fb_widget_ipc_endpoint_peer_ok(
+    int64_t peer_pid,
+    uint64_t peer_child,
+    int64_t other_pid,
+    uint64_t other_child);
+
+uint8_t fb_widget_ipc_dest_is_web_content(
+    uint8_t is_content_proc,
+    uint8_t is_web,
+    uint8_t is_prealloc);
+
+int32_t fb_widget_gtk_buf_poll_fd(
+    int32_t fd);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,

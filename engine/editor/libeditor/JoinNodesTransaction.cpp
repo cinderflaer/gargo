@@ -19,6 +19,9 @@
 #include "nsError.h"          // for NS_ERROR_NULL_POINTER, etc.
 #include "nsIContent.h"       // for nsIContent
 #include "nsISupportsImpl.h"  // for QueryInterface, etc.
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -75,6 +78,19 @@ NS_INTERFACE_MAP_BEGIN_CYCLE_COLLECTION(JoinNodesTransaction)
 NS_INTERFACE_MAP_END_INHERITING(EditTransactionBase)
 
 bool JoinNodesTransaction::CanDoIt() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(!mKeepingContent) || NS_WARN_IF(!mRemovedContent) ||
+      NS_WARN_IF(!mHTMLEditor) ||
+      NS_WARN_IF(mRemovedContent->IsBeingRemoved()) ||
+      !mKeepingContent->IsInComposedDoc()) {
+    return false;
+  }
+  return fb_widget_editor_join_can_do(
+             1, 1, 1, 0, 1,
+             HTMLEditUtils::IsRemovableFromParentNode(*mRemovedContent) ? 1
+                                                                        : 0) !=
+         0;
+#else
   if (NS_WARN_IF(!mKeepingContent) || NS_WARN_IF(!mRemovedContent) ||
       NS_WARN_IF(!mHTMLEditor) ||
       NS_WARN_IF(mRemovedContent->IsBeingRemoved()) ||
@@ -82,6 +98,7 @@ bool JoinNodesTransaction::CanDoIt() const {
     return false;
   }
   return HTMLEditUtils::IsRemovableFromParentNode(*mRemovedContent);
+#endif
 }
 
 // After DoTransaction() and RedoTransaction(), the left node is removed from

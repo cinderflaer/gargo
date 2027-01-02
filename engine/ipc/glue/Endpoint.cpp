@@ -7,6 +7,9 @@
 #include "ipc/IPCMessageUtilsSpecializations.h"
 #include "nsThreadUtils.h"
 #include "mozilla/ipc/ProtocolMessageUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::ipc {
 
@@ -59,15 +62,36 @@ UntypedManagedEndpoint::~UntypedManagedEndpoint() {
 
 bool UntypedManagedEndpoint::IsValidForManager(
     IRefCountedProtocol* aManager) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool valid = IsValid();
+  return fb_widget_ipc_endpoint_mgr_match(
+             valid ? 1 : 0, aManager ? 1 : 0,
+             aManager ? static_cast<int64_t>(aManager->Id()) : 0,
+             valid ? static_cast<int64_t>(mInner->mManagerId) : 0,
+             aManager ? static_cast<int64_t>(aManager->GetProtocolId()) : 0,
+             valid ? static_cast<int64_t>(mInner->mManagerType) : 0) != 0;
+#else
   return IsValid() && aManager && aManager->Id() == mInner->mManagerId &&
          aManager->GetProtocolId() == mInner->mManagerType;
+#endif
 }
 
 bool UntypedManagedEndpoint::IsValidForManager(
     const UntypedManagedEndpoint& aManager) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool valid = IsValid();
+  const bool mgrValid = aManager.IsValid();
+  return fb_widget_ipc_endpoint_mgr_match(
+             valid ? 1 : 0, mgrValid ? 1 : 0,
+             mgrValid ? static_cast<int64_t>(aManager.mInner->mId) : 0,
+             valid ? static_cast<int64_t>(mInner->mManagerId) : 0,
+             mgrValid ? static_cast<int64_t>(aManager.mInner->mType) : 0,
+             valid ? static_cast<int64_t>(mInner->mManagerType) : 0) != 0;
+#else
   return IsValid() && aManager.IsValid() &&
          aManager.mInner->mId == mInner->mManagerId &&
          aManager.mInner->mType == mInner->mManagerType;
+#endif
 }
 
 bool UntypedManagedEndpoint::BindCommon(IProtocol* aActor,
@@ -231,7 +255,15 @@ bool ParamTraits<mozilla::ipc::UntypedEndpoint>::Read(MessageReader* aReader,
     mozilla::ipc::EndpointProcInfo peer{
         .mPid = actor->ToplevelProtocol()->OtherPidMaybeInvalid(),
         .mChildID = actor->ToplevelProtocol()->OtherChildIDMaybeInvalid()};
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_widget_ipc_endpoint_peer_ok(
+            static_cast<int64_t>(peer.mPid),
+            static_cast<uint64_t>(peer.mChildID),
+            static_cast<int64_t>(aResult->mOtherProcInfo.mPid),
+            static_cast<uint64_t>(aResult->mOtherProcInfo.mChildID))) {
+#else
     if (peer != aResult->mOtherProcInfo && peer.mChildID != 0) {
+#endif
       aReader->FatalError(
           "Other end of UntypedEndpoint must be bound in sending process, if "
           "OtherProcInfo is specified");

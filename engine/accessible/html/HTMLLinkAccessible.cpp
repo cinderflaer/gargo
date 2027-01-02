@@ -12,6 +12,9 @@
 #include "nsContentUtils.h"
 #include "nsCoreUtils.h"
 #include "nsIMutationObserver.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::a11y;
@@ -37,11 +40,26 @@ role HTMLLinkAccessible::NativeRole() const {
 }
 
 uint64_t HTMLLinkAccessible::NativeState() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_a11y_link_native_state(HyperTextAccessible::NativeState(),
+                                          states::READONLY);
+#else
   return HyperTextAccessible::NativeState() & ~states::READONLY;
+#endif
 }
 
 uint64_t HTMLLinkAccessible::NativeLinkState() const {
   dom::ElementState state = mContent->AsElement()->State();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t unvisited = state.HasState(dom::ElementState::UNVISITED) ? 1 : 0;
+  const uint8_t visited =
+      (!unvisited && state.HasState(dom::ElementState::VISITED)) ? 1 : 0;
+  const uint8_t hasClick =
+      (!unvisited && !visited && nsCoreUtils::HasClickListener(mContent)) ? 1
+                                                                          : 0;
+  return fb_widget_a11y_link_state(unvisited, visited, hasClick, states::LINKED,
+                                   states::TRAVERSED);
+#else
   if (state.HasState(dom::ElementState::UNVISITED)) {
     return states::LINKED;
   }
@@ -54,11 +72,17 @@ uint64_t HTMLLinkAccessible::NativeLinkState() const {
   // it doesn't have any attributes. Check if 'click' event handler is
   // registered, otherwise bail out.
   return nsCoreUtils::HasClickListener(mContent) ? states::LINKED : 0;
+#endif
 }
 
 uint64_t HTMLLinkAccessible::NativeInteractiveState() const {
   uint64_t state = HyperTextAccessible::NativeInteractiveState();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_a11y_link_inter_state(
+      state, mContent->AsElement()->HasAttr(nsGkAtoms::name) ? 1 : 0,
+      states::SELECTABLE);
+#else
   // This is how we indicate it is a named anchor. In other words, this anchor
   // can be selected as a location :) There is no other better state to use to
   // indicate this.
@@ -67,6 +91,7 @@ uint64_t HTMLLinkAccessible::NativeInteractiveState() const {
   }
 
   return state;
+#endif
 }
 
 void HTMLLinkAccessible::Value(nsString& aValue) const {

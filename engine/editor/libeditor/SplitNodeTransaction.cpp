@@ -17,6 +17,9 @@
 #include "nsDebug.h"     // for NS_ASSERTION, etc.
 #include "nsError.h"     // for NS_ERROR_NOT_INITIALIZED, etc.
 #include "nsIContent.h"  // for nsIContent
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -141,7 +144,12 @@ Result<SplitNodeResult, nsresult> SplitNodeTransaction::DoTransactionInternal(
 
   Result<SplitNodeResult, nsresult> splitNodeResult = aHTMLEditor.DoSplitNode(
       EditorDOMPoint(&aSplittingContent,
+#ifdef MOZ_FIREBLOOD_GECKO
+                     fb_widget_editor_split_clamp_off(
+                         aSplitOffset, aSplittingContent.Length())),
+#else
                      std::min(aSplitOffset, aSplittingContent.Length())),
+#endif
       aNewContent);
   if (MOZ_UNLIKELY(splitNodeResult.isErr())) {
     NS_WARNING("HTMLEditor::DoSplitNode() failed");

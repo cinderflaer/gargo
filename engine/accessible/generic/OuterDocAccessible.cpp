@@ -11,6 +11,9 @@
 #include "mozilla/a11y/Role.h"
 #include "mozilla/dom/BrowserBridgeChild.h"
 #include "mozilla/dom/BrowserParent.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef A11Y_LOG
 #  include "Logging.h"
@@ -181,17 +184,28 @@ bool OuterDocAccessible::IsAcceptableChild(nsIContent* /*aEl*/) const {
 
 uint32_t OuterDocAccessible::ChildCount() const {
   uint32_t result = mChildren.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_a11y_outerdoc_child_count(
+      result, (!result && RemoteChildDoc()) ? 1 : 0);
+#else
   if (!result && RemoteChildDoc()) {
     result = 1;
   }
   return result;
+#endif
 }
 
 Accessible* OuterDocAccessible::ChildAt(uint32_t aIndex) const {
   LocalAccessible* result = LocalChildAt(aIndex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_a11y_outerdoc_use_remote_child(result ? 1 : 0, aIndex)) {
+    return result;
+  }
+#else
   if (result || aIndex) {
     return result;
   }
+#endif
 
   return RemoteChildDoc();
 }

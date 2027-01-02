@@ -11,6 +11,9 @@
 #include "nsPrintfCString.h"
 
 #include "XPCSelfHostedShmem.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace ipc {
@@ -35,9 +38,17 @@ bool SharedPreferenceSerializer::SerializeToSharedMemory(
     const mozilla::dom::RemoteType& aDestinationRemoteType) {
   mPrefMapHandle = Preferences::EnsureSnapshot();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool destIsWebContent =
+      fb_widget_ipc_dest_is_web_content(
+          aDestinationProcessType == GeckoProcessType_Content ? 1 : 0,
+          aDestinationRemoteType.IsWeb() ? 1 : 0,
+          aDestinationRemoteType.IsPrealloc() ? 1 : 0) != 0;
+#else
   bool destIsWebContent =
       aDestinationProcessType == GeckoProcessType_Content &&
       (aDestinationRemoteType.IsWeb() || aDestinationRemoteType.IsPrealloc());
+#endif
 
   // Serialize the early prefs.
   nsAutoCStringN<1024> prefs;

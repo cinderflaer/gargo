@@ -17,6 +17,9 @@
 #include "nsDebug.h"        // for NS_ASSERTION, etc.
 #include "nsError.h"        // for NS_OK, etc.
 #include "nsQueryObject.h"  // for do_QueryObject
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -191,8 +194,15 @@ NS_IMETHODIMP InsertTextTransaction::Merge(nsITransaction* aOtherTransaction,
 
 bool InsertTextTransaction::IsSequentialInsert(
     InsertTextTransaction& aOtherTransaction) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_editor_insert_is_seq(
+             aOtherTransaction.GetTextNode() == GetTextNode() ? 1 : 0,
+             aOtherTransaction.mOffset, mOffset,
+             mStringToInsert.Length()) != 0;
+#else
   return aOtherTransaction.GetTextNode() == GetTextNode() &&
          aOtherTransaction.mOffset == mOffset + mStringToInsert.Length();
+#endif
 }
 
 /******************************************************************************

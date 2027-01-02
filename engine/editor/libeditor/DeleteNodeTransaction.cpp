@@ -17,6 +17,9 @@
 #include "nsDebug.h"
 #include "nsError.h"
 #include "nsAString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -77,12 +80,23 @@ NS_INTERFACE_MAP_BEGIN_CYCLE_COLLECTION(DeleteNodeTransaction)
 NS_INTERFACE_MAP_END_INHERITING(DeleteContentTransactionBase)
 
 bool DeleteNodeTransaction::CanDoIt() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(!mContentToDelete) || NS_WARN_IF(!mEditorBase) ||
+      !mParentNode) {
+    return false;
+  }
+  const uint8_t isText = mEditorBase->IsTextEditor() ? 1 : 0;
+  const uint8_t parentEditable =
+      (!isText && HTMLEditUtils::IsSimplyEditableNode(*mParentNode)) ? 1 : 0;
+  return fb_widget_editor_delnode_can_do(1, 1, 1, isText, parentEditable) != 0;
+#else
   if (NS_WARN_IF(!mContentToDelete) || NS_WARN_IF(!mEditorBase) ||
       !mParentNode) {
     return false;
   }
   return mEditorBase->IsTextEditor() ||
          HTMLEditUtils::IsSimplyEditableNode(*mParentNode);
+#endif
 }
 
 NS_IMETHODIMP DeleteNodeTransaction::DoTransaction() {
