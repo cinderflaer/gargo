@@ -8,6 +8,9 @@
 
 #include "nsCOMPtr.h"
 #include "nsDebug.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 class nsWeakReference final : public nsIWeakReference {
  public:
@@ -29,7 +32,11 @@ class nsWeakReference final : public nsIWeakReference {
   // ...I will only be destroyed by calling |delete| myself.
   {
     MOZ_WEAKREF_ASSERT_OWNINGTHREAD;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_wref_has_obj_dtor(mObject ? 1u : 0u) != 0u) {
+#else
     if (mObject) {
+#endif
       static_cast<nsSupportsWeakReference*>(mObject)->NoticeProxyDestruction();
     }
   }
@@ -44,6 +51,20 @@ class nsWeakReference final : public nsIWeakReference {
 
 nsresult nsQueryReferent::operator()(const nsIID& aIID, void** aAnswer) const {
   nsresult status;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_wref_has_weak_ptr(mWeakPtr ? 1u : 0u) != 0u) {
+    if (fb_xpcom_wref_rv_failed(
+            static_cast<uint32_t>(status = mWeakPtr->QueryReferent(aIID, aAnswer))) != 0u) {
+      *aAnswer = nullptr;
+    }
+  } else {
+    status = NS_ERROR_NULL_POINTER;
+  }
+
+  if (fb_xpcom_wref_has_err_ptr(mErrorPtr ? 1u : 0u) != 0u) {
+    *mErrorPtr = status;
+  }
+#else
   if (mWeakPtr) {
     if (NS_FAILED(status = mWeakPtr->QueryReferent(aIID, aAnswer))) {
       *aAnswer = nullptr;
@@ -55,6 +76,7 @@ nsresult nsQueryReferent::operator()(const nsIID& aIID, void** aAnswer) const {
   if (mErrorPtr) {
     *mErrorPtr = status;
   }
+#endif
   return status;
 }
 
@@ -64,7 +86,11 @@ nsIWeakReference* NS_GetWeakReference(nsISupportsWeakReference* aInstancePtr,
 
   nsIWeakReference* result = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_wref_has_inst(aInstancePtr ? 1u : 0u) != 0u) {
+#else
   if (aInstancePtr) {
+#endif
     status = aInstancePtr->GetWeakReference(&result);
   } else {
     status = NS_ERROR_NULL_POINTER;
@@ -86,7 +112,11 @@ NS_GetWeakReference(nsISupports* aInstancePtr, nsresult* aErrorPtr) {
   if (aInstancePtr) {
     nsCOMPtr<nsISupportsWeakReference> factoryPtr =
         do_QueryInterface(aInstancePtr, &status);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_wref_has_factory(factoryPtr ? 1u : 0u) != 0u) {
+#else
     if (factoryPtr) {
+#endif
       status = factoryPtr->GetWeakReference(&result);
     }
     // else, |status| has already been set by |do_QueryInterface|
@@ -102,6 +132,15 @@ NS_GetWeakReference(nsISupports* aInstancePtr, nsresult* aErrorPtr) {
 
 nsresult nsSupportsWeakReference::GetWeakReference(
     nsIWeakReference** aInstancePtr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_wref_has_out_ptr(aInstancePtr ? 1u : 0u) == 0u) {
+    return NS_ERROR_NULL_POINTER;
+  }
+
+  if (fb_xpcom_wref_has_proxy(mProxy ? 1u : 0u) == 0u) {
+    mProxy = new nsWeakReference(this);
+  } else {
+#else
   if (!aInstancePtr) {
     return NS_ERROR_NULL_POINTER;
   }
@@ -109,6 +148,7 @@ nsresult nsSupportsWeakReference::GetWeakReference(
   if (!mProxy) {
     mProxy = new nsWeakReference(this);
   } else {
+#endif
     MOZ_WEAKREF_ASSERT_OWNINGTHREAD_DELEGATED(mProxy);
   }
   RefPtr<nsWeakReference> rval = mProxy;
@@ -129,7 +169,11 @@ nsresult nsIWeakReference::QueryReferent(const nsIID& aIID,
                                          void** aInstancePtr) {
   MOZ_WEAKREF_ASSERT_OWNINGTHREAD;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_wref_has_referent(mObject ? 1u : 0u) == 0u) {
+#else
   if (!mObject) {
+#endif
     return NS_ERROR_NULL_POINTER;
   }
 
@@ -141,7 +185,11 @@ size_t nsWeakReference::SizeOfOnlyThis(mozilla::MallocSizeOf aMallocSizeOf) {
 }
 
 void nsSupportsWeakReference::ClearWeakReferences() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_wref_clear_has_proxy(mProxy ? 1u : 0u) != 0u) {
+#else
   if (mProxy) {
+#endif
     mProxy->NoticeReferentDestruction();
     mProxy = nullptr;
   }

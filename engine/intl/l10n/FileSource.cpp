@@ -4,6 +4,9 @@
 
 #include "FileSource.h"
 #include "mozilla/dom/Promise.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 
@@ -28,7 +31,11 @@ already_AddRefed<L10nFileSource> L10nFileSource::Constructor(
   bool allowOverrides = aOptions.mAddResourceOptions.mAllowOverrides;
 
   RefPtr<const ffi::FileSource> raw;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_fs2_has_index_passed(aIndex.WasPassed() ? 1u : 0u) != 0u) {
+#else
   if (aIndex.WasPassed()) {
+#endif
     raw = dont_AddRef(ffi::l10nfilesource_new_with_index(
         &aName, &aMetaSource, &aLocales, &aPrePath, aIndex.Value().Elements(),
         aIndex.Value().Length(), allowOverrides, &status));
@@ -37,7 +44,11 @@ already_AddRefed<L10nFileSource> L10nFileSource::Constructor(
         &aName, &aMetaSource, &aLocales, &aPrePath, allowOverrides, &status));
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_fs2_ctor_failed(PopulateError(aRv, status) ? 1u : 0u) != 0u) {
+#else
   if (PopulateError(aRv, status)) {
+#endif
     return nullptr;
   }
   return MakeAndAddRef<L10nFileSource>(std::move(raw), global);
@@ -62,7 +73,11 @@ already_AddRefed<L10nFileSource> L10nFileSource::CreateMock(
   RefPtr<const ffi::FileSource> raw(dont_AddRef(ffi::l10nfilesource_new_mock(
       &aName, &aMetaSource, &aLocales, &aPrePath, &fs, &status)));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_fs2_mock_failed(PopulateError(aRv, status) ? 1u : 0u) != 0u) {
+#else
   if (PopulateError(aRv, status)) {
+#endif
     return nullptr;
   }
   return MakeAndAddRef<L10nFileSource>(std::move(raw), global);
@@ -92,7 +107,11 @@ void L10nFileSource::GetPrePath(nsCString& aRetVal) {
 void L10nFileSource::GetIndex(Nullable<nsTArray<nsCString>>& aRetVal) {
   bool hasIndex =
       ffi::l10nfilesource_get_index(mRaw.get(), &aRetVal.SetValue());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_fs2_missing_index(hasIndex ? 1u : 0u) != 0u) {
+#else
   if (!hasIndex) {
+#endif
     aRetVal.SetNull();
   }
 }
@@ -106,6 +125,16 @@ L10nFileSourceHasFileStatus L10nFileSource::HasFile(const nsACString& aLocale,
   bool hasValue = ffi::l10nfilesource_has_file(mRaw.get(), &aLocale, &aPath,
                                                &status, &isPresent);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_fs2_has_file_ok(PopulateError(aRv, status) ? 1u : 0u,
+                               hasValue ? 1u : 0u) != 0u) {
+    if (fb_xpcom_fs2_is_file_present(isPresent ? 1u : 0u) != 0u) {
+      return L10nFileSourceHasFileStatus::Present;
+    }
+
+    return L10nFileSourceHasFileStatus::Missing;
+  }
+#else
   if (!PopulateError(aRv, status) && hasValue) {
     if (isPresent) {
       return L10nFileSourceHasFileStatus::Present;
@@ -113,6 +142,7 @@ L10nFileSourceHasFileStatus L10nFileSource::HasFile(const nsACString& aLocale,
 
     return L10nFileSourceHasFileStatus::Missing;
   }
+#endif
   return L10nFileSourceHasFileStatus::Unknown;
 }
 
@@ -124,7 +154,12 @@ already_AddRefed<FluentResource> L10nFileSource::FetchFileSync(
       dont_AddRef(ffi::l10nfilesource_fetch_file_sync(mRaw.get(), &aLocale,
                                                       &aPath, &status));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_fs2_fetch_sync_ok(PopulateError(aRv, status) ? 1u : 0u,
+                                 raw ? 1u : 0u) != 0u) {
+#else
   if (!PopulateError(aRv, status) && raw) {
+#endif
     return MakeAndAddRef<FluentResource>(mGlobal, raw);
   }
 
@@ -135,7 +170,11 @@ already_AddRefed<Promise> L10nFileSource::FetchFile(const nsACString& aLocale,
                                                     const nsACString& aPath,
                                                     ErrorResult& aRv) {
   RefPtr<Promise> promise = Promise::Create(mGlobal, aRv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_fs2_fetch_has_err(aRv.Failed() ? 1u : 0u) != 0u) {
+#else
   if (aRv.Failed()) {
+#endif
     return nullptr;
   }
 
@@ -146,7 +185,11 @@ already_AddRefed<Promise> L10nFileSource::FetchFile(const nsACString& aLocale,
       [](const Promise* aPromise, const ffi::FluentResource* aRes) {
         Promise* promise = const_cast<Promise*>(aPromise);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_fs2_fetch_has_res(aRes ? 1u : 0u) != 0u) {
+#else
         if (aRes) {
+#endif
           nsIGlobalObject* global = promise->GetGlobalObject();
           RefPtr<FluentResource> res = new FluentResource(global, aRes);
           promise->MaybeResolve(res);
@@ -156,7 +199,11 @@ already_AddRefed<Promise> L10nFileSource::FetchFile(const nsACString& aLocale,
       },
       &status);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_fs2_fetch_post_err(PopulateError(aRv, status) ? 1u : 0u) != 0u) {
+#else
   if (PopulateError(aRv, status)) {
+#endif
     return nullptr;
   }
 

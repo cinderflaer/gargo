@@ -36,6 +36,9 @@
 #include "nsHtml5Portability.h"
 
 #include "nsHtml5StateSnapshot.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 nsHtml5StateSnapshot::nsHtml5StateSnapshot(
     jArray<nsHtml5StackNode*, int32_t> stack,
@@ -73,18 +76,52 @@ nsIContentHandle* nsHtml5StateSnapshot::getFormPointer() { return formPointer; }
 
 nsIContentHandle* nsHtml5StateSnapshot::getHeadPointer() { return headPointer; }
 
-int32_t nsHtml5StateSnapshot::getMode() { return mode; }
+int32_t nsHtml5StateSnapshot::getMode() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_ss5_get_mode(mode);
+#else
+  return mode;
+#endif
+}
 
-int32_t nsHtml5StateSnapshot::getOriginalMode() { return originalMode; }
+int32_t nsHtml5StateSnapshot::getOriginalMode() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_ss5_get_orig_mode(originalMode);
+#else
+  return originalMode;
+#endif
+}
 
-bool nsHtml5StateSnapshot::isFramesetOk() { return framesetOk; }
+bool nsHtml5StateSnapshot::isFramesetOk() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_ss5_is_frameset_ok(framesetOk ? 1u : 0u) != 0u;
+#else
+  return framesetOk;
+#endif
+}
 
-bool nsHtml5StateSnapshot::isNeedToDropLF() { return needToDropLF; }
+bool nsHtml5StateSnapshot::isNeedToDropLF() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_ss5_need_drop_lf(needToDropLF ? 1u : 0u) != 0u;
+#else
+  return needToDropLF;
+#endif
+}
 
-bool nsHtml5StateSnapshot::isQuirks() { return quirks; }
+bool nsHtml5StateSnapshot::isQuirks() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_ss5_is_quirks(quirks ? 1u : 0u) != 0u;
+#else
+  return quirks;
+#endif
+}
 
 int32_t nsHtml5StateSnapshot::getListOfActiveFormattingElementsLength() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_ss5_len_clamp(listOfActiveFormattingElements.length);
+#else
   return listOfActiveFormattingElements.length;
+#endif
 }
 
 int32_t nsHtml5StateSnapshot::getStackLength() { return stack.length; }
@@ -99,7 +136,11 @@ nsHtml5StateSnapshot::~nsHtml5StateSnapshot() {
     stack[i]->release(nullptr);
   }
   for (int32_t i = 0; i < listOfActiveFormattingElements.length; i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ss5_has_active_elem(listOfActiveFormattingElements[i] ? 1u : 0u) != 0u) {
+#else
     if (listOfActiveFormattingElements[i]) {
+#endif
       listOfActiveFormattingElements[i]->release(nullptr);
     }
   }
