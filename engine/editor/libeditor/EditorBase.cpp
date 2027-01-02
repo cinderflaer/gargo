@@ -2882,10 +2882,21 @@ EditorBase::SafeToInsertData EditorBase::IsSafeToInsertData(
     docShell = root->GetDocShell();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool isSafe =
+      fb_widget_edb2_safe_ins_is_safe(
+          docShell != nullptr ? 1 : 0,
+          docShell ? static_cast<int32_t>(docShell->GetAppType()) : 0,
+          static_cast<int32_t>(nsIDocShell::APP_TYPE_EDITOR)) != 0;
+
+  if (fb_widget_edb2_safe_ins_check_principal(
+          isSafe ? 1 : 0, aSourcePrincipal != nullptr ? 1 : 0) != 0) {
+#else
   bool isSafe =
       docShell && docShell->GetAppType() == nsIDocShell::APP_TYPE_EDITOR;
 
   if (!isSafe && aSourcePrincipal) {
+#endif
     nsIPrincipal* destPrincipal = destdoc->NodePrincipal();
     NS_ASSERTION(destPrincipal, "How come we don't have a principal?");
     DebugOnly<nsresult> rvIgnored =
@@ -2908,7 +2919,13 @@ NS_IMETHODIMP EditorBase::PasteTransferable(nsITransferable* aTransferable) {
 
 NS_IMETHODIMP EditorBase::CanPaste(nsIClipboard::ClipboardType aClipboardType,
                                    bool* aCanPaste) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb2_can_paste_bad_type(
+          static_cast<uint32_t>(aClipboardType),
+          static_cast<uint32_t>(nsIClipboard::kClipboardTypeCount)) != 0) {
+#else
   if (uint32_t(aClipboardType) >= nsIClipboard::kClipboardTypeCount) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
   if (NS_WARN_IF(!aCanPaste)) {
@@ -2921,7 +2938,13 @@ NS_IMETHODIMP EditorBase::CanPaste(nsIClipboard::ClipboardType aClipboardType,
 NS_IMETHODIMP EditorBase::SetAttribute(Element* aElement,
                                        const nsAString& aAttribute,
                                        const nsAString& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_edb2_set_attr_invalid(
+                     aAttribute.IsEmpty() ? 1 : 0,
+                     aElement != nullptr ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(aAttribute.IsEmpty()) || NS_WARN_IF(!aElement)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -2953,7 +2976,13 @@ nsresult EditorBase::SetAttributeWithTransaction(Element& aElement,
 
 NS_IMETHODIMP EditorBase::RemoveAttribute(Element* aElement,
                                           const nsAString& aAttribute) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_edb2_rm_attr_invalid(
+                     aAttribute.IsEmpty() ? 1 : 0,
+                     aElement != nullptr ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(aAttribute.IsEmpty()) || NS_WARN_IF(!aElement)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -3021,7 +3050,12 @@ NS_IMETHODIMP EditorBase::GetInlineSpellChecker(
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb2_spell_create(mInlineSpellChecker != nullptr ? 1 : 0,
+                                  aAutoCreate ? 1 : 0) != 0) {
+#else
   if (!mInlineSpellChecker && aAutoCreate) {
+#endif
     mInlineSpellChecker = new mozInlineSpellChecker();
   }
 
@@ -3055,7 +3089,12 @@ void EditorBase::SyncRealTimeSpell() {
       "EditorBase::GetInlineSpellChecker() failed, but ignored");
 
   if (mInlineSpellChecker) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_edb2_spell_update_dict(
+            mSpellCheckerDictionaryUpdated ? 1 : 0, enable ? 1 : 0) != 0) {
+#else
     if (!mSpellCheckerDictionaryUpdated && enable) {
+#endif
       DebugOnly<nsresult> rvIgnored =
           mInlineSpellChecker->UpdateCurrentDictionary();
       NS_WARNING_ASSERTION(NS_SUCCEEDED(rvIgnored),
@@ -3067,8 +3106,14 @@ void EditorBase::SyncRealTimeSpell() {
     // We might have a mInlineSpellChecker even if there are no dictionaries
     // available since we don't destroy the mInlineSpellChecker when the last
     // dictionariy is removed, but in that case spellChecker is null
+#ifdef MOZ_FIREBLOOD_GECKO
+    DebugOnly<nsresult> rvIgnored = mInlineSpellChecker->SetEnableRealTimeSpell(
+        fb_widget_edb2_spell_enable_rt(enable ? 1 : 0,
+                                       spellChecker != nullptr ? 1 : 0) != 0);
+#else
     DebugOnly<nsresult> rvIgnored =
         mInlineSpellChecker->SetEnableRealTimeSpell(enable && spellChecker);
+#endif
     NS_WARNING_ASSERTION(
         NS_SUCCEEDED(rvIgnored),
         "mozInlineSpellChecker::SetEnableRealTimeSpell() failed, but ignored");
@@ -3089,7 +3134,13 @@ NS_IMETHODIMP EditorBase::InsertNode(nsINode* aNodeToInsert,
 
   nsCOMPtr<nsIContent> contentToInsert =
       nsIContent::FromNodeOrNull(aNodeToInsert);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_edb2_ins_node_invalid(
+                     contentToInsert != nullptr ? 1 : 0,
+                     aContainer != nullptr ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!contentToInsert) || NS_WARN_IF(!aContainer)) {
+#endif
     return NS_ERROR_NULL_POINTER;
   }
 
@@ -3108,7 +3159,12 @@ NS_IMETHODIMP EditorBase::InsertNode(nsINode* aNodeToInsert,
       __FUNCTION__);
 
   Maybe<AutoTransactionsConserveSelection> preseveSelection;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb2_ins_node_preserve(aOptionalArgCount,
+                                       aPreserveSelection ? 1 : 0) != 0) {
+#else
   if (aOptionalArgCount && aPreserveSelection) {
+#endif
     preseveSelection.emplace(*this);
   }
 
@@ -3133,9 +3189,20 @@ NS_IMETHODIMP EditorBase::InsertNode(nsINode* aNodeToInsert,
     NS_WARNING("CreateContentResult::SuggestCaretPointTo() failed");
     return EditorBase::ToGenericNSResult(rv);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool notTrivialErr =
+      fb_widget_edb2_ins_node_ignored_err(
+          static_cast<int32_t>(rv),
+          static_cast<int32_t>(NS_SUCCESS_EDITOR_BUT_IGNORED_TRIVIAL_ERROR)) !=
+      0;
+  NS_WARNING_ASSERTION(
+      notTrivialErr,
+      "CreateContentResult::SuggestCaretPointTo() failed, but ignored");
+#else
   NS_WARNING_ASSERTION(
       rv != NS_SUCCESS_EDITOR_BUT_IGNORED_TRIVIAL_ERROR,
       "CreateContentResult::SuggestCaretPointTo() failed, but ignored");
+#endif
   return NS_OK;
 }
 
@@ -3175,8 +3242,16 @@ EditorBase::InsertNodeWithTransaction(ContentNodeType& aContentToInsert,
   if (NS_WARN_IF(Destroyed())) {
     return Err(NS_ERROR_EDITOR_DESTROYED);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_edb2_ins_node_wrong_parent(
+                     aContentToInsert.GetParentNode() ==
+                             aPointToInsert.GetContainer()
+                         ? 1
+                         : 0) != 0)) {
+#else
   if (NS_WARN_IF(aContentToInsert.GetParentNode() !=
                  aPointToInsert.GetContainer())) {
+#endif
     return Err(NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE);
   }
   if (NS_FAILED(rv)) {
@@ -3197,7 +3272,12 @@ EditorBase::InsertPaddingBRElementForEmptyLastLineWithTransaction(
   MOZ_ASSERT(IsEditActionDataAvailable());
   MOZ_ASSERT(IsHTMLEditor() || !aPointToInsert.IsInTextNode());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_edb2_pad_br_bad_point(
+                       aPointToInsert.IsSet() ? 1 : 0) != 0)) {
+#else
   if (MOZ_UNLIKELY(!aPointToInsert.IsSet())) {
+#endif
     return Err(NS_ERROR_FAILURE);
   }
 
@@ -3227,9 +3307,20 @@ EditorBase::InsertPaddingBRElementForEmptyLastLineWithTransaction(
 
 nsresult EditorBase::UpdateBRElementType(HTMLBRElement& aBRElement,
                                          BRElementType aNewType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool brElementIsHidden =
+      fb_widget_edb2_br_is_hidden(
+          aBRElement.IsPaddingForEmptyEditor() ? 1 : 0,
+          aBRElement.IsPaddingForEmptyLastLine() ? 1 : 0) != 0;
+  const bool brElementWillBeHidden =
+      fb_widget_edb2_br_will_be_hidden(
+          static_cast<int32_t>(aNewType),
+          static_cast<int32_t>(BRElementType::Normal)) != 0;
+#else
   const bool brElementIsHidden = aBRElement.IsPaddingForEmptyEditor() ||
                                  aBRElement.IsPaddingForEmptyLastLine();
   const bool brElementWillBeHidden = aNewType != BRElementType::Normal;
+#endif
   const auto SetBRElementFlags = [&]() {
     switch (aNewType) {
       case BRElementType::Normal:
@@ -3259,8 +3350,15 @@ nsresult EditorBase::UpdateBRElementType(HTMLBRElement& aBRElement,
   // notify IME of the state change as a text change notification of adding or
   // removing a line break.  Therefore, we need to reconnect the <br> element
   // temporarily for making IMEContentObserver observable this change.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb2_br_skip_reconnect(
+          aBRElement.IsInComposedDoc() ? 1 : 0,
+          brElementIsHidden ? 1 : 0,
+          brElementWillBeHidden ? 1 : 0) != 0) {
+#else
   if (!aBRElement.IsInComposedDoc() ||
       brElementIsHidden == brElementWillBeHidden) {
+#endif
     SetBRElementFlags();
     return NS_OK;
   }
@@ -3303,7 +3401,13 @@ Result<CreateElementResult, nsresult> EditorBase::InsertBRElement(
     NS_WARNING("EditorBase::MarkElementDirty() caused destroying the editor");
     return Err(NS_ERROR_EDITOR_DESTROYED);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb2_ins_br_need_update_type(
+          static_cast<int32_t>(aBRElementType),
+          static_cast<int32_t>(BRElementType::Normal)) != 0) {
+#else
   if (aBRElementType != BRElementType::Normal) {
+#endif
     nsresult rv = UpdateBRElementType(*newBRElement, aBRElementType);
     if (NS_FAILED(rv)) {
       NS_WARNING("EditorBase::UpdateBRElementType() failed");
@@ -3335,8 +3439,16 @@ Result<CreateElementResult, nsresult> EditorBase::InsertBRElement(
     RangeUpdaterRef().SelAdjInsertNode(EditorRawDOMPoint(
         aPointToInsert.GetContainer(), aPointToInsert.Offset()));
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_edb2_ins_br_wrong_parent(
+                     newBRElement->GetParentNode() ==
+                             aPointToInsert.GetContainer()
+                         ? 1
+                         : 0) != 0)) {
+#else
   if (NS_WARN_IF(newBRElement->GetParentNode() !=
                  aPointToInsert.GetContainer())) {
+#endif
     return Err(NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE);
   }
   return CreateElementResult(
@@ -3359,7 +3471,14 @@ nsresult EditorBase::DeleteNodeWithTransaction(nsIContent& aContent) {
   MOZ_ASSERT_IF(IsTextEditor(), !aContent.IsText());
 
   // Do nothing if the node is read-only.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb2_del_node_not_removable(
+          IsHTMLEditor() ? 1 : 0,
+          IsHTMLEditor() && HTMLEditUtils::IsRemovableNode(aContent) ? 1 : 0) !=
+      0) {
+#else
   if (IsHTMLEditor() && NS_WARN_IF(!HTMLEditUtils::IsRemovableNode(aContent))) {
+#endif
     return NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE;
   }
 
@@ -3389,7 +3508,13 @@ nsresult EditorBase::DeleteNodeWithTransaction(nsIContent& aContent) {
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
                          "EditorBase::DoTransactionInternal() failed");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_edb2_del_node_notify_tsd(
+            mTextServicesDocument != nullptr ? 1 : 0,
+            NS_SUCCEEDED(rv) ? 1 : 0) != 0) {
+#else
     if (mTextServicesDocument && NS_SUCCEEDED(rv)) {
+#endif
       RefPtr<TextServicesDocument> textServicesDocument = mTextServicesDocument;
       textServicesDocument->DidDeleteContent(aContent);
     }
@@ -3413,15 +3538,30 @@ NS_IMETHODIMP EditorBase::NotifySelectionChanged(Document* aDocument,
                                                  Selection* aSelection,
                                                  int16_t aReason,
                                                  int32_t /*aAmount*/) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_edb2_notify_sel_invalid(
+                     aDocument != nullptr ? 1 : 0,
+                     aSelection != nullptr ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!aDocument) || NS_WARN_IF(!aSelection)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
   if (IsDispatchingInputEvent()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const nsFrameSelection* fs = aSelection->GetFrameSelection();
+    mEditActionData
+        ->SetSelectionCreatedByDoubleclickOfEditActionDispatchingInputEvent(
+            fb_widget_edb2_notify_sel_dblclick(
+                fs != nullptr ? 1 : 0,
+                fs && fs->IsDoubleClickSelection() ? 1 : 0) != 0);
+#else
     mEditActionData
         ->SetSelectionCreatedByDoubleclickOfEditActionDispatchingInputEvent(
             aSelection->GetFrameSelection() &&
             aSelection->GetFrameSelection()->IsDoubleClickSelection());
+#endif
   }
 
   if (mTextInputListener) {
@@ -3481,8 +3621,15 @@ void EditorBase::NotifyEditorObservers(
 
       notifyIMEOfEditActionFinished("finished");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_edb2_obs_skip_input(
+              mDispatchInputEvent ? 1 : 0,
+              IsEditActionAborted() ? 1 : 0,
+              IsEditActionCanceled() ? 1 : 0) != 0) {
+#else
       if (!mDispatchInputEvent || IsEditActionAborted() ||
           IsEditActionCanceled()) {
+#endif
         MOZ_LOG(
             gEventLog, LogLevel::Warning,
             ("%p %s: Not dispatching \"input\" event (mDispatchInputEvent=%s, "
@@ -3524,7 +3671,12 @@ void EditorBase::NotifyEditorObservers(
       break;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb2_obs_refresh_ui(IsHTMLEditor() ? 1 : 0,
+                                    Destroyed() ? 1 : 0) != 0) {
+#else
   if (IsHTMLEditor() && !Destroyed()) {
+#endif
     // We may need to show resizing handles or update existing ones after
     // all transactions are done. This way of doing is preferred to DOM
     // mutation events listeners because all the changes the user can apply
@@ -3564,8 +3716,15 @@ void EditorBase::DispatchInputEvent() {
   }
   RefPtr<DataTransfer> dataTransfer = GetInputEventDataTransfer();
   const EditAction editAction = GetEditAction();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb2_disp_input_is_comp_end(
+          static_cast<int32_t>(editAction),
+          static_cast<int32_t>(EditAction::eCancelComposition),
+          static_cast<int32_t>(EditAction::eCommitComposition)) != 0) {
+#else
   if (editAction == EditAction::eCancelComposition ||
       editAction == EditAction::eCommitComposition) {
+#endif
     MOZ_ASSERT(!mComposition);
     if (MOZ_UNLIKELY(!CanDispatchInputEventAfterCompositionEnd())) {
       MOZ_LOG(gEventLog, LogLevel::Info,
@@ -3614,8 +3773,16 @@ NS_IMETHODIMP EditorBase::AddEditActionListener(
       if (spellChecker) {
         TextServicesDocument* textServicesDocument =
             spellChecker->GetTextServicesDocument();
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_edb2_add_listener_same(
+                static_cast<nsIEditActionListener*>(textServicesDocument) ==
+                        aListener
+                    ? 1
+                    : 0) != 0) {
+#else
         if (static_cast<nsIEditActionListener*>(textServicesDocument) ==
             aListener) {
+#endif
           mTextServicesDocument = textServicesDocument;
           return NS_OK;
         }
@@ -3626,9 +3793,18 @@ NS_IMETHODIMP EditorBase::AddEditActionListener(
   // Make sure the listener isn't already on the list
   if (!mActionListeners.Contains(aListener)) {
     mActionListeners.AppendElement(*aListener);
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool notFirstListener =
+        fb_widget_edb2_add_listener_warn_first(
+            static_cast<uint32_t>(mActionListeners.Length())) != 0;
+    NS_WARNING_ASSERTION(
+        notFirstListener,
+        "nsIEditActionListener installed, this editor becomes slower");
+#else
     NS_WARNING_ASSERTION(
         mActionListeners.Length() != 1,
         "nsIEditActionListener installed, this editor becomes slower");
+#endif
   }
 
   return NS_OK;
@@ -3640,14 +3816,31 @@ NS_IMETHODIMP EditorBase::RemoveEditActionListener(
     return NS_ERROR_INVALID_ARG;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb2_rm_listener_same(
+          static_cast<nsIEditActionListener*>(mTextServicesDocument) ==
+                  aListener
+              ? 1
+              : 0) != 0) {
+#else
   if (static_cast<nsIEditActionListener*>(mTextServicesDocument) == aListener) {
+#endif
     mTextServicesDocument = nullptr;
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool notLastListener =
+      fb_widget_edb2_rm_listener_warn_last(
+          static_cast<uint32_t>(mActionListeners.Length())) != 0;
+  NS_WARNING_ASSERTION(notLastListener,
+                       "All nsIEditActionListeners have been removed, this "
+                       "editor becomes faster");
+#else
   NS_WARNING_ASSERTION(mActionListeners.Length() != 1,
                        "All nsIEditActionListeners have been removed, this "
                        "editor becomes faster");
+#endif
   mActionListeners.RemoveElement(aListener);
 
   return NS_OK;
@@ -3750,7 +3943,12 @@ nsresult EditorBase::DoInsertText(Text& aText, uint32_t aOffset,
     return NS_OK;
   }();
   const nsresult rvDidInsertText = [&]() MOZ_CAN_RUN_SCRIPT_BOUNDARY_LAMBDA {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_edb2_do_ins_txt_notify_text(
+            IsTextEditor() ? 1 : 0, aStringToInsert.IsEmpty() ? 1 : 0) != 0) {
+#else
     if (IsTextEditor() && !aStringToInsert.IsEmpty()) {
+#endif
       nsresult rv = MOZ_KnownLive(AsTextEditor())
                         ->DidInsertText(aText.TextLength(), aOffset,
                                         aStringToInsert.Length());
@@ -3786,7 +3984,12 @@ nsresult EditorBase::DoDeleteText(Text& aText, uint32_t aOffset,
                                   uint32_t aCount) {
   AutoTextEditVerifier verify(*this, aText);
   verify.WillDeleteText(aOffset, aCount);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb2_do_del_txt_notify_text(IsTextEditor() ? 1 : 0, aCount) !=
+      0) {
+#else
   if (IsTextEditor() && aCount > 0) {
+#endif
     AsTextEditor()->WillDeleteText(aText.TextLength(), aOffset, aCount);
   }
   const nsresult rvDeleteData = [&]() MOZ_CAN_RUN_SCRIPT_BOUNDARY_LAMBDA {
@@ -3819,7 +4022,11 @@ nsresult EditorBase::DoReplaceText(Text& aText, uint32_t aOffset,
                                    const nsAString& aStringToInsert) {
   AutoTextEditVerifier verify(*this, aText);
   verify.WillReplaceText(aOffset, aCount, aStringToInsert);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb2_do_rep_txt_will_del(IsTextEditor() ? 1 : 0, aCount) != 0) {
+#else
   if (IsTextEditor() && aCount > 0) {
+#endif
     AsTextEditor()->WillDeleteText(aText.TextLength(), aOffset, aCount);
   }
   const nsresult rvReplaceData = [&]() MOZ_CAN_RUN_SCRIPT_BOUNDARY_LAMBDA {
@@ -3838,7 +4045,12 @@ nsresult EditorBase::DoReplaceText(Text& aText, uint32_t aOffset,
     return NS_OK;
   }();
   const nsresult rvDidInsertText = [&]() MOZ_CAN_RUN_SCRIPT_BOUNDARY_LAMBDA {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_edb2_do_rep_txt_did_ins(
+            IsTextEditor() ? 1 : 0, aStringToInsert.IsEmpty() ? 1 : 0) != 0) {
+#else
     if (IsTextEditor() && !aStringToInsert.IsEmpty()) {
+#endif
       nsresult rv = MOZ_KnownLive(AsTextEditor())
                         ->DidInsertText(aText.TextLength(), aOffset,
                                         aStringToInsert.Length());
@@ -3895,7 +4107,12 @@ nsresult EditorBase::DoSetText(Text& aText, const nsAString& aStringToSet) {
     return NS_OK;
   }();
   const nsresult rvDidInsertText = [&]() MOZ_CAN_RUN_SCRIPT_BOUNDARY_LAMBDA {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_edb2_do_set_txt_did_ins(
+            IsTextEditor() ? 1 : 0, aStringToSet.IsEmpty() ? 1 : 0) != 0) {
+#else
     if (IsTextEditor() && !aStringToSet.IsEmpty()) {
+#endif
       nsresult rv =
           MOZ_KnownLive(AsTextEditor())
               ->DidInsertText(aText.Length(), 0, aStringToSet.Length());
@@ -3946,7 +4163,13 @@ nsresult EditorBase::CloneAttributeWithTransaction(nsAtom& aAttribute,
 
 NS_IMETHODIMP EditorBase::CloneAttributes(Element* aDestElement,
                                           Element* aSourceElement) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_edb2_clone_attrs_invalid(
+                     aDestElement != nullptr ? 1 : 0,
+                     aSourceElement != nullptr ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!aDestElement) || NS_WARN_IF(!aSourceElement)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -4064,7 +4287,13 @@ nsresult EditorBase::ScrollSelectionFocusIntoView() const {
 
 EditorDOMPoint EditorBase::ComputePointToInsertText(
     const EditorDOMPoint& aPoint, InsertTextTo aInsertTextTo) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb2_compute_pt_spec(
+          static_cast<int32_t>(aInsertTextTo),
+          static_cast<int32_t>(InsertTextTo::SpecifiedPoint)) != 0) {
+#else
   if (aInsertTextTo == InsertTextTo::SpecifiedPoint) {
+#endif
     return aPoint;
   }
 
@@ -4079,9 +4308,19 @@ EditorDOMPoint EditorBase::ComputePointToInsertText(
   // If the candidate point is in a Text node which has only a preformatted
   // linefeed, we should not insert text into the node because it may have
   // been inserted by us and that's compatible behavior with Chrome.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb2_compute_pt_in_lf_text(
+          pointToInsert.IsInTextNode() ? 1 : 0,
+          pointToInsert.IsInTextNode() &&
+                  HTMLEditUtils::TextHasOnlyOnePreformattedLinefeed(
+                      *pointToInsert.ContainerAs<Text>())
+              ? 1
+              : 0) != 0) {
+#else
   if (pointToInsert.IsInTextNode() &&
       HTMLEditUtils::TextHasOnlyOnePreformattedLinefeed(
           *pointToInsert.ContainerAs<Text>())) {
+#endif
     if (pointToInsert.IsStartOfContainer()) {
       if (Text* const previousText = Text::FromNodeOrNull(
               pointToInsert.ContainerAs<Text>()->GetPreviousSibling())) {
@@ -4099,12 +4338,26 @@ EditorDOMPoint EditorBase::ComputePointToInsertText(
       }
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb2_compute_pt_always_new(
+          static_cast<int32_t>(aInsertTextTo),
+          static_cast<int32_t>(InsertTextTo::AlwaysCreateNewTextNode)) != 0) {
+    const bool warnMidOk =
+        fb_widget_edb2_compute_pt_warn_mid(
+            pointToInsert.IsInTextNode() ? 1 : 0,
+            pointToInsert.IsStartOfContainer() ? 1 : 0,
+            pointToInsert.IsEndOfContainer() ? 1 : 0) != 0;
+    NS_WARNING_ASSERTION(warnMidOk,
+                         "aPointToInsert is \"AlwaysCreateNewTextNode\", but "
+                         "specified point middle of a `Text`");
+#else
   if (aInsertTextTo == InsertTextTo::AlwaysCreateNewTextNode) {
     NS_WARNING_ASSERTION(!pointToInsert.IsInTextNode() ||
                              pointToInsert.IsStartOfContainer() ||
                              pointToInsert.IsEndOfContainer(),
                          "aPointToInsert is \"AlwaysCreateNewTextNode\", but "
                          "specified point middle of a `Text`");
+#endif
     if (!pointToInsert.IsInTextNode()) {
       return pointToInsert;
     }
@@ -4116,9 +4369,17 @@ EditorDOMPoint EditorBase::ComputePointToInsertText(
                       : pointToInsert);
   }
   if (aInsertTextTo == InsertTextTo::ExistingTextNodeIfAvailableAndNotStart) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_edb2_compute_pt_not_start(
+               pointToInsert.IsInTextNode() ? 1 : 0,
+               pointToInsert.IsStartOfContainer() ? 1 : 0) != 0
+               ? pointToInsert
+               : EditorDOMPoint(pointToInsert.ContainerAs<Text>());
+#else
     return !(pointToInsert.IsInTextNode() && pointToInsert.IsStartOfContainer())
                ? pointToInsert
                : EditorDOMPoint(pointToInsert.ContainerAs<Text>());
+#endif
   }
   return pointToInsert;
 }
@@ -4135,13 +4396,25 @@ Result<InsertTextResult, nsresult> EditorBase::InsertTextWithTransaction(
 
   MOZ_ASSERT(aPointToInsert.IsSetAndValid());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb2_ins_txt_tx_skip_empty(
+          ShouldHandleIMEComposition() ? 1 : 0,
+          aStringToInsert.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (!ShouldHandleIMEComposition() && aStringToInsert.IsEmpty()) {
+#endif
     return InsertTextResult();
   }
 
   EditorDOMPoint pointToInsert =
       ComputePointToInsertText(aPointToInsert, aInsertTextTo);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb2_ins_txt_tx_for_ime(
+          ShouldHandleIMEComposition() ? 1 : 0,
+          InsertingTextForComposition(aPurpose) ? 1 : 0) != 0) {
+#else
   if (ShouldHandleIMEComposition() && InsertingTextForComposition(aPurpose)) {
+#endif
     if (!pointToInsert.IsInTextNode()) {
       // create a text node
       RefPtr<nsTextNode> newTextNode = CreateTextNode(u""_ns);
@@ -4206,8 +4479,16 @@ EditorBase::ComputeInsertedRange(const EditorDOMPointInText& aInsertedPoint,
 
   EditorDOMPointInText endOfInsertion(
       aInsertedPoint.ContainerAs<Text>(),
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_widget_edb2_clamp_ins_end(
+          static_cast<uint32_t>(aInsertedPoint.Offset() +
+                                aInsertedString.Length()),
+          static_cast<uint32_t>(
+              aInsertedPoint.ContainerAs<Text>()->TextDataLength())));
+#else
       std::min<uint32_t>(aInsertedPoint.Offset() + aInsertedString.Length(),
                          aInsertedPoint.ContainerAs<Text>()->TextDataLength()));
+#endif
   return {aInsertedPoint, endOfInsertion};
 }
 
@@ -4219,8 +4500,15 @@ EditorBase::InsertTextIntoTextNodeWithTransaction(
   MOZ_ASSERT(aPointToInsert.IsSetAndValid());
 
   RefPtr<EditTransactionBase> transaction;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isIMETransaction =
+      fb_widget_edb2_ins_txt_node_is_ime(
+          ShouldHandleIMEComposition() ? 1 : 0,
+          InsertingTextForComposition(aPurpose) ? 1 : 0) != 0;
+#else
   const bool isIMETransaction =
       ShouldHandleIMEComposition() && InsertingTextForComposition(aPurpose);
+#endif
   if (isIMETransaction) {
     transaction =
         CompositionTransaction::Create(*this, aStringToInsert, aPointToInsert);
@@ -4257,7 +4545,12 @@ EditorBase::InsertTextIntoTextNodeWithTransaction(
 
   if (IsHTMLEditor()) {
     auto [begin, end] = ComputeInsertedRange(pointToInsert, aStringToInsert);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_edb2_ins_txt_node_range_valid(
+            begin.IsSet() ? 1 : 0, end.IsSet() ? 1 : 0) != 0) {
+#else
     if (begin.IsSet() && end.IsSet()) {
+#endif
       TopLevelEditSubActionDataRef().DidInsertText(
           *this, begin.RefOrTo<EditorRawDOMPoint>(),
           end.RefOrTo<EditorRawDOMPoint>());
@@ -4296,13 +4589,24 @@ EditorBase::InsertTextIntoTextNodeWithTransaction(
 
   // Delete empty IME text node if there is one
   const nsresult rvDeleteNode = [&]() MOZ_CAN_RUN_SCRIPT_BOUNDARY_LAMBDA {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_edb2_ins_txt_node_del_skip_ctx(
+            IsHTMLEditor() ? 1 : 0, isIMETransaction ? 1 : 0,
+            mComposition != nullptr ? 1 : 0) != 0) {
+#else
     if (!IsHTMLEditor() || !isIMETransaction || !mComposition) {
+#endif
       return NS_OK;
     }
     RefPtr<Text> textNode = mComposition->GetContainerTextNode();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_edb2_ins_txt_node_del_skip_node(
+            textNode != nullptr ? 1 : 0,
+            textNode ? static_cast<uint32_t>(textNode->TextDataLength()) : 0) !=
+        0) [[likely]] {
+#else
     if (!textNode || textNode->TextDataLength()) [[likely]] {
-      return NS_OK;
-    }
+#endif
     endOfInsertedText.Set(textNode);
     AutoEditorDOMPointChildInvalidator lockIndex(endOfInsertedText);
     nsresult rv = DeleteNodeWithTransaction(*textNode);
@@ -4358,7 +4662,13 @@ nsresult EditorBase::NotifyDocumentListeners(
     case eDocumentToBeDestroyed: {
       RefPtr<ComposerCommandsUpdater> composerCommandsUpdate =
           IsHTMLEditor() ? AsHTMLEditor()->mComposerCommandsUpdater : nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_edb2_doc_dest_skip(
+              static_cast<uint32_t>(mDocStateListeners.Length()),
+              composerCommandsUpdate != nullptr ? 1 : 0) != 0) {
+#else
       if (!mDocStateListeners.Length() && !composerCommandsUpdate) {
+#endif
         return NS_OK;
       }
       // Needs to store all listeners before notifying ComposerCommandsUpdate
@@ -4392,7 +4702,13 @@ nsresult EditorBase::NotifyDocumentListeners(
         return rv;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_edb2_doc_state_unchanged(
+              static_cast<int32_t>(static_cast<int8_t>(docIsDirty)),
+              static_cast<int32_t>(mDocDirtyState)) != 0) {
+#else
       if (static_cast<int8_t>(docIsDirty) == mDocDirtyState) {
+#endif
         return NS_OK;
       }
 
@@ -4400,8 +4716,13 @@ nsresult EditorBase::NotifyDocumentListeners(
 
       RefPtr<ComposerCommandsUpdater> composerCommandsUpdate =
           IsHTMLEditor() ? AsHTMLEditor()->mComposerCommandsUpdater : nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_edb2_doc_state_skip_notify(
+              static_cast<uint32_t>(mDocStateListeners.Length()),
+              composerCommandsUpdate != nullptr ? 1 : 0) != 0) {
+#else
       if (!mDocStateListeners.Length() && !composerCommandsUpdate) {
-        return NS_OK;
+#endif
       }
       // Needs to store all listeners before notifying ComposerCommandsUpdate
       // since notifying it might change mDocStateListeners.
