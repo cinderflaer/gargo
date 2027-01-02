@@ -114,7 +114,11 @@ nsresult EncodeInputStream_Encoder(nsIInputStream* aStream, void* aClosure,
     MOZ_ASSERT(state->charsOnStack == 1 || state->charsOnStack == 2);
 
     // Not enough data to compose a triple.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_b64_is_valid_stack(state->charsOnStack, countRemaining) != 0u) {
+#else
     if (state->charsOnStack == 1 && countRemaining == 1) {
+#endif
       state->charsOnStack = 2;
       state->c[1] = src[0];
       return NS_OK;
@@ -149,7 +153,11 @@ nsresult EncodeInputStream_Encoder(nsIInputStream* aStream, void* aClosure,
   }
 
   // Encode as many full triplets as possible.
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t encodeLength = fb_xpcom_b64_encode_triplet_len(countRemaining);
+#else
   uint32_t encodeLength = countRemaining - countRemaining % 3;
+#endif
   MOZ_ASSERT(encodeLength % 3 == 0, "Should have an exact number of triplets!");
   Encode(src, encodeLength, state->buffer);
   state->buffer += (encodeLength / 3) * 4;
@@ -169,6 +177,14 @@ nsresult EncodeInputStream_Encoder(nsIInputStream* aStream, void* aClosure,
 
 mozilla::Result<uint32_t, nsresult> CalculateBase64EncodedLength(
     const size_t aBinaryLen, const uint32_t aPrefixLen = 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int64_t res = fb_xpcom_b64_encoded_len(
+      static_cast<uint64_t>(aBinaryLen), aPrefixLen);
+  if (res < 0) {
+    return mozilla::Err(NS_ERROR_FAILURE);
+  }
+  return static_cast<uint32_t>(res);
+#else
   mozilla::CheckedUint32 res = aBinaryLen;
   // base 64 encoded length is 4/3rds the length of the input data, rounded up
   res += 2;
@@ -179,6 +195,7 @@ mozilla::Result<uint32_t, nsresult> CalculateBase64EncodedLength(
     return mozilla::Err(NS_ERROR_FAILURE);
   }
   return res.value();
+#endif
 }
 
 template <typename T>
@@ -285,6 +302,10 @@ static_assert(std::size(kBase64DecodeTable) == 0x80);
 
 template <typename T>
 [[nodiscard]] bool Base64CharToValue(T aChar, uint8_t* aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aValue = fb_xpcom_b64_decode_val(static_cast<uint8_t>(aChar));
+  return *aValue != 255;
+#else
   size_t index = static_cast<uint8_t>(aChar);
   if (index >= std::size(kBase64DecodeTable)) {
     *aValue = 255;
@@ -292,6 +313,7 @@ template <typename T>
   }
   *aValue = kBase64DecodeTable[index];
   return *aValue != 255;
+#endif
 }
 
 static const char kBase64URLAlphabet[] =
@@ -325,6 +347,10 @@ static_assert(std::size(kBase64URLDecodeTable) == 0x80);
 // clang-format on
 
 bool Base64URLCharToValue(char aChar, uint8_t* aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aValue = fb_xpcom_b64url_decode_val(static_cast<uint8_t>(aChar));
+  return *aValue != 255;
+#else
   uint8_t index = static_cast<uint8_t>(aChar);
   if (index >= std::size(kBase64URLDecodeTable)) {
     *aValue = 255;
@@ -332,6 +358,7 @@ bool Base64URLCharToValue(char aChar, uint8_t* aValue) {
   }
   *aValue = kBase64URLDecodeTable[index];
   return *aValue != 255;
+#endif
 }
 
 }  // namespace
@@ -362,7 +389,11 @@ nsresult Base64Encode(const char* aBinary, uint32_t aBinaryLen,
   }
   const uint32_t base64Len = base64LenOrErr.inspect();
   // Add one byte for null termination.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_b64_fits_buf(base64Len, static_cast<uint64_t>(aBase64.Length())) == 0u) {
+#else
   if (base64Len >= aBase64.Length()) {
+#endif
     aBase64[0] = '\0';
     return NS_ERROR_OUT_OF_MEMORY;
   }

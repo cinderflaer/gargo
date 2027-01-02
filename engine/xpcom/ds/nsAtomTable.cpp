@@ -77,8 +77,23 @@ nsDynamicAtom::nsDynamicAtom(already_AddRefed<mozilla::StringBuffer> aBuffer,
 
 nsDynamicAtom* nsDynamicAtom::Create(const nsAString& aString, uint32_t aHash) {
   // We tack the chars onto the end of the nsDynamicAtom object.
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool isAsciiLower = true;
+  {
+    const char16_t* data = aString.Data();
+    const uint32_t len = aString.Length();
+    for (uint32_t i = 0; i < len; ++i) {
+      if (data[i] < 128 &&
+          fb_xpcom_atom_is_ascii_lower_byte(static_cast<uint8_t>(data[i])) == 0u) {
+        isAsciiLower = false;
+        break;
+      }
+    }
+  }
+#else
   const bool isAsciiLower =
       ComputeIsAsciiLowercase(aString.Data(), aString.Length());
+#endif
   RefPtr<mozilla::StringBuffer> buffer = aString.GetStringBuffer();
   if (!buffer) {
     buffer = mozilla::StringBuffer::Create(aString.Data(), aString.Length());
@@ -292,7 +307,11 @@ struct ShortAtomCache {
   }
 
   void Put(Signature aSig, nsAtom* aAtom) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    MOZ_ASSERT(fb_xpcom_atom_is_valid_sig(aSig) != 0u);
+#else
     MOZ_ASSERT(aSig != kInvalidSignature);
+#endif
 
     Set& set = mSets[Index(aSig)];
 
@@ -301,7 +320,11 @@ struct ShortAtomCache {
     while (way < kWays && set.mSigs[way] != kInvalidSignature) {
       ++way;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_atom_way_full(static_cast<uint64_t>(way), kWays) != 0u) {
+#else
     if (way == kWays) {
+#endif
       way = mNextWay;
 #ifdef MOZ_FIREBLOOD_GECKO
       mNextWay = fb_xpcom_atom_next_way(mNextWay, kWays);
@@ -321,7 +344,11 @@ struct ShortAtomCache {
 };
 
 size_t TestGetShortAtomCacheSize() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<size_t>(fb_xpcom_atom_cache_size(ShortAtomCache::kLogSize));
+#else
   return size_t(1) << ShortAtomCache::kLogSize;
+#endif
 }
 
 static ShortAtomCache sShortAtomCache;

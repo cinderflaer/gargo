@@ -457,44 +457,83 @@ static nsresult CloneArray(uint16_t aInType, const nsIID* aInIID,
     *aResult = (Ctype_)tempData.u.mInt32Value;           \
     return rv;
 
-#define CASE__NUMERIC_CONVERSION_INT32_MIN_MAX(Ctype_, min_, max_) \
-  case nsIDataType::VTYPE_INT32: {                                 \
-    int32_t value = tempData.u.mInt32Value;                        \
-    if (value < (min_) || value > (max_)) {                        \
-      return NS_ERROR_LOSS_OF_SIGNIFICANT_DATA;                    \
-    }                                                              \
-    *aResult = (Ctype_)value;                                      \
-    return rv;                                                     \
-  }
+#ifdef MOZ_FIREBLOOD_GECKO
+#  define CASE__NUMERIC_CONVERSION_INT32_MIN_MAX(Ctype_, min_, max_) \
+    case nsIDataType::VTYPE_INT32: {                                 \
+      int32_t value = tempData.u.mInt32Value;                        \
+      if (fb_xpcom_var_int32_in_range(value, (min_), (max_)) == 0u) { \
+        return NS_ERROR_LOSS_OF_SIGNIFICANT_DATA;                    \
+      }                                                              \
+      *aResult = (Ctype_)value;                                      \
+      return rv;                                                     \
+    }
+#else
+#  define CASE__NUMERIC_CONVERSION_INT32_MIN_MAX(Ctype_, min_, max_) \
+    case nsIDataType::VTYPE_INT32: {                                 \
+      int32_t value = tempData.u.mInt32Value;                        \
+      if (value < (min_) || value > (max_)) {                        \
+        return NS_ERROR_LOSS_OF_SIGNIFICANT_DATA;                    \
+      }                                                              \
+      *aResult = (Ctype_)value;                                      \
+      return rv;                                                     \
+    }
+#endif
 
 #define CASE__NUMERIC_CONVERSION_UINT32_JUST_CAST(Ctype_) \
   case nsIDataType::VTYPE_UINT32:                         \
     *aResult = (Ctype_)tempData.u.mUint32Value;           \
     return rv;
 
-#define CASE__NUMERIC_CONVERSION_UINT32_MAX(Ctype_, max_)         \
-  case nsIDataType::VTYPE_UINT32: {                               \
-    uint32_t value = tempData.u.mUint32Value;                     \
-    if (value > (max_)) return NS_ERROR_LOSS_OF_SIGNIFICANT_DATA; \
-    *aResult = (Ctype_)value;                                     \
-    return rv;                                                    \
-  }
+#ifdef MOZ_FIREBLOOD_GECKO
+#  define CASE__NUMERIC_CONVERSION_UINT32_MAX(Ctype_, max_)         \
+    case nsIDataType::VTYPE_UINT32: {                               \
+      uint32_t value = tempData.u.mUint32Value;                     \
+      if (fb_xpcom_var_uint32_in_range(value, (max_)) == 0u) {      \
+        return NS_ERROR_LOSS_OF_SIGNIFICANT_DATA;                   \
+      }                                                             \
+      *aResult = (Ctype_)value;                                     \
+      return rv;                                                    \
+    }
+#else
+#  define CASE__NUMERIC_CONVERSION_UINT32_MAX(Ctype_, max_)         \
+    case nsIDataType::VTYPE_UINT32: {                               \
+      uint32_t value = tempData.u.mUint32Value;                     \
+      if (value > (max_)) return NS_ERROR_LOSS_OF_SIGNIFICANT_DATA; \
+      *aResult = (Ctype_)value;                                     \
+      return rv;                                                    \
+    }
+#endif
 
 #define CASE__NUMERIC_CONVERSION_DOUBLE_JUST_CAST(Ctype_) \
   case nsIDataType::VTYPE_DOUBLE:                         \
     *aResult = (Ctype_)tempData.u.mDoubleValue;           \
     return rv;
 
-#define CASE__NUMERIC_CONVERSION_DOUBLE_MIN_MAX_INT(Ctype_, min_, max_)       \
-  case nsIDataType::VTYPE_DOUBLE: {                                           \
-    double value = tempData.u.mDoubleValue;                                   \
-    if (std::isnan(value) || value < (min_) || value > (max_)) {              \
-      return NS_ERROR_LOSS_OF_SIGNIFICANT_DATA;                               \
-    }                                                                         \
-    *aResult = (Ctype_)value;                                                 \
-    return (0.0 == fmod(value, 1.0)) ? rv                                     \
-                                     : NS_SUCCESS_LOSS_OF_INSIGNIFICANT_DATA; \
-  }
+#ifdef MOZ_FIREBLOOD_GECKO
+#  define CASE__NUMERIC_CONVERSION_DOUBLE_MIN_MAX_INT(Ctype_, min_, max_)       \
+    case nsIDataType::VTYPE_DOUBLE: {                                           \
+      double value = tempData.u.mDoubleValue;                                   \
+      if (fb_xpcom_var_is_nan_f64(value) != 0u || value < (min_) ||             \
+          value > (max_)) {                                                     \
+        return NS_ERROR_LOSS_OF_SIGNIFICANT_DATA;                               \
+      }                                                                         \
+      *aResult = (Ctype_)value;                                                 \
+      return (fb_xpcom_var_is_int_f64(value) != 0u)                             \
+                 ? rv                                                           \
+                 : NS_SUCCESS_LOSS_OF_INSIGNIFICANT_DATA;                       \
+    }
+#else
+#  define CASE__NUMERIC_CONVERSION_DOUBLE_MIN_MAX_INT(Ctype_, min_, max_)       \
+    case nsIDataType::VTYPE_DOUBLE: {                                           \
+      double value = tempData.u.mDoubleValue;                                   \
+      if (std::isnan(value) || value < (min_) || value > (max_)) {              \
+        return NS_ERROR_LOSS_OF_SIGNIFICANT_DATA;                               \
+      }                                                                         \
+      *aResult = (Ctype_)value;                                                 \
+      return (0.0 == fmod(value, 1.0)) ? rv                                     \
+                                       : NS_SUCCESS_LOSS_OF_INSIGNIFICANT_DATA; \
+    }
+#endif
 
 #define CASES__NUMERIC_CONVERSION_NORMAL(Ctype_, min_, max_) \
   CASE__NUMERIC_CONVERSION_INT32_MIN_MAX(Ctype_, min_, max_) \
@@ -582,11 +621,15 @@ nsresult nsDiscriminatedUnion::ConvertToBool(bool* aResult) const {
     return rv;
   }
   // NaN is falsy in JS, so we might as well make it false here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aResult = fb_xpcom_var_bool_from_f64(val) != 0u;
+#else
   if (std::isnan(val)) {
     *aResult = false;
   } else {
     *aResult = 0.0 != val;
   }
+#endif
   return rv;
 }
 
@@ -610,7 +653,11 @@ nsresult nsDiscriminatedUnion::ConvertToInt64(int64_t* aResult) const {
       return rv;
     case nsIDataType::VTYPE_DOUBLE: {
       double value = tempData.u.mDoubleValue;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_var_is_nan_f64(value) != 0u) {
+#else
       if (std::isnan(value)) {
+#endif
         return NS_ERROR_LOSS_OF_SIGNIFICANT_DATA;
       }
       // XXX should check for data loss here!
@@ -652,7 +699,25 @@ bool nsDiscriminatedUnion::String2ID(nsID* aPid) const {
 
 nsresult nsDiscriminatedUnion::ConvertToID(nsID* aResult) const {
   nsID id;
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var_is_str_type(mType) != 0u) {
+    if (!String2ID(&id)) {
+      return NS_ERROR_CANNOT_CONVERT_DATA;
+    }
+    *aResult = id;
+    return NS_OK;
+  }
+  if (fb_xpcom_var_is_iface_type(mType) != 0u) {
+    *aResult = (mType == nsIDataType::VTYPE_INTERFACE) ? NS_GET_IID(nsISupports)
+                                                       : u.iface.mInterfaceID;
+    return NS_OK;
+  }
+  if (mType == nsIDataType::VTYPE_ID) {
+    *aResult = u.mIDValue;
+    return NS_OK;
+  }
+  return NS_ERROR_CANNOT_CONVERT_DATA;
+#else
   switch (mType) {
     case nsIDataType::VTYPE_ID:
       *aResult = u.mIDValue;
@@ -678,12 +743,19 @@ nsresult nsDiscriminatedUnion::ConvertToID(nsID* aResult) const {
     default:
       return NS_ERROR_CANNOT_CONVERT_DATA;
   }
+#endif
 }
 
 /***************************************************************************/
 
 nsresult nsDiscriminatedUnion::ToString(nsACString& aOutString) const {
   mozilla::SmprintfPointer pptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var_is_void_or_empty(mType) != 0u) {
+    aOutString.SetIsVoid(true);
+    return NS_OK;
+  }
+#endif
 
   switch (mType) {
     // all the stuff we don't handle...

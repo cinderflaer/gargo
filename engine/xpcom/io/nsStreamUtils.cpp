@@ -660,7 +660,12 @@ nsresult DoConsumeStream(nsIInputStream* aStream, uint32_t aMaxCount,
     uint64_t avail64;
     rv = aStream->Available(&avail64);
     if (NS_FAILED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_stream_is_closed_rv(static_cast<uint32_t>(rv),
+                                       static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)) != 0u) {
+#else
       if (rv == NS_BASE_STREAM_CLOSED) {
+#endif
         rv = NS_OK;
       }
       break;
@@ -913,7 +918,11 @@ nsresult NS_EnsureInputStreamIsCloneable(
 
   // If !GetCloneable() and the caller does not want to replace their original
   // stream, then we are done.  Return error.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_stream_can_replace(aReplacementOut ? 1u : 0u) == 0u) {
+#else
   if (!aReplacementOut) {
+#endif
     return NS_ERROR_FAILURE;
   }
 

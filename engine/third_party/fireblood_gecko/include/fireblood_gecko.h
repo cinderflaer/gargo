@@ -20078,6 +20078,38 @@ int32_t fb_media_ext_is_committed_top_child(
     int32_t has_doc,
     int32_t is_uncommitted);
 
+/* GARGO Wave 22 (xpcom/io, xpcom/ds, xpcom/base): */
+int64_t fb_xpcom_b64_encoded_len(uint64_t bin_len, uint32_t prefix_len);
+uint32_t fb_xpcom_b64_encode_triplet_len(uint32_t rem);
+uint8_t fb_xpcom_b64_fits_buf(uint32_t b64_len, uint64_t buf_len);
+uint8_t fb_xpcom_b64_decode_val(uint8_t ch);
+uint8_t fb_xpcom_b64url_decode_val(uint8_t ch);
+uint8_t fb_xpcom_b64_is_valid_stack(uint8_t chars_on_stack, uint32_t count_rem);
+int64_t fb_xpcom_mux_min_i64(int64_t a, int64_t b);
+int64_t fb_xpcom_mux_seek_set_clamp(int64_t remaining, int64_t stream_pos, uint64_t avail);
+uint8_t fb_xpcom_mux_seek_end_fits(uint64_t stream_len, int64_t remaining);
+uint8_t fb_xpcom_mux_should_rewind(uint32_t i, uint32_t old_cur, int64_t cur_pos);
+uint64_t fb_xpcom_mux_stream_len(uint64_t avail, int64_t cur_pos);
+uint8_t fb_xpcom_mux_seek_end_invalid(int64_t offset);
+uint8_t fb_xpcom_mux_is_seek_cur_pos(int32_t whence, int64_t offset);
+uint8_t fb_xpcom_mux_is_seek_cur_neg(int32_t whence, int64_t offset);
+uint8_t fb_xpcom_var_int32_in_range(int32_t val, int32_t min_v, int32_t max_v);
+uint8_t fb_xpcom_var_uint32_in_range(uint32_t val, uint32_t max_v);
+uint8_t fb_xpcom_var_bool_from_f64(double val);
+uint8_t fb_xpcom_var_is_nan_f64(double val);
+uint8_t fb_xpcom_var_is_int_f64(double val);
+uint8_t fb_xpcom_var_is_str_type(uint16_t vtype);
+uint8_t fb_xpcom_var_is_iface_type(uint16_t vtype);
+uint8_t fb_xpcom_var_is_void_or_empty(uint16_t vtype);
+uint8_t fb_xpcom_atom_is_valid_sig(uint64_t sig);
+uint64_t fb_xpcom_atom_cache_size(uint32_t log_size);
+uint8_t fb_xpcom_atom_way_full(uint64_t way, uint64_t k_ways);
+uint8_t fb_xpcom_atom_is_ascii_lower_byte(uint8_t ch);
+uint8_t fb_xpcom_stream_is_closed_rv(uint32_t rv, uint32_t closed_rv);
+uint8_t fb_xpcom_stream_can_replace(uint8_t has_replacement_out);
+uint8_t fb_xpcom_log_is_nonempty_str(const uint8_t* s);
+uint8_t fb_xpcom_log_rotate_valid(int32_t rotate);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

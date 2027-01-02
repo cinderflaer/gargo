@@ -462,7 +462,11 @@ class LogModuleManager {
     int32_t maxSize = 0;
     bool prependHeader = false;
     const char* modules = PR_GetEnv("MOZ_LOG");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_log_is_nonempty_str(reinterpret_cast<const uint8_t*>(modules)) == 0u) {
+#else
     if (!modules || !modules[0]) {
+#endif
       modules = PR_GetEnv("MOZ_LOG_MODULES");
       if (modules) {
         NS_WARNING(
@@ -599,16 +603,28 @@ class LogModuleManager {
 #endif
 
     const char* logFile = PR_GetEnv("MOZ_LOG_FILE");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_log_is_nonempty_str(reinterpret_cast<const uint8_t*>(logFile)) == 0u) {
+#else
     if (!logFile || !logFile[0]) {
+#endif
       logFile = PR_GetEnv("NSPR_LOG_FILE");
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_log_is_nonempty_str(reinterpret_cast<const uint8_t*>(logFile)) != 0u) {
+#else
     if (logFile && logFile[0]) {
+#endif
       char buf[2048];
       logFile = detail::ExpandLogFileName(logFile, buf);
       mOutFilePath.reset(strdup(logFile));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_log_rotate_valid(mRotate) != 0u) {
+#else
       if (mRotate > 0) {
+#endif
         // Delete all the previously captured files, including non-rotated
         // log files, so that users don't complain our logs eat space even
         // after the rotate option has been added and don't happen to send

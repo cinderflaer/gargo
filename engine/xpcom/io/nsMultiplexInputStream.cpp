@@ -414,8 +414,12 @@ nsMultiplexInputStream::Seek(int32_t aWhence, int64_t aOffset) {
 
       // See if all remaining streams should be rewound
       if (remaining == 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_mux_should_rewind(i, oldCurrentStream, mStreams[i].mCurrentPos) != 0u) {
+#else
         if (i < oldCurrentStream ||
             (i == oldCurrentStream && mStreams[i].mCurrentPos != 0)) {
+#endif
           rv = stream->Seek(NS_SEEK_SET, 0);
           if (NS_WARN_IF(NS_FAILED(rv))) {
             return rv;
@@ -454,7 +458,11 @@ nsMultiplexInputStream::Seek(int32_t aWhence, int64_t aOffset) {
             return rv;
           }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+          int64_t newPos = fb_xpcom_mux_seek_set_clamp(remaining, streamPos, avail);
+#else
           int64_t newPos = XPCOM_MIN(remaining, streamPos + (int64_t)avail);
+#endif
 
           rv = stream->Seek(NS_SEEK_SET, newPos);
           if (NS_WARN_IF(NS_FAILED(rv))) {
@@ -478,7 +486,11 @@ nsMultiplexInputStream::Seek(int32_t aWhence, int64_t aOffset) {
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mux_is_seek_cur_pos(aWhence, aOffset) != 0u) {
+#else
   if (aWhence == NS_SEEK_CUR && aOffset > 0) {
+#endif
     int64_t remaining = aOffset;
     for (uint32_t i = mCurrentStream; remaining && i < mStreams.Length(); ++i) {
       uint64_t avail;
@@ -487,7 +499,11 @@ nsMultiplexInputStream::Seek(int32_t aWhence, int64_t aOffset) {
         return rv;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      int64_t seek = fb_xpcom_mux_min_i64(static_cast<int64_t>(avail), remaining);
+#else
       int64_t seek = XPCOM_MIN((int64_t)avail, remaining);
+#endif
 
       rv = mStreams[i].mSeekableStream->Seek(NS_SEEK_CUR, seek);
       if (NS_WARN_IF(NS_FAILED(rv))) {
@@ -503,12 +519,20 @@ nsMultiplexInputStream::Seek(int32_t aWhence, int64_t aOffset) {
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_mux_is_seek_cur_neg(aWhence, aOffset) != 0u) {
+#else
   if (aWhence == NS_SEEK_CUR && aOffset < 0) {
+#endif
     int64_t remaining = -aOffset;
     for (uint32_t i = mCurrentStream; remaining && i != (uint32_t)-1; --i) {
       int64_t pos = mStreams[i].mCurrentPos;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      int64_t seek = fb_xpcom_mux_min_i64(pos, remaining);
+#else
       int64_t seek = XPCOM_MIN(pos, remaining);
+#endif
 
       rv = mStreams[i].mSeekableStream->Seek(NS_SEEK_CUR, -seek);
       if (NS_WARN_IF(NS_FAILED(rv))) {
@@ -531,7 +555,11 @@ nsMultiplexInputStream::Seek(int32_t aWhence, int64_t aOffset) {
   }
 
   if (aWhence == NS_SEEK_END) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_mux_seek_end_invalid(aOffset) != 0u) {
+#else
     if (aOffset > 0) {
+#endif
       return NS_ERROR_INVALID_ARG;
     }
 
@@ -546,10 +574,17 @@ nsMultiplexInputStream::Seek(int32_t aWhence, int64_t aOffset) {
         return rv;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      uint64_t streamLength = fb_xpcom_mux_stream_len(avail, mStreams[i].mCurrentPos);
+
+      // The seek(END) can be completed in the current stream.
+      if (fb_xpcom_mux_seek_end_fits(streamLength, remaining) != 0u) {
+#else
       uint64_t streamLength = avail + mStreams[i].mCurrentPos;
 
       // The seek(END) can be completed in the current stream.
       if (streamLength >= Abs(remaining)) {
+#endif
         rv = stream->Seek(NS_SEEK_END, remaining);
         if (NS_WARN_IF(NS_FAILED(rv))) {
           return rv;
