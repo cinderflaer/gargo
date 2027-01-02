@@ -682,7 +682,11 @@ nsresult SetJournalMode(mozIStorageConnection& aConnection) {
 
   if (journalMode.Equals(journalModeWAL)) {
     // WAL mode successfully enabled. Maybe set limits on its size here.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w80_4_actorspa_1(static_cast<int64_t>(kMaxWALPages), static_cast<int64_t>(0)) != 0u) {
+#else
     if (kMaxWALPages >= 0) {
+#endif
       QM_TRY(MOZ_TO_RESULT(aConnection.ExecuteSimpleSQL(
           "PRAGMA wal_autocheckpoint = "_ns + IntToCString(kMaxWALPages))));
     }
@@ -7373,7 +7377,11 @@ Result<bool, nsresult> DatabaseConnection::ReclaimFreePagesWhileIdle(
 
   uint32_t pauseOnConnectionThreadMs = StaticPrefs::
       dom_indexedDB_connectionIdleMaintenance_pauseOnConnectionThreadMs();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_4_actorspa_2(static_cast<int64_t>(pauseOnConnectionThreadMs), static_cast<int64_t>(0)) != 0u) {
+#else
   if (pauseOnConnectionThreadMs > 0) {
+#endif
     PR_Sleep(PR_MillisecondsToInterval(pauseOnConnectionThreadMs));
   }
 
@@ -7728,7 +7736,11 @@ nsresult DatabaseConnection::UpdateRefcountFunction::WillCommit() {
         MOZ_TO_RESULT_INVOKE_MEMBER(mConnection->MutableStorageConnection(),
                                     GetAffectedRows));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w80_4_actorspa_3(static_cast<int64_t>(rows), static_cast<int64_t>(0)) != 0u) {
+#else
     if (rows > 0) {
+#endif
       QM_TRY_INSPECT(
           const bool& hasResult,
           selectStatement

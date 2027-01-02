@@ -254,7 +254,11 @@ void OriginInfo::LockedMaybeRecordUsageUnderflow(Client::Type aClientType,
                                                  StaticString aCallSite) {
   AssertCurrentThreadOwnsQuotaMutex();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_7_originin_1(static_cast<int64_t>(aUsage), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aUsage >= 0) {
+#endif
     return;
   }
 
@@ -410,7 +414,11 @@ void OriginInfo::LockedAdjustReservedUsage(int64_t aDelta) {
   QuotaManager* quotaManager = QuotaManager::Get();
   MOZ_ASSERT(quotaManager);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_7_originin_2(static_cast<int64_t>(aDelta), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aDelta > 0) {
+#endif
     AssertNoOverflow(mReservedUsage, aDelta);
     AssertNoOverflow(mGroupInfo->mReservedUsage, aDelta);
     AssertNoOverflow(quotaManager->mTemporaryStorageReservedUsage, aDelta);
@@ -481,7 +489,11 @@ void OriginInfo::LockedCommitReservation(Client::Type aClientType,
 
   LockedAdjustReservedUsage(aReservationDelta);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_7_originin_3(static_cast<int64_t>(aDelta), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aDelta < 0) {
+#endif
     LockedTruncateUsages(aClientType, -aDelta, aProofOfLock);
     return;
   }

@@ -1913,7 +1913,11 @@ bool FlushOutput(JSContext* aCx, Sequence<JS::Value>& aSequence,
 static void MakeFormatString(nsCString& aFormat, int32_t aInteger,
                              int32_t aMantissa, char aCh) {
   aFormat.Append('%');
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_17_console_1(static_cast<int64_t>(aInteger), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aInteger >= 0) {
+#endif
     aFormat.AppendInt(aInteger);
   }
 
@@ -2091,7 +2095,11 @@ static bool ProcessArguments(JSContext* aCx, const Sequence<JS::Value>& aData,
           }
 
           int32_t diff = aSequence.Length() - aStyles.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_w80_17_console_2(static_cast<int64_t>(diff), static_cast<int64_t>(0)) != 0u) {
+#else
           if (diff > 0) {
+#endif
             for (int32_t i = 0; i < diff; i++) {
               if (NS_WARN_IF(!aStyles.AppendElement(VoidString(), fallible))) {
                 return false;

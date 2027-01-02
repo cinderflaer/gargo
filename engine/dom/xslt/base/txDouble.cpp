@@ -154,7 +154,11 @@ void txDouble::toString(double aValue, nsAString& aDest) {
   if (length > intDigits) {
     // decimal point needed
     ++length;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w80_9_txdouble_1(static_cast<int64_t>(intDigits), static_cast<int64_t>(1)) != 0u) {
+#else
     if (intDigits < 1) {
+#endif
       // leading zeros, -intDigits + 1
       length += 1 - intDigits;
     }
@@ -169,13 +173,21 @@ void txDouble::toString(double aValue, nsAString& aDest) {
     return;  // out of memory
   auto dest = aDest.BeginWriting();
   std::advance(dest, oldlength);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_9_txdouble_2(static_cast<int64_t>(aValue), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aValue < 0) {
+#endif
     *dest = '-';
     ++dest;
   }
   int i;
   // leading zeros
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_9_txdouble_3(static_cast<int64_t>(intDigits), static_cast<int64_t>(1)) != 0u) {
+#else
   if (intDigits < 1) {
+#endif
     *dest = '0';
     ++dest;
     *dest = '.';

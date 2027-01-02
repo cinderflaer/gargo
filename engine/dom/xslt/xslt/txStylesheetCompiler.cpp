@@ -111,7 +111,11 @@ nsresult txStylesheetCompiler::startElement(const char16_t* aName,
   NS_ENSURE_SUCCESS(rv, rv);
 
   UniquePtr<txStylesheetAttr[]> atts;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_10_txstyles_1(static_cast<int64_t>(aAttrCount), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aAttrCount > 0) {
+#endif
     atts = std::make_unique<txStylesheetAttr[]>(aAttrCount);
   }
 
@@ -479,9 +483,17 @@ nsresult txStylesheetCompilerState::init(const nsAString& aStylesheetURI,
   mReferrerPolicy = aReferrerPolicy;
   // Check for fragment identifier of an embedded stylesheet.
   int32_t fragment = aStylesheetURI.FindChar('#') + 1;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_10_txstyles_2(static_cast<int64_t>(fragment), static_cast<int64_t>(0)) != 0u) {
+#else
   if (fragment > 0) {
+#endif
     int32_t fragmentLength = aStylesheetURI.Length() - fragment;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w80_10_txstyles_3(static_cast<int64_t>(fragmentLength), static_cast<int64_t>(0)) != 0u) {
+#else
     if (fragmentLength > 0) {
+#endif
       // This is really an embedded stylesheet, not just a
       // "url#". We may want to unescape the fragment.
       mTarget = Substring(aStylesheetURI, (uint32_t)fragment, fragmentLength);

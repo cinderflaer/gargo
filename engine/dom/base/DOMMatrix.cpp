@@ -594,7 +594,11 @@ bool DOMMatrixReadOnly::WriteStructuredClone(
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_11_dommatri_1(static_cast<int64_t>(is2D), static_cast<int64_t>(1)) != 0u) {
+#else
   if (is2D == 1) {
+#endif
     return JS_WriteDouble(aWriter, mMatrix2D->_11) &&
            JS_WriteDouble(aWriter, mMatrix2D->_12) &&
            JS_WriteDouble(aWriter, mMatrix2D->_21) &&
@@ -749,7 +753,11 @@ already_AddRefed<DOMMatrix> DOMMatrix::Constructor(
 template <typename T>
 static void SetDataInMatrix(DOMMatrixReadOnly* aMatrix, const T* aData,
                             int aLength, ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_11_dommatri_2(static_cast<int64_t>(aLength), static_cast<int64_t>(16)) != 0u) {
+#else
   if (aLength == 16) {
+#endif
     aMatrix->SetM11(aData[0]);
     aMatrix->SetM12(aData[1]);
     aMatrix->SetM13(aData[2]);

@@ -299,7 +299,11 @@ nsresult nsLineBreaker::AppendText(nsAtom* aHyphenationLanguage,
       ++offset;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w80_14_nslinebr_1(static_cast<int64_t>(offset), static_cast<int64_t>(0)) != 0u) {
+#else
     if (offset > 0) {
+#endif
       if (!mCurrentWord.AppendElements(aText, offset, mozilla::fallible)) {
         return NS_ERROR_OUT_OF_MEMORY;
       }
@@ -598,7 +602,11 @@ nsresult nsLineBreaker::AppendText(nsAtom* aHyphenationLanguage,
       ++offset;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w80_14_nslinebr_2(static_cast<int64_t>(offset), static_cast<int64_t>(0)) != 0u) {
+#else
     if (offset > 0) {
+#endif
       if (!mCurrentWord.AppendElements(aText, offset, mozilla::fallible)) {
         return NS_ERROR_OUT_OF_MEMORY;
       }

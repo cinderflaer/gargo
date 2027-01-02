@@ -112,7 +112,11 @@ void BrotliCompressionStreamAlgorithms::Compress(
     // (The buffer is 'split' by having a fixed sized buffer above.)
 
     size_t written = kBufferSize - outputLength;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w80_16_formatbr_1(static_cast<int64_t>(written), static_cast<int64_t>(0)) != 0u) {
+#else
     if (written > 0) {
+#endif
       JS::Rooted<JSObject*> view(aCx, nsJSUtils::MoveBufferAsUint8Array(
                                           aCx, written, std::move(buffer)));
       if (!view || !aOutput.append(view)) {
@@ -204,7 +208,11 @@ bool BrotliDecompressionStreamAlgorithms::Decompress(
     // (The buffer is 'split' by having a fixed sized buffer above.)
 
     size_t written = kBufferSize - outputLength;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w80_16_formatbr_2(static_cast<int64_t>(written), static_cast<int64_t>(0)) != 0u) {
+#else
     if (written > 0) {
+#endif
       JS::Rooted<JSObject*> view(aCx, nsJSUtils::MoveBufferAsUint8Array(
                                           aCx, written, std::move(buffer)));
       if (!view || !aOutput.append(view)) {

@@ -1842,7 +1842,11 @@ nsWebBrowserPersist::OnRemoteWalk::OnError(nsresult aFailure) {
 void nsWebBrowserPersist::FinishSaveDocumentInternal(nsIURI* aFile,
                                                      nsIFile* aDataPath) {
   // If there are things to persist, create a directory to hold them
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_8_nswebbro_1(static_cast<int64_t>(mCurrentThingsToPersist), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mCurrentThingsToPersist > 0) {
+#endif
     if (aDataPath) {
       bool exists = false;
       bool haveDir = false;
@@ -2053,7 +2057,11 @@ nsresult nsWebBrowserPersist::CalculateUniqueFilename(
   int32_t lastDot = filename.RFind(".");
   nsAutoCString base;
   nsAutoCString ext;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_8_nswebbro_2(static_cast<int64_t>(lastDot), static_cast<int64_t>(0)) != 0u) {
+#else
   if (lastDot >= 0) {
+#endif
     filename.Mid(base, 0, lastDot);
     filename.Mid(ext, lastDot, filename.Length() - lastDot);  // includes dot
   } else {
@@ -2068,7 +2076,11 @@ nsresult nsWebBrowserPersist::CalculateUniqueFilename(
 
   // Test if the filename is longer than allowed by the OS
   int32_t needToChop = filename.Length() - kDefaultMaxFilenameLength;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_8_nswebbro_3(static_cast<int64_t>(needToChop), static_cast<int64_t>(0)) != 0u) {
+#else
   if (needToChop > 0) {
+#endif
     // Truncate the base first, keeping at least its first character, and then
     // the ext if necessary.
     uint32_t newBaseLength = 0;

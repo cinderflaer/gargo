@@ -2864,10 +2864,18 @@ bool EventStateManager::IsOutsideDragThreshold(
         LookAndFeel::GetInt(LookAndFeel::IntID::DragThresholdX, 0);
     sPixelThresholdY =
         LookAndFeel::GetInt(LookAndFeel::IntID::DragThresholdY, 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w80_19_eventsta_1(static_cast<int64_t>(sPixelThresholdX), static_cast<int64_t>(0)) != 0u) {
+#else
     if (sPixelThresholdX <= 0) {
+#endif
       sPixelThresholdX = 5;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w80_19_eventsta_2(static_cast<int64_t>(sPixelThresholdY), static_cast<int64_t>(0)) != 0u) {
+#else
     if (sPixelThresholdY <= 0) {
+#endif
       sPixelThresholdY = 5;
     }
   }

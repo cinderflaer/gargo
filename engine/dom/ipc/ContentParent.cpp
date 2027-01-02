@@ -747,7 +747,11 @@ uint32_t ContentParent::GetMaxProcessCount(
   processCountPref.Append(aContentProcessType.StringifyKind());
 
   int32_t maxContentParents = Preferences::GetInt(processCountPref.get(), 1);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_6_contentp_1(static_cast<int64_t>(maxContentParents), static_cast<int64_t>(1)) != 0u) {
+#else
   if (maxContentParents < 1) {
+#endif
     maxContentParents = 1;
   }
 
@@ -2267,7 +2271,11 @@ void ContentParent::StartSendShutdownTimer() {
   }
 
   uint32_t timeoutSecs = StaticPrefs::dom_ipc_tabs_shutdownTimeoutSecs();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_6_contentp_2(static_cast<int64_t>(timeoutSecs), static_cast<int64_t>(0)) != 0u) {
+#else
   if (timeoutSecs > 0) {
+#endif
     NS_NewTimerWithFuncCallback(
         getter_AddRefs(mSendShutdownTimer),
         ContentParent::SendShutdownTimerCallback, this, timeoutSecs * 1000,
@@ -2283,7 +2291,11 @@ void ContentParent::StartForceKillTimer() {
   }
 
   uint32_t timeoutSecs = StaticPrefs::dom_ipc_tabs_shutdownTimeoutSecs();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_6_contentp_3(static_cast<int64_t>(timeoutSecs), static_cast<int64_t>(0)) != 0u) {
+#else
   if (timeoutSecs > 0) {
+#endif
     NS_NewTimerWithFuncCallback(getter_AddRefs(mForceKillTimer),
                                 ContentParent::ForceKillTimerCallback, this,
                                 timeoutSecs * 1000, nsITimer::TYPE_ONE_SHOT,

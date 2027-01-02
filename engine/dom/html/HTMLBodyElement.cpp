@@ -129,7 +129,11 @@ void HTMLBodyElement::MapAttributesIntoRule(
   if (value && value->Type() == nsAttrValue::eInteger) {
 #endif
       bodyTopMargin = value->GetIntegerValue();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w80_21_htmlbody_1(static_cast<int64_t>(bodyTopMargin), static_cast<int64_t>(0)) != 0u) {
+#else
       if (bodyTopMargin < 0) {
+#endif
         bodyTopMargin = 0;
       }
       aBuilder.SetPixelValueIfUnset(eCSSProperty_margin_top,

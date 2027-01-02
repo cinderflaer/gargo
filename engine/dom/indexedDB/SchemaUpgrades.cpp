@@ -735,7 +735,11 @@ class CompressDataBlobsFunction final : public mozIStorageFunction {
       return rv;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w80_5_schemaup_1(static_cast<int64_t>(argc), static_cast<int64_t>(1)) != 0u) {
+#else
     if (argc != 1) {
+#endif
       NS_WARNING("Don't call me with the wrong number of arguments!");
       return NS_ERROR_UNEXPECTED;
     }
@@ -1030,7 +1034,11 @@ class EncodeKeysFunction final : public mozIStorageFunction {
       return rv;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w80_5_schemaup_2(static_cast<int64_t>(argc), static_cast<int64_t>(1)) != 0u) {
+#else
     if (argc != 1) {
+#endif
       NS_WARNING("Don't call me with the wrong number of arguments!");
       return NS_ERROR_UNEXPECTED;
     }
@@ -2505,7 +2513,11 @@ UpgradeIndexDataValuesFunction::OnFunctionCall(
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_5_schemaup_3(static_cast<int64_t>(argc), static_cast<int64_t>(1)) != 0u) {
+#else
   if (argc != 1) {
+#endif
     NS_WARNING("Don't call me with the wrong number of arguments!");
     return NS_ERROR_UNEXPECTED;
   }

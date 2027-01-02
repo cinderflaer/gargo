@@ -298,7 +298,11 @@ bool nsNameSpaceManager::HasElementCreator(int32_t aNameSpaceID) {
 nsresult nsNameSpaceManager::AddNameSpace(already_AddRefed<nsAtom> aURI,
                                           const int32_t aNameSpaceID) {
   RefPtr<nsAtom> uri = aURI;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_15_nsnamesp_1(static_cast<int64_t>(aNameSpaceID), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aNameSpaceID < 0) {
+#endif
     // We've wrapped...  Can't do anything else here; just bail.
     return NS_ERROR_OUT_OF_MEMORY;
   }
@@ -313,7 +317,11 @@ nsresult nsNameSpaceManager::AddNameSpace(already_AddRefed<nsAtom> aURI,
 nsresult nsNameSpaceManager::AddDisabledNameSpace(already_AddRefed<nsAtom> aURI,
                                                   const int32_t aNameSpaceID) {
   RefPtr<nsAtom> uri = aURI;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_15_nsnamesp_2(static_cast<int64_t>(aNameSpaceID), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aNameSpaceID < 0) {
+#endif
     // We've wrapped...  Can't do anything else here; just bail.
     return NS_ERROR_OUT_OF_MEMORY;
   }

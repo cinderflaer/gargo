@@ -1172,7 +1172,11 @@ nsresult Selection::StyledRanges::SubtractRange(
   // If it right overlaps the new range then cmp > 0 and cmp2 > 0
   // If it fully contains the new range, then cmp < 0 and cmp2 > 0
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_12_selectio_1(static_cast<int64_t>(cmp2), static_cast<int64_t>(0)) != 0u) {
+#else
   if (cmp2 > 0) {
+#endif
     // We need to add a new StyledRange to the output, running from
     // the end of aSubtract to the end of range
     ErrorResult error;
@@ -1190,7 +1194,11 @@ nsresult Selection::StyledRanges::SubtractRange(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_12_selectio_2(static_cast<int64_t>(cmp), static_cast<int64_t>(0)) != 0u) {
+#else
   if (cmp < 0) {
+#endif
     // We need to add a new StyledRange to the output, running from
     // the start of the range to the start of aSubtract
     ErrorResult error;

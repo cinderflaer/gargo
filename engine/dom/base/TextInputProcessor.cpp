@@ -1284,10 +1284,18 @@ TextInputProcessor::InsertTextWithKeyPress(const nsAString& aString,
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_13_textinpu_1(static_cast<int64_t>(aOptionalArgc), static_cast<int64_t>(1)) != 0u) {
+#else
   if (aOptionalArgc < 1) {
+#endif
     aDOMKeyEvent = nullptr;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_13_textinpu_2(static_cast<int64_t>(aOptionalArgc), static_cast<int64_t>(2)) != 0u) {
+#else
   if (aOptionalArgc < 2) {
+#endif
     aKeyFlags = 0;
   }
   *aDoDefault = !(aKeyFlags & KEY_DEFAULT_PREVENTED);

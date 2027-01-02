@@ -147,7 +147,11 @@ already_AddRefed<Promise> CredentialsContainer::Get(
   if (aOptions.mDigital.WasPassed()) {
     totalOptions += 1;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_18_credenti_1(static_cast<int64_t>(totalOptions), static_cast<int64_t>(1)) != 0u) {
+#else
   if (totalOptions > 1) {
+#endif
     promise->MaybeRejectWithNotSupportedError(
         "CredentialsContainer request is not supported."_ns);
     return promise.forget();
@@ -255,7 +259,11 @@ already_AddRefed<Promise> CredentialsContainer::Create(
   if (aOptions.mDigital.WasPassed()) {
     totalOptions += 1;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_18_credenti_2(static_cast<int64_t>(totalOptions), static_cast<int64_t>(1)) != 0u) {
+#else
   if (totalOptions > 1) {
+#endif
     promise->MaybeRejectWithNotSupportedError(
         "CredentialsContainer request is not supported."_ns);
     return promise.forget();

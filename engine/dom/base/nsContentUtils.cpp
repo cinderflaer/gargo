@@ -7902,7 +7902,11 @@ bool nsContentUtils::ShouldSanitizeFragment(nsIPrincipal* aPrincipal,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_1_nsconten_1(static_cast<int64_t>(aFlags), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aFlags >= 0) {
+#endif
     return true;
   }
 
@@ -7939,7 +7943,11 @@ uint32_t ComputeSanitizationFlags(nsIPrincipal* aPrincipal, int32_t aFlags) {
     return aFlags | nsIParserUtils::SanitizerDropForms;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_1_nsconten_2(static_cast<int64_t>(aFlags), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aFlags >= 0) {
+#endif
     // aFlags by default is -1 and is only ever non equal to -1 if the
     // caller of ParseFragmentHTML/ParseFragmentXML is
     // ParserUtils::ParseFragment(). Only in that case we should use
@@ -14695,7 +14703,11 @@ bool nsContentUtils::IsURIInList(nsIURI* aURI, const nsCString& aList) {
       int32_t startIndexOfCurrentLevel = host[0] == '*' ? 1 : 0;
       int32_t startIndexOfNextLevel =
           host.Find(".", startIndexOfCurrentLevel + 1);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w80_1_nsconten_3(static_cast<int64_t>(startIndexOfNextLevel), static_cast<int64_t>(0)) != 0u) {
+#else
       if (startIndexOfNextLevel <= 0) {
+#endif
         break;
       }
       host.ReplaceLiteral(0, startIndexOfNextLevel, "*");
@@ -15088,7 +15100,11 @@ int32_t nsContentUtils::CompareTreePosition(const nsINode* aNode1,
     last2--;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_1_nsconten_4(static_cast<int64_t>(last1), static_cast<int64_t>(0)) != 0u) {
+#else
   if (last1 < 0) {
+#endif
     if (last2 < 0) {
       NS_ASSERTION(aNode1 == aNode2, "internal error?");
       return 0;

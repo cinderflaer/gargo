@@ -461,7 +461,11 @@ bool WeekInputType::ConvertNumberToString(Decimal aValue, Localized aLocalized,
   }
 
   // DayOfWeek requires the year to be non-negative.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_3_datetime_1(static_cast<int64_t>(year), static_cast<int64_t>(0)) != 0u) {
+#else
   if (year < 0) {
+#endif
     return false;
   }
 
@@ -471,9 +475,17 @@ bool WeekInputType::ConvertNumberToString(Decimal aValue, Localized aLocalized,
   // with the first Thursday of that year.
   uint32_t week = (dayInYear - isoWeekday + 10) / 7;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_3_datetime_2(static_cast<int64_t>(week), static_cast<int64_t>(1)) != 0u) {
+#else
   if (week < 1) {
+#endif
     year--;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w80_3_datetime_3(static_cast<int64_t>(year), static_cast<int64_t>(1)) != 0u) {
+#else
     if (year < 1) {
+#endif
       return false;
     }
     week = MaximumWeekInYear(year);

@@ -295,7 +295,11 @@ class BlobURLsReporter final : public nsIMemoryReporter {
       path = isMemoryFile ? "memory-blob-urls/" : "file-blob-urls/";
       BuildPath(path, key, info, aAnonymize);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w80_20_bloburlp_1(static_cast<int64_t>(refCount), static_cast<int64_t>(1)) != 0u) {
+#else
       if (refCount > 1) {
+#endif
         nsAutoCString addrStr;
 
         addrStr = "0x";
@@ -380,7 +384,11 @@ class BlobURLsReporter final : public nsIMemoryReporter {
         }
         fileName.ReplaceChar('/', '\\');
         stack += fileName;
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w80_20_bloburlp_2(static_cast<int64_t>(lineNumber), static_cast<int64_t>(0)) != 0u) {
+#else
         if (lineNumber > 0) {
+#endif
           stack += ", line=";
           stack.AppendInt(lineNumber);
         }

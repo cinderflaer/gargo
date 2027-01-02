@@ -249,7 +249,11 @@ bool ResponsiveImageSelector::GetSelectedImageURLSpec(nsAString& aResult) {
 
 double ResponsiveImageSelector::GetSelectedImageDensity() {
   int bestIndex = GetSelectedCandidateIndex();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_2_responsi_1(static_cast<int64_t>(bestIndex), static_cast<int64_t>(0)) != 0u) {
+#else
   if (bestIndex < 0) {
+#endif
     return 1.0;
   }
 
@@ -258,7 +262,11 @@ double ResponsiveImageSelector::GetSelectedImageDensity() {
 
 nsIPrincipal* ResponsiveImageSelector::GetSelectedImageTriggeringPrincipal() {
   int bestIndex = GetSelectedCandidateIndex();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_2_responsi_2(static_cast<int64_t>(bestIndex), static_cast<int64_t>(0)) != 0u) {
+#else
   if (bestIndex < 0) {
+#endif
     return nullptr;
   }
 
@@ -290,7 +298,11 @@ bool ResponsiveImageSelector::SelectImage(bool aReselect) {
   double displayDensity = pctx->CSSPixelsToDevPixels(1.0f);
   double overrideDPPX = pctx->GetOverrideDPPX();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w80_2_responsi_3(static_cast<int64_t>(overrideDPPX), static_cast<int64_t>(0)) != 0u) {
+#else
   if (overrideDPPX > 0) {
+#endif
     displayDensity = overrideDPPX;
   }
 
