@@ -90,7 +90,11 @@ NS_INTERFACE_MAP_END
 ReadableStream::ReadableStream(nsIGlobalObject* aGlobal,
                                HoldDropJSObjectsCaller aHoldDropCaller)
     : mGlobal(aGlobal), mReader(nullptr), mHoldDropCaller(aHoldDropCaller) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_rstr2_hold_implicit_1(static_cast<uint32_t>(mHoldDropCaller), static_cast<uint32_t>(HoldDropJSObjectsCaller::Implicit)) != 0u) {
+#else
   if (mHoldDropCaller == HoldDropJSObjectsCaller::Implicit) {
+#endif
     mozilla::HoldJSObjects(this);
   }
 }
@@ -100,13 +104,21 @@ ReadableStream::ReadableStream(const GlobalObject& aGlobal,
     : mGlobal(do_QueryInterface(aGlobal.GetAsSupports())),
       mReader(nullptr),
       mHoldDropCaller(aHoldDropCaller) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_rstr2_hold_implicit_2(static_cast<uint32_t>(mHoldDropCaller), static_cast<uint32_t>(HoldDropJSObjectsCaller::Implicit)) != 0u) {
+#else
   if (mHoldDropCaller == HoldDropJSObjectsCaller::Implicit) {
+#endif
     mozilla::HoldJSObjects(this);
   }
 }
 
 ReadableStream::~ReadableStream() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_rstr2_hold_implicit_3(static_cast<uint32_t>(mHoldDropCaller), static_cast<uint32_t>(HoldDropJSObjectsCaller::Implicit)) != 0u) {
+#else
   if (mHoldDropCaller == HoldDropJSObjectsCaller::Implicit) {
+#endif
     mozilla::DropJSObjects(this);
   }
 }

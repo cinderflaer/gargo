@@ -396,7 +396,11 @@ JSObject* CopyingStructuredCloneReadCallback(
     void* aClosure) {
   MOZ_ASSERT(aTag != SCTAG_DOM_FILE_WITHOUT_LASTMODIFIEDDATE);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_idbos2_tag_filelist(static_cast<uint32_t>(aTag), static_cast<uint32_t>(SCTAG_DOM_FILELIST)) != 0u) {
+#else
   if (aTag == SCTAG_DOM_FILELIST) {
+#endif
     auto* const cloneInfo =
         static_cast<IDBObjectStore::StructuredCloneInfo*>(aClosure);
 

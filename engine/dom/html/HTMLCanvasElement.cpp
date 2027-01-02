@@ -1097,7 +1097,11 @@ nsresult HTMLCanvasElement::ExtractData(JSContext* aCx,
   CanvasUtils::ImageExtraction extractionBehaviour =
       CanvasUtils::ImageExtractionResult(this, aCx, &aSubjectPrincipal);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hcv2_not_placeholder_1(static_cast<uint32_t>(extractionBehaviour), static_cast<uint32_t>(CanvasUtils::ImageExtraction::Placeholder)) != 0u) {
+#else
   if (extractionBehaviour != CanvasUtils::ImageExtraction::Placeholder) {
+#endif
     auto size = GetWidthHeight();
     auto usage = CanvasUsage::CreateUsage(false, GetCurrentContextType(),
                                           CanvasExtractionAPI::ToDataURL, size,
@@ -1106,7 +1110,11 @@ nsresult HTMLCanvasElement::ExtractData(JSContext* aCx,
   }
 
   nsCString randomizationKey = VoidCString();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hcv2_eff_randomize(static_cast<uint32_t>(extractionBehaviour), static_cast<uint32_t>(CanvasUtils::ImageExtraction::EfficientRandomize)) != 0u) {
+#else
   if (extractionBehaviour == CanvasUtils::ImageExtraction::EfficientRandomize) {
+#endif
     nsRFPService::GetFingerprintingRandomizationKeyAsString(
         GetCookieJarSettings(), randomizationKey);
   }
@@ -1264,7 +1272,11 @@ void HTMLCanvasElement::ToBlob(JSContext* aCx, BlobCallback& aCallback,
   auto usage = CanvasUsage::CreateUsage(false, GetCurrentContextType(),
                                         CanvasExtractionAPI::ToBlob,
                                         GetWidthHeight(), GetCurrentContext());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hcv2_not_placeholder_2(static_cast<uint32_t>(extractionBehaviour), static_cast<uint32_t>(CanvasUtils::ImageExtraction::Placeholder)) != 0u) {
+#else
   if (extractionBehaviour != CanvasUtils::ImageExtraction::Placeholder) {
+#endif
     OwnerDoc()->RecordCanvasUsage(usage);
   }
 

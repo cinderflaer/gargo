@@ -1134,7 +1134,11 @@ class WorkerFetchResponseEndRunnable final : public MainThreadWorkerRunnable,
       return true;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ftch2_reason_aborted(static_cast<uint32_t>(mReason), static_cast<uint32_t>(FetchDriverObserver::eAborted)) != 0u) {
+#else
     if (mReason == FetchDriverObserver::eAborted) {
+#endif
       mResolver->WorkerPromise(aWorkerPrivate)
           ->MaybeReject(NS_ERROR_DOM_ABORT_ERR);
     }

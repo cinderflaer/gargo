@@ -1388,7 +1388,11 @@ TextInputProcessor::ComputeCodeValueOfNonPrintableKey(
   CodeNameIndex codeNameIndex =
       WidgetKeyboardEvent::ComputeCodeNameIndexFromKeyNameIndex(keyNameIndex,
                                                                 location);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_tip2_code_unk_1(static_cast<uint32_t>(codeNameIndex), static_cast<uint32_t>(CODE_NAME_INDEX_UNKNOWN)) != 0u) {
+#else
   if (codeNameIndex == CODE_NAME_INDEX_UNKNOWN) {
+#endif
     return NS_OK;
   }
   MOZ_ASSERT(codeNameIndex != CODE_NAME_INDEX_USE_STRING);
@@ -1416,7 +1420,11 @@ TextInputProcessor::GuessCodeValueOfPrintableKeyInUSEnglishKeyboardLayout(
   }
   CodeNameIndex codeNameIndex =
       GuessCodeNameIndexOfPrintableKeyInUSEnglishLayout(aKeyValue, location);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_tip2_code_unk_2(static_cast<uint32_t>(codeNameIndex), static_cast<uint32_t>(CODE_NAME_INDEX_UNKNOWN)) != 0u) {
+#else
   if (codeNameIndex == CODE_NAME_INDEX_UNKNOWN) {
+#endif
     return NS_OK;
   }
   MOZ_ASSERT(codeNameIndex != CODE_NAME_INDEX_USE_STRING);

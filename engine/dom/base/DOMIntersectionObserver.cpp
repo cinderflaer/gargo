@@ -929,13 +929,21 @@ IntersectionOutput DOMIntersectionObserver::Intersect(
   // self first, then transform.
   nsLayoutUtils::GetAllInFlowRectsFlags flags{
       nsLayoutUtils::GetAllInFlowRectsFlag::AccountForTransforms};
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dio2_box_content(static_cast<uint32_t>(aBoxToUse), static_cast<uint32_t>(BoxToUse::Content)) != 0u) {
+#else
   if (aBoxToUse == BoxToUse::Content) {
+#endif
     flags += nsLayoutUtils::GetAllInFlowRectsFlag::UseContentBox;
   }
   nsRect targetRectRelativeToTarget =
       nsLayoutUtils::GetAllInFlowRectsUnion(aTargetFrame, aTargetFrame, flags);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dio2_box_ovf_clip(static_cast<uint32_t>(aBoxToUse), static_cast<uint32_t>(BoxToUse::OverflowClip)) != 0u) {
+#else
   if (aBoxToUse == BoxToUse::OverflowClip) {
+#endif
     auto clipAxes = aTargetFrame->ShouldApplyOverflowClipping();
     if (!clipAxes.isEmpty()) {
       targetRectRelativeToTarget = OverflowAreas::GetOverflowClipRect(

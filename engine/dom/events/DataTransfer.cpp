@@ -855,7 +855,11 @@ bool DataTransfer::PrincipalMaySetData(const nsAString& aType,
                                        nsIPrincipal* aPrincipal) {
   if (!aPrincipal->IsSystemPrincipal()) {
     DataTransferItem::eKind kind = DataTransferItem::KindFromData(aData);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_dt2_kind_other(static_cast<uint32_t>(kind), static_cast<uint32_t>(DataTransferItem::KIND_OTHER)) != 0u) {
+#else
     if (kind == DataTransferItem::KIND_OTHER) {
+#endif
       NS_WARNING("Disallowing adding non string/file types to DataTransfer");
       return false;
     }
@@ -1276,7 +1280,11 @@ already_AddRefed<nsITransferable> DataTransfer::GetTransferable(
   //
   // For other events, the data inside the transferable may originate
   // from another origin or from the OS.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dt2_mode_rw(static_cast<uint32_t>(mMode), static_cast<uint32_t>(Mode::ReadWrite)) != 0u) {
+#else
   if (mMode == Mode::ReadWrite) {
+#endif
     if (nsCOMPtr<nsIGlobalObject> global = GetGlobal()) {
       transferable->SetDataPrincipal(global->PrincipalOrNull());
     }
@@ -1570,7 +1578,11 @@ bool DataTransfer::ConvertFromVariant(nsIVariant* aVariant,
     return true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_dt2_vtype_cstring(static_cast<uint32_t>(type), static_cast<uint32_t>(nsIDataType::VTYPE_CSTRING)) != 0u) {
+#else
   if (type == nsIDataType::VTYPE_CSTRING) {
+#endif
     nsAutoCString cStr;
     if (NS_FAILED(aVariant->GetAsACString(cStr))) {
       return false;

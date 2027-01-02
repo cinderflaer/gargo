@@ -888,7 +888,11 @@ nsresult IMEStateManager::OnChangeFocusInternal(nsPresContext* aPresContext,
   };
 
   if (remoteHasFocus && XRE_IsParentProcess()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ism2_menu_pseudo_focus(static_cast<uint32_t>(aAction.mFocusChange), static_cast<uint32_t>(InputContextAction::MENU_GOT_PSEUDO_FOCUS)) != 0u) {
+#else
     if (aAction.mFocusChange == InputContextAction::MENU_GOT_PSEUDO_FOCUS) {
+#endif
       // If menu keyboard listener is installed, we need to disable IME now.
       setIMEState = true;
     } else if (aAction.mFocusChange ==

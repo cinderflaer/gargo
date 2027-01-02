@@ -719,7 +719,11 @@ void RespondWithHandler::ResolvedCallback(JSContext* aCx,
   // Note that, we only reflect the final URL if the response.redirected is
   // false. We propagate all the URLs if the response.redirected is true.
   nsCString responseURL;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_swe2_not_navigate(static_cast<uint32_t>(mRequestMode), static_cast<uint32_t>(RequestMode::Navigate)) != 0u) {
+#else
   if (mRequestMode != RequestMode::Navigate) {
+#endif
     // Similar to how we apply the request fragment to redirects automatically
     // we also want to apply it automatically when propagating the response
     // URL from a service worker interception.  Currently response.url strips

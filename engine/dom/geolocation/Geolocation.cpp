@@ -1036,7 +1036,11 @@ nsresult Geolocation::GetCurrentPosition(GeoPositionCallback callback,
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_geo2_not_sys_caller_1(static_cast<uint32_t>(aCallerType), static_cast<uint32_t>(CallerType::System)) != 0u) {
+#else
   if (aCallerType != CallerType::System) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -1116,7 +1120,11 @@ int32_t Geolocation::WatchPosition(GeoPositionCallback aCallback,
     return watchId;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_geo2_not_sys_caller_2(static_cast<uint32_t>(aCallerType), static_cast<uint32_t>(CallerType::System)) != 0u) {
+#else
   if (aCallerType != CallerType::System) {
+#endif
     aRv.Throw(NS_ERROR_FAILURE);
     return 0;
   }
@@ -1198,7 +1206,11 @@ void Geolocation::NotifyAllowedRequest(nsGeolocationRequest* aRequest) {
                                 nsGeolocationRequest::DelayedTaskType::Allow);
     return true;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_geo2_perm_denied(static_cast<uint32_t>(pr), static_cast<uint32_t>(ContentPermissionRequestBase::PromptResult::Denied)) != 0u) {
+#else
   if (pr == ContentPermissionRequestBase::PromptResult::Denied) {
+#endif
     request->RequestDelayedTask(target,
                                 nsGeolocationRequest::DelayedTaskType::Deny);
     return true;

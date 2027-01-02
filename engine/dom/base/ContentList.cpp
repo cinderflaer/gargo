@@ -661,7 +661,11 @@ void ContentList::ContentAppended(nsIContent* aFirstNewContent,
    * content that we never picked up due to being lazy.  Further, we
    * may never get asked for this content... so don't grab it yet.
    */
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_clst2_state_lazy(static_cast<uint32_t>(mState), static_cast<uint32_t>(State::Lazy)) != 0u) {
+#else
   if (mState == State::Lazy) {
+#endif
     return;
   }
 
@@ -878,7 +882,11 @@ void ContentList::RemoveFromHashtable() {
 }
 
 void ContentList::BringSelfUpToDate() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_clst2_not_uptodate(static_cast<uint32_t>(mState), static_cast<uint32_t>(State::UpToDate)) != 0u) {
+#else
   if (mState != State::UpToDate) {
+#endif
     PopulateSelf(uint32_t(-1));
   }
 
@@ -911,7 +919,11 @@ void CacheableFuncStringContentList::RemoveFromFuncStringHashtable() {
 
 #ifdef DEBUG_CONTENT_LIST
 void ContentList::AssertInSync() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_clst2_state_dirty(static_cast<uint32_t>(mState), static_cast<uint32_t>(State::Dirty)) != 0u) {
+#else
   if (mState == State::Dirty) {
+#endif
     return;
   }
 

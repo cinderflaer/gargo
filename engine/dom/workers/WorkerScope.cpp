@@ -867,7 +867,11 @@ already_AddRefed<IDBFactory> WorkerGlobalScope::GetIndexedDB(
     StorageAccess access = mWorkerPrivate->StorageAccess();
 
     bool allowed = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wsc2_storage_deny(static_cast<uint32_t>(access), static_cast<uint32_t>(StorageAccess::eDeny)) != 0u) {
+#else
     if (access == StorageAccess::eDeny) {
+#endif
       NS_WARNING("IndexedDB is not allowed in this worker!");
       allowed = false;
     }

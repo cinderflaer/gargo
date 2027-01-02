@@ -3688,7 +3688,11 @@ void ClientWebGLContext::BindBuffer(const GLenum target,
 #else
   if (buffer && buffer->mKind == webgl::BufferKind::Undefined) {
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cwgl3_is_elem_arr(static_cast<uint32_t>(target), static_cast<uint32_t>(LOCAL_GL_ELEMENT_ARRAY_BUFFER)) != 0u) {
+#else
     if (target == LOCAL_GL_ELEMENT_ARRAY_BUFFER) {
+#endif
       buffer->mKind = webgl::BufferKind::Index;
     } else {
       buffer->mKind = webgl::BufferKind::NonIndex;
@@ -6295,7 +6299,11 @@ GLenum ClientWebGLContext::ClientWaitSync(WebGLSyncJS& sync,
     constexpr uint8_t WARN_AT = 100;
     if (sync.mNumQueriesBeforeFirstFrameBoundary <= WARN_AT) {
       sync.mNumQueriesBeforeFirstFrameBoundary += 1;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_cwgl3_warn_q_first(static_cast<uint32_t>(sync.mNumQueriesBeforeFirstFrameBoundary), static_cast<uint32_t>(WARN_AT)) != 0u) {
+#else
       if (sync.mNumQueriesBeforeFirstFrameBoundary == WARN_AT) {
+#endif
         EnqueueWarning(
             "ClientWaitSync must return TIMEOUT_EXPIRED until control has"
             " returned to the user agent's main loop, but was polled %hhu "
@@ -6315,7 +6323,11 @@ GLenum ClientWebGLContext::ClientWaitSync(WebGLSyncJS& sync,
     constexpr uint8_t WARN_AT = 100;
     if (sync.mNumQueriesWithoutFlushCommandsBit <= WARN_AT) {
       sync.mNumQueriesWithoutFlushCommandsBit += 1;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_cwgl3_warn_q_noflush(static_cast<uint32_t>(sync.mNumQueriesWithoutFlushCommandsBit), static_cast<uint32_t>(WARN_AT)) != 0u) {
+#else
       if (sync.mNumQueriesWithoutFlushCommandsBit == WARN_AT) {
+#endif
         EnqueueWarning(
             "ClientWaitSync with timeout=0 (or GetSyncParameter(SYNC_STATUS)) "
             "called %hhu times without SYNC_FLUSH_COMMANDS_BIT. If you do not "

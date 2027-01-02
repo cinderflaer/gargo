@@ -1174,7 +1174,11 @@ void HTMLImageElement::StopLazyLoading(StartLoad aStartLoad) {
   Element::StopLazyLoading();
   mLazyLoading = false;
   // FIXME(emilio): Missing UpdateImageState() call?
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_himg2_start_load_yes(static_cast<uint32_t>(aStartLoad), static_cast<uint32_t>(StartLoad::Yes)) != 0u) {
+#else
   if (aStartLoad == StartLoad::Yes) {
+#endif
     UpdateSourceSyncAndQueueImageTask(true, /* aNotify = */ true);
   }
 }

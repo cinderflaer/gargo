@@ -746,7 +746,11 @@ class CompressDataBlobsFunction final : public mozIStorageFunction {
       return rv;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_sup2_not_blob_1(static_cast<uint32_t>(type), static_cast<uint32_t>(mozIStorageStatement::VALUE_TYPE_BLOB)) != 0u) {
+#else
     if (type != mozIStorageStatement::VALUE_TYPE_BLOB) {
+#endif
       NS_WARNING("Don't call me with the wrong type of arguments!");
       return NS_ERROR_UNEXPECTED;
     }
@@ -1624,7 +1628,11 @@ nsresult UpgradeSchemaFrom17_0To18_0Helper::UpgradeKeyFunction::
 
   aTagOffset++;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sup2_max_arr_collapse(static_cast<uint32_t>(aTagOffset), static_cast<uint32_t>(Key::kMaxArrayCollapse)) != 0u) {
+#else
   if (aTagOffset == Key::kMaxArrayCollapse) {
+#endif
     MOZ_ASSERT(sourceTag == kOldArrayTag);
 
     *aDestination++ = (aTagOffset * Key::eMaxType);
@@ -2504,7 +2512,11 @@ UpgradeIndexDataValuesFunction::OnFunctionCall(
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_sup2_not_blob_2(static_cast<uint32_t>(type), static_cast<uint32_t>(mozIStorageStatement::VALUE_TYPE_BLOB)) != 0u) {
+#else
   if (type != mozIStorageStatement::VALUE_TYPE_BLOB) {
+#endif
     NS_WARNING("Don't call me with the wrong type of arguments!");
     return NS_ERROR_UNEXPECTED;
   }

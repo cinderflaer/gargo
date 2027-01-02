@@ -718,7 +718,11 @@ void ParticularProcessPriorityManager::ResetPriority() {
     // switching videos, etc.  Give these apps a longer grace period so they
     // can get their next track started, if there is one, before getting
     // downgraded.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ppm2_prio_bg_perc(static_cast<uint32_t>(mPriority), static_cast<uint32_t>(PROCESS_PRIORITY_BACKGROUND_PERCEIVABLE)) != 0u) {
+#else
     if (mPriority == PROCESS_PRIORITY_BACKGROUND_PERCEIVABLE) {
+#endif
       ScheduleResetPriority(BACKGROUND_PERCEIVABLE_GRACE_PERIOD);
     } else {
       ScheduleResetPriority(BACKGROUND_GRACE_PERIOD);
@@ -804,7 +808,11 @@ static bool PrefsUseLowPriorityThreads() {
 
 void ParticularProcessPriorityManager::SetPriorityNow(
     ProcessPriority aPriority) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ppm2_prio_unknown(static_cast<uint32_t>(aPriority), static_cast<uint32_t>(PROCESS_PRIORITY_UNKNOWN)) != 0u) {
+#else
   if (aPriority == PROCESS_PRIORITY_UNKNOWN) {
+#endif
     MOZ_ASSERT(false);
     return;
   }

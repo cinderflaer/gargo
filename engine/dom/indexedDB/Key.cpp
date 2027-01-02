@@ -443,7 +443,11 @@ Key::EncodeJSValInternal(JSContext* const aCx, JS::Handle<JS::Value> aVal,
     }
 
     // If `input` is a Date (has a [[DateValue]] internal slot)
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_idbk2_es_date(static_cast<uint32_t>(builtinClass), static_cast<uint32_t>(js::ESClass::Date)) != 0u) {
+#else
     if (builtinClass == js::ESClass::Date) {
+#endif
       // 1. Let `ms` be the value of `input`’s [[DateValue]] internal slot.
       double ms;
       if (!js::DateGetMsecSinceEpoch(aCx, object, &ms)) {
@@ -471,7 +475,11 @@ Key::EncodeJSValInternal(JSContext* const aCx, JS::Handle<JS::Value> aVal,
     }
 
     // If IsArray(`input`)
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_idbk2_es_array(static_cast<uint32_t>(builtinClass), static_cast<uint32_t>(js::ESClass::Array)) != 0u) {
+#else
     if (builtinClass == js::ESClass::Array) {
+#endif
       return ConvertArrayValueToKey(
           aCx, object, ArrayValueEncoder{*this, aTypeOffset, aRecursionDepth});
     }

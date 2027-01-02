@@ -1220,7 +1220,11 @@ nsresult HTMLFormElement::AddElement(nsGenericHTMLFormElement* aChild,
   // Notify the radio button it's been added to a group
   // This has to be done _after_ UpdateValidity() call to prevent the element
   // being count twice.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hfrm2_is_radio(static_cast<uint32_t>(type), static_cast<uint32_t>(FormControlType::InputRadio)) != 0u) {
+#else
   if (type == FormControlType::InputRadio) {
+#endif
     RefPtr<HTMLInputElement> radio = static_cast<HTMLInputElement*>(aChild);
     radio->AddToRadioGroup();
   }

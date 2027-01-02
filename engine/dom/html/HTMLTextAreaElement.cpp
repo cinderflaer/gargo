@@ -1061,7 +1061,11 @@ void HTMLTextAreaElement::UpdatePlaceholderShownState() {
 void HTMLTextAreaElement::OnValueChanged(ValueChangeKind aKind,
                                          bool aNewValueEmpty,
                                          const nsAString* aKnownNewValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hta2_not_vc_internal(static_cast<uint32_t>(aKind), static_cast<uint32_t>(ValueChangeKind::Internal)) != 0u) {
+#else
   if (aKind != ValueChangeKind::Internal) {
+#endif
     mLastValueChangeWasInteractive = aKind == ValueChangeKind::UserInteraction;
   }
 

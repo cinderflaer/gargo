@@ -428,7 +428,11 @@ nsresult GetModuleSecFlags(bool aIsTopLevel, nsIPrincipal* principal,
   // ComputeSecurityFlags. The main difference is the line above, Step 9,
   // setting to same origin.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wsl2_creds_include(static_cast<uint32_t>(aCredentials), static_cast<uint32_t>(RequestCredentials::Include)) != 0u) {
+#else
   if (aCredentials == RequestCredentials::Include) {
+#endif
     secFlags |= nsILoadInfo::nsILoadInfo::SEC_COOKIES_INCLUDE;
   } else if (aCredentials == RequestCredentials::Same_origin) {
     secFlags |= nsILoadInfo::nsILoadInfo::SEC_COOKIES_SAME_ORIGIN;
@@ -1118,7 +1122,11 @@ nsresult WorkerScriptLoader::LoadScript(
     channelLoadInfo->SetLoadingEmbedderPolicy(respectedCOEP);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wsl2_not_to_be_cached(static_cast<uint32_t>(loadContext->mCacheStatus), static_cast<uint32_t>(WorkerLoadContext::ToBeCached)) != 0u) {
+#else
   if (loadContext->mCacheStatus != WorkerLoadContext::ToBeCached) {
+#endif
     rv = channel->AsyncOpen(loader);
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
@@ -1856,7 +1864,11 @@ nsresult ChannelFromScriptURLMainThread(
 
   uint32_t secFlags;
   nsresult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wsl2_type_module(static_cast<uint32_t>(aWorkerType), static_cast<uint32_t>(WorkerType::Module)) != 0u) {
+#else
   if (aWorkerType == WorkerType::Module) {
+#endif
     rv = GetModuleSecFlags(true, aPrincipal, WorkerScript, aScriptURL,
                            aCredentials, secFlags);
   } else {

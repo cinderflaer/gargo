@@ -6268,7 +6268,11 @@ float Element::FontSizeInflation() {
 
 void Element::GetImplementedPseudoElement(nsAString& aPseudo) const {
   PseudoStyleType pseudoType = GetPseudoElementType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_el2_not_pseudo(static_cast<uint32_t>(pseudoType), static_cast<uint32_t>(PseudoStyleType::NotPseudo)) != 0u) {
+#else
   if (pseudoType == PseudoStyleType::NotPseudo) {
+#endif
     return SetDOMStringToNull(aPseudo);
   }
   nsDependentAtomString pseudo(PseudoStyle::GetAtom(pseudoType));

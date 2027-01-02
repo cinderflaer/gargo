@@ -706,7 +706,11 @@ BrowserChild::ProvideWindow(nsIOpenWindowInfo* aOpenWindowInfo,
 
   // If it turns out we're opening in the current browser, just hand over the
   // current browser's docshell.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_bch2_open_cur_win(static_cast<uint32_t>(openLocation), static_cast<uint32_t>(nsIBrowserDOMWindow::OPEN_CURRENTWINDOW)) != 0u) {
+#else
   if (openLocation == nsIBrowserDOMWindow::OPEN_CURRENTWINDOW) {
+#endif
     *aWindowIsNew = false;
 
     nsCOMPtr<nsPIDOMWindowOuter> win =

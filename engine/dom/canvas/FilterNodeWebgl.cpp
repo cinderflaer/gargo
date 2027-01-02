@@ -627,7 +627,11 @@ void FilterNodeGaussianBlurWebgl::Draw(DrawTargetWebgl* aDT,
 
   uint32_t inputIdx = InputIndex(IN_GAUSSIAN_BLUR_IN);
   if (inputIdx < NumberOfSetInputs()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_fnw2_not_edge_none(static_cast<uint32_t>(mEdgeMode), static_cast<uint32_t>(EDGE_MODE_NONE)) != 0u) {
+#else
     if (mEdgeMode != EDGE_MODE_NONE) {
+#endif
       FilterNodeWebgl::Draw(aDT, aSourceRect, aDestPoint, aOptions, aParent);
       return;
     }

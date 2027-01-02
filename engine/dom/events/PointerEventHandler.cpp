@@ -1148,7 +1148,11 @@ void PointerEventHandler::InitPointerEventFromTouch(
                         : MouseButtonsFlag::ePrimaryFlag;
 
   // XXX: This doesn't support multi pen scenario (bug 1904865)
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_peh2_src_touch(static_cast<uint32_t>(aTouchEvent.mInputSource), static_cast<uint32_t>(MouseEvent_Binding::MOZ_SOURCE_TOUCH)) != 0u) {
+#else
   if (aTouchEvent.mInputSource == MouseEvent_Binding::MOZ_SOURCE_TOUCH) {
+#endif
     // Only the first touch would be the primary pointer.
     aPointerEvent.mIsPrimary =
         aTouchEvent.mMessage == eTouchStart

@@ -1414,7 +1414,11 @@ nsresult ContentEventHandler::OnQuerySelectedText(
     // the DOM.
     uint32_t selectionStart;
     uint32_t selectionEnd;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ceh2_sel_normal(static_cast<uint32_t>(aEvent->mInput.mSelectionType), static_cast<uint32_t>(SelectionType::eNormal)) != 0u) {
+#else
     if (aEvent->mInput.mSelectionType == SelectionType::eNormal) {
+#endif
       selectionStart = editContext->SelectionStartClamped();
       selectionEnd = editContext->SelectionEndClamped();
     } else {

@@ -2180,7 +2180,11 @@ double KeyframeEffect::AnimationsPlayBackRateMultiplier() const {
 
 void KeyframeEffect::MaybeUpdateKeyframeComputedOffsets(
     const AnimationTimeline* aTimeline, const AnimationRange& aRange) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_kfe2_has_range_no(static_cast<uint32_t>(mKeyframeOffsetsHasRangeOffset), static_cast<uint32_t>(KeyframeOffsetsHasRangeOffset::No)) != 0u) {
+#else
   if (mKeyframeOffsetsHasRangeOffset == KeyframeOffsetsHasRangeOffset::No) {
+#endif
     return;
   }
 

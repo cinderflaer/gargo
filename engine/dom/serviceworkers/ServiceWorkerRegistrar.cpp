@@ -768,7 +768,11 @@ nsresult ServiceWorkerRegistrar::ReadData() {
         }
 
         // if we are on latest version, get service worker type
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_swr2_version_eq(static_cast<uint32_t>(version), static_cast<uint32_t>(SERVICEWORKERREGISTRAR_VERSION)) != 0u) {
+#else
         if (version == SERVICEWORKERREGISTRAR_VERSION) {
+#endif
           nsAutoCString serviceWorkerTypeStr;
           GET_LINE(serviceWorkerTypeStr);
           uint32_t serviceWorkerType =

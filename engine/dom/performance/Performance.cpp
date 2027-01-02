@@ -156,7 +156,11 @@ DOMHighResTimeStamp Performance::Now() {
   // Bug 1628021 investigates the root cause - it involves initializing
   // the RNG service (part of GetRandomTimelineSeed()) off-main-thread
   // but the underlying cause hasn't been identified yet.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_perf2_rtp_sys_prin(static_cast<uint32_t>(mRTPCallerType), static_cast<uint32_t>(RTPCallerType::SystemPrincipal)) != 0u) {
+#else
   if (mRTPCallerType == RTPCallerType::SystemPrincipal) {
+#endif
     return rawTime;
   }
 

@@ -708,7 +708,11 @@ class nsLookUpDictionaryCommand final : public ControllerCommand {
 
 bool nsLookUpDictionaryCommand::IsCommandEnabled(const nsACString& aCommandName,
                                                  nsISupports* aCommandContext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gwc2_lookup_point(static_cast<uint32_t>(mTarget), static_cast<uint32_t>(LookUpTarget::Point)) != 0u) {
+#else
   if (mTarget == LookUpTarget::Point) {
+#endif
     return true;
   }
   nsCOMPtr<nsPIDOMWindowOuter> window = do_QueryInterface(aCommandContext);
@@ -934,7 +938,11 @@ bool nsGlobalWindowCommands::FindScrollCommand(
   // doesn't matter.
 
   const Command command = GetInternalCommand(aCommandName);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_gwc2_cmd_nothing(static_cast<uint32_t>(command), static_cast<uint32_t>(Command::DoNothing)) != 0u) {
+#else
   if (command == Command::DoNothing) {
+#endif
     return false;
   }
   for (const BrowseCommand& browseCommand : browseCommands) {

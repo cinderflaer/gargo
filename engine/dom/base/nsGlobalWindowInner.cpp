@@ -6115,7 +6115,11 @@ CallState nsGlobalWindowInner::CallOnInProcessDescendantsInternal(
     if (!aChildOnly) {
       state = CallOnInProcessDescendantsInternal(bc.get(), aChildOnly, aMethod,
                                                  aArgs...);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_gwi2_call_stop(static_cast<uint32_t>(state), static_cast<uint32_t>(CallState::Stop)) != 0u) {
+#else
       if (state == CallState::Stop) {
+#endif
         return state;
       }
     }

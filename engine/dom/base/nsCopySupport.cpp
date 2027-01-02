@@ -461,7 +461,11 @@ nsresult nsCopySupport::EncodeDocumentWithContextAndPutToClipboard(
                                           encodedDocumentWithContext);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cpys2_update_cb_yes(static_cast<uint32_t>(aUpdateClipboard), static_cast<uint32_t>(UpdateClipboard::Yes)) != 0u) {
+#else
   if (aUpdateClipboard == UpdateClipboard::Yes) {
+#endif
     rv = PutToClipboard(encodedDocumentWithContext, aClipboardID, *aDoc);
     NS_ENSURE_SUCCESS(rv, rv);
   }

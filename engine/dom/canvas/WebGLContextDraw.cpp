@@ -834,7 +834,11 @@ void WebGLContext::DrawArraysInstanced(const GLenum mode, const GLint first,
   {
     const auto whatDoesAttrib0Need = WhatDoesVertexAttrib0Need();
     auto fakeVertCount = uint64_t(driverFirst) + vertCount;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wgld2_attr0_def_1(static_cast<uint32_t>(whatDoesAttrib0Need), static_cast<uint32_t>(WebGLVertexAttrib0Status::Default)) != 0u) {
+#else
     if (whatDoesAttrib0Need == WebGLVertexAttrib0Status::Default) {
+#endif
       fakeVertCount = 0;
     }
     if (!(vertCount && instanceCount)) {
@@ -953,7 +957,11 @@ WebGLBuffer* WebGLContext::DrawElements_check(const GLsizei rawIndexCount,
 static void HandleDrawElementsErrors(
     WebGLContext* webgl, gl::GLContext::LocalErrorScope& errorScope) {
   const auto err = errorScope.GetError();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wgld2_err_inv_op(static_cast<uint32_t>(err), static_cast<uint32_t>(LOCAL_GL_INVALID_OPERATION)) != 0u) {
+#else
   if (err == LOCAL_GL_INVALID_OPERATION) {
+#endif
     webgl->ErrorInvalidOperation(
         "Driver rejected indexed draw call, possibly"
         " due to out-of-bounds indices.");
@@ -993,7 +1001,11 @@ void WebGLContext::DrawElementsInstanced(const GLenum mode,
   const auto whatDoesAttrib0Need = WhatDoesVertexAttrib0Need();
 
   uint64_t fakeVertCount = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wgld2_attr0_not_def(static_cast<uint32_t>(whatDoesAttrib0Need), static_cast<uint32_t>(WebGLVertexAttrib0Status::Default)) != 0u) {
+#else
   if (whatDoesAttrib0Need != WebGLVertexAttrib0Status::Default) {
+#endif
     fakeVertCount = fetchLimits->maxVerts;
   }
   if (!indexCount || !instanceCount) {

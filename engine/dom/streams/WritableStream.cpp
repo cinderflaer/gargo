@@ -595,7 +595,11 @@ already_AddRefed<Promise> WritableStreamAbort(JSContext* aCx,
 
   // Step 8. If state is "erroring",
   JS::Rooted<JS::Value> reason(aCx, aReason);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wstr2_state_erroring(static_cast<uint32_t>(state), static_cast<uint32_t>(WritableStream::WriterState::Erroring)) != 0u) {
+#else
   if (state == WritableStream::WriterState::Erroring) {
+#endif
     // Step 8.1. Set wasAlreadyErroring to true.
     wasAlreadyErroring = true;
     // Step 8.2. Set reason to undefined.
