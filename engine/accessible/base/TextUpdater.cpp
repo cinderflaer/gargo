@@ -218,6 +218,28 @@ void TextUpdater::ComputeTextChangeEvents(
       continue;
     }
     --dist;
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint8_t step = fb_widget_levenshtein_step(dist, row[colIdx - 1 - colLen],
+                                              row[colIdx - colLen],
+                                              row[colIdx - 1]);
+    if (step == 1) {  // substitution
+      --colIdx;
+      --rowIdx;
+      row -= colLen;
+      continue;
+    }
+    if (step == 2) {  // insertion
+      --rowIdx;
+      row -= colLen;
+      continue;
+    }
+    if (step == 3) {  // deletion
+      --colIdx;
+      continue;
+    }
+    MOZ_ASSERT_UNREACHABLE("huh?");
+    return;
+#else
     if (dist == row[colIdx - 1 - colLen]) {  // substitution
       --colIdx;
       --rowIdx;
@@ -235,6 +257,7 @@ void TextUpdater::ComputeTextChangeEvents(
     }
     MOZ_ASSERT_UNREACHABLE("huh?");
     return;
+#endif
   }
 
   if (rowEnd) FireInsertEvent(Substring(aStr2, 0, rowEnd), 0, aEvents);

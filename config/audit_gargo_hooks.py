@@ -15,6 +15,9 @@ Fireblood exports (excluding engine/third_party/ and engine/.claude/):
      is declared in `engine/third_party/fireblood_gecko/include/fireblood_gecko.h`.
   7. Zero duplicate `fb_*` declarations in `fireblood_gecko.h`.
   8. Optional `--octopus-header <path>` byte-identical parity check.
+  9. Every source file including `fireblood_gecko.h` resides in a directory
+     whose `moz.build` adds `/third_party/fireblood_gecko/include` to
+     `LOCAL_INCLUDES` (required since Gecko does not add it globally).
 
 Works in shallow clones and CI (walks `engine/` directly with zero git history
 requirements). Exits non-zero if any violation is detected.
@@ -33,8 +36,6 @@ HEADER_REL = os.path.join(
     "engine", "third_party", "fireblood_gecko", "include", "fireblood_gecko.h"
 )
 
-BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/", re.S)
-LINE_COMMENT_RE = re.compile(r"//[^\n]*")
 STRING_RE = re.compile(r'"(?:\\.|[^"\\])*"')
 DECL_FB_RE = re.compile(r"\b(fb_[a-zA-Z0-9_]+)\s*\(")
 VOID_FB_RE = re.compile(r"\(\s*void\s*\)\s*(fb_[a-zA-Z0-9_]+)")
@@ -50,11 +51,63 @@ LOCAL_FUNC_DEF_RE = re.compile(r"\b(fb_[a-zA-Z0-9_]+)\s*\([^;]*\)\s*\{")
 
 
 def strip_comments_preserve_lines(text: str) -> str:
-    def _blank_block(match: re.Match[str]) -> str:
-        return "\n" * match.group(0).count("\n")
-
-    no_block = BLOCK_COMMENT_RE.sub(_blank_block, text)
-    return LINE_COMMENT_RE.sub("", no_block)
+    """String-aware C/C++ comment stripper preserving exact line numbers."""
+    out: list[str] = []
+    i = 0
+    n = len(text)
+    while i < n:
+        c = text[i]
+        # C++ raw string literal: R"delim(...)delim"
+        if c == "R" and i + 1 < n and text[i + 1] == '"':
+            if i == 0 or not (text[i - 1].isalnum() or text[i - 1] == "_"):
+                end_delim = text.find("(", i + 2)
+                if end_delim != -1:
+                    delim = text[i + 2 : end_delim]
+                    if "\n" not in delim and " " not in delim and "\t" not in delim and len(delim) <= 16:
+                        close_tok = ")" + delim + '"'
+                        end_raw = text.find(close_tok, end_delim + 1)
+                        if end_raw != -1:
+                            end_idx = end_raw + len(close_tok)
+                            out.append(text[i:end_idx])
+                            i = end_idx
+                            continue
+        # Normal string or char literal (never strip /* or // inside quotes)
+        if c == '"' or c == "'":
+            quote = c
+            out.append(c)
+            i += 1
+            while i < n:
+                ch = text[i]
+                out.append(ch)
+                if ch == "\\" and i + 1 < n:
+                    i += 1
+                    out.append(text[i])
+                elif ch == quote:
+                    i += 1
+                    break
+                i += 1
+            continue
+        # Line comment
+        if c == "/" and i + 1 < n and text[i + 1] == "/":
+            i += 2
+            while i < n and text[i] != "\n":
+                i += 1
+            continue
+        # Block comment (preserve newlines)
+        if c == "/" and i + 1 < n and text[i + 1] == "*":
+            i += 2
+            while i + 1 < n and not (text[i] == "*" and text[i + 1] == "/"):
+                if text[i] == "\n":
+                    out.append("\n")
+                i += 1
+            if i + 1 < n:
+                i += 2
+            else:
+                i = n
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
 
 
 def parse_header_exports(header_path: str) -> tuple[set[str], list[str]]:
@@ -142,6 +195,7 @@ def audit_repo(repo_root: str, octopus_header: str | None = None) -> int:
         "ungated_fireblood_unit": [],
         "duplicate_header_decl": dup_decls,
         "header_parity_mismatch": [],
+        "missing_local_include": [],
     }
     if octopus_header is not None:
         if not os.path.isfile(octopus_header):
@@ -185,6 +239,17 @@ def audit_repo(repo_root: str, octopus_header: str | None = None) -> int:
             clean_lines = clean.splitlines()
             raw_lines = raw.splitlines()
             local_defs = set(LOCAL_FUNC_DEF_RE.findall(clean))
+
+            if re.search(r'#\s*include\s*"fireblood_gecko\.h"', clean):
+                local_mb = os.path.join(dirpath, "moz.build")
+                has_inc = os.path.isfile(local_mb) and (
+                    "fireblood_gecko/include"
+                    in open(local_mb, "r", encoding="utf-8", errors="replace").read()
+                )
+                if not has_inc:
+                    violations["missing_local_include"].append(
+                        f"{rel}: missing LOCAL_INCLUDES += [\"/third_party/fireblood_gecko/include\"] in {os.path.relpath(local_mb, repo_root)}"
+                    )
 
             # 1. Host paths across raw lines (code + comments).
             for i, ln in enumerate(raw_lines, 1):

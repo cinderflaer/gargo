@@ -11710,6 +11710,43 @@ uint8_t fb_widget_levenshtein_matrix_u16(
 
 uint64_t fb_widget_page_aligned_size(uint64_t minimum, uint64_t page_size);
 
+/* Wave 6 widget/accessible/ipc zero-alloc Pure-Blood replacements */
+int32_t fb_widget_snap_border_width(float width);
+
+float fb_widget_clamp_corner_radius(float radius, float width, float height);
+
+float fb_widget_scrollbar_button_luminance(float luminance, uint8_t is_active);
+
+float fb_widget_scrollbar_dpi_ratio(
+    float app_units_per_css_px,
+    float app_units_per_dev_px,
+    uint8_t is_print_preview,
+    float pp_scale,
+    uint8_t is_cocoa);
+
+uint8_t fb_widget_scrollbar_arrow_mode(float luminance);
+
+int32_t fb_widget_scrollbar_px_size(int32_t css_size, float dpi_ratio);
+
+uint8_t fb_widget_effective_orientation_is_landscape(int32_t width, int32_t height);
+
+uint8_t fb_widget_resample_point(
+    double x1,
+    double y1,
+    double x2,
+    double y2,
+    double t,
+    int32_t *out_x,
+    int32_t *out_y);
+
+uint8_t fb_widget_levenshtein_step(
+    uint32_t target_dist,
+    uint32_t diag,
+    uint32_t up,
+    uint32_t left);
+
+uint64_t fb_widget_shmem_backoff_chunk(uint64_t chunk_size);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,

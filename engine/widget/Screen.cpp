@@ -9,6 +9,9 @@
 #include "mozilla/StaticPrefs_layout.h"
 #include "mozilla/dom/DOMTypes.h"
 #include "mozilla/dom/ScreenBinding.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::widget {
 
@@ -17,9 +20,16 @@ NS_IMPL_ISUPPORTS(Screen, nsIScreen)
 static hal::ScreenOrientation EffectiveOrientation(
     hal::ScreenOrientation aOrientation, const LayoutDeviceIntRect& aRect) {
   if (aOrientation == hal::ScreenOrientation::None) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_effective_orientation_is_landscape(aRect.Width(),
+                                                        aRect.Height())
+               ? hal::ScreenOrientation::LandscapePrimary
+               : hal::ScreenOrientation::PortraitPrimary;
+#else
     return aRect.Width() >= aRect.Height()
                ? hal::ScreenOrientation::LandscapePrimary
                : hal::ScreenOrientation::PortraitPrimary;
+#endif
   }
   return aOrientation;
 }

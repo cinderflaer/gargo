@@ -11,6 +11,9 @@
 #include "nsLayoutUtils.h"
 #include "nsNativeTheme.h"
 #include "nsScrollbarFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -21,6 +24,16 @@ using mozilla::RelativeLuminanceUtils;
 /* static */
 auto ScrollbarDrawing::GetDPIRatioForScrollbarPart(const nsPresContext* aPc)
     -> DPIRatio {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return DPIRatio(fb_widget_scrollbar_dpi_ratio(
+      float(AppUnitsPerCSSPixel()),
+      float(aPc->DeviceContext()->AppUnitsPerDevPixelAtUnitFullZoom()),
+      aPc->IsPrintPreview() ? 1 : 0,
+      aPc->IsPrintPreview()
+          ? aPc->GetPrintPreviewScaleForSequenceFrameOrScrollbars()
+          : 1.0f,
+      mKind == Kind::Cocoa ? 1 : 0));
+#else
   DPIRatio ratio(
       float(AppUnitsPerCSSPixel()) /
       float(aPc->DeviceContext()->AppUnitsPerDevPixelAtUnitFullZoom()));
@@ -31,6 +44,7 @@ auto ScrollbarDrawing::GetDPIRatioForScrollbarPart(const nsPresContext* aPc)
     return DPIRatio(ratio.scale >= 2.0f ? 2.0f : 1.0f);
   }
   return ratio;
+#endif
 }
 
 /*static*/
@@ -93,9 +107,15 @@ void ScrollbarDrawing::ConfigureScrollbarSize(CSSIntCoord aSize) {
 LayoutDeviceIntCoord ScrollbarDrawing::GetScrollbarSize(
     const nsPresContext* aPresContext, StyleScrollbarWidth aWidth,
     Overlay aOverlay) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_scrollbar_px_size(
+      GetCSSScrollbarSize(aWidth, aOverlay),
+      float(GetDPIRatioForScrollbarPart(aPresContext)));
+#else
   return (CSSCoord(GetCSSScrollbarSize(aWidth, aOverlay)) *
           GetDPIRatioForScrollbarPart(aPresContext))
       .Rounded();
+#endif
 }
 
 LayoutDeviceIntCoord ScrollbarDrawing::GetScrollbarSize(
@@ -262,6 +282,9 @@ nscolor ScrollbarDrawing::GetScrollbarButtonColor(nscolor aTrackColor,
     return aTrackColor;
   }
   float luminance = RelativeLuminanceUtils::Compute(aTrackColor);
+#ifdef MOZ_FIREBLOOD_GECKO
+  luminance = fb_widget_scrollbar_button_luminance(luminance, isActive ? 1 : 0);
+#else
   if (isActive) {
     if (luminance >= 0.18f) {
       luminance *= 0.134f;
@@ -276,6 +299,7 @@ nscolor ScrollbarDrawing::GetScrollbarButtonColor(nscolor aTrackColor,
       luminance /= 0.805f;
     }
   }
+#endif
   return RelativeLuminanceUtils::Adjust(aTrackColor, luminance);
 }
 
@@ -302,6 +326,16 @@ Maybe<nscolor> ScrollbarDrawing::GetScrollbarArrowColor(nscolor aButtonColor) {
   }
 
   float luminance = RelativeLuminanceUtils::Compute(aButtonColor);
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_widget_scrollbar_arrow_mode(luminance)) {
+    case 2:
+      return Some(RelativeLuminanceUtils::Adjust(aButtonColor, 0.117f));
+    case 1:
+      return Some(NS_RGBA(0, 0, 0, NS_GET_A(aButtonColor)));
+    default:
+      return Some(NS_RGBA(255, 255, 255, NS_GET_A(aButtonColor)));
+  }
+#else
   // Color with luminance larger than 0.72 has contrast ratio over 4.6
   // to color with luminance of gray 96, so this value is chosen for
   // this range. It is the luminance of gray 221.
@@ -322,6 +356,7 @@ Maybe<nscolor> ScrollbarDrawing::GetScrollbarArrowColor(nscolor aButtonColor) {
     return Some(NS_RGBA(0, 0, 0, NS_GET_A(aButtonColor)));
   }
   return Some(NS_RGBA(255, 255, 255, NS_GET_A(aButtonColor)));
+#endif
 }
 
 std::pair<sRGBColor, sRGBColor> ScrollbarDrawing::ComputeScrollbarButtonColors(

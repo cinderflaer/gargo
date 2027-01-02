@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ThemeDrawing.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::widget {
 
@@ -29,10 +32,14 @@ LayoutDeviceIntCoord ThemeDrawing::SnapBorderWidth(CSSCoord aCssWidth,
 }
 
 LayoutDeviceIntCoord ThemeDrawing::SnapBorderWidth(LayoutDeviceCoord aWidth) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_snap_border_width(float(aWidth));
+#else
   if (aWidth == 0.0f) {
     return 0;
   }
   return std::max(LayoutDeviceIntCoord(1), aWidth.Truncated());
+#endif
 }
 
 /*static*/
@@ -141,12 +148,17 @@ void ThemeDrawing::PaintRoundedRectWithRadius(
 
   LayoutDeviceCoord radius(aRadius * aDpiRatio - borderWidth * 0.5f);
   // Fix up the radius if it's too large with the rect we're going to paint.
+#ifdef MOZ_FIREBLOOD_GECKO
+  radius = fb_widget_clamp_corner_radius(float(radius), float(rect.width),
+                                         float(rect.height));
+#else
   {
     LayoutDeviceCoord min = std::min(rect.width, rect.height);
     if (radius * 2.0f > min) {
       radius = min * 0.5f;
     }
   }
+#endif
 
   Maybe<gfx::ColorPattern> backgroundPattern;
   if (aBackgroundColor.a != 0.0f) {

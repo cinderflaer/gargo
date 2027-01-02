@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "TouchResampler.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 /**
  * TouchResampler implementation
@@ -288,9 +291,16 @@ ScreenIntPoint TouchResampler::TouchInfo::ResampleAtTime(
   double y1 = mBaseDataPoint->mPosition.y;
   double y2 = mLatestDataPoint->mPosition.y;
 
-  int32_t resampledX = round(x1 + t * (x2 - x1));
-  int32_t resampledY = round(y1 + t * (y2 - y1));
-  return ScreenIntPoint(resampledX, resampledY);
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t resampledX = 0;
+  int32_t resampledY = 0;
+  if (fb_widget_resample_point(x1, y1, x2, y2, t, &resampledX, &resampledY)) {
+    return ScreenIntPoint(resampledX, resampledY);
+  }
+#endif
+  int32_t resampledXFallback = round(x1 + t * (x2 - x1));
+  int32_t resampledYFallback = round(y1 + t * (y2 - y1));
+  return ScreenIntPoint(resampledXFallback, resampledYFallback);
 }
 
 void TouchResampler::CurrentTouches::UpdateFromEvent(

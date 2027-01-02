@@ -7,6 +7,9 @@
 #include "mozilla/MathAlgorithms.h"
 #include "nsDebug.h"
 #include "SharedMemoryCursor.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::ipc::shared_memory {
 
@@ -98,7 +101,11 @@ bool Cursor::EnsureMapping() {
         return false;
       }
       // Try to allocate a smaller chunk next time.
+#ifdef MOZ_FIREBLOOD_GECKO
+      mChunkSize = static_cast<size_t>(fb_widget_shmem_backoff_chunk(chunkSize));
+#else
       mChunkSize = RoundUpPow2(chunkSize) >> 1;
+#endif
     }
   }
   return true;
