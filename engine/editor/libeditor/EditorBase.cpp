@@ -8587,9 +8587,17 @@ EditorBase::AutoEditActionDataSetter::AutoEditActionDataSetter(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_ea_compute_ec(
+          static_cast<int32_t>(aEditAction),
+          static_cast<int32_t>(EditAction::eNone),
+          static_cast<int32_t>(EditAction::eNotEditing),
+          static_cast<int32_t>(EditAction::eInitializing)) != 0) {
+#else
   if (aEditAction != EditAction::eNone &&
       aEditAction != EditAction::eNotEditing &&
       aEditAction != EditAction::eInitializing) {
+#endif
     mEditContext = aEditorBase.ComputeEditContext();
   }
 
@@ -8632,7 +8640,13 @@ EditorBase::AutoEditActionDataSetter::AutoEditActionDataSetter(
 EditorBase::AutoEditActionDataSetter::~AutoEditActionDataSetter() {
   MOZ_ASSERT(mHasCanHandleChecked);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_ea_dtor_skip(
+          mSelection != nullptr ? 1 : 0,
+          mEditorBase.mEditActionData == this ? 1 : 0) != 0) {
+#else
   if (!mSelection || NS_WARN_IF(mEditorBase.mEditActionData != this)) {
+#endif
     return;
   }
   mEditorBase.mEditActionData = mParentData;
@@ -8645,7 +8659,12 @@ EditorBase::AutoEditActionDataSetter::~AutoEditActionDataSetter() {
 }
 
 void EditorBase::AutoEditActionDataSetter::OnEditorInitialized() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_ea_on_init_reinit(
+          mEditorWasDestroyedDuringHandlingEditAction ? 1 : 0) != 0) {
+#else
   if (mEditorWasDestroyedDuringHandlingEditAction) {
+#endif
     mEditorWasReinitialized = true;
   }
   if (mEditorBase.IsTextEditor()) {
@@ -8661,7 +8680,11 @@ void EditorBase::AutoEditActionDataSetter::UpdateSelectionCache(
     Selection& aSelection) {
   MOZ_ASSERT(aSelection.GetType() == SelectionType::eNormal);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_ea_upd_sel_same(mSelection == &aSelection ? 1 : 0) != 0) {
+#else
   if (mSelection == &aSelection) {
+#endif
     return;
   }
 
@@ -8686,7 +8709,13 @@ void EditorBase::AutoEditActionDataSetter::UpdateSelectionCache(
 
   // If the old selection is in batch, we should end the batch which
   // `EditorBase::BeginUpdateViewBatch` started.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_ea_upd_sel_end_batch(
+          static_cast<uint32_t>(mEditorBase.mUpdateCount),
+          previousSelection != nullptr ? 1 : 0) != 0) {
+#else
   if (mEditorBase.mUpdateCount && previousSelection) {
+#endif
     previousSelection->EndBatchChanges(__FUNCTION__);
   }
 
@@ -8710,7 +8739,12 @@ void EditorBase::AutoEditActionDataSetter::UpdateSelectionCache(
   }
 
   // Restart the batching in the new selection.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_ea_upd_sel_restart_batch(
+          static_cast<uint32_t>(mEditorBase.mUpdateCount)) != 0) {
+#else
   if (mEditorBase.mUpdateCount) {
+#endif
     aSelection.StartBatchChanges(__FUNCTION__);
   }
 }
@@ -8737,7 +8771,11 @@ void EditorBase::AutoEditActionDataSetter::SetColorData(
              "It's too late to set data since this may have already dispatched "
              "a beforeinput event");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_ea_set_color_empty(aData.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (aData.IsEmpty()) {
+#endif
     // When removing color/background-color, let's use empty string.
     mData.Truncate();
     MOZ_ASSERT(!mData.IsVoid());
@@ -8797,10 +8835,19 @@ void EditorBase::AutoEditActionDataSetter::InitializeDataTransferWithClipboard(
   // mDataTransfer will be used for eEditorInput event, but we can keep
   // using ePaste and ePasteNoFormatting here.  If we need to use eEditorInput,
   // we need to create eEditorInputNoFormatting or something...
+#ifdef MOZ_FIREBLOOD_GECKO
+  EventMessage message = static_cast<EventMessage>(
+      fb_widget_edb5_ea_dt_msg_is_fmt(
+          static_cast<int32_t>(aSettingDataTransfer),
+          static_cast<int32_t>(SettingDataTransfer::eWithFormat),
+          static_cast<int32_t>(ePaste),
+          static_cast<int32_t>(ePasteNoFormatting)));
+#else
   EventMessage message =
       (aSettingDataTransfer == SettingDataTransfer::eWithFormat)
           ? ePaste
           : ePasteNoFormatting;
+#endif
   if (aDataTransfer) {
     // The DataTransfer being passed in will be used in a paste event, which
     // means it will be cleared after that event is done firing. We don't want
@@ -8828,10 +8875,16 @@ void EditorBase::AutoEditActionDataSetter::AppendTargetRange(
 bool EditorBase::AutoEditActionDataSetter::IsBeforeInputEventEnabled() const {
   // Don't dispatch "beforeinput" event when the editor user makes us stop
   // dispatching input event.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_edb5_ea_before_input_en(
+             mEditorBase.IsSuppressingDispatchingInputEvent() ? 1 : 0,
+             EditorBase::TreatAsUserInput(mPrincipal) ? 1 : 0) != 0;
+#else
   if (mEditorBase.IsSuppressingDispatchingInputEvent()) {
     return false;
   }
   return EditorBase::TreatAsUserInput(mPrincipal);
+#endif
 }
 
 // static
@@ -8839,6 +8892,14 @@ bool EditorBase::TreatAsUserInput(nsIPrincipal* aPrincipal) {
   // If aPrincipal it not nullptr, it means that the caller is handling an edit
   // action which is requested by JS.  If it's not chrome script, we shouldn't
   // dispatch "beforeinput" event.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_edb5_treat_user_input(
+             aPrincipal != nullptr ? 1 : 0,
+             aPrincipal && aPrincipal->IsSystemPrincipal() ? 1 : 0,
+             aPrincipal && aPrincipal->GetIsAddonOrExpandedAddonPrincipal()
+                 ? 1
+                 : 0) != 0;
+#else
   if (aPrincipal && !aPrincipal->IsSystemPrincipal()) {
     // But if it's content script of an addon, `execCommand` calls are a
     // part of browser's default action from point of view of web apps.
@@ -8850,12 +8911,18 @@ bool EditorBase::TreatAsUserInput(nsIPrincipal* aPrincipal) {
   }
 
   return true;
+#endif
 }
 
 nsresult EditorBase::AutoEditActionDataSetter::MaybeFlushPendingNotifications()
     const {
   MOZ_ASSERT(CanHandle());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_ea_flush_skip(
+          MayEditActionRequireLayout(mRawEditAction) ? 1 : 0) != 0) {
+#else
   if (!MayEditActionRequireLayout(mRawEditAction)) {
+#endif
     return NS_SUCCESS_DOM_NO_OPERATION;
   }
   OwningNonNull<EditorBase> editorBase = mEditorBase;
@@ -8898,8 +8965,15 @@ nsresult EditorBase::AutoEditActionDataSetter::MaybeDispatchBeforeInputEvent(
   // If we're called from OnCompositionEnd(), we shouldn't dispatch
   // "beforeinput" event since the preceding OnCompositionChange() call has
   // already dispatched "beforeinput" event for this.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_ea_disp_skip_comp(
+          static_cast<int32_t>(mEditAction),
+          static_cast<int32_t>(EditAction::eCommitComposition),
+          static_cast<int32_t>(EditAction::eCancelComposition)) != 0) {
+#else
   if (mEditAction == EditAction::eCommitComposition ||
       mEditAction == EditAction::eCancelComposition) {
+#endif
     return NS_OK;
   }
 
@@ -8919,10 +8993,19 @@ nsresult EditorBase::AutoEditActionDataSetter::MaybeDispatchBeforeInputEvent(
   }
   OwningNonNull<EditorBase> editorBase = mEditorBase;
   EditorInputType inputType = ToInputType(mEditAction);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_ea_disp_clear_ec_ranges(
+          targetElement->HasFlag(ELEMENT_HAS_EDIT_CONTEXT) ? 1 : 0,
+          targetElement->IsHTMLElement(nsGkAtoms::canvas) ? 1 : 0,
+          static_cast<int32_t>(mEditAction),
+          static_cast<int32_t>(EditAction::eUpdateComposition),
+          static_cast<int32_t>(EditAction::eUpdateCompositionToCommit)) != 0) {
+#else
   if (targetElement->HasFlag(ELEMENT_HAS_EDIT_CONTEXT) &&
       (targetElement->IsHTMLElement(nsGkAtoms::canvas) ||
        mEditAction == EditAction::eUpdateComposition ||
        mEditAction == EditAction::eUpdateCompositionToCommit)) {
+#endif
     // targetRanges should be empty for <canvas>-based EditContext.
     // Also probably for composition in DOM-based EditContext
     // as well: https://github.com/w3c/edit-context/issues/133
@@ -8930,9 +9013,16 @@ nsresult EditorBase::AutoEditActionDataSetter::MaybeDispatchBeforeInputEvent(
   } else if (editorBase->IsHTMLEditor() && mTargetRanges.IsEmpty()) {
     // If the edit action will delete selected ranges, compute the range
     // strictly.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_edb5_ea_disp_del_ranges(
+            MayEditActionDeleteAroundCollapsedSelection(mEditAction) ? 1 : 0,
+            editorBase->SelectionRef().IsCollapsed() ? 1 : 0,
+            MayEditActionDeleteSelection(mEditAction) ? 1 : 0) != 0) {
+#else
     if (MayEditActionDeleteAroundCollapsedSelection(mEditAction) ||
         (!editorBase->SelectionRef().IsCollapsed() &&
          MayEditActionDeleteSelection(mEditAction))) {
+#endif
       if (!editorBase
                ->FlushPendingNotificationsIfToHandleDeletionWithFrameSelection(
                    aDeleteDirectionAndAmount)) {
@@ -8950,7 +9040,13 @@ nsresult EditorBase::AutoEditActionDataSetter::MaybeDispatchBeforeInputEvent(
           NS_WARNING("HTMLEditor::ComputeTargetRanges() destroyed the editor");
           return NS_ERROR_EDITOR_DESTROYED;
         }
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_edb5_ea_disp_no_edit_range(
+                static_cast<int32_t>(rv),
+                static_cast<int32_t>(NS_ERROR_EDITOR_NO_EDITABLE_RANGE)) != 0) {
+#else
         if (rv == NS_ERROR_EDITOR_NO_EDITABLE_RANGE) {
+#endif
           // For now, keep dispatching `beforeinput` event even if no selection
           // range can be editable.
           rv = NS_OK;
@@ -8977,8 +9073,14 @@ nsresult EditorBase::AutoEditActionDataSetter::MaybeDispatchBeforeInputEvent(
           const dom::Range* range = editorBase->SelectionRef().GetRangeAt(i);
           MOZ_ASSERT(range);
           MOZ_ASSERT(range->IsPositioned());
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (MOZ_UNLIKELY(NS_WARN_IF(fb_widget_edb5_ea_disp_bad_range(
+                               range != nullptr ? 1 : 0,
+                               range && range->IsPositioned() ? 1 : 0) != 0))) {
+#else
           if (MOZ_UNLIKELY(NS_WARN_IF(!range)) ||
               MOZ_UNLIKELY(NS_WARN_IF(!range->IsPositioned()))) {
+#endif
             continue;
           }
           // Now, we need to fix the offset of target range because it may
@@ -8987,8 +9089,15 @@ nsresult EditorBase::AutoEditActionDataSetter::MaybeDispatchBeforeInputEvent(
           RefPtr<StaticRange> targetRange = StaticRange::Create(
               range->GetStartContainer(), range->StartOffset(),
               range->GetEndContainer(), range->EndOffset(), IgnoreErrors());
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (NS_WARN_IF(fb_widget_edb5_ea_disp_bad_target(
+                             targetRange != nullptr ? 1 : 0,
+                             targetRange && targetRange->IsPositioned() ? 1 : 0) !=
+                         0)) {
+#else
           if (NS_WARN_IF(!targetRange) ||
               NS_WARN_IF(!targetRange->IsPositioned())) {
+#endif
             continue;
           }
           mTargetRanges.AppendElement(std::move(targetRange));
@@ -8997,10 +9106,18 @@ nsresult EditorBase::AutoEditActionDataSetter::MaybeDispatchBeforeInputEvent(
     }
   }
   nsEventStatus status = nsEventStatus_eIgnore;
+#ifdef MOZ_FIREBLOOD_GECKO
+  InputEventOptions::NeverCancelable neverCancelable =
+      fb_widget_edb5_ea_disp_never_cancel(
+          mMakeBeforeInputEventNonCancelable ? 1 : 0) != 0
+          ? InputEventOptions::NeverCancelable::Yes
+          : InputEventOptions::NeverCancelable::No;
+#else
   InputEventOptions::NeverCancelable neverCancelable =
       mMakeBeforeInputEventNonCancelable
           ? InputEventOptions::NeverCancelable::Yes
           : InputEventOptions::NeverCancelable::No;
+#endif
   WillDispatchInputEvent();
   MOZ_LOG(gEventLog, LogLevel::Info,
           ("%p %s: Dispatching \"beforeinput\" event: { inputType=\"%s\" }...",
@@ -9029,14 +9146,27 @@ nsresult EditorBase::AutoEditActionDataSetter::MaybeDispatchBeforeInputEvent(
     NS_WARNING("nsContentUtils::DispatchInputEvent() failed");
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_ea_disp_was_canceled(
+          static_cast<int32_t>(status),
+          static_cast<int32_t>(nsEventStatus_eConsumeNoDefault)) != 0) {
+#else
   if (status == nsEventStatus_eConsumeNoDefault) {
+#endif
     MarkEditActionCanceled();
     return NS_ERROR_EDITOR_ACTION_CANCELED;
   }
 
   nsCOMPtr<nsIWidget> widget = editorBase->GetWidget();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_ea_disp_skip_text_evt(
+          StaticPrefs::dom_events_textevent_enabled() ? 1 : 0,
+          targetElement->IsInComposedDoc() ? 1 : 0,
+          widget != nullptr ? 1 : 0) != 0) {
+#else
   if (!StaticPrefs::dom_events_textevent_enabled() ||
       !targetElement->IsInComposedDoc() || !widget) {
+#endif
     return NS_OK;
   }
   nsString textInputData;
@@ -9047,7 +9177,13 @@ nsresult EditorBase::AutoEditActionDataSetter::MaybeDispatchBeforeInputEvent(
       // textInput event, but we need to dispatch it for the last composition
       // change because web apps should know the inserting commit string as
       // same as input from keyboard.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_edb5_ea_disp_skip_comp_txt(
+              static_cast<int32_t>(mEditAction),
+              static_cast<int32_t>(EditAction::eUpdateComposition)) != 0) {
+#else
       if (mEditAction == EditAction::eUpdateComposition) {
+#endif
         return NS_OK;
       }
       [[fallthrough]];
@@ -9068,7 +9204,13 @@ nsresult EditorBase::AutoEditActionDataSetter::MaybeDispatchBeforeInputEvent(
       // Don't dispatch `textInput` on <input> because Chrome does not do it.
       // On the other hand, we need to dispatch it on <textarea> and
       // contenteditable.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_edb5_ea_disp_skip_single_line(
+              mEditorBase.IsTextEditor() ? 1 : 0,
+              mEditorBase.IsSingleLineEditor() ? 1 : 0) != 0) {
+#else
       if (mEditorBase.IsTextEditor() && mEditorBase.IsSingleLineEditor()) {
+#endif
         return NS_OK;
       }
       textInputData.Assign(u'\n');
@@ -9097,7 +9239,13 @@ nsresult EditorBase::AutoEditActionDataSetter::MaybeDispatchBeforeInputEvent(
     NS_WARNING("AsyncEventDispatcher::RunDOMEventWhenSafe() failed");
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_ea_disp_txt_canceled(
+          static_cast<int32_t>(status),
+          static_cast<int32_t>(nsEventStatus_eConsumeNoDefault)) != 0) {
+#else
   if (status == nsEventStatus_eConsumeNoDefault) {
+#endif
     MarkEditActionCanceled();
     return NS_ERROR_EDITOR_ACTION_CANCELED;
   }
@@ -9133,13 +9281,25 @@ nsresult EditorBase::TopLevelEditSubActionData::AddPointToChangedRange(
 nsresult EditorBase::TopLevelEditSubActionData::AddRangeToChangedRange(
     const HTMLEditor& aHTMLEditor, const EditorRawDOMPoint& aStart,
     const EditorRawDOMPoint& aEnd) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_edb5_tld_bad_pts(
+                     aStart.IsSet() ? 1 : 0, aEnd.IsSet() ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!aStart.IsSet()) || NS_WARN_IF(!aEnd.IsSet())) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_tld_outside_root(
+          aHTMLEditor.IsDescendantOfRoot(aStart.GetContainer()) ? 1 : 0,
+          aStart.GetContainer() == aEnd.GetContainer() ? 1 : 0,
+          aHTMLEditor.IsDescendantOfRoot(aEnd.GetContainer()) ? 1 : 0) != 0) {
+#else
   if (!aHTMLEditor.IsDescendantOfRoot(aStart.GetContainer()) ||
       (aStart.GetContainer() != aEnd.GetContainer() &&
        !aHTMLEditor.IsDescendantOfRoot(aEnd.GetContainer()))) {
+#endif
     return NS_OK;
   }
 
@@ -9164,7 +9324,11 @@ nsresult EditorBase::TopLevelEditSubActionData::AddRangeToChangedRange(
   }
 
   // If aStart is before start of mChangedRange, reset the start.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_tld_set_start(*relation) != 0) {
+#else
   if (*relation > 0) {
+#endif
     ErrorResult error;
     mChangedRange->SetStart(aStart.ToRawRangeBoundary(), error);
     if (error.Failed()) {
@@ -9182,7 +9346,11 @@ nsresult EditorBase::TopLevelEditSubActionData::AddRangeToChangedRange(
   }
 
   // If aEnd is after end of mChangedRange, reset the end.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_tld_set_end(*relation) != 0) {
+#else
   if (*relation < 0) {
+#endif
     ErrorResult error;
     mChangedRange->SetEnd(aEnd.ToRawRangeBoundary(), error);
     if (error.Failed()) {
@@ -9198,11 +9366,24 @@ void EditorBase::TopLevelEditSubActionData::DidCreateElement(
     EditorBase& aEditorBase, Element& aNewElement) {
   MOZ_ASSERT(aEditorBase.AsHTMLEditor());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_tld_did_create_skip(
+          aEditorBase.mInitSucceeded ? 1 : 0,
+          aEditorBase.Destroyed() ? 1 : 0) != 0) {
+#else
   if (!aEditorBase.mInitSucceeded || aEditorBase.Destroyed()) {
+#endif
     return;  // We have not been initialized yet or already been destroyed.
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_tld_skip_adjust(
+          aEditorBase.EditSubActionDataRef().mAdjustChangedRangeFromListener
+              ? 1
+              : 0) != 0) {
+#else
   if (!aEditorBase.EditSubActionDataRef().mAdjustChangedRangeFromListener) {
+#endif
     return;  // Temporarily disabled by edit sub-action handler.
   }
 
@@ -9217,11 +9398,24 @@ void EditorBase::TopLevelEditSubActionData::DidInsertContent(
     EditorBase& aEditorBase, nsIContent& aNewContent) {
   MOZ_ASSERT(aEditorBase.AsHTMLEditor());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_tld_did_ins_skip(
+          aEditorBase.mInitSucceeded ? 1 : 0,
+          aEditorBase.Destroyed() ? 1 : 0) != 0) {
+#else
   if (!aEditorBase.mInitSucceeded || aEditorBase.Destroyed()) {
+#endif
     return;  // We have not been initialized yet or already been destroyed.
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_tld_did_ins_skip_adj(
+          aEditorBase.EditSubActionDataRef().mAdjustChangedRangeFromListener
+              ? 1
+              : 0) != 0) {
+#else
   if (!aEditorBase.EditSubActionDataRef().mAdjustChangedRangeFromListener) {
+#endif
     return;  // Temporarily disabled by edit sub-action handler.
   }
 
@@ -9236,11 +9430,24 @@ void EditorBase::TopLevelEditSubActionData::WillDeleteContent(
     EditorBase& aEditorBase, nsIContent& aRemovingContent) {
   MOZ_ASSERT(aEditorBase.AsHTMLEditor());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_tld_will_del_skip(
+          aEditorBase.mInitSucceeded ? 1 : 0,
+          aEditorBase.Destroyed() ? 1 : 0) != 0) {
+#else
   if (!aEditorBase.mInitSucceeded || aEditorBase.Destroyed()) {
+#endif
     return;  // We have not been initialized yet or already been destroyed.
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_tld_will_del_skip_adj(
+          aEditorBase.EditSubActionDataRef().mAdjustChangedRangeFromListener
+              ? 1
+              : 0) != 0) {
+#else
   if (!aEditorBase.EditSubActionDataRef().mAdjustChangedRangeFromListener) {
+#endif
     return;  // Temporarily disabled by edit sub-action handler.
   }
 
@@ -9256,11 +9463,24 @@ void EditorBase::TopLevelEditSubActionData::DidSplitContent(
     nsIContent& aNewContent) {
   MOZ_ASSERT(aEditorBase.AsHTMLEditor());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_tld_did_split_skip(
+          aEditorBase.mInitSucceeded ? 1 : 0,
+          aEditorBase.Destroyed() ? 1 : 0) != 0) {
+#else
   if (!aEditorBase.mInitSucceeded || aEditorBase.Destroyed()) {
+#endif
     return;  // We have not been initialized yet or already been destroyed.
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_tld_did_split_skip_adj(
+          aEditorBase.EditSubActionDataRef().mAdjustChangedRangeFromListener
+              ? 1
+              : 0) != 0) {
+#else
   if (!aEditorBase.EditSubActionDataRef().mAdjustChangedRangeFromListener) {
+#endif
     return;  // Temporarily disabled by edit sub-action handler.
   }
 
@@ -9276,11 +9496,24 @@ void EditorBase::TopLevelEditSubActionData::DidJoinContents(
     EditorBase& aEditorBase, const EditorRawDOMPoint& aJoinedPoint) {
   MOZ_ASSERT(aEditorBase.AsHTMLEditor());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_tld_did_join_skip(
+          aEditorBase.mInitSucceeded ? 1 : 0,
+          aEditorBase.Destroyed() ? 1 : 0) != 0) {
+#else
   if (!aEditorBase.mInitSucceeded || aEditorBase.Destroyed()) {
+#endif
     return;  // We have not been initialized yet or already been destroyed.
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_tld_did_join_skip_adj(
+          aEditorBase.EditSubActionDataRef().mAdjustChangedRangeFromListener
+              ? 1
+              : 0) != 0) {
+#else
   if (!aEditorBase.EditSubActionDataRef().mAdjustChangedRangeFromListener) {
+#endif
     return;  // Temporarily disabled by edit sub-action handler.
   }
 
@@ -9296,11 +9529,24 @@ void EditorBase::TopLevelEditSubActionData::DidInsertText(
     const EditorRawDOMPoint& aInsertionEnd) {
   MOZ_ASSERT(aEditorBase.AsHTMLEditor());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_tld_did_ins_txt_skip(
+          aEditorBase.mInitSucceeded ? 1 : 0,
+          aEditorBase.Destroyed() ? 1 : 0) != 0) {
+#else
   if (!aEditorBase.mInitSucceeded || aEditorBase.Destroyed()) {
+#endif
     return;  // We have not been initialized yet or already been destroyed.
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_tld_did_ins_txt_skip_adj(
+          aEditorBase.EditSubActionDataRef().mAdjustChangedRangeFromListener
+              ? 1
+              : 0) != 0) {
+#else
   if (!aEditorBase.EditSubActionDataRef().mAdjustChangedRangeFromListener) {
+#endif
     return;  // Temporarily disabled by edit sub-action handler.
   }
 
@@ -9315,7 +9561,13 @@ void EditorBase::TopLevelEditSubActionData::DidDeleteText(
     EditorBase& aEditorBase, const EditorRawDOMPoint& aStartInTextNode) {
   MOZ_ASSERT(aEditorBase.AsHTMLEditor());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_tld_did_del_txt_skip(
+          aEditorBase.mInitSucceeded ? 1 : 0,
+          aEditorBase.Destroyed() ? 1 : 0) != 0) {
+#else
   if (!aEditorBase.mInitSucceeded || aEditorBase.Destroyed()) {
+#endif
     return;  // We have not been initialized yet or already been destroyed.
   }
 
@@ -9337,7 +9589,13 @@ void EditorBase::TopLevelEditSubActionData::WillDeleteRange(
   MOZ_ASSERT(aStart.IsSet());
   MOZ_ASSERT(aEnd.IsSet());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_tld_will_del_rng_skip(
+          aEditorBase.mInitSucceeded ? 1 : 0,
+          aEditorBase.Destroyed() ? 1 : 0) != 0) {
+#else
   if (!aEditorBase.mInitSucceeded || aEditorBase.Destroyed()) {
+#endif
     return;  // We have not been initialized yet or already been destroyed.
   }
 
@@ -9384,14 +9642,26 @@ nsISelectionController* EditorBase::GetSelectionController() const {
   if (mSelectionController) {
     return mSelectionController;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_get_sel_ctrl_fallback(mDocument != nullptr ? 1 : 0) != 0) {
+#else
   if (!mDocument) {
+#endif
     return nullptr;
   }
   return mDocument->GetPresShell();
 }
 
 bool EditorBase::ArePreservingSelection() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_edb5_are_preserving_sel(
+             IsEditActionDataAvailable() ? 1 : 0,
+             IsEditActionDataAvailable()
+                 ? static_cast<uint32_t>(SavedSelectionRef().RangeCount())
+                 : 0) != 0;
+#else
   return IsEditActionDataAvailable() && SavedSelectionRef().RangeCount();
+#endif
 }
 
 void EditorBase::PreserveSelectionAcrossActions() {
@@ -9404,7 +9674,12 @@ void EditorBase::PreserveSelectionAcrossActions() {
 nsresult EditorBase::RestorePreservedSelection() {
   MOZ_ASSERT(IsEditActionDataAvailable());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_restore_sel_empty(
+          static_cast<uint32_t>(SavedSelectionRef().RangeCount())) != 0) {
+#else
   if (!SavedSelectionRef().RangeCount()) {
+#endif
     // XXX Returning error when it does not store is odd because no selection
     //     ranges is not illegal case in general.
     return NS_ERROR_FAILURE;
@@ -9443,7 +9718,12 @@ nsresult EditorBase::GetDataFromDataTransferOrClipboard(
       // and not fall back to the clipboard to avoid bypassing a BLOCK result
       // from Content Analysis (bug 1936204). There are some exceptions which
       // are dealt with later, however.
+#ifdef MOZ_FIREBLOOD_GECKO
+      readFromClipboard =
+          fb_widget_edb5_clip_read_from_cb(snapshotIsValid ? 1 : 0) != 0;
+#else
       readFromClipboard = !snapshotIsValid;
+#endif
       if (!snapshotIsValid) {
         NS_WARNING(
             "DataTransfer::GetClipboardDataSnapshot() is not valid, falling "
@@ -9458,7 +9738,12 @@ nsresult EditorBase::GetDataFromDataTransferOrClipboard(
         NS_WARNING("nsITransferable::FlavorsTransferableCanImport() failed");
         return rv;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_edb5_clip_single_flavor(
+              static_cast<uint32_t>(transferableFlavors.Length())) != 0) {
+#else
       if (transferableFlavors.Length() == 1) {
+#endif
         // avoid creating unneeded temporary transferables
         rv = snapshot->GetDataSync(aTransferable);
         if (NS_FAILED(rv)) {
@@ -9466,7 +9751,14 @@ nsresult EditorBase::GetDataFromDataTransferOrClipboard(
         }
         // If this fails, it may be because the snapshot was invalid and we
         // didn't detect it until now, so fall back to reading the clipboard.
+#ifdef MOZ_FIREBLOOD_GECKO
+        readFromClipboard =
+            fb_widget_edb5_clip_fallback_not_avail(
+                static_cast<int32_t>(rv),
+                static_cast<int32_t>(NS_ERROR_NOT_AVAILABLE)) != 0;
+#else
         readFromClipboard = rv == NS_ERROR_NOT_AVAILABLE;
+#endif
         return rv;
       }
       AutoTArray<nsCString, 5> snapshotFlavors;
@@ -9492,7 +9784,14 @@ nsresult EditorBase::GetDataFromDataTransferOrClipboard(
             // If this fails, it may be because the snapshot was invalid and we
             // didn't detect it until now, so fall back to reading the
             // clipboard.
+#ifdef MOZ_FIREBLOOD_GECKO
+            readFromClipboard =
+                fb_widget_edb5_clip_multi_not_avail(
+                    static_cast<int32_t>(rv),
+                    static_cast<int32_t>(NS_ERROR_NOT_AVAILABLE)) != 0;
+#else
             readFromClipboard = rv == NS_ERROR_NOT_AVAILABLE;
+#endif
             return rv;
           }
           nsCOMPtr<nsISupports> data;
@@ -9516,7 +9815,12 @@ nsresult EditorBase::GetDataFromDataTransferOrClipboard(
       return NS_OK;
     }();
     // If the operation failed, only fall back to the clipboard if indicated.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_edb5_clip_done_or_no_fb(
+            NS_SUCCEEDED(rv) ? 1 : 0, readFromClipboard ? 1 : 0) != 0) {
+#else
     if (NS_SUCCEEDED(rv) || !readFromClipboard) {
+#endif
       return rv;
     }
   }
@@ -9531,7 +9835,11 @@ nsresult EditorBase::GetDataFromDataTransferOrClipboard(
   }
 
   auto* windowContext = GetDocument()->GetWindowContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb5_clip_no_win_ctx(windowContext != nullptr ? 1 : 0) != 0) {
+#else
   if (!windowContext) {
+#endif
     NS_WARNING("No window context");
     return NS_ERROR_FAILURE;
   }
