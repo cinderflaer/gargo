@@ -4,6 +4,10 @@
 
 #include "nsDocShellTelemetryUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace {
 
 struct LoadErrorTelemetryResult {
@@ -64,7 +68,12 @@ nsLiteralCString LoadErrorToTelemetryLabel(nsresult aRv) {
   MOZ_ASSERT(aRv != NS_OK);
 
   for (const auto& p : sResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_ds_rv_eq(static_cast<uint32_t>(p.mValue),
+                          static_cast<uint32_t>(aRv)) != 0) {
+#else
     if (p.mValue == aRv) {
+#endif
       return p.mLabel;
     }
   }

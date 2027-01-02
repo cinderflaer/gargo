@@ -20,6 +20,10 @@
 #include "nsCharSeparatedTokenizer.h"
 #include "mozilla/dom/StripOnShareRuleBinding.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace {
 
 mozilla::StaticRefPtr<mozilla::URLQueryStringStripper> gQueryStringStripper;
@@ -357,8 +361,15 @@ bool URLQueryStringStripper::CheckAllowList(nsIURI* aURI) {
   nsCOMPtr<nsIEffectiveTLDService> tldService =
       mozilla::components::EffectiveTLD::Service();
   nsresult rv = tldService->GetBaseDomain(aURI, 0, baseDomain);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_qs_skip_domain_err(
+          static_cast<uint32_t>(rv),
+          static_cast<uint32_t>(NS_ERROR_HOST_IS_IP_ADDRESS),
+          static_cast<uint32_t>(NS_ERROR_INSUFFICIENT_DOMAIN_LEVELS)) != 0) {
+#else
   if (rv == NS_ERROR_HOST_IS_IP_ADDRESS ||
       rv == NS_ERROR_INSUFFICIENT_DOMAIN_LEVELS) {
+#endif
     return false;
   }
   NS_ENSURE_SUCCESS(rv, false);

@@ -22,6 +22,10 @@
 #include "mozIStorageRow.h"
 #include "mozIStorageService.h"
 #include "nsAppDirectoryServiceDefs.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsComponentManagerUtils.h"
 #include "nsDirectoryServiceUtils.h"
 #include "nsError.h"
@@ -721,7 +725,12 @@ void ConcurrentConnection::PlacesInitFallbackTimerCallback(nsITimer*,
 }
 
 void ConcurrentConnection::Shutdown() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cconn_is_closed(static_cast<uint32_t>(mState),
+                               static_cast<uint32_t>(CLOSED)) != 0) {
+#else
   if (mState == CLOSED) {
+#endif
     return;
   }
   // Keep a strong reference: nulling sCCInstance below drops the singleton's

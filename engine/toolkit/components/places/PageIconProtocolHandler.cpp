@@ -22,6 +22,10 @@
 #include "nsIPipe.h"
 #include "nsIRequestObserver.h"
 #include "nsIURIMutator.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsNetUtil.h"
 #include "SimpleChannel.h"
 #include "mozilla/glean/PlacesMetrics.h"
@@ -254,7 +258,13 @@ class FaviconLoader final : public nsICancelable {
         defaultIconChannel->SetNotificationCallbacks(callbacks);
         nsLoadFlags loadFlags = 0;
         aChannel->GetLoadFlags(&loadFlags);
+#ifdef MOZ_FIREBLOOD_GECKO
+        defaultIconChannel->SetLoadFlags(fb_media_picon_add_replace(
+            static_cast<uint32_t>(loadFlags),
+            static_cast<uint32_t>(nsIChannel::LOAD_REPLACE)));
+#else
         defaultIconChannel->SetLoadFlags(loadFlags | nsIChannel::LOAD_REPLACE);
+#endif
         // Open the default icon channel directly with the outer listener,
         // rather than via Redirect(), so that:
         // - The image loader receives OnStartRequest from the chrome://

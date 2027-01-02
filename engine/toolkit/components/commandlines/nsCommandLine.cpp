@@ -22,6 +22,10 @@
 #include "nsTextFormatter.h"
 #include "nsXPCOMCID.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #ifdef MOZ_WIDGET_COCOA
 #  include <CoreFoundation/CoreFoundation.h>
 #  include "nsILocalFileMac.h"
@@ -432,7 +436,13 @@ nsresult nsCommandLine::EnumerateHandlers(EnumerateHandlersCallback aCallback,
     }
 
     rv = (aCallback)(clh, this, aClosure);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_cmdline_is_abort(static_cast<uint32_t>(rv),
+                                  static_cast<uint32_t>(NS_ERROR_ABORT)) != 0)
+      break;
+#else
     if (rv == NS_ERROR_ABORT) break;
+#endif
 
     rv = NS_OK;
   }
@@ -461,7 +471,13 @@ nsresult nsCommandLine::EnumerateValidators(
     if (!clv) continue;
 
     rv = (aCallback)(clv, this, aClosure);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_cmdline_is_abort(static_cast<uint32_t>(rv),
+                                  static_cast<uint32_t>(NS_ERROR_ABORT)) != 0)
+      break;
+#else
     if (rv == NS_ERROR_ABORT) break;
+#endif
 
     rv = NS_OK;
   }
@@ -485,10 +501,22 @@ nsCommandLine::Run() {
   nsresult rv;
 
   rv = EnumerateValidators(EnumValidate, nullptr);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cmdline_is_abort(static_cast<uint32_t>(rv),
+                                static_cast<uint32_t>(NS_ERROR_ABORT)) != 0)
+    return rv;
+#else
   if (rv == NS_ERROR_ABORT) return rv;
+#endif
 
   rv = EnumerateHandlers(EnumRun, nullptr);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cmdline_is_abort(static_cast<uint32_t>(rv),
+                                static_cast<uint32_t>(NS_ERROR_ABORT)) != 0)
+    return rv;
+#else
   if (rv == NS_ERROR_ABORT) return rv;
+#endif
 
   return NS_OK;
 }

@@ -22,6 +22,10 @@
 #include "nsIXULRuntime.h"
 #include "nsPIDOMWindowInlines.h"
 #include "nsRFPTargetSetIDL.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsRefPtrHashtable.h"
 #include "nsContentUtils.h"
 
@@ -194,9 +198,18 @@ void WindowContext::EnsureLightDOMChildren() {
 
 BrowsingContext* WindowContext::NonSyntheticLightDOMChildAt(uint32_t aIndex) {
   EnsureLightDOMChildren();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_wctx_idx_in_bounds(
+             aIndex,
+             static_cast<uint32_t>(mNonSyntheticLightDOMChildren->Length())) !=
+                 0
+             ? mNonSyntheticLightDOMChildren->ElementAt(aIndex).get()
+             : nullptr;
+#else
   return aIndex < mNonSyntheticLightDOMChildren->Length()
              ? mNonSyntheticLightDOMChildren->ElementAt(aIndex).get()
              : nullptr;
+#endif
 }
 
 uint32_t WindowContext::NonSyntheticLightDOMChildrenCount() {
@@ -431,7 +444,13 @@ void WindowContext::NotifyResetUserGestureActivation() {
 }
 
 bool WindowContext::HasBeenUserGestureActivated() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_wctx_has_user_act(
+             static_cast<uint32_t>(GetUserActivationState()),
+             static_cast<uint32_t>(UserActivation::State::None)) != 0;
+#else
   return GetUserActivationState() != UserActivation::State::None;
+#endif
 }
 
 const TimeStamp& WindowContext::GetUserGestureStart() const {
@@ -544,7 +563,13 @@ bool WindowContext::ConsumeTransientUserGestureActivation() {
 // https://html.spec.whatwg.org/multipage/interaction.html#history-action-activation
 bool WindowContext::HasValidHistoryActivation() const {
   MOZ_ASSERT(IsInProcess());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_wctx_has_hist_act(
+             static_cast<uint64_t>(mHistoryActivation),
+             static_cast<uint64_t>(mLastActivationTimestamp)) != 0;
+#else
   return mHistoryActivation != mLastActivationTimestamp;
+#endif
 }
 
 // https://html.spec.whatwg.org/multipage/interaction.html#consume-history-action-user-activation

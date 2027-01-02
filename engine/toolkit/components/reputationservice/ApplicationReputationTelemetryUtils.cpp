@@ -6,6 +6,10 @@
 #include "mozilla/Assertions.h"
 #include "chrome/common/safe_browsing/csd.pb.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using ServerLabel = mozilla::glean::application_reputation::Server2Label;
 
 struct NSErrorTelemetryResult {
@@ -76,7 +80,12 @@ ServerLabel NSErrorToLabel(nsresult aRv) {
   MOZ_ASSERT(aRv != NS_OK);
 
   for (const auto& p : sResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_rep_rv_eq(static_cast<uint32_t>(p.mValue),
+                           static_cast<uint32_t>(aRv)) != 0) {
+#else
     if (p.mValue == aRv) {
+#endif
       return p.mLabel;
     }
   }

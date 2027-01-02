@@ -23092,6 +23092,23 @@ uint8_t fb_xpcom_tok_can_read_char(uint8_t has_in, uint8_t at_end);
 uint8_t fb_xpcom_tok_phrase_step_eq(uint8_t type_eq, uint8_t frag_eq);
 uint8_t fb_xpcom_tok_is_at_end(uint8_t at_end);
 
+/* --- GARGO Media/Toolkit/Docshell Wave 31 (15 O(1) pure helpers) --- */
+uint32_t fb_media_preload_add_bg(uint32_t load_flags, uint32_t bg_mask);
+int32_t fb_media_preload_has_bg(uint32_t load_flags, uint32_t bg_mask);
+uint32_t fb_media_preload_clear_bg(uint32_t load_flags, uint32_t bg_mask);
+uint32_t fb_media_picon_add_replace(uint32_t load_flags, uint32_t replace_mask);
+uint32_t fb_media_cfav_add_replace(uint32_t load_flags, uint32_t replace_mask);
+int32_t fb_media_cmdline_is_abort(uint32_t rv, uint32_t abort_rv);
+int32_t fb_media_qs_skip_domain_err(uint32_t rv, uint32_t ip_rv, uint32_t insuff_rv);
+int32_t fb_media_wasm_is_bad_sig(uint32_t rv, uint32_t bad_sig_rv);
+int32_t fb_media_cconn_is_closed(uint32_t state, uint32_t closed_state);
+int32_t fb_media_wctx_idx_in_bounds(uint32_t idx, uint32_t len);
+int32_t fb_media_wctx_has_user_act(uint32_t state, uint32_t none_state);
+int32_t fb_media_wctx_has_hist_act(uint64_t hist_act, uint64_t last_act);
+int32_t fb_media_cbn_has_class_flag(uint32_t flags, uint32_t mask);
+int32_t fb_media_ds_rv_eq(uint32_t a, uint32_t b);
+int32_t fb_media_rep_rv_eq(uint32_t a, uint32_t b);
+
 /* GARGO Wave 29 (parser/htmlparser, xpcom/io): */
 uint8_t fb_xpcom_elem_is_non_container(uint8_t is_html, uint8_t is_container);
 uint8_t fb_xpcom_elem_tag_eq(uint32_t a, uint32_t b);

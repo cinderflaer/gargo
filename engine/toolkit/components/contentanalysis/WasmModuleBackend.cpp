@@ -22,6 +22,10 @@
 #include "nsIFile.h"
 #include "nsIInputStream.h"
 #include "nsNetUtil.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsServiceManagerUtils.h"
 #include "nsThreadUtils.h"
 #include "prio.h"
@@ -334,7 +338,14 @@ nsresult WasmModuleBackend::InvokeRunner(
         AssertIsOnMainThread();
         nsresult rv = ExtractExceptionResult(aCx, aValue);
         self->mConnectedToAgent = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+        self->mFailedSignatureVerification =
+            fb_media_wasm_is_bad_sig(
+                static_cast<uint32_t>(rv),
+                static_cast<uint32_t>(NS_ERROR_INVALID_SIGNATURE)) != 0;
+#else
         self->mFailedSignatureVerification = rv == NS_ERROR_INVALID_SIGNATURE;
+#endif
         RefPtr<ContentAnalysis> owner =
             ContentAnalysis::GetContentAnalysisFromService();
         if (owner) {

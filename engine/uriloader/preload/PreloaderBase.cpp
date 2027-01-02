@@ -14,6 +14,10 @@
 #include "nsIRedirectResultListener.h"
 #include "nsNetUtil.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 // Change this if we want to cancel and remove the associated preload on removal
 // of all <link rel=preload> tags from the tree.
 constexpr static bool kCancelAndRemovePreloadOnZeroReferences = false;
@@ -120,7 +124,13 @@ PreloaderBase::~PreloaderBase() { MOZ_ASSERT(NS_IsMainThread()); }
 void PreloaderBase::AddLoadBackgroundFlag(nsIChannel* aChannel) {
   nsLoadFlags loadFlags;
   aChannel->GetLoadFlags(&loadFlags);
+#ifdef MOZ_FIREBLOOD_GECKO
+  aChannel->SetLoadFlags(fb_media_preload_add_bg(
+      static_cast<uint32_t>(loadFlags),
+      static_cast<uint32_t>(nsIRequest::LOAD_BACKGROUND)));
+#else
   aChannel->SetLoadFlags(loadFlags | nsIRequest::LOAD_BACKGROUND);
+#endif
 }
 
 void PreloaderBase::NotifyOpen(const PreloadHashKey& aKey,
@@ -172,7 +182,13 @@ void PreloaderBase::NotifyUsage(dom::Document* aDocument,
     // regular loads by hitting its consuming tag, we need to drop that flag,
     // which also means to re-add the request from/to it's loadgroup to reflect
     // that flag change.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_preload_has_bg(
+            static_cast<uint32_t>(loadFlags),
+            static_cast<uint32_t>(nsIRequest::LOAD_BACKGROUND)) != 0) {
+#else
     if (loadFlags & nsIRequest::LOAD_BACKGROUND) {
+#endif
       nsCOMPtr<nsILoadGroup> loadGroup;
       mChannel->GetLoadGroup(getter_AddRefs(loadGroup));
 
@@ -181,7 +197,13 @@ void PreloaderBase::NotifyUsage(dom::Document* aDocument,
         mChannel->GetStatus(&status);
 
         nsresult rv = loadGroup->RemoveRequest(mChannel, nullptr, status);
+#ifdef MOZ_FIREBLOOD_GECKO
+        mChannel->SetLoadFlags(fb_media_preload_clear_bg(
+            static_cast<uint32_t>(loadFlags),
+            static_cast<uint32_t>(nsIRequest::LOAD_BACKGROUND)));
+#else
         mChannel->SetLoadFlags(loadFlags & ~nsIRequest::LOAD_BACKGROUND);
+#endif
         if (NS_SUCCEEDED(rv)) {
           loadGroup->AddRequest(mChannel, nullptr);
         }

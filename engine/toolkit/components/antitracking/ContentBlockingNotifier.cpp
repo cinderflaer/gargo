@@ -22,6 +22,10 @@
 #include "nsGlobalWindowOuter.h"
 #include "mozIThirdPartyUtil.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::dom;
 using mozilla::dom::BrowsingContext;
@@ -308,9 +312,17 @@ void NotifyBlockingDecision(nsIChannel* aTrackingChannel,
   uint32_t classificationFlags =
       classifiedChannel->GetThirdPartyClassificationFlags();
   // Partitioned tracker cookies are not allowed tracker cookies.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!partitionedTracker &&
+      fb_media_cbn_has_class_flag(
+          classificationFlags,
+          nsIClassifiedChannel::ClassificationFlags::
+              CLASSIFIED_ANY_BASIC_TRACKING) != 0) {
+#else
   if (!partitionedTracker &&
       (classificationFlags & nsIClassifiedChannel::ClassificationFlags::
                                  CLASSIFIED_ANY_BASIC_TRACKING)) {
+#endif
     ContentBlockingNotifier::OnEvent(
         aTrackingChannel, false,
         nsIWebProgressListener::STATE_COOKIES_LOADED_TRACKER, trackingOrigin);

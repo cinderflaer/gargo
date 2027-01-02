@@ -22,6 +22,10 @@
 #include "nsStringStream.h"
 #include "SimpleChannel.h"
 #include "mozilla/ScopeExit.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "mozilla/storage.h"
 #include "mozIStorageResultSet.h"
 #include "mozIStorageRow.h"
@@ -60,7 +64,13 @@ static nsresult GetDefaultIcon(nsIChannel* aOriginalChannel,
   (*aChannel)->SetNotificationCallbacks(callbacks);
   nsLoadFlags loadFlags = 0;
   aOriginalChannel->GetLoadFlags(&loadFlags);
+#ifdef MOZ_FIREBLOOD_GECKO
+  (*aChannel)->SetLoadFlags(fb_media_cfav_add_replace(
+      static_cast<uint32_t>(loadFlags),
+      static_cast<uint32_t>(nsIChannel::LOAD_REPLACE)));
+#else
   (*aChannel)->SetLoadFlags(loadFlags | nsIChannel::LOAD_REPLACE);
+#endif
   return NS_OK;
 }
 
