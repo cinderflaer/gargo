@@ -12,6 +12,9 @@
 #include "mozilla/dom/MediaList.h"
 #include "mozilla/dom/MediaQueryListEvent.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -57,8 +60,16 @@ void MediaQueryList::GetMedia(nsACString& aMedia) const {
 }
 
 bool MediaQueryList::Matches() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_mql_should_flush(
+          mViewportDependent ? 1 : 0,
+          mDocument->StyleOrLayoutObservablyDependsOnParentDocumentLayout()
+              ? 1
+              : 0) != 0) {
+#else
   if (mViewportDependent &&
       mDocument->StyleOrLayoutObservablyDependsOnParentDocumentLayout()) {
+#endif
     RefPtr<Document> doc = mDocument;
     // This is enough to trigger media query updates in the current doc, and
     // will flush the parent document layout if appropriate.
@@ -114,7 +125,12 @@ void MediaQueryList::MediaFeatureValuesChanged() {
 }
 
 bool MediaQueryList::EvaluateOnRenderingUpdate() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_mql_changed(mMatches ? 1 : 0, mMatchesOnRenderingUpdate ? 1 : 0) ==
+      0) {
+#else
   if (mMatches == mMatchesOnRenderingUpdate) {
+#endif
     return false;
   }
   mMatchesOnRenderingUpdate = mMatches;

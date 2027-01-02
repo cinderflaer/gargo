@@ -14,6 +14,9 @@
 #include "nsContentUtils.h"
 #include "nsHashKeys.h"
 #include "nsLayoutUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -47,6 +50,23 @@ ImageCacheKey::ImageCacheKey(const ImageCacheKey& aOther) = default;
 ImageCacheKey::ImageCacheKey(ImageCacheKey&& aOther) = default;
 
 bool ImageCacheKey::operator==(const ImageCacheKey& aOther) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ick_fields_eq(
+          mControllerId, aOther.mControllerId, static_cast<int32_t>(mCORSMode),
+          static_cast<int32_t>(aOther.mCORSMode), static_cast<int32_t>(mAppType),
+          static_cast<int32_t>(aOther.mAppType)) == 0) {
+    return false;
+  }
+
+  if (!mPartitionPrincipal->Equals(aOther.mPartitionPrincipal)) {
+    return false;
+  }
+
+  // For non-blob URIs, compare the URIs.
+  bool equals = false;
+  nsresult rv = mURI->Equals(aOther.mURI, &equals);
+  return fb_gfx_ick_uri_match(NS_SUCCEEDED(rv) ? 1 : 0, equals ? 1 : 0) != 0;
+#else
   if (mControllerId != aOther.mControllerId) {
     return false;
   }
@@ -67,6 +87,7 @@ bool ImageCacheKey::operator==(const ImageCacheKey& aOther) const {
   bool equals = false;
   nsresult rv = mURI->Equals(aOther.mURI, &equals);
   return NS_SUCCEEDED(rv) && equals;
+#endif
 }
 
 void ImageCacheKey::EnsureHash() const {

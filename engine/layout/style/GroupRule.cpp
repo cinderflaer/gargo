@@ -12,6 +12,9 @@
 #include "mozilla/StyleSheet.h"
 #include "mozilla/dom/CSSRuleList.h"
 #include "nsPrintfCString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 
@@ -35,10 +38,14 @@ NS_INTERFACE_MAP_BEGIN_CYCLE_COLLECTION(GroupRule)
 NS_INTERFACE_MAP_END_INHERITING(Rule)
 
 bool GroupRule::IsCCLeaf() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_grul_is_leaf(Rule::IsCCLeaf() ? 1 : 0, mRuleList ? 1 : 0) != 0;
+#else
   if (!Rule::IsCCLeaf()) {
     return false;
   }
   return !mRuleList;
+#endif
 }
 
 ServoCSSRuleList* GroupRule::CssRules() {
@@ -94,7 +101,11 @@ uint32_t GroupRule::InsertRule(const nsACString& aRule, uint32_t aIndex,
   }
 
   uint32_t count = StyleRuleCount();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_grul_insert_oob(aIndex, count) != 0) {
+#else
   if (aIndex > count) {
+#endif
     aRv.ThrowIndexSizeError(nsPrintfCString(
         "Can't insert rule at index %u because rule list length is %u", aIndex,
         count));
@@ -123,7 +134,11 @@ void GroupRule::DeleteRule(uint32_t aIndex, ErrorResult& aRv) {
   }
 
   uint32_t count = StyleRuleCount();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_grul_delete_oob(aIndex, count) != 0) {
+#else
   if (aIndex >= count) {
+#endif
     aRv.ThrowIndexSizeError(nsPrintfCString(
         "Index %u is too large for list of length %u", aIndex, count));
     return;

@@ -10,6 +10,9 @@
 #include "nsIChannel.h"
 #include "nsNetUtil.h"
 #include "nsServiceManagerUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::image {
 
@@ -52,6 +55,18 @@ class FetchDecodedImageHelper : public imgIContainerCallback,
       return;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t action = fb_gfx_fdi_notif_action(
+        aType, imgINotificationObserver::LOAD_COMPLETE,
+        imgINotificationObserver::FRAME_UPDATE,
+        imgINotificationObserver::FRAME_COMPLETE,
+        imgINotificationObserver::DECODE_COMPLETE);
+    if (action == 1) {
+      RequestDecode();
+    } else if (action == 2) {
+      OnDecodeComplete();
+    }
+#else
     if (aType == imgINotificationObserver::LOAD_COMPLETE ||
         aType == imgINotificationObserver::FRAME_UPDATE ||
         aType == imgINotificationObserver::FRAME_COMPLETE) {
@@ -61,6 +76,7 @@ class FetchDecodedImageHelper : public imgIContainerCallback,
     if (aType == imgINotificationObserver::DECODE_COMPLETE) {
       OnDecodeComplete();
     }
+#endif
   }
 
   void OnError(nsresult aStatus) {
@@ -74,7 +90,11 @@ class FetchDecodedImageHelper : public imgIContainerCallback,
   virtual ~FetchDecodedImageHelper() = default;
 
   void RequestDecode() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_fdi_has_explicit_size(mSize.Width(), mSize.Height()) != 0) {
+#else
     if (mSize.Width() && mSize.Height()) {
+#endif
       if (NS_FAILED(mImage->RequestDecodeForSize(
               mSize, imgIContainer::FLAG_ASYNC_NOTIFY,
               imgIContainer::FRAME_FIRST))) {

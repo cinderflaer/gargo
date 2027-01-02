@@ -15,6 +15,9 @@
 #include "nsISVGPaintContext.h"
 #include "nsPresContext.h"
 #include "nsStyleStruct.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -31,7 +34,13 @@ void SVGImageContext::MaybeStoreContextPaint(SVGImageContext& aContext,
                                              const nsPresContext& aPresContext,
                                              const ComputedStyle& aStyle,
                                              imgIContainer* aImgContainer) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_svgic_skip_raster(
+          aImgContainer->GetType() == imgIContainer::TYPE_VECTOR ? 1 : 0, 1) !=
+      0) {
+#else
   if (aImgContainer->GetType() != imgIContainer::TYPE_VECTOR) {
+#endif
     // Avoid this overhead for raster images.
     return;
   }
@@ -60,6 +69,35 @@ void SVGImageContext::MaybeStoreContextPaint(SVGImageContext& aContext,
   Maybe<nscolor> fill, stroke;
   Maybe<float> fillOpacity, strokeOpacity;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_svgic_has_ctx_bit(
+          static_cast<uint32_t>(style->mMozContextProperties.bits),
+          static_cast<uint32_t>(StyleContextPropertyBits::FILL),
+          style->mFill.kind.IsColor() ? 1 : 0) != 0) {
+    fill = Some(style->mFill.kind.AsColor().CalcColor(aStyle));
+  }
+  if (fb_gfx_svgic_has_ctx_bit(
+          static_cast<uint32_t>(style->mMozContextProperties.bits),
+          static_cast<uint32_t>(StyleContextPropertyBits::STROKE),
+          style->mStroke.kind.IsColor() ? 1 : 0) != 0) {
+    stroke = Some(style->mStroke.kind.AsColor().CalcColor(aStyle));
+  }
+  if (fb_gfx_svgic_has_ctx_bit(
+          static_cast<uint32_t>(style->mMozContextProperties.bits),
+          static_cast<uint32_t>(StyleContextPropertyBits::FILL_OPACITY),
+          style->mFillOpacity.IsOpacity() ? 1 : 0) != 0) {
+    fillOpacity = Some(style->mFillOpacity.AsOpacity());
+  }
+  if (fb_gfx_svgic_has_ctx_bit(
+          static_cast<uint32_t>(style->mMozContextProperties.bits),
+          static_cast<uint32_t>(StyleContextPropertyBits::STROKE_OPACITY),
+          style->mStrokeOpacity.IsOpacity() ? 1 : 0) != 0) {
+    strokeOpacity = Some(style->mStrokeOpacity.AsOpacity());
+  }
+  if (fb_gfx_svgic_has_any_paint(fill ? 1 : 0, stroke ? 1 : 0,
+                                 fillOpacity ? 1 : 0, strokeOpacity ? 1 : 0) !=
+      0) {
+#else
   if ((style->mMozContextProperties.bits & StyleContextPropertyBits::FILL) &&
       style->mFill.kind.IsColor()) {
     fill = Some(style->mFill.kind.AsColor().CalcColor(aStyle));
@@ -79,6 +117,7 @@ void SVGImageContext::MaybeStoreContextPaint(SVGImageContext& aContext,
     strokeOpacity = Some(style->mStrokeOpacity.AsOpacity());
   }
   if (fill || stroke || fillOpacity || strokeOpacity) {
+#endif
     aContext.mContextPaint =
         MakeRefPtr<SVGContextPaint>(fill, fillOpacity, stroke, strokeOpacity);
   }
@@ -88,8 +127,14 @@ void SVGImageContext::MaybeStoreContextPaint(SVGImageContext& aContext,
 void SVGImageContext::MaybeStoreContextPaint(SVGImageContext& aContext,
                                              nsISVGPaintContext* aPaintContext,
                                              imgIContainer* aImgContainer) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_svgic_skip_raster(
+          aImgContainer->GetType() == imgIContainer::TYPE_VECTOR ? 1 : 0,
+          aPaintContext ? 1 : 0) != 0) {
+#else
   if (aImgContainer->GetType() != imgIContainer::TYPE_VECTOR ||
       !aPaintContext) {
+#endif
     // Avoid this overhead for raster images.
     return;
   }
@@ -117,7 +162,13 @@ void SVGImageContext::MaybeStoreContextPaint(SVGImageContext& aContext,
   if (NS_SUCCEEDED(aPaintContext->GetFillOpacity(&opacity))) {
     fillOpacity = Some(opacity);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_svgic_has_any_paint(fill ? 1 : 0, stroke ? 1 : 0,
+                                 fillOpacity ? 1 : 0, strokeOpacity ? 1 : 0) !=
+      0) {
+#else
   if (stroke || fill || strokeOpacity || fillOpacity) {
+#endif
     aContext.mContextPaint =
         MakeRefPtr<SVGContextPaint>(fill, fillOpacity, stroke, strokeOpacity);
   }

@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "AxisPhysicsModel.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace layers {
@@ -59,8 +62,13 @@ void AxisPhysicsModel::SetPosition(double aPosition) {
 }
 
 void AxisPhysicsModel::Simulate(const TimeDuration& aDeltaTime) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  for (mProgress += aDeltaTime.ToSeconds() / kFixedTimestep;
+       fb_gfx_apm_progress_should_step(mProgress) != 0; mProgress -= 1.0) {
+#else
   for (mProgress += aDeltaTime.ToSeconds() / kFixedTimestep; mProgress > 1.0;
        mProgress -= 1.0) {
+#endif
     Integrate(kFixedTimestep);
   }
 }
@@ -75,11 +83,19 @@ void AxisPhysicsModel::Integrate(double aDeltaTime) {
   Derivative c = Evaluate(mNextState, aDeltaTime * 0.5, b);
   Derivative d = Evaluate(mNextState, aDeltaTime, c);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  double dpdt = fb_gfx_apm_rk4_deriv(a.dp, b.dp, c.dp, d.dp);
+  double dvdt = fb_gfx_apm_rk4_deriv(a.dv, b.dv, c.dv, d.dv);
+
+  mNextState.p = fb_gfx_apm_step_advance(mNextState.p, dpdt, aDeltaTime);
+  mNextState.v = fb_gfx_apm_step_advance(mNextState.v, dvdt, aDeltaTime);
+#else
   double dpdt = 1.0 / 6.0 * (a.dp + 2.0 * (b.dp + c.dp) + d.dp);
   double dvdt = 1.0 / 6.0 * (a.dv + 2.0 * (b.dv + c.dv) + d.dv);
 
   mNextState.p += dpdt * aDeltaTime;
   mNextState.v += dvdt * aDeltaTime;
+#endif
 }
 
 AxisPhysicsModel::Derivative AxisPhysicsModel::Evaluate(
@@ -92,7 +108,11 @@ AxisPhysicsModel::Derivative AxisPhysicsModel::Evaluate(
 
 double AxisPhysicsModel::LinearInterpolate(double aV1, double aV2,
                                            double aBlend) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_apm_lerp(aV1, aV2, aBlend);
+#else
   return aV1 * (1.0 - aBlend) + aV2 * aBlend;
+#endif
 }
 
 }  // namespace layers

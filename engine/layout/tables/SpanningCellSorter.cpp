@@ -9,6 +9,9 @@
 #include "SpanningCellSorter.h"
 
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -26,11 +29,19 @@ bool SpanningCellSorter::AddCell(int32_t aColSpan, int32_t aRow, int32_t aCol) {
   i->row = aRow;
   i->col = aCol;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_scs_use_array(aColSpan, ARRAY_BASE, ARRAY_SIZE) != 0) {
+    int32_t index = fb_gfx_scs_span_to_idx(aColSpan, ARRAY_BASE);
+    i->next = mArray[index];
+    mArray[index] = i;
+  } else {
+#else
   if (UseArrayForSpan(aColSpan)) {
     int32_t index = SpanToIndex(aColSpan);
     i->next = mArray[index];
     mArray[index] = i;
   } else {
+#endif
     Item*& entryItems = mHashTable.LookupOrInsert(aColSpan, nullptr);
 
     i->next = entryItems;
@@ -66,7 +77,12 @@ SpanningCellSorter::Item* SpanningCellSorter::GetNext(int32_t* aColSpan) {
       }
       if (mEnumerationIndex < ARRAY_SIZE) {
         Item* result = mArray[mEnumerationIndex];
+#ifdef MOZ_FIREBLOOD_GECKO
+        *aColSpan = fb_gfx_scs_idx_to_span(static_cast<int32_t>(mEnumerationIndex),
+                                           ARRAY_BASE);
+#else
         *aColSpan = IndexToSpan(mEnumerationIndex);
+#endif
         NS_ASSERTION(result, "logic error");
 #ifdef DEBUG_SPANNING_CELL_SORTER
         printf(

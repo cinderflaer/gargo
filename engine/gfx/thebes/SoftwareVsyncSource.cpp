@@ -8,6 +8,9 @@
 #include "base/task.h"
 #include "gfxPlatform.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::gfx {
 
@@ -32,7 +35,11 @@ SoftwareVsyncSource::~SoftwareVsyncSource() {
 void SoftwareVsyncSource::EnableVsync() {
   MOZ_ASSERT(mVsyncThread->IsRunning());
   if (NS_IsMainThread()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_svs_should_toggle(mVsyncEnabled ? 1 : 0, 1) == 0) {
+#else
     if (mVsyncEnabled) {
+#endif
       return;
     }
     mVsyncEnabled = true;
@@ -52,7 +59,11 @@ void SoftwareVsyncSource::EnableVsync() {
 void SoftwareVsyncSource::DisableVsync() {
   MOZ_ASSERT(mVsyncThread->IsRunning());
   if (NS_IsMainThread()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_svs_should_toggle(mVsyncEnabled ? 1 : 0, 0) == 0) {
+#else
     if (!mVsyncEnabled) {
+#endif
       return;
     }
     mVsyncEnabled = false;
@@ -116,10 +127,18 @@ void SoftwareVsyncSource::ScheduleNextVsync(TimeStamp aVsyncTimestamp) {
   TimeDuration vsyncRate = GetVsyncRate();
   TimeStamp nextVsync = aVsyncTimestamp + vsyncRate;
   TimeDuration delay = nextVsync - TimeStamp::Now();
+#ifdef MOZ_FIREBLOOD_GECKO
+  double delayMs = delay.ToMilliseconds();
+  if (fb_gfx_svs_need_clamp_delay(delayMs) != 0) {
+    delay = TimeDuration::FromMilliseconds(fb_gfx_svs_clamp_delay_ms(delayMs));
+    nextVsync = TimeStamp::Now();
+  }
+#else
   if (delay.ToMilliseconds() < 0) {
     delay = TimeDuration::FromMilliseconds(0);
     nextVsync = TimeStamp::Now();
   }
+#endif
 
   TimeStamp outputTime = nextVsync + vsyncRate;
 

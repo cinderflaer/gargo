@@ -14,6 +14,9 @@
 #include "mozilla/dom/DocumentOrShadowRoot.h"
 #include "nsCCUncollectableMarker.h"
 #include "nsWrapperCacheInlines.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -74,7 +77,13 @@ NS_IMPL_CYCLE_COLLECTION_CAN_SKIP_IN_CC_BEGIN(Rule)
   // Please see documentation for nsCycleCollectionParticipant::CanSkip* for why
   // we need to check HasNothingToTrace here but not in the other two CanSkip
   // methods.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_rule_can_skip_in_cc(tmp->IsCCLeaf() ? 1 : 0,
+                                    tmp->IsKnownLive() ? 1 : 0,
+                                    tmp->HasNothingToTrace(tmp) ? 1 : 0) != 0;
+#else
   return tmp->IsCCLeaf() || (tmp->IsKnownLive() && tmp->HasNothingToTrace(tmp));
+#endif
 NS_IMPL_CYCLE_COLLECTION_CAN_SKIP_IN_CC_END
 
 NS_IMPL_CYCLE_COLLECTION_CAN_SKIP_THIS_BEGIN(Rule)
@@ -123,7 +132,12 @@ bool Rule::IsReadOnly() const {
                  mSheet->IsReadOnly() == mParentRule->IsReadOnly(),
              "a parent rule should be read only iff the owning sheet is "
              "read only");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_rule_is_readonly(mSheet ? 1 : 0,
+                                 (mSheet && mSheet->IsReadOnly()) ? 1 : 0) != 0;
+#else
   return mSheet && mSheet->IsReadOnly();
+#endif
 }
 
 bool Rule::IsIncompleteImportRule() const {
@@ -139,7 +153,13 @@ auto Rule::GetContainingRuleStateForParsing() const -> ContainingRuleState {
   ContainingRuleState result;
   for (const auto* rule = this; rule; rule = rule->GetParentRule()) {
     auto type = rule->Type();
+#ifdef MOZ_FIREBLOOD_GECKO
+    result.mContainingTypes = fb_gfx_rule_containing_bit(
+        static_cast<uint32_t>(result.mContainingTypes),
+        static_cast<uint32_t>(UnderlyingValue(type)));
+#else
     result.mContainingTypes |= (1 << UnderlyingValue(type));
+#endif
     if (result.mParseRelativeType.isNothing() &&
         (type == StyleCssRuleType::Style || type == StyleCssRuleType::Scope)) {
       result.mParseRelativeType.emplace(type);

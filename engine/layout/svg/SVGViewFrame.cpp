@@ -10,6 +10,9 @@
 #include "mozilla/dom/SVGViewElement.h"
 #include "nsGkAtoms.h"
 #include "nsIFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 
@@ -83,9 +86,16 @@ nsresult SVGViewFrame::AttributeChanged(int32_t aNameSpaceID,
                                         AttrModType aModType) {
   // Ignore zoomAndPan as it does not cause the <svg> element to re-render
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_svgvf_is_override_attr(
+          aNameSpaceID == kNameSpaceID_None ? 1 : 0,
+          aAttribute == nsGkAtoms::preserveAspectRatio ? 1 : 0,
+          aAttribute == nsGkAtoms::viewBox ? 1 : 0) != 0) {
+#else
   if (aNameSpaceID == kNameSpaceID_None &&
       (aAttribute == nsGkAtoms::preserveAspectRatio ||
        aAttribute == nsGkAtoms::viewBox)) {
+#endif
     SVGOuterSVGFrame* outerSVGFrame = SVGUtils::GetOuterSVGFrame(this);
     NS_ASSERTION(outerSVGFrame->GetContent()->IsSVGElement(nsGkAtoms::svg),
                  "Expecting an <svg> element");
@@ -96,7 +106,12 @@ nsresult SVGViewFrame::AttributeChanged(int32_t aNameSpaceID,
     nsAutoString viewID;
     mContent->AsElement()->GetAttr(nsGkAtoms::id, viewID);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_svgvf_should_notify(1, svgElement->IsOverriddenBy(viewID) ? 1 : 0) !=
+        0) {
+#else
     if (svgElement->IsOverriddenBy(viewID)) {
+#endif
       // We're the view that's providing overrides, so pretend that the frame
       // we're overriding was updated.
       outerSVGFrame->AttributeChanged(aNameSpaceID, aAttribute, aModType);

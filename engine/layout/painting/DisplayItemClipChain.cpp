@@ -5,6 +5,9 @@
 #include "DisplayItemClipChain.h"
 
 #include "nsDisplayList.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -20,6 +23,13 @@ namespace mozilla {
 
 bool DisplayItemClipChain::Equal(const DisplayItemClipChain* aClip1,
                                  const DisplayItemClipChain* aClip2) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t nullCmp = fb_gfx_dicc_eq_null(aClip1 == aClip2 ? 1 : 0,
+                                        aClip1 ? 1 : 0, aClip2 ? 1 : 0);
+  if (nullCmp != 0) {
+    return nullCmp == 1;
+  }
+#else
   if (aClip1 == aClip2) {
     return true;
   }
@@ -27,6 +37,7 @@ bool DisplayItemClipChain::Equal(const DisplayItemClipChain* aClip1,
   if (!aClip1 || !aClip2) {
     return false;
   }
+#endif
 
   bool ret = aClip1->mASR == aClip2->mASR && aClip1->mClip == aClip2->mClip &&
              Equal(aClip1->mParent, aClip2->mParent);
@@ -52,7 +63,11 @@ uint32_t DisplayItemClipChain::Hash(const DisplayItemClipChain* aClip) {
     // empty rects are considered equal in DisplayItemClipChain::Equal, even
     // though they may have different x and y coordinates. So make sure they
     // hash to the same thing in those cases too.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_dicc_should_hash_rect(1, rect.IsEmpty() ? 1 : 0) != 0) {
+#else
     if (!rect.IsEmpty()) {
+#endif
       hash = AddToHash(hash, rect.x, rect.y, rect.width, rect.height);
     }
   }
@@ -79,8 +94,17 @@ nsCString DisplayItemClipChain::ToString(
 }
 
 bool DisplayItemClipChain::HasRoundedCorners() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t rc = fb_gfx_dicc_has_rounded(mClip.GetRoundedRectCount(),
+                                       mParent ? 1 : 0);
+  if (rc != 2) {
+    return rc == 1;
+  }
+  return mParent->HasRoundedCorners();
+#else
   return mClip.GetRoundedRectCount() > 0 ||
          (mParent && mParent->HasRoundedCorners());
+#endif
 }
 
 }  // namespace mozilla

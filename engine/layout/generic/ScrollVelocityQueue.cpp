@@ -8,6 +8,9 @@
 #include "mozilla/StaticPrefs_layout.h"
 #include "nsPresContext.h"
 #include "nsRefreshDriver.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace layout {
@@ -18,13 +21,33 @@ void ScrollVelocityQueue::Sample(const nsPoint& aScrollPosition) {
   int maxVelocity =
       StaticPrefs::layout_css_scroll_snap_prediction_max_velocity();
   maxVelocity = nsPresContext::CSSPixelsToAppUnits(maxVelocity);
+#ifdef MOZ_FIREBLOOD_GECKO
+  int maxOffset = fb_gfx_svq_max_offset(maxVelocity, flingSensitivity);
+#else
   int maxOffset = maxVelocity * flingSensitivity;
+#endif
   TimeStamp currentRefreshTime =
       mPresContext->RefreshDriver()->MostRecentRefresh();
   if (mSampleTime.IsNull()) {
     mAccumulator = nsPoint();
   } else {
     uint32_t durationMs = (currentRefreshTime - mSampleTime).ToMilliseconds();
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t action = fb_gfx_svq_sample_action(
+        durationMs, StaticPrefs::apz_velocity_relevance_time_ms());
+    if (action == 0) {
+      mAccumulator = nsPoint();
+      mQueue.Clear();
+    } else if (action == 1) {
+      mAccumulator += aScrollPosition - mLastPosition;
+    } else {
+      nsPoint velocity(fb_gfx_svq_vel_component(mAccumulator.x, durationMs),
+                       fb_gfx_svq_vel_component(mAccumulator.y, durationMs));
+      velocity.Clamp(maxVelocity);
+      mQueue.AppendElement(std::make_pair(durationMs, velocity));
+      mAccumulator = aScrollPosition - mLastPosition;
+    }
+#else
     if (durationMs > StaticPrefs::apz_velocity_relevance_time_ms()) {
       mAccumulator = nsPoint();
       mQueue.Clear();
@@ -36,6 +59,7 @@ void ScrollVelocityQueue::Sample(const nsPoint& aScrollPosition) {
       mQueue.AppendElement(std::make_pair(durationMs, velocity));
       mAccumulator = aScrollPosition - mLastPosition;
     }
+#endif
   }
   mAccumulator.Clamp(maxOffset);
   mSampleTime = currentRefreshTime;
@@ -54,7 +78,13 @@ void ScrollVelocityQueue::TrimQueue() {
   uint32_t timeDelta = (currentRefreshTime - mSampleTime).ToMilliseconds();
   for (int i = mQueue.Length() - 1; i >= 0; i--) {
     timeDelta += mQueue[i].first;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_svq_expired(timeDelta,
+                           StaticPrefs::apz_velocity_relevance_time_ms()) !=
+        0) {
+#else
     if (timeDelta >= StaticPrefs::apz_velocity_relevance_time_ms()) {
+#endif
       // The rest of the samples have expired and should be dropped
       for (; i >= 0; i--) {
         mQueue.RemoveElementAt(0);

@@ -11,6 +11,9 @@
 #include "nsContentUtils.h"
 #include "nsGkAtoms.h"
 #include "nsIFormControl.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef ACCESSIBILITY
 #  include "nsAccessibilityService.h"
@@ -98,9 +101,19 @@ nsresult nsColorControlFrame::AttributeChanged(int32_t aNameSpaceID,
   // If the value attribute is set, update the color box, but only if we're
   // still a color control, which might not be the case if the type attribute
   // was removed/changed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ccf_should_update_color(
+          nsIFormControl::FromNode(GetContent())->ControlType() ==
+                  FormControlType::InputColor
+              ? 1
+              : 0,
+          aNameSpaceID == kNameSpaceID_None ? 1 : 0,
+          nsGkAtoms::value == aAttribute ? 1 : 0) != 0) {
+#else
   if (nsIFormControl::FromNode(GetContent())->ControlType() ==
           FormControlType::InputColor &&
       aNameSpaceID == kNameSpaceID_None && nsGkAtoms::value == aAttribute) {
+#endif
     UpdateColor();
 #ifdef ACCESSIBILITY
     if (nsAccessibilityService* accService = GetAccService()) {

@@ -15363,6 +15363,96 @@ int32_t fb_gfx_fcache_fp_window_hit(int64_t now_t, int64_t window_ns,
 
 int32_t fb_gfx_svgsw_should_reflow_text(int32_t is_container, int32_t is_fo,
                                         int32_t is_svg);
+
+/* Wave 27 gfx/image/layout zero-alloc O(1) Pure-Blood replacements (462..501) */
+int32_t fb_gfx_svq_max_offset(int32_t max_vel, float sens);
+
+int32_t fb_gfx_svq_sample_action(uint32_t dur_ms, uint32_t rel_ms);
+
+int32_t fb_gfx_svq_expired(uint32_t time_delta, uint32_t rel_ms);
+
+int32_t fb_gfx_svq_vel_component(int32_t acc, uint32_t dur_ms);
+
+double fb_gfx_apm_lerp(double v1, double v2, double blend);
+
+double fb_gfx_apm_rk4_deriv(double a, double b, double c, double d);
+
+double fb_gfx_apm_step_advance(double cur, double rate, double dt);
+
+int32_t fb_gfx_apm_progress_should_step(double progress);
+
+int32_t fb_gfx_scs_use_array(int32_t span, int32_t base, int32_t size);
+
+int32_t fb_gfx_scs_span_to_idx(int32_t span, int32_t base);
+
+int32_t fb_gfx_scs_idx_to_span(int32_t idx, int32_t base);
+
+double fb_gfx_svs_clamp_delay_ms(double delay_ms);
+
+int32_t fb_gfx_svs_need_clamp_delay(double delay_ms);
+
+int32_t fb_gfx_svs_should_toggle(int32_t enabled, int32_t want_enable);
+
+int32_t fb_gfx_dicc_eq_null(int32_t same_ptr, int32_t has_a, int32_t has_b);
+
+int32_t fb_gfx_dicc_should_hash_rect(int32_t has_clip, int32_t is_empty);
+
+int32_t fb_gfx_dicc_has_rounded(uint32_t count, int32_t has_parent);
+
+int32_t fb_gfx_svgu_dim_invalidate(int32_t attr_used, int32_t had_valid,
+                                   int32_t has_valid);
+
+int32_t fb_gfx_svgu_need_coord_transform(int32_t coord_chg, int32_t tm_chg,
+                                         int32_t x_pct, int32_t y_pct);
+
+int32_t fb_gfx_svgu_pos_changed(int32_t same_x, int32_t same_y);
+
+int32_t fb_gfx_svgic_has_any_paint(int32_t fill, int32_t stroke, int32_t fo,
+                                   int32_t so);
+
+int32_t fb_gfx_svgic_skip_raster(int32_t is_vector, int32_t has_ctx);
+
+int32_t fb_gfx_svgic_has_ctx_bit(uint32_t bits, uint32_t mask, int32_t kind_ok);
+
+int32_t fb_gfx_ick_fields_eq(uint64_t ctrl_a, uint64_t ctrl_b, int32_t cors_a,
+                             int32_t cors_b, int32_t app_a, int32_t app_b);
+
+int32_t fb_gfx_ick_uri_match(int32_t ok, int32_t eq);
+
+int32_t fb_gfx_fdi_notif_action(int32_t type_id, int32_t load_c,
+                                int32_t frame_u, int32_t frame_c,
+                                int32_t decode_c);
+
+int32_t fb_gfx_fdi_has_explicit_size(int32_t w, int32_t h);
+
+int32_t fb_gfx_shpart_is_token_stop(uint16_t ch, int32_t is_space);
+
+int32_t fb_gfx_shpart_is_colon(uint16_t ch);
+
+int32_t fb_gfx_grul_insert_oob(uint32_t idx, uint32_t count);
+
+int32_t fb_gfx_grul_delete_oob(uint32_t idx, uint32_t count);
+
+int32_t fb_gfx_grul_is_leaf(int32_t base_leaf, int32_t has_list);
+
+int32_t fb_gfx_rule_can_skip_in_cc(int32_t is_leaf, int32_t known_live,
+                                   int32_t nothing_to_trace);
+
+int32_t fb_gfx_rule_is_readonly(int32_t has_sheet, int32_t sheet_ro);
+
+uint32_t fb_gfx_rule_containing_bit(uint32_t mask, uint32_t type_val);
+
+int32_t fb_gfx_mql_should_flush(int32_t vp_dep, int32_t dep_parent);
+
+int32_t fb_gfx_mql_changed(int32_t cur, int32_t prev);
+
+int32_t fb_gfx_svgvf_is_override_attr(int32_t ns_none, int32_t is_par,
+                                      int32_t is_vb);
+
+int32_t fb_gfx_svgvf_should_notify(int32_t match_attr, int32_t is_overridden);
+
+int32_t fb_gfx_ccf_should_update_color(int32_t is_color_ctrl, int32_t ns_none,
+                                       int32_t is_value_attr);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

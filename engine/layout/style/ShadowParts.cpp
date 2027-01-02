@@ -7,6 +7,9 @@
 #include "nsCharSeparatedTokenizer.h"
 #include "nsContentUtils.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -31,7 +34,13 @@ static SingleMapping ParseSingleMapping(const nsAString& aString) {
 
   const auto CollectToken = [&c, end]() -> RefPtr<nsAtom> {
     const char16_t* t = c;
+#ifdef MOZ_FIREBLOOD_GECKO
+    while (c != end &&
+           fb_gfx_shpart_is_token_stop(static_cast<uint16_t>(*c),
+                                       IsSpace(*c) ? 1 : 0) == 0) {
+#else
     while (c != end && !IsSpace(*c) && *c != ':') {
+#endif
       ++c;
     }
     if (c == t) {
@@ -64,7 +73,11 @@ static SingleMapping ParseSingleMapping(const nsAString& aString) {
   }
 
   // 8. If character at position is not a U+003A COLON character, return error.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_shpart_is_colon(static_cast<uint16_t>(*c)) == 0) {
+#else
   if (*c != ':') {
+#endif
     return {nullptr, nullptr};
   }
 

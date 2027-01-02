@@ -9,6 +9,9 @@
 #include "mozilla/SVGUtils.h"
 #include "mozilla/dom/SVGUseElement.h"
 #include "nsLayoutUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 
@@ -47,8 +50,14 @@ void SVGUseFrame::DidSetComputedStyle(ComputedStyle* aOldComputedStyle) {
   const auto* newSVGReset = StyleSVGReset();
   const auto* oldSVGReset = aOldComputedStyle->StyleSVGReset();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_svgu_pos_changed(newSVGReset->mX == oldSVGReset->mX ? 1 : 0,
+                              newSVGReset->mY == oldSVGReset->mY ? 1 : 0) !=
+      0) {
+#else
   if (newSVGReset->mX != oldSVGReset->mX ||
       newSVGReset->mY != oldSVGReset->mY) {
+#endif
     // make sure our cached transform matrix gets (lazily) updated
     mCanvasTM = nullptr;
     SVGUtils::ScheduleReflowSVG(this);
@@ -58,11 +67,21 @@ void SVGUseFrame::DidSetComputedStyle(ComputedStyle* aOldComputedStyle) {
 
 void SVGUseFrame::DimensionAttributeChanged(bool aHadValidDimensions,
                                             bool aAttributeIsUsed) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool invalidate = fb_gfx_svgu_dim_invalidate(aAttributeIsUsed ? 1 : 0,
+                                               aHadValidDimensions ? 1 : 0,
+                                               mHasValidDimensions ? 1 : 0) !=
+                    0;
+  if (mHasValidDimensions != aHadValidDimensions) {
+    mHasValidDimensions = !mHasValidDimensions;
+  }
+#else
   bool invalidate = aAttributeIsUsed;
   if (mHasValidDimensions != aHadValidDimensions) {
     mHasValidDimensions = !mHasValidDimensions;
     invalidate = true;
   }
+#endif
 
   if (invalidate) {
     nsLayoutUtils::PostRestyleEvent(GetContent()->AsElement(), RestyleHint{0},
@@ -103,6 +122,16 @@ void SVGUseFrame::ReflowSVG() {
 }
 
 void SVGUseFrame::NotifySVGChanged(ChangeFlags aFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_svgu_need_coord_transform(
+          aFlags.contains(ChangeFlag::CoordContextChanged) ? 1 : 0,
+          aFlags.contains(ChangeFlag::TransformChanged) ? 1 : 0,
+          StyleSVGReset()->mX.HasPercent() ? 1 : 0,
+          StyleSVGReset()->mY.HasPercent() ? 1 : 0) != 0) {
+    aFlags += ChangeFlag::TransformChanged;
+    SVGUtils::ScheduleReflowSVG(this);
+  }
+#else
   if (aFlags.contains(ChangeFlag::CoordContextChanged) &&
       !aFlags.contains(ChangeFlag::TransformChanged)) {
     // Coordinate context changes affect mCanvasTM if we have a
@@ -118,6 +147,7 @@ void SVGUseFrame::NotifySVGChanged(ChangeFlags aFlags) {
       SVGUtils::ScheduleReflowSVG(this);
     }
   }
+#endif
 
   // We don't remove the TRANSFORM_CHANGED flag here if we have a viewBox or
   // non-percentage width/height, since if they're set then they are cloned to
