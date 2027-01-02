@@ -8,6 +8,10 @@
 #include "mozilla/gfx/GPUProcessManager.h"
 #include "mozilla/ipc/Endpoint.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace gfx {
 
@@ -32,7 +36,11 @@ RefPtr<VsyncBridgeChild> VsyncBridgeChild::Create(
 }
 
 void VsyncBridgeChild::Open(Endpoint<PVsyncBridgeChild>&& aEndpoint) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vbch_bind_failed(aEndpoint.Bind(this) ? 1 : 0)) {
+#else
   if (!aEndpoint.Bind(this)) {
+#endif
     // The GPU Process Manager might be gone if we receive ActorDestroy very
     // late in shutdown.
     if (GPUProcessManager* gpm = GPUProcessManager::Get())
@@ -79,21 +87,33 @@ void VsyncBridgeChild::NotifyVsyncImpl(const VsyncEvent& aVsync,
   // This should be on the Vsync I/O thread.
   MOZ_ASSERT(IsOnVsyncIOThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_vbch_has_token(mProcessToken)) {
+#else
   if (!mProcessToken) {
+#endif
     return;
   }
   SendNotifyVsync(aVsync, aLayersId);
 }
 
 void VsyncBridgeChild::Close() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_vbch_should_dispatch_close(IsOnVsyncIOThread() ? 1 : 0)) {
+#else
   if (!IsOnVsyncIOThread()) {
+#endif
     mThread->Dispatch(NewRunnableMethod("gfx::VsyncBridgeChild::Close", this,
                                         &VsyncBridgeChild::Close));
     return;
   }
 
   // We clear mProcessToken when the channel is closed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_vbch_has_token(mProcessToken)) {
+#else
   if (!mProcessToken) {
+#endif
     return;
   }
 
@@ -107,15 +127,30 @@ void VsyncBridgeChild::Close() {
 }
 
 void VsyncBridgeChild::ActorDestroy(ActorDestroyReason aWhy) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  GPUProcessManager* gpm = mProcessToken ? GPUProcessManager::Get() : nullptr;
+  if (fb_gfx_vbch_should_notify_destroy(mProcessToken, gpm ? 1 : 0)) {
+    gpm->NotifyRemoteActorDestroyed(mProcessToken);
+    mProcessToken = 0;
+  }
+#else
   if (mProcessToken) {
     GPUProcessManager::Get()->NotifyRemoteActorDestroyed(mProcessToken);
     mProcessToken = 0;
   }
+#endif
 }
 
 void VsyncBridgeChild::ProcessingError(Result aCode, const char* aReason) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_RELEASE_ASSERT(
+      fb_gfx_vbch_is_msg_dropped(static_cast<int32_t>(aCode),
+                                 static_cast<int32_t>(MsgDropped)) != 0,
+      "Processing error in VsyncBridgeChild");
+#else
   MOZ_RELEASE_ASSERT(aCode == MsgDropped,
                      "Processing error in VsyncBridgeChild");
+#endif
 }
 
 void VsyncBridgeChild::HandleFatalError(const char* aMsg) {

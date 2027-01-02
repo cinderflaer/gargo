@@ -17959,6 +17959,58 @@ int32_t fb_gfx_sseg_has_egl_image_exts(int32_t has_khr_base, int32_t has_tex2d, 
 int32_t fb_gfx_sseg_has_fb(int32_t has_fb);
 int32_t fb_gfx_sseg_has_image(int32_t has_img);
 int32_t fb_gfx_sseg_can_create_factory(int32_t has_exts);
+
+/* Wave 55 gfx/image/layout zero-alloc Pure-Blood helpers (1752..1801 -> 1,801 fb_gfx_*) */
+int32_t fb_gfx_ssd_has_surface_and_tex(int32_t has_surface, int32_t tex_ok);
+int32_t fb_gfx_ssd_has_fb(int32_t has_fb);
+int32_t fb_gfx_ssd_has_gl_for_release(int32_t has_gl, int32_t made_current);
+int32_t fb_gfx_ssd_factory_enabled(int32_t enabled);
+int32_t fb_gfx_ssd_has_desc(int32_t has_desc);
+int32_t fb_gfx_ssd_import_ready(int32_t has_imported, int32_t tex_ok);
+int32_t fb_gfx_gtr_should_scale_bytes(double val);
+double fb_gfx_gtr_scale_bytes(double val);
+int32_t fb_gfx_gtr_next_depth(int32_t depth);
+int32_t fb_gfx_gtr_unit_code(int32_t depth);
+int32_t fb_gfx_gtr_is_new_peak(uint64_t cur, uint64_t peak);
+int32_t fb_gfx_cvrt_need_render_thread(int32_t supports_threadsafe_gl);
+int32_t fb_gfx_cvrt_need_compositor_thread(int32_t use_canvas_render_thread);
+uint32_t fb_gfx_cvrt_stack_size(int32_t default_stack_nonzero);
+int32_t fb_gfx_cvrt_in_canvas_thread(int32_t has_thread, int32_t same_thread);
+int32_t fb_gfx_cvrt_has_singleton(int32_t has_singleton);
+int32_t fb_gfx_cvrt_should_shutdown_thread(int32_t created_thread);
+int32_t fb_gfx_vbch_bind_failed(int32_t bind_ok);
+int32_t fb_gfx_vbch_has_token(uint64_t token);
+int32_t fb_gfx_vbch_should_dispatch_close(int32_t on_vsync_io);
+int32_t fb_gfx_vbch_should_notify_destroy(uint64_t token, int32_t has_gpm);
+int32_t fb_gfx_vbch_is_msg_dropped(int32_t code, int32_t msg_dropped);
+int32_t fb_gfx_gfvr_has_instance(int32_t has_inst);
+int32_t fb_gfx_gfvr_should_notify_stop(int32_t is_empty);
+int32_t fb_gfx_gfvr_should_apply_init_updates(int32_t has_init_updates);
+int32_t fb_gfx_gfvr_should_add_receiver(int32_t contains);
+int32_t fb_gfx_gfvr_should_batch_notify(int32_t is_parent, int32_t has_pending);
+float fb_gfx_rcpv_percent_scale(float val);
+uint16_t fb_gfx_rcpv_primitive_type(uint16_t m_type, uint16_t css_rgb, uint16_t css_i32, uint16_t css_u32, uint16_t css_num, uint16_t css_unk);
+int32_t fb_gfx_rcpv_string_alloc_type(int32_t has_str, int32_t str_type, int32_t unk_type);
+int32_t fb_gfx_rcpv_should_free_string(int32_t m_type, int32_t str_type);
+int32_t fb_gfx_rcpv_is_float_unit(int32_t m_type, int32_t px_t, int32_t deg_t, int32_t s_t);
+int32_t fb_gfx_clh_flag_not_found(int32_t idx);
+int32_t fb_gfx_clh_has_next_arg(int32_t idx, int32_t len);
+int32_t fb_gfx_clh_is_dash_flag(int32_t is_empty, uint16_t first_char);
+int32_t fb_gfx_clh_remove_end_idx(int32_t idx, int32_t arg_present);
+int32_t fb_gfx_clh_should_append_flag(int32_t flag_set);
+int32_t fb_gfx_mpcr_skip_page(int32_t is_page, int32_t skipped_bit);
+int32_t fb_gfx_mpcr_has_canvas_cb(int32_t has_canvas, int32_t has_cb);
+int32_t fb_gfx_mpcr_should_descend_subdoc(int32_t has_first_child);
+int32_t fb_gfx_mpcr_has_target(int32_t has_target);
+int32_t fb_gfx_mpcr_callback_pending(int32_t is_done);
+int32_t fb_gfx_npdt_is_print_preview(int32_t print_type, int32_t preview_type);
+int32_t fb_gfx_npdt_should_end_doc(int32_t is_printing, int32_t is_aborted);
+int32_t fb_gfx_npdt_should_send_start(int32_t on_start_sent);
+int32_t fb_gfx_npdt_should_notify_sync(int32_t on_start_sent);
+int32_t fb_gfx_lmo_has_list_attr(int32_t has_attr);
+int32_t fb_gfx_lmo_is_datalist(int32_t has_list, int32_t is_datalist);
+int32_t fb_gfx_lmo_should_repaint(int32_t repaint);
+int32_t fb_gfx_lmo_attr_is_value_option(int32_t is_value_attr, int32_t ns_is_none, int32_t is_option);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

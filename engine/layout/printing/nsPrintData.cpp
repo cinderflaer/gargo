@@ -15,6 +15,10 @@
 // PR LOGGING
 #include "mozilla/Logging.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 extern mozilla::LazyLogModule gPrintingLog;
 
 #define PR_PL(_p1) MOZ_LOG(gPrintingLog, mozilla::LogLevel::Debug, _p1);
@@ -58,7 +62,12 @@ nsPrintData::~nsPrintData() {
   // - Inform the listeners
   // - End/Abort document
   // Preview requires neither, so return early.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_npdt_is_print_preview(static_cast<int32_t>(mType),
+                                   static_cast<int32_t>(eIsPrintPreview))) {
+#else
   if (mType == eIsPrintPreview) {
+#endif
     return;
   }
 
@@ -66,9 +75,17 @@ nsPrintData::~nsPrintData() {
     PR_PL(("****************** End Document ************************\n"));
     PR_PL(("\n"));
     if (mPrintDC->IsCurrentlyPrintingDocument()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_npdt_should_end_doc(1, mIsAborted ? 1 : 0)) {
+#else
       if (!mIsAborted) {
+#endif
         auto promise = mPrintDC->EndDocument();
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_gfx_npdt_should_notify_sync(mOnStartSent ? 1 : 0)) {
+#else
         if (mOnStartSent) {
+#endif
           promise->Then(mozilla::GetMainThreadSerialEventTarget(), __func__,
                         [listeners = std::move(mPrintProgressListeners)](
                             // We're in dtor, so capture listeners by move.
@@ -84,14 +101,22 @@ nsPrintData::~nsPrintData() {
       mPrintDC->AbortDocument();
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_npdt_should_notify_sync(mOnStartSent ? 1 : 0)) {
+#else
   if (mOnStartSent) {
+#endif
     // Synchronously notify the listeners.
     OnEndPrinting();
   }
 }
 
 void nsPrintData::OnStartPrinting() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_npdt_should_send_start(mOnStartSent ? 1 : 0)) {
+#else
   if (!mOnStartSent) {
+#endif
     InformListenersOfProgressChange(
         mPrintProgressListeners, 0, 0, true,
         nsIWebProgressListener::STATE_START |

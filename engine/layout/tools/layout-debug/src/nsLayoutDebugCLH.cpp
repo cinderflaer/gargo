@@ -15,6 +15,10 @@
 #include "nsServiceManagerUtils.h"
 #include "nsString.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 nsLayoutDebugCLH::nsLayoutDebugCLH() = default;
 
 nsLayoutDebugCLH::~nsLayoutDebugCLH() = default;
@@ -34,7 +38,11 @@ static nsresult HandleFlagWithOptionalArgument(nsICommandLine* aCmdLine,
 
   rv = aCmdLine->FindFlag(aName, false, &idx);
   NS_ENSURE_SUCCESS(rv, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_clh_flag_not_found(idx)) {
+#else
   if (idx < 0) {
+#endif
     return NS_OK;
   }
 
@@ -45,6 +53,27 @@ static nsresult HandleFlagWithOptionalArgument(nsICommandLine* aCmdLine,
 
   bool argPresent = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_clh_has_next_arg(idx, length)) {
+    rv = aCmdLine->GetArgument(idx + 1, aValue);
+    NS_ENSURE_SUCCESS(rv, rv);
+
+    if (fb_gfx_clh_is_dash_flag(
+            aValue.IsEmpty() ? 1 : 0,
+            aValue.IsEmpty() ? uint16_t(0) : static_cast<uint16_t>(aValue.CharAt(0)))) {
+      aValue.Truncate();
+    } else {
+      argPresent = true;
+    }
+  }
+
+  if (!argPresent) {
+    aValue = aDefaultValue;
+  }
+
+  return aCmdLine->RemoveArguments(
+      idx, fb_gfx_clh_remove_end_idx(idx, argPresent ? 1 : 0));
+#else
   if (idx + 1 < length) {
     rv = aCmdLine->GetArgument(idx + 1, aValue);
     NS_ENSURE_SUCCESS(rv, rv);
@@ -61,6 +90,7 @@ static nsresult HandleFlagWithOptionalArgument(nsICommandLine* aCmdLine,
   }
 
   return aCmdLine->RemoveArguments(idx, idx + argPresent);
+#endif
 }
 
 static nsresult HandleFlagWithOptionalArgument(nsICommandLine* aCmdLine,
@@ -183,37 +213,65 @@ nsLayoutDebugCLH::Handle(nsICommandLine* aCmdLine) {
     NS_ENSURE_SUCCESS(rv, rv);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_clh_should_append_flag(paged ? 1 : 0)) {
+#else
   if (paged) {
+#endif
     rv = AppendArg(argsArray, u"paged"_ns);
     NS_ENSURE_SUCCESS(rv, rv);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_clh_should_append_flag(anonymousSubtreeDumping ? 1 : 0)) {
+#else
   if (anonymousSubtreeDumping) {
+#endif
     rv = AppendArg(argsArray, u"anonymous-subtree-dumping"_ns);
     NS_ENSURE_SUCCESS(rv, rv);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_clh_should_append_flag(deterministicFrameDumping ? 1 : 0)) {
+#else
   if (deterministicFrameDumping) {
+#endif
     rv = AppendArg(argsArray, u"deterministic-frame-dumping"_ns);
     NS_ENSURE_SUCCESS(rv, rv);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_clh_should_append_flag(dumpContent ? 1 : 0)) {
+#else
   if (dumpContent) {
+#endif
     rv = AppendArg(argsArray, u"dump-content"_ns);
     NS_ENSURE_SUCCESS(rv, rv);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_clh_should_append_flag(dumpFrames ? 1 : 0)) {
+#else
   if (dumpFrames) {
+#endif
     rv = AppendArg(argsArray, u"dump-frames"_ns);
     NS_ENSURE_SUCCESS(rv, rv);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_clh_should_append_flag(dumpFramesCSSPixels ? 1 : 0)) {
+#else
   if (dumpFramesCSSPixels) {
+#endif
     rv = AppendArg(argsArray, u"dump-frames-css-pixels"_ns);
     NS_ENSURE_SUCCESS(rv, rv);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_clh_should_append_flag(dumpRetainedDisplayList ? 1 : 0)) {
+#else
   if (dumpRetainedDisplayList) {
+#endif
     rv = AppendArg(argsArray, u"dump-retained-display-list"_ns);
     NS_ENSURE_SUCCESS(rv, rv);
   }

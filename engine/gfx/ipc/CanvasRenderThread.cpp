@@ -12,6 +12,10 @@
 #include "mozilla/webrender/RenderThread.h"
 #include "nsThread.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 bool NS_IsInCanvasThread() {
   return mozilla::gfx::CanvasRenderThread::IsInCanvasRenderThread();
 }
@@ -43,6 +47,16 @@ void CanvasRenderThread::Start() {
 #endif
 
   nsCOMPtr<nsIThread> thread;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cvrt_need_render_thread(gfxVars::SupportsThreadsafeGL() ? 1 : 0)) {
+    thread = wr::RenderThread::GetRenderThread();
+    MOZ_ASSERT(thread);
+  } else if (fb_gfx_cvrt_need_compositor_thread(
+                 gfxVars::UseCanvasRenderThread() ? 1 : 0)) {
+    thread = layers::CompositorThread();
+    MOZ_ASSERT(thread);
+  }
+#else
   if (!gfxVars::SupportsThreadsafeGL()) {
     thread = wr::RenderThread::GetRenderThread();
     MOZ_ASSERT(thread);
@@ -50,6 +64,7 @@ void CanvasRenderThread::Start() {
     thread = layers::CompositorThread();
     MOZ_ASSERT(thread);
   }
+#endif
 
   if (thread) {
     sCanvasRenderThread =
@@ -68,8 +83,13 @@ void CanvasRenderThread::Start() {
   // Intel Vulkan driver initialization in bug 1716120.
   //
   // Note: we only override it if it's limited already.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t stackSize =
+      fb_gfx_cvrt_stack_size(nsIThreadManager::DEFAULT_STACK_SIZE ? 1 : 0);
+#else
   const uint32_t stackSize =
       nsIThreadManager::DEFAULT_STACK_SIZE ? 4096 << 10 : 0;
+#endif
 
   nsresult rv = NS_NewNamedThread(
       "CanvasRenderer", getter_AddRefs(thread),
@@ -108,7 +128,11 @@ void CanvasRenderThread::Shutdown() {
 
   // It is possible we never initialized this thread in the parent process,
   // because we used the GPU process instead.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_cvrt_has_singleton(sCanvasRenderThread ? 1 : 0)) {
+#else
   if (!sCanvasRenderThread) {
+#endif
     MOZ_ASSERT(XRE_IsParentProcess());
     return;
   }
@@ -134,15 +158,28 @@ void CanvasRenderThread::Shutdown() {
 
   // We do a synchronous shutdown here while spinning the MT event loop, but
   // only if we created a dedicated CanvasRender thread.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cvrt_should_shutdown_thread(createdThread ? 1 : 0)) {
+#else
   if (createdThread) {
+#endif
     oldThread->Shutdown();
   }
 }
 
 // static
 bool CanvasRenderThread::IsInCanvasRenderThread() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cvrt_in_canvas_thread(
+             sCanvasRenderThread ? 1 : 0,
+             (sCanvasRenderThread &&
+              sCanvasRenderThread->mThread == NS_GetCurrentThread())
+                 ? 1
+                 : 0) != 0;
+#else
   return sCanvasRenderThread &&
          sCanvasRenderThread->mThread == NS_GetCurrentThread();
+#endif
 }
 
 // static

@@ -11,6 +11,10 @@
 #include "mozilla/layers/LayersSurfaces.h"  // for SurfaceDescriptor, etc
 #include "mozilla/widget/DMABufDevice.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla::gl {
 
 /*static*/
@@ -23,7 +27,12 @@ UniquePtr<SharedSurface_DMABUF> SharedSurface_DMABUF::Create(
       DMABUF_SCANOUT | DMABUF_TEXTURE | DMABUF_USE_MODIFIERS | DMABUF_ALPHA);
   surface = DMABufSurfaceRGBA::CreateDMABufSurface(desc.gl, desc.size.width,
                                                    desc.size.height, flags);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ssd_has_surface_and_tex(surface ? 1 : 0,
+                                      (surface && surface->CreateTextures(desc.gl)) ? 1 : 0)) {
+#else
   if (!surface || !surface->CreateTextures(desc.gl)) {
+#endif
     return nullptr;
   }
   surface->SetColorPrimaries(desc.colorSpace);
@@ -31,7 +40,11 @@ UniquePtr<SharedSurface_DMABUF> SharedSurface_DMABUF::Create(
   const auto tex = surface->GetTexture();
   fb = MozFramebuffer::CreateForBacking(desc.gl, desc.size, 0, false, false,
                                         LOCAL_GL_TEXTURE_2D, tex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ssd_has_fb(fb ? 1 : 0)) return nullptr;
+#else
   if (!fb) return nullptr;
+#endif
 
   return AsUnique(new SharedSurface_DMABUF(desc, std::move(fb), surface));
 }
@@ -43,7 +56,11 @@ SharedSurface_DMABUF::SharedSurface_DMABUF(const SharedSurfaceDesc& desc,
 
 SharedSurface_DMABUF::~SharedSurface_DMABUF() {
   const auto& gl = mDesc.gl;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ssd_has_gl_for_release(gl ? 1 : 0, (gl && gl->MakeCurrent()) ? 1 : 0)) {
+#else
   if (!gl || !gl->MakeCurrent()) {
+#endif
     return;
   }
   mSurface->ReleaseTextures();
@@ -61,7 +78,12 @@ Maybe<layers::SurfaceDescriptor> SharedSurface_DMABUF::ToSurfaceDescriptor() {
 
 /*static*/
 UniquePtr<SurfaceFactory_DMABUF> SurfaceFactory_DMABUF::Create(GLContext& gl) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ssd_factory_enabled(
+          widget::DMABufDevice::IsDMABufWebGLEnabled() ? 1 : 0)) {
+#else
   if (!widget::DMABufDevice::IsDMABufWebGLEnabled()) {
+#endif
     return nullptr;
   }
 
@@ -85,7 +107,11 @@ bool SurfaceFactory_DMABUF::CanCreateSurface(GLContext& gl) {
     return false;
   }
   auto desc = test->ToSurfaceDescriptor();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ssd_has_desc(desc ? 1 : 0)) {
+#else
   if (!desc) {
+#endif
     LOGDMABUF(
         ("SurfaceFactory_DMABUF::CanCreateSurface() failed to serialize "
          "surface."));
@@ -93,6 +119,21 @@ bool SurfaceFactory_DMABUF::CanCreateSurface(GLContext& gl) {
   }
   RefPtr<DMABufSurface> importedSurface =
       DMABufSurface::CreateDMABufSurface(*desc);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_ssd_import_ready(
+          importedSurface ? 1 : 0,
+          (importedSurface && importedSurface->CreateTextures(&gl)) ? 1 : 0)) {
+    if (!importedSurface) {
+      LOGDMABUF((
+          "SurfaceFactory_DMABUF::CanCreateSurface() failed to import surface."));
+    } else {
+      LOGDMABUF(
+          ("SurfaceFactory_DMABUF::CanCreateSurface() failed to create texture "
+           "over surface."));
+    }
+    return false;
+  }
+#else
   if (!importedSurface) {
     LOGDMABUF((
         "SurfaceFactory_DMABUF::CanCreateSurface() failed to import surface."));
@@ -104,6 +145,7 @@ bool SurfaceFactory_DMABUF::CanCreateSurface(GLContext& gl) {
          "over surface."));
     return false;
   }
+#endif
   return true;
 }
 

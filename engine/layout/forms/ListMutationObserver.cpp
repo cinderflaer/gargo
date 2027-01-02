@@ -6,6 +6,10 @@
 #include "mozilla/dom/HTMLInputElement.h"
 #include "nsIFrame.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 NS_IMPL_ISUPPORTS(ListMutationObserver, nsIMutationObserver)
 
@@ -13,27 +17,47 @@ ListMutationObserver::~ListMutationObserver() = default;
 
 void ListMutationObserver::Attach(bool aRepaint) {
   nsAutoString id;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_lmo_has_list_attr(
+          InputElement().GetAttr(nsGkAtoms::list, id) ? 1 : 0)) {
+#else
   if (InputElement().GetAttr(nsGkAtoms::list, id)) {
+#endif
     Unlink();
     RefPtr<nsAtom> idAtom = NS_AtomizeMainThread(id);
     ResetToID(InputElement(), idAtom);
     AddObserverIfNeeded();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_lmo_should_repaint(aRepaint ? 1 : 0)) {
+#else
   if (aRepaint) {
+#endif
     mOwningElementFrame->InvalidateFrame();
   }
 }
 
 void ListMutationObserver::AddObserverIfNeeded() {
   if (auto* list = get()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_lmo_is_datalist(1,
+                               list->IsHTMLElement(nsGkAtoms::datalist) ? 1 : 0)) {
+#else
     if (list->IsHTMLElement(nsGkAtoms::datalist)) {
+#endif
       list->AddMutationObserver(this);
     }
   }
 }
 
 void ListMutationObserver::RemoveObserverIfNeeded(dom::Element* aList) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_lmo_is_datalist(
+          aList ? 1 : 0,
+          (aList && aList->IsHTMLElement(nsGkAtoms::datalist)) ? 1 : 0)) {
+#else
   if (aList && aList->IsHTMLElement(nsGkAtoms::datalist)) {
+#endif
     aList->RemoveMutationObserver(this);
   }
 }
@@ -54,8 +78,15 @@ void ListMutationObserver::AttributeChanged(dom::Element* aElement,
                                             int32_t aNameSpaceID,
                                             nsAtom* aAttribute, AttrModType,
                                             const nsAttrValue* aOldValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_lmo_attr_is_value_option(
+          aAttribute == nsGkAtoms::value ? 1 : 0,
+          aNameSpaceID == kNameSpaceID_None ? 1 : 0,
+          (aElement && aElement->IsHTMLElement(nsGkAtoms::option)) ? 1 : 0)) {
+#else
   if (aAttribute == nsGkAtoms::value && aNameSpaceID == kNameSpaceID_None &&
       aElement->IsHTMLElement(nsGkAtoms::option)) {
+#endif
     mOwningElementFrame->InvalidateFrame();
   }
 }

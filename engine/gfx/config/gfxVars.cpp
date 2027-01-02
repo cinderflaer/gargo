@@ -7,6 +7,10 @@
 #include "gfxVarReceiver.h"
 #include "mozilla/dom/ContentChild.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace gfx {
 
@@ -30,7 +34,11 @@ void gfxVars::SetValuesForInitialize(
 
   // We expect aInitUpdates to be provided before any other gfxVars operation,
   // and for sInstance to be null here, but handle the alternative.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gfvr_has_instance(sInstance ? 1 : 0)) {
+#else
   if (sInstance) {
+#endif
     // Apply the updates, the object has been created already
     ApplyUpdate(aInitUpdates);
   } else {
@@ -50,7 +58,12 @@ void gfxVars::StopCollectingUpdates() {
   MOZ_RELEASE_ASSERT(XRE_IsParentProcess());
   MOZ_RELEASE_ASSERT(sInstance);
   MOZ_RELEASE_ASSERT(gGfxVarPendingUpdates);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gfvr_should_notify_stop(
+          gGfxVarPendingUpdates->IsEmpty() ? 1 : 0)) {
+#else
   if (!gGfxVarPendingUpdates->IsEmpty()) {
+#endif
     for (auto& receiver : sInstance->mReceivers) {
       receiver->OnVarChanged(*gGfxVarPendingUpdates);
     }
@@ -75,7 +88,11 @@ void gfxVars::Initialize() {
   // which will have set gGfxVarInitUpdates.
   MOZ_ASSERT_IF(XRE_IsContentProcess(), gGfxVarInitUpdates);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gfvr_should_apply_init_updates(gGfxVarInitUpdates ? 1 : 0)) {
+#else
   if (gGfxVarInitUpdates) {
+#endif
     // Apply any updates from gGfxVarInitUpdates.
     ApplyUpdate(*gGfxVarInitUpdates);
     gGfxVarInitUpdates = nullptr;
@@ -112,7 +129,12 @@ void gfxVars::AddReceiver(gfxVarReceiver* aReceiver) {
 
   // Don't double-add receivers, in case a broken content process sends two
   // init messages.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gfvr_should_add_receiver(
+          sInstance->mReceivers.Contains(aReceiver) ? 1 : 0)) {
+#else
   if (!sInstance->mReceivers.Contains(aReceiver)) {
+#endif
     sInstance->mReceivers.AppendElement(aReceiver);
   }
 }
@@ -158,7 +180,12 @@ void gfxVars::NotifyReceivers(VarBase* aVar) {
   GfxVarValue value;
   aVar->GetValue(&value);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_gfvr_should_batch_notify(XRE_IsParentProcess() ? 1 : 0,
+                                      gGfxVarPendingUpdates ? 1 : 0)) {
+#else
   if (XRE_IsParentProcess() && gGfxVarPendingUpdates) {
+#endif
     gGfxVarPendingUpdates->AppendElement(GfxVarUpdate(aVar->Index(), value));
     return;
   }

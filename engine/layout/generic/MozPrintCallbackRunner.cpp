@@ -15,6 +15,10 @@
 #include "nsPageFrame.h"
 #include "nsSubDocumentFrame.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 
 using dom::HTMLCanvasElement;
@@ -32,21 +36,41 @@ void MozPrintCallbackRunner::CollectCanvases(nsIFrame* aFrame) {
     for (nsIFrame* child : childList.mList) {
       // Pages skipped by a custom range aren't meant to be printed, so don't
       // waste time rendering their canvas descendants.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_mpcr_skip_page(
+              child->IsPageFrame() ? 1 : 0,
+              (child->IsPageFrame() &&
+               child->HasAnyStateBits(NS_PAGE_SKIPPED_BY_CUSTOM_RANGE))
+                  ? 1
+                  : 0)) {
+#else
       if (child->IsPageFrame() &&
           child->HasAnyStateBits(NS_PAGE_SKIPPED_BY_CUSTOM_RANGE)) {
+#endif
         continue;
       }
 
       if (nsHTMLCanvasFrame* canvasFrame = do_QueryFrame(child)) {
         auto* canvas =
             HTMLCanvasElement::FromNodeOrNull(canvasFrame->GetContent());
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_gfx_mpcr_has_canvas_cb(
+                canvas ? 1 : 0,
+                (canvas && canvas->GetMozPrintCallback()) ? 1 : 0)) {
+#else
         if (canvas && canvas->GetMozPrintCallback()) {
+#endif
           mCanvases.AppendElement(canvas);
           continue;
         }
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_mpcr_should_descend_subdoc(
+              child->PrincipalChildList().FirstChild() ? 1 : 0)) {
+#else
       if (!child->PrincipalChildList().FirstChild()) {
+#endif
         if (nsSubDocumentFrame* subdocumentFrame = do_QueryFrame(child)) {
           child = subdocumentFrame->GetSubdocumentRootFrame();
         }
@@ -65,7 +89,11 @@ void MozPrintCallbackRunner::DispatchCallbacks(gfx::DrawTarget* aReferenceDt,
         gfx::Factory::CreateRecordingDrawTarget(
             recorder, aReferenceDt,
             gfx::IntRect(gfx::IntPoint(), size.ToUnknownSize()));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_gfx_mpcr_has_target(canvasTarget ? 1 : 0)) {
+#else
     if (!canvasTarget) {
+#endif
       continue;
     }
 
@@ -89,7 +117,11 @@ void MozPrintCallbackRunner::DispatchCallbacks(gfx::DrawTarget* aReferenceDt,
 
 bool MozPrintCallbackRunner::AreCallbacksDone() const {
   for (HTMLCanvasElement* canvas : mCanvases) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_mpcr_callback_pending(canvas->IsPrintCallbackDone() ? 1 : 0)) {
+#else
     if (!canvas->IsPrintCallbackDone()) {
+#endif
       return false;
     }
   }
