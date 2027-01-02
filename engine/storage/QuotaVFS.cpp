@@ -13,6 +13,9 @@
 #include "nsDirectoryServiceDefs.h"
 #include "nsEscape.h"
 #include "sqlite3.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #if defined(XP_WIN) || defined(XP_UNIX)
 #  include "mozilla/StaticPrefs_dom.h"
@@ -150,10 +153,16 @@ int QuotaTruncate(sqlite3_file* pFile, sqlite_int64 size) {
   int rc;
   if (p->quotaObject) {
     if (p->fileChunkSize > 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      size = static_cast<sqlite_int64>(fb_mod_sqlite_round_up_chunk(
+          static_cast<int64_t>(size),
+          static_cast<int64_t>(p->fileChunkSize)));
+#else
       // Round up to the smallest multiple of the chunk size that will hold all
       // the data.
       size =
           ((size + p->fileChunkSize - 1) / p->fileChunkSize) * p->fileChunkSize;
+#endif
     }
     if (!p->quotaObject->MaybeUpdateSize(size, /* aTruncate */ true)) {
       return SQLITE_FULL;

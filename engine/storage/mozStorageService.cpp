@@ -34,6 +34,9 @@
 
 #include "sqlite3.h"
 #include "mozilla/AutoSQLiteLifetime.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef XP_WIN
 // "windows.h" was included and it can #define lots of things we care about...
@@ -745,6 +748,12 @@ constexpr nsLiteralCString kSlowSqlDbAllowlist[] = {
 void Service::RecordSlowStatement(sqlite3_stmt* aStatement,
                                   TimeDuration aDuration,
                                   const nsCString& aFilename) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool reportStatement =
+      fb_mod_sqlite_is_slow_sql_db(
+          reinterpret_cast<const uint8_t*>(aFilename.get()),
+          static_cast<uint64_t>(aFilename.Length())) != 0;
+#else
   bool reportStatement = StringBeginsWith(aFilename, "indexedDB-"_ns);
   if (!reportStatement) {
     for (const auto& allowed : kSlowSqlDbAllowlist) {
@@ -754,6 +763,7 @@ void Service::RecordSlowStatement(sqlite3_stmt* aStatement,
       }
     }
   }
+#endif
 
   const char* norm =
       reportStatement ? ::sqlite3_normalized_sql(aStatement) : "<untracked>";

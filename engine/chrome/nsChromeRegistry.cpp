@@ -149,6 +149,27 @@ nsresult nsChromeRegistry::GetProviderAndPath(nsIURI* aChromeURL,
   path.SetLength(nsUnescapeCount(path.BeginWriting()));
   NS_ASSERTION(path.First() == '/', "Path should always begin with a slash!");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t fb_prov_len = 0, fb_path_start = 0;
+  if (fb_mod_chrome_split_provider_path(
+          reinterpret_cast<const uint8_t*>(path.get()),
+          static_cast<uint64_t>(path.Length()), &fb_prov_len,
+          &fb_path_start) == 0) {
+#  ifdef DEBUG
+    LogMessage("Invalid chrome URI (path cannot start with another slash): %s",
+               aChromeURL->GetSpecOrDefault().get());
+#  endif
+    return NS_ERROR_FAILURE;
+  }
+  if (fb_path_start >= static_cast<uint64_t>(path.Length())) {
+    aPath.Truncate();
+  } else {
+    aPath.Assign(path.get() + fb_path_start,
+                 path.Length() - static_cast<uint32_t>(fb_path_start));
+  }
+  aProvider.Assign(path.get() + 1, static_cast<uint32_t>(fb_prov_len));
+  return NS_OK;
+#else
   int32_t slash = path.FindChar('/', 1);
   if (slash == 1) {
 #ifdef DEBUG
@@ -171,6 +192,7 @@ nsresult nsChromeRegistry::GetProviderAndPath(nsIURI* aChromeURL,
 
   aProvider.Assign(path.get() + 1, slash);
   return NS_OK;
+#endif
 }
 
 nsresult nsChromeRegistry::Canonify(nsCOMPtr<nsIURI>& aChromeURL) {

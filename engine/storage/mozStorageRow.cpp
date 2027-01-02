@@ -9,6 +9,9 @@
 #include "sqlite3.h"
 #include "mozStoragePrivateHelpers.h"
 #include "Variant.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace storage {
@@ -112,6 +115,9 @@ Row::GetTypeOfIndex(uint32_t aIndex, int32_t* _type) {
   ENSURE_INDEX_VALUE(aIndex, mNumCols);
 
   uint16_t type = mData.ObjectAt(aIndex)->GetDataType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  *_type = fb_mod_sqlite_vtype_value_type(type);
+#else
   switch (type) {
     case nsIDataType::VTYPE_INT32:
     case nsIDataType::VTYPE_INT64:
@@ -130,6 +136,7 @@ Row::GetTypeOfIndex(uint32_t aIndex, int32_t* _type) {
       *_type = mozIStorageValueArray::VALUE_TYPE_NULL;
       break;
   }
+#endif
   return NS_OK;
 }
 

@@ -23,6 +23,9 @@
 #include "mozilla/Logging.h"
 #include "mozilla/Printf.h"
 #include "mozilla/ProfilerLabels.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 extern mozilla::LazyLogModule gStorageLog;
 
@@ -639,6 +642,13 @@ Statement::GetTypeOfIndex(uint32_t aIndex, int32_t* _type) {
   if (!mExecuting) return NS_ERROR_UNEXPECTED;
 
   int t = ::sqlite3_column_type(mDBStatement, aIndex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fb_vt = fb_mod_sqlite_col_value_type(static_cast<int32_t>(t));
+  if (fb_vt < 0) {
+    return NS_ERROR_FAILURE;
+  }
+  *_type = fb_vt;
+#else
   switch (t) {
     case SQLITE_INTEGER:
       *_type = mozIStorageStatement::VALUE_TYPE_INTEGER;
@@ -658,6 +668,7 @@ Statement::GetTypeOfIndex(uint32_t aIndex, int32_t* _type) {
     default:
       return NS_ERROR_FAILURE;
   }
+#endif
 
   return NS_OK;
 }

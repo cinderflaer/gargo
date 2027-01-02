@@ -63,8 +63,15 @@ nsresult nsJARURI::Init(const char* charsetHint) {
 nsresult nsJARURI::FormatSpec(const nsACString& entrySpec, nsACString& result,
                               bool aIncludeScheme) {
   // The entrySpec MUST start with "x:///"
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ASSERTION(fb_mod_jar_is_bogus_entry_scheme(
+                   reinterpret_cast<const uint8_t*>(entrySpec.BeginReading()),
+                   static_cast<uint64_t>(entrySpec.Length())) != 0,
+               "bogus entry spec");
+#else
   NS_ASSERTION(StringBeginsWith(entrySpec, NS_BOGUS_ENTRY_SCHEME),
                "bogus entry spec");
+#endif
 
   nsAutoCString fileSpec;
   nsresult rv = mJARFile->GetSpec(fileSpec);
@@ -281,7 +288,14 @@ nsresult nsJARURI::SetSpecWithBase(const nsACString& aSpec, nsIURI* aBaseURL) {
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_TRUE(fb_mod_jar_is_scheme_jar(
+                     reinterpret_cast<const uint8_t*>(scheme.get()),
+                     static_cast<uint64_t>(scheme.Length())) != 0,
+                 NS_ERROR_MALFORMED_URI);
+#else
   NS_ENSURE_TRUE(scheme.EqualsLiteral("jar"), NS_ERROR_MALFORMED_URI);
+#endif
 
 #ifdef MOZ_FIREBLOOD_GECKO
   uint64_t fb_jar_start = 0, fb_jar_end = 0, fb_entry_start = 0;
@@ -662,10 +676,19 @@ nsJARURI::GetRelativeSpec(nsIURI* uriToCompare, nsACString& relativeSpec) {
   rv = mJAREntry->GetRelativeSpec(url, relativeEntrySpec);
   if (NS_FAILED(rv)) return rv;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jar_is_bogus_entry_scheme(
+          reinterpret_cast<const uint8_t*>(relativeEntrySpec.get()),
+          static_cast<uint64_t>(relativeEntrySpec.Length())) == 0) {
+    // An actual relative spec!
+    relativeSpec = std::move(relativeEntrySpec);
+  }
+#else
   if (!StringBeginsWith(relativeEntrySpec, NS_BOGUS_ENTRY_SCHEME)) {
     // An actual relative spec!
     relativeSpec = std::move(relativeEntrySpec);
   }
+#endif
   return rv;
 }
 

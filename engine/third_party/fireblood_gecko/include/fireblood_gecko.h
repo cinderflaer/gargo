@@ -12082,6 +12082,60 @@ int32_t fb_mod_ssm_is_allaccess_ci_u16(
     const uint16_t *ptr,
     uint64_t len);
 
+/* Wave 52: storage, libjar, caps, chrome */
+int32_t fb_mod_sqlite_is_bootstrap_db(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_sqlite_is_slow_sql_db(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int64_t fb_mod_sqlite_round_up_chunk(
+    int64_t size,
+    int64_t chunk_size);
+
+int32_t fb_mod_sqlite_col_value_type(
+    int32_t sqlite_type);
+
+int32_t fb_mod_sqlite_vtype_value_type(
+    uint16_t vtype);
+
+int32_t fb_mod_jar_read_line(
+    const uint8_t *ptr,
+    uint64_t len,
+    uint64_t *out_next_off);
+
+int32_t fb_mod_jar_is_bogus_entry_scheme(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_jar_is_scheme_jar(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_oa_scheme_kind(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_oa_suffix_attr_kind(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_chrome_split_provider_path(
+    const uint8_t *ptr,
+    uint64_t len,
+    uint64_t *out_prov_len,
+    uint64_t *out_path_start);
+
+int32_t fb_mod_chrome_is_ja_jp_macos_ci(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_chrome_is_en_us(
+    const uint8_t *ptr,
+    uint64_t len);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

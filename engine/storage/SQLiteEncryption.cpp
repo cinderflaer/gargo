@@ -26,6 +26,9 @@
 #include "nsString.h"
 #include "nsTArray.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::storage {
 
@@ -298,6 +301,11 @@ void InitEncryptionKeystore() {
 }
 
 bool IsBootstrapDatabasePath(const nsACString& aPath) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_sqlite_is_bootstrap_db(
+             reinterpret_cast<const uint8_t*>(aPath.BeginReading()),
+             static_cast<uint64_t>(aPath.Length())) != 0;
+#else
   // Single source of truth for the bootstrap-database name list; obfsvfs's
   // IsBootstrapBypassPath delegates here so the two cannot drift.
   static constexpr nsLiteralCString kBootstrapNames[] = {
@@ -315,6 +323,7 @@ bool IsBootstrapDatabasePath(const nsACString& aPath) {
     }
   }
   return false;
+#endif
 }
 
 nsresult GetDatabaseEncryptionStatus(const nsACString& aDatabasePath,

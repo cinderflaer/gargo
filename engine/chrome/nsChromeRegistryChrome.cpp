@@ -340,7 +340,9 @@ nsIURI* nsChromeRegistryChrome::GetBaseURIFromPackage(
     case 2: {
       nsAutoCString appLocale;
       LocaleService::GetInstance()->GetAppLocale(appLocale);
-      if (appLocale.LowerCaseEqualsASCII("ja-jp-macos")) {
+      if (fb_mod_chrome_is_ja_jp_macos_ci(
+              reinterpret_cast<const uint8_t*>(appLocale.get()),
+              static_cast<uint64_t>(appLocale.Length())) != 0) {
         appLocale.AssignLiteral("ja-JP-mac");
       }
       return entry->locales.GetBase(appLocale, nsProviderArray::LOCALE);
@@ -402,7 +404,15 @@ nsChromeRegistryChrome::nsProviderArray::GetProvider(
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!found &&
+        fb_mod_chrome_is_en_us(
+            reinterpret_cast<const uint8_t*>(entry->provider.get()),
+            static_cast<uint64_t>(entry->provider.Length())) != 0)
+      found = entry;
+#else
     if (!found && entry->provider.EqualsLiteral("en-US")) found = entry;
+#endif
   }
 
   if (!found && aType != EXACT) return entry;

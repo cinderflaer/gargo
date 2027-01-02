@@ -9,6 +9,9 @@
 #include "mozilla/DebugOnly.h"
 #include "mozilla/Logging.h"
 #include "mozilla/Omnijar.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef XP_UNIX
 #  include <sys/stat.h>
@@ -391,6 +394,18 @@ int32_t nsJAR::ReadLine(const char** src) {
     return 0;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t fb_len = static_cast<uint64_t>(::strlen(*src));
+  uint64_t fb_next = 0;
+  int32_t fb_line_len = fb_mod_jar_read_line(
+      reinterpret_cast<const uint8_t*>(*src), fb_len, &fb_next);
+  if (fb_len == 0) {
+    *src = nullptr;
+  } else {
+    *src += fb_next;
+  }
+  return fb_line_len;
+#else
   //--Moves pointer to beginning of next line and returns line length
   //  not including CR/LF.
   int32_t length;
@@ -411,6 +426,7 @@ int32_t nsJAR::ReadLine(const char** src) {
       *src = eol + 1;
   }
   return length;
+#endif
 }
 
 NS_IMPL_ISUPPORTS(nsJAREnumerator, nsIUTF8StringEnumerator, nsIStringEnumerator)

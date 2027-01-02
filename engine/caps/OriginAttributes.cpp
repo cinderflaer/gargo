@@ -84,6 +84,50 @@ static void PopulateTopLevelInfoFromURI(const bool aIsTopLevelDocument,
            NS_SUCCEEDED(nestedURI->GetInnerURI(getter_AddRefs(uri))));
 
   // Use the creator origin's URI if we're passed a blob URI.
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fb_scheme_kind = fb_mod_oa_scheme_kind(
+      reinterpret_cast<const uint8_t*>(scheme.get()),
+      static_cast<uint64_t>(scheme.Length()));
+  if (fb_scheme_kind == 2) {
+    nsCOMPtr<nsIPrincipal> blobPrincipal;
+    NS_ENSURE_TRUE_VOID(dom::BlobURLProtocolHandler::GetBlobURLPrincipal(
+        uri, aOriginAttributes, getter_AddRefs(blobPrincipal)));
+    uri = blobPrincipal->GetURI();
+    NS_ENSURE_TRUE_VOID(uri);
+    NS_ENSURE_SUCCESS_VOID(uri->GetScheme(scheme));
+    fb_scheme_kind = fb_mod_oa_scheme_kind(
+        reinterpret_cast<const uint8_t*>(scheme.get()),
+        static_cast<uint64_t>(scheme.Length()));
+  }
+
+  if (fb_scheme_kind == 1) {
+    MakeTopLevelInfo(scheme, nsLiteralCString(ABOUT_URI_FIRST_PARTY_DOMAIN),
+                     aForeignByAncestorContext, aUseSite, topLevelInfo);
+    return;
+  }
+
+  // If a null principal URI was provided, extract the UUID portion of the URI
+  // to use for the first-party domain.
+  if (fb_scheme_kind == 3) {
+    // Get the UUID portion of the URI, ignoring the precursor principal.
+    nsAutoCString filePath;
+    rv = uri->GetFilePath(filePath);
+    MOZ_ASSERT(NS_SUCCEEDED(rv));
+    // Remove the `{}` characters from both ends.
+    filePath.Mid(filePath, 1, filePath.Length() - 2);
+    filePath.AppendLiteral(".mozilla");
+    // Store the generated file path.
+    topLevelInfo = NS_ConvertUTF8toUTF16(filePath);
+    return;
+  }
+
+  // Add-on and ai: principals should never get any first-party domain
+  // attributes in order to guarantee their storage integrity when switching
+  // FPI on and off.
+  if (fb_scheme_kind == 4 || fb_scheme_kind == 5) {
+    return;
+  }
+#else
   if (scheme.EqualsLiteral("blob")) {
     nsCOMPtr<nsIPrincipal> blobPrincipal;
     NS_ENSURE_TRUE_VOID(dom::BlobURLProtocolHandler::GetBlobURLPrincipal(
@@ -120,6 +164,7 @@ static void PopulateTopLevelInfoFromURI(const bool aIsTopLevelDocument,
   if (scheme.EqualsLiteral("moz-extension") || scheme.EqualsLiteral("ai")) {
     return;
   }
+#endif
 
   nsCOMPtr<nsIEffectiveTLDService> tldService =
       do_GetService(NS_EFFECTIVETLDSERVICE_CONTRACTID);
@@ -336,6 +381,59 @@ bool OriginAttributes::PopulateFromSuffix(const nsACString& aStr) {
   return URLParams::Parse(
       Substring(aStr, 1, aStr.Length() - 1), true,
       [this](const nsACString& aName, const nsACString& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        switch (fb_mod_oa_suffix_attr_kind(
+            reinterpret_cast<const uint8_t*>(aName.BeginReading()),
+            static_cast<uint64_t>(aName.Length()))) {
+          case 1:
+            // Ignore the added jit status
+            return true;
+          case 2:
+            if (!aValue.EqualsLiteral("1")) {
+              return false;
+            }
+            return true;
+          case 3:
+          case 4:
+            // No longer supported. Silently ignore so that legacy origin
+            // strings don't cause failures.
+            return true;
+          case 5: {
+            nsresult rv;
+            int64_t val = aValue.ToInteger64(&rv);
+            NS_ENSURE_SUCCESS(rv, false);
+            NS_ENSURE_TRUE(val <= UINT32_MAX, false);
+            mUserContextId = static_cast<uint32_t>(val);
+            return true;
+          }
+          case 6: {
+            nsresult rv;
+            int64_t val = aValue.ToInteger64(&rv);
+            NS_ENSURE_SUCCESS(rv, false);
+            NS_ENSURE_TRUE(val >= 0 && val <= UINT32_MAX, false);
+            mPrivateBrowsingId = static_cast<uint32_t>(val);
+            return true;
+          }
+          case 7: {
+            nsAutoCString firstPartyDomain(aValue);
+            firstPartyDomain.ReplaceChar(kSanitizedChar, kSourceChar);
+            mFirstPartyDomain.Assign(NS_ConvertUTF8toUTF16(firstPartyDomain));
+            return true;
+          }
+          case 8:
+            mGeckoViewSessionContextId.Assign(NS_ConvertUTF8toUTF16(aValue));
+            return true;
+          case 9: {
+            nsAutoCString partitionKey(aValue);
+            partitionKey.ReplaceChar(kSanitizedChar, kSourceChar);
+            mPartitionKey.Assign(NS_ConvertUTF8toUTF16(partitionKey));
+            return true;
+          }
+          default:
+            // No other attributes are supported.
+            return false;
+        }
+#else
         if (aName.EqualsLiteral("disableJit")) {
           // Ignore the added jit status
           return true;
@@ -396,6 +494,7 @@ bool OriginAttributes::PopulateFromSuffix(const nsACString& aStr) {
 
         // No other attributes are supported.
         return false;
+#endif
       });
 }
 
