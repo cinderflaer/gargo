@@ -95,6 +95,18 @@ bool nsTStringRepr<T>::EqualsASCII(const char* aData) const {
 template <typename T>
 bool nsTStringRepr<T>::EqualsLatin1(const char* aData,
                                     const size_type aLength) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if constexpr (std::is_same_v<T, char16_t>) {
+    const int32_t fbRc = fb_str_equals_latin1_u16(
+        reinterpret_cast<const uint16_t*>(this->mData),
+        static_cast<uint64_t>(this->mLength),
+        reinterpret_cast<const uint8_t*>(aData),
+        static_cast<uint64_t>(aLength));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return (this->mLength == aLength) &&
          char_traits::equalsLatin1(this->mData, aData, aLength);
 }
@@ -136,6 +148,33 @@ bool nsTStringRepr<T>::LowerCaseEqualsASCII(const char* aData) const {
 template <typename T>
 int32_t nsTStringRepr<T>::Find(const string_view& aString,
                                index_type aOffset) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t fbPos = 0;
+    int32_t fbRc = -1;
+    if constexpr (std::is_same_v<T, char>) {
+      fbRc = fb_str_find_offset(
+          reinterpret_cast<const uint8_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength),
+          reinterpret_cast<const uint8_t*>(aString.data()),
+          static_cast<uint64_t>(aString.size()), static_cast<uint64_t>(aOffset),
+          &fbPos);
+    } else if constexpr (std::is_same_v<T, char16_t>) {
+      fbRc = fb_str_find_offset_u16(
+          reinterpret_cast<const uint16_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength),
+          reinterpret_cast<const uint16_t*>(aString.data()),
+          static_cast<uint64_t>(aString.size()), static_cast<uint64_t>(aOffset),
+          &fbPos);
+    }
+    if (fbRc == 1) {
+      return static_cast<int32_t>(fbPos);
+    }
+    if (fbRc == 0) {
+      return kNotFound;
+    }
+  }
+#endif
   auto idx = View().find(aString, aOffset);
   return idx == string_view::npos ? kNotFound : idx;
 }
@@ -147,14 +186,24 @@ int32_t nsTStringRepr<T>::LowerCaseFindASCII(const std::string_view& aString,
     return kNotFound;
   }
 #ifdef MOZ_FIREBLOOD_GECKO
-  if constexpr (std::is_same_v<T, char>) {
+  {
     uint64_t fbPos = 0;
-    const int32_t fbRc = fb_str_lower_find_ascii(
-        reinterpret_cast<const uint8_t*>(this->mData),
-        static_cast<uint64_t>(this->mLength),
-        reinterpret_cast<const uint8_t*>(aString.data()),
-        static_cast<uint64_t>(aString.size()), static_cast<uint64_t>(aOffset),
-        &fbPos);
+    int32_t fbRc = -1;
+    if constexpr (std::is_same_v<T, char>) {
+      fbRc = fb_str_lower_find_ascii(
+          reinterpret_cast<const uint8_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength),
+          reinterpret_cast<const uint8_t*>(aString.data()),
+          static_cast<uint64_t>(aString.size()), static_cast<uint64_t>(aOffset),
+          &fbPos);
+    } else if constexpr (std::is_same_v<T, char16_t>) {
+      fbRc = fb_str_lower_find_ascii_u16(
+          reinterpret_cast<const uint16_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength),
+          reinterpret_cast<const uint8_t*>(aString.data()),
+          static_cast<uint64_t>(aString.size()), static_cast<uint64_t>(aOffset),
+          &fbPos);
+    }
     if (fbRc == 1) {
       return static_cast<int32_t>(fbPos);
     }
@@ -178,6 +227,31 @@ int32_t nsTStringRepr<T>::LowerCaseFindASCII(const std::string_view& aString,
 
 template <typename T>
 int32_t nsTStringRepr<T>::RFind(const string_view& aString) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint64_t fbPos = 0;
+    int32_t fbRc = -1;
+    if constexpr (std::is_same_v<T, char>) {
+      fbRc = fb_str_rfind(
+          reinterpret_cast<const uint8_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength),
+          reinterpret_cast<const uint8_t*>(aString.data()),
+          static_cast<uint64_t>(aString.size()), &fbPos);
+    } else if constexpr (std::is_same_v<T, char16_t>) {
+      fbRc = fb_str_rfind_u16(
+          reinterpret_cast<const uint16_t*>(this->mData),
+          static_cast<uint64_t>(this->mLength),
+          reinterpret_cast<const uint16_t*>(aString.data()),
+          static_cast<uint64_t>(aString.size()), &fbPos);
+    }
+    if (fbRc == 1) {
+      return static_cast<int32_t>(fbPos);
+    }
+    if (fbRc == 0) {
+      return kNotFound;
+    }
+  }
+#endif
   auto idx = View().rfind(aString);
   return idx == string_view::npos ? kNotFound : idx;
 }

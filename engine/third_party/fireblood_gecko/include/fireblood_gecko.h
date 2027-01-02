@@ -10459,6 +10459,52 @@ int32_t fb_str_lower_find_ascii(
     uint64_t offset,
     uint64_t *out_pos);
 
+/* ---------- Wave 34: nsTStringRepr (EqualsLatin1, Find, RFind, LowerCaseFindASCII u16) ---------- */
+
+int32_t fb_str_equals_latin1_u16(
+    const uint16_t *a_ptr,
+    uint64_t a_len,
+    const uint8_t *b_ptr,
+    uint64_t b_len);
+
+int32_t fb_str_find_offset(
+    const uint8_t *hay_ptr,
+    uint64_t hay_len,
+    const uint8_t *ndl_ptr,
+    uint64_t ndl_len,
+    uint64_t offset,
+    uint64_t *out_pos);
+
+int32_t fb_str_find_offset_u16(
+    const uint16_t *hay_ptr,
+    uint64_t hay_len,
+    const uint16_t *ndl_ptr,
+    uint64_t ndl_len,
+    uint64_t offset,
+    uint64_t *out_pos);
+
+int32_t fb_str_rfind(
+    const uint8_t *hay_ptr,
+    uint64_t hay_len,
+    const uint8_t *ndl_ptr,
+    uint64_t ndl_len,
+    uint64_t *out_pos);
+
+int32_t fb_str_rfind_u16(
+    const uint16_t *hay_ptr,
+    uint64_t hay_len,
+    const uint16_t *ndl_ptr,
+    uint64_t ndl_len,
+    uint64_t *out_pos);
+
+int32_t fb_str_lower_find_ascii_u16(
+    const uint16_t *hay_ptr,
+    uint64_t hay_len,
+    const uint8_t *ndl_ptr,
+    uint64_t ndl_len,
+    uint64_t offset,
+    uint64_t *out_pos);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
