@@ -19,6 +19,9 @@
 #include "mozilla/dom/WebGPUBinding.h"
 #include "mozilla/webgpu/ffi/wgpu.h"
 #include "nsDebug.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::webgpu {
 
@@ -569,7 +572,12 @@ already_AddRefed<dom::Promise> Adapter::RequestDevice(
           }
           // Clamp to default if lower than default
           requestedValue =
+#ifdef MOZ_FIREBLOOD_GECKO
+              fb_dom_webgpu_adapter_max_limit(requestedValue,
+                                              GetLimit(deviceLimits, limit));
+#else
               std::max(requestedValue, GetLimit(deviceLimits, limit));
+#endif
         } else {
           MOZ_ASSERT(StringBeginsWith(keyU8, "min"_ns));
           if (requestedValue < supportedValue) {
@@ -597,7 +605,12 @@ already_AddRefed<dom::Promise> Adapter::RequestDevice(
           /// surface? Please create a bug in [Core::Privacy: Anti
           /// Tracking](https://bugzilla.mozilla.org/enter_bug.cgi?product=Core&component=Privacy%3A%20Anti-Tracking)
           requestedValue =
+#ifdef MOZ_FIREBLOOD_GECKO
+              fb_dom_webgpu_adapter_min_limit(requestedValue,
+                                              GetLimit(deviceLimits, limit));
+#else
               std::min(requestedValue, GetLimit(deviceLimits, limit));
+#endif
         }
 
         SetLimit(&deviceLimits, limit, requestedValue);

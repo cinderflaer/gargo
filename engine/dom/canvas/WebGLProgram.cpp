@@ -20,6 +20,9 @@
 #include "mozilla/dom/WebGLRenderingContextBinding.h"
 #include "mozilla/gfx/Logging.h"
 #include "nsPrintfCString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -667,11 +670,21 @@ webgl::LinkedProgramInfo::GetDrawFetchLimits() const {
           const auto availInstances =
               CheckedInt<uint64_t>(availElems) * layout.divisor;
           if (availInstances.isValid()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+            fetchLimits.maxInstances = fb_dom_webgl_prog_min_instances(
+                fetchLimits.maxInstances, availInstances.value());
+#else
             fetchLimits.maxInstances =
                 std::min(fetchLimits.maxInstances, availInstances.value());
+#endif
           }  // If not valid, it overflowed too large, so we're super safe.
         } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+          fetchLimits.maxVerts =
+              fb_dom_webgl_prog_min_verts(fetchLimits.maxVerts, availElems);
+#else
           fetchLimits.maxVerts = std::min(fetchLimits.maxVerts, availElems);
+#endif
         }
       } else {
         bool locationValid = usedLoc < webgl->mGenericVertexAttribTypes.size();
@@ -1275,8 +1288,14 @@ void WebGLProgram::TransformFeedbackVaryings(
                        &maxAttribs);
       // While we report the conservative constant limit, the driver might
       // support less. Try to catch that here early rather than at link.
-      maxAttribs = std::min(
-          maxAttribs, GLuint(webgl::kMaxTransformFeedbackSeparateAttribs));
+      maxAttribs =
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_dom_webgl_prog_clamp_tf_attribs(
+              maxAttribs, GLuint(webgl::kMaxTransformFeedbackSeparateAttribs));
+#else
+          std::min(maxAttribs,
+                   GLuint(webgl::kMaxTransformFeedbackSeparateAttribs));
+#endif
       if (varyings.size() > maxAttribs) {
         mContext->ErrorInvalidValue("Length of `varyings` exceeds %s.",
                                     "TRANSFORM_FEEDBACK_SEPARATE_ATTRIBS");

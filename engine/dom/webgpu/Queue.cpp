@@ -27,6 +27,9 @@
 #include "mozilla/ipc/SharedMemoryHandle.h"
 #include "mozilla/ipc/SharedMemoryMapping.h"
 #include "nsLayoutUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::webgpu {
 
@@ -315,7 +318,12 @@ void Queue::WriteTexture(const dom::GPUTexelCopyTextureInfo& aDestination,
         CheckedInt<size_t>(aData.Length()) - aDataLayout.mOffset;
     size_t size;
     if (checkedSize.isValid() && approxSize.isValid()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      size = fb_dom_webgpu_queue_min_write_size(checkedSize.value(),
+                                                approxSize.value());
+#else
       size = std::min(checkedSize.value(), approxSize.value());
+#endif
     } else if (checkedSize.isValid()) {
       // When `approxSize` is invalid, this write cannot pass validation on the
       // device timeline: either the texture's format and aspect cannot be

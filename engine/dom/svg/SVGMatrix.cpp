@@ -9,6 +9,9 @@
 #include "mozilla/dom/DOMMatrix.h"
 #include "mozilla/dom/SVGMatrixBinding.h"
 #include "nsError.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -154,7 +157,11 @@ already_AddRefed<SVGMatrix> SVGMatrix::FlipY() {
 
 already_AddRefed<SVGMatrix> SVGMatrix::SkewX(float angle, ErrorResult& aRv) {
   double ta = tan(angle * kRadPerDegree);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_dom_svg_matrix_skewx_valid(ta)) {
+#else
   if (!std::isfinite(ta)) {
+#endif
     aRv.ThrowInvalidAccessError("Invalid angle");
     return nullptr;
   }
@@ -167,7 +174,11 @@ already_AddRefed<SVGMatrix> SVGMatrix::SkewX(float angle, ErrorResult& aRv) {
 
 already_AddRefed<SVGMatrix> SVGMatrix::SkewY(float angle, ErrorResult& aRv) {
   double ta = tan(angle * kRadPerDegree);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_dom_svg_matrix_skewy_valid(ta)) {
+#else
   if (!std::isfinite(ta)) {
+#endif
     aRv.ThrowInvalidAccessError("Invalid angle");
     return nullptr;
   }

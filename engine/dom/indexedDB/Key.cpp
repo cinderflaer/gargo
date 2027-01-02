@@ -37,6 +37,9 @@
 #include "nsJSUtils.h"
 #include "nsTStringRepr.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom::indexedDB {
 
@@ -250,7 +253,11 @@ Result<Key, nsresult> Key::ToLocaleAwareKey(const nsCString& aLocale) const {
       it++;
     } else if (type == eFloat || type == eDate) {
       it++;
+#ifdef MOZ_FIREBLOOD_GECKO
+      it += fb_dom_idb_key_skip_num_bytes(size_t(end - it));
+#else
       it += std::min(sizeof(uint64_t), size_t(end - it));
+#endif
     } else if (type == eBinary) {
       // skip all binary data
       const auto binaryLength = LengthOfEncodedBinary(it, end);
@@ -308,7 +315,11 @@ Result<Key, nsresult> Key::ToLocaleAwareKey(const nsCString& aLocale) const {
       }
     } else if (type == eFloat || type == eDate) {
       // Copy number from raw key
+#ifdef MOZ_FIREBLOOD_GECKO
+      const size_t byteCount = fb_dom_idb_key_copy_num_bytes(size_t(end - it - 1));
+#else
       const size_t byteCount = std::min(sizeof(uint64_t), size_t(end - it - 1));
+#endif
 
       if (!updateBufferAndIter(byteCount)) {
         return Err(NS_ERROR_OUT_OF_MEMORY);
@@ -399,7 +410,11 @@ Key::EncodeJSValInternal(JSContext* const aCx, JS::Handle<JS::Value> aVal,
     const auto number = aVal.toNumber();
 
     // 1. If `input` is NaN then return "invalid value".
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_idb_key_is_nan_num(number)) {
+#else
     if (std::isnan(number)) {
+#endif
       return Err(IDBError(SpecialValues::InvalidValue));
     }
 
@@ -437,7 +452,11 @@ Key::EncodeJSValInternal(JSContext* const aCx, JS::Handle<JS::Value> aVal,
       }
 
       // 2. If `ms` is NaN then return "invalid value".
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_idb_key_is_nan_date(ms)) {
+#else
       if (std::isnan(ms)) {
+#endif
         return Err(IDBError(SpecialValues::InvalidValue));
       }
 

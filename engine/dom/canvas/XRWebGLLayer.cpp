@@ -18,6 +18,9 @@
 #include "mozilla/dom/XRViewport.h"
 #include "nsContentUtils.h"
 #include "nsIScriptError.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gl;
 
@@ -132,6 +135,18 @@ already_AddRefed<XRWebGLLayer> XRWebGLLayer::Constructor(
 
     // Clamp the requested framebuffer size to ensure it's not too
     // small to see or larger than the max native resolution.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const float maxScale =
+        fb_dom_xr_max_scale(displayState.nativeFramebufferScaleFactor);
+    const float scaleFactor = fb_dom_xr_clamp_scale(
+        (float)aXRWebGLLayerInitDict.mFramebufferScaleFactor,
+        XR_FRAMEBUFFER_MIN_SCALE, maxScale);
+
+    options.width =
+        fb_dom_xr_scaled_dim(displayState.eyeResolution.width, scaleFactor);
+    options.height =
+        (int32_t)ceilf(displayState.eyeResolution.height * scaleFactor);
+#else
     const float maxScale =
         std::max(displayState.nativeFramebufferScaleFactor, 1.0f);
     const float scaleFactor =
@@ -143,6 +158,7 @@ already_AddRefed<XRWebGLLayer> XRWebGLLayer::Constructor(
         (int32_t)ceilf(2.0f * displayState.eyeResolution.width * scaleFactor);
     options.height =
         (int32_t)ceilf(displayState.eyeResolution.height * scaleFactor);
+#endif
     framebuffer = gl->CreateOpaqueFramebuffer(options);
 
     if (!framebuffer) {

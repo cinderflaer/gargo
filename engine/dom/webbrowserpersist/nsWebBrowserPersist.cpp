@@ -54,6 +54,9 @@
 #include "nsStreamUtils.h"
 #include "nsUTF8Utils.h"
 #include "nspr.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef XP_WIN
 #  include "WinUtils.h"
@@ -1049,11 +1052,20 @@ nsWebBrowserPersist::OnDataAvailable(nsIRequest* request,
     // Read data from the input and write to the output
     char buffer[8192];
     uint32_t bytesRead;
+#ifdef MOZ_FIREBLOOD_GECKO
+    while (!cancel && fb_dom_persist_has_remaining(bytesRemaining)) {
+      readError = true;
+      rv = aIStream->Read(
+          buffer, fb_dom_persist_read_chunk(uint32_t(sizeof(buffer)),
+                                            bytesRemaining),
+          &bytesRead);
+#else
     while (!cancel && bytesRemaining) {
       readError = true;
       rv = aIStream->Read(buffer,
                           std::min(uint32_t(sizeof(buffer)), bytesRemaining),
                           &bytesRead);
+#endif
       if (NS_SUCCEEDED(rv)) {
         readError = false;
         // Write out the data until something goes wrong, or, it is

@@ -119,6 +119,9 @@
 #include "nsWrapperCacheInlines.h"
 #include "nscore.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef ANDROID
 #  include <android/log.h>
@@ -688,7 +691,12 @@ void WorkerGlobalScope::ImportScripts(
                            AppendUTF16toUTF8(
                                Substring(
                                    scriptUrl, 0,
+#ifdef MOZ_FIREBLOOD_GECKO
+                                   fb_dom_worker_scope_clamp_url_len(
+                                       scriptUrl.Length())),
+#else
                                    std::min(size_t(128), scriptUrl.Length())),
+#endif
                                dest);
                          })
             : nsAutoCString{});

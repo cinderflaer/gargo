@@ -12,6 +12,9 @@
 #include "nsAnimationManager.h"
 #include "nsContentUtils.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -558,9 +561,14 @@ class ComputedOffsetComparator {
  public:
   static bool LessThan(const Keyframe& aLhs, const Keyframe& aRhs) {
     // Keep the specified order if any of the keyframes have no computed offset.
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_dom_cssanim_offset_lt(aLhs.mComputedOffset,
+                                    aRhs.mComputedOffset) != 0;
+#else
     return !std::isnan(aLhs.mComputedOffset) &&
            !std::isnan(aRhs.mComputedOffset) &&
            aLhs.mComputedOffset < aRhs.mComputedOffset;
+#endif
   }
 };
 
@@ -610,7 +618,11 @@ static Keyframe* GetOrCreateInitialOrFinalComputedKeyframe(
     MOZ_ASSERT(keyframe.mOffset);
 
     // Skip the keyframe with unresolved computed offset.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_cssanim_offset_is_nan(keyframe.mComputedOffset)) {
+#else
     if (std::isnan(keyframe.mComputedOffset)) {
+#endif
       continue;
     }
 

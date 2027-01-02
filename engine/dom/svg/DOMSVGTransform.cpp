@@ -13,6 +13,9 @@
 #include "mozilla/dom/SVGMatrix.h"
 #include "mozilla/dom/SVGTransformBinding.h"
 #include "nsError.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -210,7 +213,11 @@ void DOMSVGTransform::SetSkewX(float angle, ErrorResult& aRv) {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_dom_svg_xform_skewx_valid(tan(angle * kRadPerDegree))) {
+#else
   if (!std::isfinite(tan(angle * kRadPerDegree))) {
+#endif
     aRv.ThrowRangeError<MSG_INVALID_TRANSFORM_ANGLE_ERROR>();
     return;
   }
@@ -231,7 +238,11 @@ void DOMSVGTransform::SetSkewY(float angle, ErrorResult& aRv) {
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_dom_svg_xform_skewy_valid(tan(angle * kRadPerDegree))) {
+#else
   if (!std::isfinite(tan(angle * kRadPerDegree))) {
+#endif
     aRv.ThrowRangeError<MSG_INVALID_TRANSFORM_ANGLE_ERROR>();
     return;
   }

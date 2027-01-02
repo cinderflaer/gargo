@@ -22,6 +22,9 @@
 #include "nsCSSProps.h"
 #include "nsContentUtils.h"
 #include "nsRefreshDriver.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 
@@ -98,7 +101,11 @@ void SMILAnimationController::WillRefresh(mozilla::TimeStamp aTime) {
   // doing so we get sampled by a refresh driver whose most recent refresh time
   // predates when we were initialised, so to be safe we make sure to take the
   // most recent time here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  aTime = fb_dom_smil_ctrl_max_sample_time(mCurrentSampleTime, aTime);
+#else
   aTime = std::max(mCurrentSampleTime, aTime);
+#endif
 
   // Sleep detection: If the time between samples is a whole lot greater than we
   // were expecting then we assume the computer went to sleep or someone's
@@ -448,7 +455,12 @@ void SMILAnimationController::DoMilestoneSamples() {
     // Because we're only performing this clamping at the last moment, the
     // animations will still all get sampled in the correct order and
     // dependencies will be appropriately resolved.
+#ifdef MOZ_FIREBLOOD_GECKO
+    sampleTime =
+        fb_dom_smil_ctrl_max_milestone_time(nextMilestone.mTime, sampleTime);
+#else
     sampleTime = std::max(nextMilestone.mTime, sampleTime);
+#endif
 
     for (RefPtr<dom::SVGAnimationElement>& elem : elements) {
       MOZ_ASSERT(elem, "nullptr animation element in list");

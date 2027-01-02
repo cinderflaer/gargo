@@ -8,6 +8,9 @@
 
 #include "txLog.h"
 #include "txXPathTreeWalker.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 /**
  * Implementation of an XPath nodeset
@@ -478,11 +481,19 @@ bool txNodeSet::ensureGrowSize(int32_t aSize) {
 
   // This isn't 100% safe. But until someone manages to make a 1gig nodeset
   // it should be ok.
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t newLength = fb_dom_xpath_nodeset_init_len(oldLength, kTxNodeSetMinSize);
+
+  while (fb_dom_xpath_nodeset_needs_grow(newLength, ensureSize)) {
+    newLength *= kTxNodeSetGrowFactor;
+  }
+#else
   int32_t newLength = std::max(oldLength, kTxNodeSetMinSize);
 
   while (newLength < ensureSize) {
     newLength *= kTxNodeSetGrowFactor;
   }
+#endif
 
   txXPathNode* newArr =
       static_cast<txXPathNode*>(moz_xmalloc(newLength * sizeof(txXPathNode)));

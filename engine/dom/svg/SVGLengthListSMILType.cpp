@@ -11,6 +11,9 @@
 #include "SVGLengthList.h"
 #include "mozilla/SMILValue.h"
 #include "nsMathUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -202,7 +205,11 @@ nsresult SVGLengthListSMILType::ComputeDistance(const SMILValue& aFrom,
   }
 
   float distance = sqrt(total);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_dom_svg_lenlist_is_finite(distance)) {
+#else
   if (!std::isfinite(distance)) {
+#endif
     return NS_ERROR_FAILURE;
   }
   aDistance = distance;
@@ -241,6 +248,16 @@ nsresult SVGLengthListSMILType::Interpolate(const SMILValue& aStartVal,
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!result.SetLength(
+          fb_dom_svg_lenlist_max_len(start.Length(), end.Length()))) {
+    return NS_ERROR_OUT_OF_MEMORY;
+  }
+
+  // If units differ, we use the unit of the nearest item.
+  // We leave it to the frame code to check that values are finite.
+  bool useEndUnits = fb_dom_svg_lenlist_use_end_units(aUnitDistance) != 0;
+#else
   if (!result.SetLength(std::max(start.Length(), end.Length()))) {
     return NS_ERROR_OUT_OF_MEMORY;
   }
@@ -248,6 +265,7 @@ nsresult SVGLengthListSMILType::Interpolate(const SMILValue& aStartVal,
   // If units differ, we use the unit of the nearest item.
   // We leave it to the frame code to check that values are finite.
   bool useEndUnits = (aUnitDistance > 0.5);
+#endif
 
   uint32_t i = 0;
   for (; i < start.Length() && i < end.Length(); ++i) {

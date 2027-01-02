@@ -22,6 +22,9 @@
 #include "txLog.h"
 #include "txXMLUtils.h"
 #include "txXPathTreeWalker.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -538,12 +541,22 @@ int txXPathNodeUtils::comparePosition(const txXPathNode& aNode,
   int32_t otherTotal = otherParents.Length() - 1;
   NS_ASSERTION(total != otherTotal, "Can't have same number of parents");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t lastIndex = fb_dom_xpath_walker_last_idx(total, otherTotal);
+  int32_t i;
+  parent = nullptr;
+  for (i = 0; i <= lastIndex; ++i) {
+    node = parents.ElementAt(fb_dom_xpath_walker_idx_from_end(total, i));
+    otherNode = otherParents.ElementAt(
+        fb_dom_xpath_walker_other_idx_from_end(otherTotal, i));
+#else
   int32_t lastIndex = std::min(total, otherTotal);
   int32_t i;
   parent = nullptr;
   for (i = 0; i <= lastIndex; ++i) {
     node = parents.ElementAt(total - i);
     otherNode = otherParents.ElementAt(otherTotal - i);
+#endif
     if (node != otherNode) {
       if (!parent) {
         // The two nodes are in different orphan subtrees.
