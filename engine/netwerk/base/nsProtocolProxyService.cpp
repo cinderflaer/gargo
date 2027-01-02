@@ -1303,8 +1303,14 @@ void nsProtocolProxyService::PrefsChanged(nsIPrefBranch* prefBranch,
 
   // We're done if not using something that could give us a PAC URL
   // (PAC, WPAD or System)
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pps3_prefs_need_pac_section(mProxyConfig, PROXYCONFIG_PAC,
+                                         PROXYCONFIG_WPAD,
+                                         PROXYCONFIG_SYSTEM) == 0) {
+#else
   if (mProxyConfig != PROXYCONFIG_PAC && mProxyConfig != PROXYCONFIG_WPAD &&
       mProxyConfig != PROXYCONFIG_SYSTEM) {
+#endif
     return;
   }
 
@@ -1347,7 +1353,11 @@ bool nsProtocolProxyService::CanUseProxy(nsIURI* aURI, int32_t defaultPort) {
 
   rv = aURI->GetPort(&port);
   if (NS_FAILED(rv)) return false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  port = fb_net_pps3_can_use_port(port, defaultPort);
+#else
   if (port == -1) port = defaultPort;
+#endif
 
   PRNetAddr addr;
   bool is_ipaddr = (PR_StringToNetAddr(host.get(), &addr) == PR_SUCCESS);
@@ -1368,6 +1378,15 @@ bool nsProtocolProxyService::CanUseProxy(nsIURI* aURI, int32_t defaultPort) {
   }
 
   // Don't use proxy for local hosts (plain hostname, no dots)
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pps3_local_host_bypass(
+          is_ipaddr ? 1u : 0u, mFilterLocalHosts ? 1u : 0u,
+          host.Contains('.') ? 1u : 0u,
+          StaticPrefs::network_proxy_allow_hijacking_localhost() ? 1u : 0u,
+          nsMixedContentBlocker::IsPotentiallyTrustworthyLoopbackHost(host)
+              ? 1u
+              : 0u) != 0) {
+#else
   if ((!is_ipaddr && mFilterLocalHosts && !host.Contains('.')) ||
       // This method detects if we have network.proxy.allow_hijacking_localhost
       // pref enabled. If it's true then this method will always return false
@@ -1375,6 +1394,7 @@ bool nsProtocolProxyService::CanUseProxy(nsIURI* aURI, int32_t defaultPort) {
       // hardcoded to the loopback address.
       (!StaticPrefs::network_proxy_allow_hijacking_localhost() &&
        nsMixedContentBlocker::IsPotentiallyTrustworthyLoopbackHost(host))) {
+#endif
     LOG(("Not using proxy for this local host [%s]!\n", host.get()));
     return false;  // don't allow proxying
   }
@@ -1408,31 +1428,28 @@ bool nsProtocolProxyService::CanUseProxy(nsIURI* aURI, int32_t defaultPort) {
         if (!nsCRT::strncasecmp(host_tail, hinfo->name.host, filter_host_len)) {
           // If the tail of the host string matches the filter
 
+#ifdef MOZ_FIREBLOOD_GECKO
+          const uint32_t firstDot =
+              (filter_host_len > 0 && hinfo->name.host[0] == '.') ? 1u : 0u;
+          const uint32_t prevDot =
+              (host_len > filter_host_len && *(host_tail - 1) == '.') ? 1u : 0u;
+          if (fb_net_pps3_domain_tail_match(host_len, filter_host_len, firstDot,
+                                            prevDot) != 0) {
+            return false;  // proxy disallowed
+          }
+#else
           if (filter_host_len > 0 && hinfo->name.host[0] == '.') {
             // If the filter was of the form .foo.bar.tld, all such
             // matches are correct
             return false;  // proxy disallowed
           }
-
-          // abc-def.example.org should not match def.example.org
-          // however, *.def.example.org should match .def.example.org
-          // We check that the filter doesn't start with a `.`. If it does,
-          // then the strncasecmp above should suffice. If it doesn't,
-          // then we should only consider it a match if the strncasecmp happened
-          // at a subdomain boundary
           if (host_len > filter_host_len && *(host_tail - 1) == '.') {
-            // If the host was something.foo.bar.tld and the filter
-            // was foo.bar.tld, it's still a match.
-            // the character right before the tail must be a
-            // `.` for this to work
             return false;  // proxy disallowed
           }
-
           if (host_len == filter_host_len) {
-            // If the host and filter are of the same length,
-            // they should match
             return false;  // proxy disallowed
           }
+#endif
         }
       }
     }
@@ -1506,15 +1523,25 @@ const char* nsProtocolProxyService::ExtractProxyInfo(const char* start,
     // If it's a SOCKS5 proxy, do name resolution on the server side.
     // We could use this with SOCKS4a servers too, but they might not
     // support it.
+#ifdef MOZ_FIREBLOOD_GECKO
+    flags |= fb_net_pps3_extract_socks_flags(
+        type == kProxyType_SOCKS ? 1u : 0u, mSOCKS5ProxyRemoteDNS ? 1u : 0u,
+        nsIProxyInfo::TRANSPARENT_PROXY_RESOLVES_HOST);
+#else
     if (type == kProxyType_SOCKS || mSOCKS5ProxyRemoteDNS) {
       flags |= nsIProxyInfo::TRANSPARENT_PROXY_RESOLVES_HOST;
     }
+#endif
 
     // extract host:port
     start = sp;
     while ((*start == ' ' || *start == '\t') && start < end) start++;
 
     // port defaults
+#ifdef MOZ_FIREBLOOD_GECKO
+    port = fb_net_pps3_extract_default_port(type == kProxyType_HTTP ? 1u : 0u,
+                                            type == kProxyType_HTTPS ? 1u : 0u);
+#else
     if (type == kProxyType_HTTP) {
       port = 80;
     } else if (type == kProxyType_HTTPS) {
@@ -1522,6 +1549,7 @@ const char* nsProtocolProxyService::ExtractProxyInfo(const char* start,
     } else {
       port = 1080;
     }
+#endif
 
     RefPtr<nsProxyInfo> pi = new nsProxyInfo();
     pi->mType = type;
@@ -1575,6 +1603,9 @@ void nsProtocolProxyService::GetProxyKey(nsProxyInfo* pi, nsCString& key) {
 uint32_t nsProtocolProxyService::SecondsSinceSessionStart() {
   PRTime now = PR_Now();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_pps3_seconds_since_start(now, mSessionStart, PR_USEC_PER_SEC);
+#else
   // get time elapsed since session start
   int64_t diff = now - mSessionStart;
 
@@ -1583,6 +1614,7 @@ uint32_t nsProtocolProxyService::SecondsSinceSessionStart() {
 
   // return converted 32 bit value
   return uint32_t(diff);
+#endif
 }
 
 void nsProtocolProxyService::EnableProxy(nsProxyInfo* pi) {
@@ -1644,11 +1676,22 @@ bool nsProtocolProxyService::IsProxyDisabled(nsProxyInfo* pi) {
 nsresult nsProtocolProxyService::SetupPACThread(
     nsISerialEventTarget* mainThreadEventTarget) {
   LOG(("nsProtocolProxyService::SetupPACThread"));
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t pacReady = fb_net_pps3_setup_pac_can_proceed(
+      mIsShutdown ? 1u : 0u, mPACMan ? 1u : 0u);
+  if (pacReady == 1u) {
+    return NS_ERROR_FAILURE;
+  }
+  if (pacReady == 2u) {
+    return NS_OK;
+  }
+#else
   if (mIsShutdown) {
     return NS_ERROR_FAILURE;
   }
 
   if (mPACMan) return NS_OK;
+#endif
 
   mPACMan = new nsPACMan(mainThreadEventTarget);
 
@@ -1683,8 +1726,15 @@ nsresult nsProtocolProxyService::ConfigureFromPAC(const nsCString& spec,
   NS_ENSURE_SUCCESS(rv, rv);
 
   bool autodetect = spec.IsEmpty();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_pps3_configure_pac_skip(
+          forceReload ? 1u : 0u, autodetect ? 1u : 0u,
+          (!autodetect && mPACMan->IsPACURI(spec)) ? 1u : 0u,
+          (autodetect && mPACMan->IsUsingWPAD()) ? 1u : 0u) != 0) {
+#else
   if (!forceReload && ((!autodetect && mPACMan->IsPACURI(spec)) ||
                        (autodetect && mPACMan->IsUsingWPAD()))) {
+#endif
     return NS_OK;
   }
 
@@ -1707,7 +1757,13 @@ void nsProtocolProxyService::ProcessPACString(const nsCString& pacString,
   nsProxyInfo *pi = nullptr, *first = nullptr, *last = nullptr;
   while (*proxies) {
     proxies = ExtractProxyInfo(proxies, aResolveFlags, &pi);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (pi && fb_net_pps3_should_drop_https_proxy(
+                  pi->mType == kProxyType_HTTPS ? 1u : 0u,
+                  mProxyOverTLS ? 1u : 0u) != 0) {
+#else
     if (pi && (pi->mType == kProxyType_HTTPS) && !mProxyOverTLS) {
+#endif
       delete pi;
       pi = nullptr;
     }

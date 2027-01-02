@@ -1030,7 +1030,12 @@ void Http2Session::ResetDownstreamState() {
   LOG3(("Http2Session::ResetDownstreamState() %p", this));
   ChangeDownstreamState(BUFFERING_FRAME_HEADER);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s3_reset_downstream_fin(mInputFrameFinal ? 1u : 0u,
+                                        mInputFrameDataStream ? 1u : 0u) != 0) {
+#else
   if (mInputFrameFinal && mInputFrameDataStream) {
+#endif
     mInputFrameFinal = false;
     LOG3(("  SetRecvdFin id=0x%x\n", mInputFrameDataStream->StreamID()));
     mInputFrameDataStream->SetRecvdFin(true);
@@ -1044,6 +1049,23 @@ void Http2Session::ResetDownstreamState() {
 // return true if activated (and counted against max)
 // otherwise return false and queue
 bool Http2Session::TryToActivate(Http2StreamBase* aStream) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t act = fb_http_h2s3_try_activate_act(
+      aStream->Queued() ? 1u : 0u, RoomForMoreConcurrent() ? 1u : 0u);
+  if (act == 0u) {
+    LOG3(("Http2Session::TryToActivate %p stream=%p already queued.\n", this,
+          aStream));
+    return false;
+  }
+  if (act == 1u) {
+    LOG3(
+        ("Http2Session::TryToActivate %p stream=%p no room for more concurrent "
+         "streams\n",
+         this, aStream));
+    QueueStream(aStream);
+    return false;
+  }
+#else
   if (aStream->Queued()) {
     LOG3(("Http2Session::TryToActivate %p stream=%p already queued.\n", this,
           aStream));
@@ -1058,6 +1080,7 @@ bool Http2Session::TryToActivate(Http2StreamBase* aStream) {
     QueueStream(aStream);
     return false;
   }
+#endif
 
   LOG3(("Http2Session::TryToActivate %p stream=%p\n", this, aStream));
   IncrementConcurrent(aStream);
@@ -1072,6 +1095,16 @@ void Http2Session::IncrementConcurrent(Http2StreamBase* stream) {
              "Do not activate pushed streams");
 
   nsAHttpTransaction* trans = stream->Transaction();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s3_inc_concurrent_should_count(
+          trans ? 1u : 0u,
+          (trans && trans->IsNullTransaction()) ? 1u : 0u) != 0) {
+    MOZ_ASSERT(!stream->CountAsActive());
+    stream->SetCountAsActive(true);
+    ++mConcurrent;
+    mConcurrentHighWater =
+        fb_http_h2s3_high_water(mConcurrent, mConcurrentHighWater);
+#else
   if (!trans || !trans->IsNullTransaction()) {
     MOZ_ASSERT(!stream->CountAsActive());
     stream->SetCountAsActive(true);
@@ -1080,6 +1113,7 @@ void Http2Session::IncrementConcurrent(Http2StreamBase* stream) {
     if (mConcurrent > mConcurrentHighWater) {
       mConcurrentHighWater = mConcurrent;
     }
+#endif
     LOG3(
         ("Http2Session::IncrementCounter %p counting stream %p Currently %d "
          "streams in session, high water mark is %d\n",
@@ -1140,7 +1174,11 @@ void Http2Session::MaybeDecrementConcurrent(Http2StreamBase* aStream) {
 
   MOZ_ASSERT(mConcurrent);
   aStream->SetCountAsActive(false);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mConcurrent = fb_http_h2s3_dec_concurrent_next(mConcurrent);
+#else
   --mConcurrent;
+#endif
   ProcessPending();
 }
 
@@ -1200,10 +1238,20 @@ void Http2Session::GenerateRstStream(uint32_t aStatusCode, uint32_t aID) {
   // make sure we don't do this twice for the same stream (at least if we
   // have a stream entry for it)
   Http2StreamBase* stream = mStreamIDHash.Get(aID);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s3_rst_should_skip(
+          stream ? 1u : 0u, (stream && stream->SentReset()) ? 1u : 0u) != 0) {
+    return;
+  }
+  if (stream) {
+    stream->SetSentReset(true);
+  }
+#else
   if (stream) {
     if (stream->SentReset()) return;
     stream->SetSentReset(true);
   }
+#endif
 
   LOG3(("Http2Session::GenerateRst %p 0x%X %d\n", this, aID, aStatusCode));
 
@@ -1323,8 +1371,16 @@ void Http2Session::SendHello() {
 
   uint32_t maxHeaderListSize =
       StaticPrefs::network_http_http2_max_header_list_size();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2s3_hello_send_max_hdr_list(
+          maxHeaderListSize,
+          StaticPrefs::network_http_http2_send_max_header_list_size() ? 1u
+                                                                      : 0u) !=
+      0) {
+#else
   if (maxHeaderListSize &&
       StaticPrefs::network_http_http2_send_max_header_list_size()) {
+#endif
     NetworkEndian::writeUint16(
         packet + kFrameHeaderBytes + (6 * numberOfEntries),
         SETTINGS_TYPE_MAX_HEADER_LIST);
@@ -1334,9 +1390,16 @@ void Http2Session::SendHello() {
     numberOfEntries++;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool disableRFC7540Priorities =
+      fb_http_h2s3_hello_disable_rfc7540(
+          StaticPrefs::network_http_http2_enabled_deps() ? 1u : 0u,
+          gHttpHandler->CriticalRequestPrioritization() ? 1u : 0u) != 0;
+#else
   bool disableRFC7540Priorities =
       !StaticPrefs::network_http_http2_enabled_deps() ||
       !gHttpHandler->CriticalRequestPrioritization();
+#endif
 
   // See bug 1909666. Sending this new setting could break some websites.
   if (disableRFC7540Priorities &&
@@ -1359,8 +1422,14 @@ void Http2Session::SendHello() {
         kFrameHeaderBytes + dataLen);
 
   // now bump the local session window from 64KB
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t sessionWindowBump =
+      fb_http_h2s3_hello_bump_rwin(kDefaultRwin, mInitialRwin);
+  if (sessionWindowBump > 0u) {
+#else
   uint32_t sessionWindowBump = mInitialRwin - kDefaultRwin;
   if (kDefaultRwin < mInitialRwin) {
+#endif
     // send a window update for the session (Stream 0) for something large
     mLocalSessionWindow = mInitialRwin;
 
@@ -1433,8 +1502,14 @@ char* Http2Session::CreatePriorityUpdateFrame(uint32_t streamID,
                                               uint8_t urgency,
                                               bool incremental) {
   // https://www.rfc-editor.org/rfc/rfc9218.html#section-7.1
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool nonDefaultUrg =
+      fb_http_h2s3_prio_update_urgency_non_default(urgency) != 0;
+#else
+  const bool nonDefaultUrg = (urgency != 3);
+#endif
   nsPrintfCString priorityFieldValue(
-      "%s", urgency != 3 ? nsPrintfCString("u=%d", urgency).get() : "");
+      "%s", nonDefaultUrg ? nsPrintfCString("u=%d", urgency).get() : "");
   size_t payloadSize = 4 + priorityFieldValue.Length();
   char* packet = EnsureOutputBuffer(kFrameHeaderBytes + payloadSize);
   // The Stream Identifier field (see Section 5.1.1 of [HTTP/2]) in the

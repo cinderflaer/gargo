@@ -1136,7 +1136,12 @@ void nsHttpConnection::Close(nsresult reason, bool aIsShutdown) {
         do {
           rv = mSocketIn->Read(buffer, 4000, &count);
           if (NS_SUCCEEDED(rv)) total += count;
+#ifdef MOZ_FIREBLOOD_GECKO
+        } while (fb_http_hcon3_drain_continue(NS_SUCCEEDED(rv) ? 1u : 0u, count,
+                                              total, 64000u) != 0);
+#else
         } while (NS_SUCCEEDED(rv) && count > 0 && total < 64000);
+#endif
         LOG(("nsHttpConnection::Close drained %d bytes\n", total));
       }
 
@@ -1208,10 +1213,21 @@ bool nsHttpConnection::CanReuse() {
   // which we would deal with later on through the restart logic, but that
   // path is more expensive than just closing the socket now.
 
-  uint64_t dataSize;
+  uint64_t dataSize = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isH1 = (mUsingSpdyVersion == SpdyVersion::NONE);
+  const bool availOk =
+      (mSocketIn && isH1 && mHttp1xTransactionCount)
+          ? NS_SUCCEEDED(mSocketIn->Available(&dataSize))
+          : false;
+  if (fb_http_hcon3_can_reuse_pending_data(
+          mSocketIn ? 1u : 0u, isH1 ? 1u : 0u, mHttp1xTransactionCount,
+          availOk ? 1u : 0u, dataSize) != 0) {
+#else
   if (mSocketIn && (mUsingSpdyVersion == SpdyVersion::NONE) &&
       mHttp1xTransactionCount &&
       NS_SUCCEEDED(mSocketIn->Available(&dataSize)) && dataSize) {
+#endif
     LOG(
         ("nsHttpConnection::CanReuse %p %s"
          "Socket not reusable because read data pending (%" PRIu64 ") on it.\n",
@@ -1254,8 +1270,18 @@ bool nsHttpConnection::CanDirectlyActivate() {
   // time through Activate(). In practice this means this is a healthy SPDY
   // connection with room for more concurrent streams.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool uSpdy = UsingSpdy();
+  const bool cReuse = uSpdy && CanReuse();
+  const bool room =
+      (cReuse && mSpdySession) ? mSpdySession->RoomForMoreStreams() : false;
+  return fb_http_hcon3_can_directly_activate(
+             uSpdy ? 1u : 0u, cReuse ? 1u : 0u, mSpdySession ? 1u : 0u,
+             room ? 1u : 0u) != 0;
+#else
   return UsingSpdy() && CanReuse() && mSpdySession &&
          mSpdySession->RoomForMoreStreams();
+#endif
 }
 
 const char* nsHttpConnection::CanDirectlyActivateReason() const {
@@ -1350,22 +1376,29 @@ nsresult nsHttpConnection::OnHeadersAvailable(nsAHttpTransaction* trans,
   // transaction completed successfully. In the case of a non-sensical close
   // and keep-alive favor the close out of conservatism.
 
-  bool explicitKeepAlive = false;
+  uint16_t responseStatus = responseHead->Status();
   bool explicitClose =
       responseHead->HasHeaderValue(nsHttp::Connection, "close") ||
       responseHead->HasHeaderValue(nsHttp::Proxy_Connection, "close");
-  if (!explicitClose) {
-    explicitKeepAlive =
-        responseHead->HasHeaderValue(nsHttp::Connection, "keep-alive") ||
-        responseHead->HasHeaderValue(nsHttp::Proxy_Connection, "keep-alive");
-  }
-
-  // deal with 408 Server Timeouts
-  uint16_t responseStatus = responseHead->Status();
+  bool hasKaHdr =
+      !explicitClose &&
+      (responseHead->HasHeaderValue(nsHttp::Connection, "keep-alive") ||
+       responseHead->HasHeaderValue(nsHttp::Proxy_Connection, "keep-alive"));
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool explicitKeepAlive =
+      fb_http_hcon3_explicit_keepalive(explicitClose ? 1u : 0u, responseStatus,
+                                       hasKaHdr ? 1u : 0u) != 0;
   if (responseStatus == 408) {
-    // timeouts that are not caused by persistent connection reuse should
-    // not be retried for browser compatibility reasons. bug 907800. The
-    // server driven close is implicit in the 408.
+    explicitClose = true;
+  }
+  mKeepAlive =
+      fb_http_hcon3_keepalive_default(
+          responseHead->Version() < HttpVersion::v1_1 ? 1u : 0u,
+          requestHead->Version() < HttpVersion::v1_1 ? 1u : 0u,
+          explicitKeepAlive ? 1u : 0u, explicitClose ? 1u : 0u) != 0;
+#else
+  bool explicitKeepAlive = hasKaHdr;
+  if (responseStatus == 408) {
     explicitClose = true;
     explicitKeepAlive = false;
   }
@@ -1378,6 +1411,7 @@ nsresult nsHttpConnection::OnHeadersAvailable(nsAHttpTransaction* trans,
     // HTTP/1.1 connections are by default persistent
     mKeepAlive = !explicitClose;
   }
+#endif
   mKeepAliveMask = mKeepAlive;
 
   // if this connection is persistent, then the server may send a "Keep-Alive"
@@ -1414,10 +1448,16 @@ nsresult nsHttpConnection::OnHeadersAvailable(nsAHttpTransaction* trans,
          PR_IntervalToSeconds(mIdleTimeout)));
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mRemainingConnectionUses = fb_http_hcon3_dec_remaining_uses(
+      foundKeepAliveMax ? 1u : 0u, mRemainingConnectionUses,
+      (mUsingSpdyVersion == SpdyVersion::NONE) ? 1u : 0u);
+#else
   if (!foundKeepAliveMax && mRemainingConnectionUses &&
       (mUsingSpdyVersion == SpdyVersion::NONE)) {
     --mRemainingConnectionUses;
   }
+#endif
 
   switch (mState) {
     case HttpConnectionState::SETTING_UP_TUNNEL: {
@@ -1512,6 +1552,16 @@ void nsHttpConnection::HandleWebSocketResponse(nsHttpRequestHead* requestHead,
   // some proxies expect to see auth response on persistent connection.
   // Also allow persistent conn for h2, as we don't want to waste connections
   // for multiplexed upgrades.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_hcon3_ws_disable_ka(responseStatus, mSpdySession ? 1u : 0u) !=
+      0) {
+    LOG(("HTTP Upgrade in play - disable keepalive for http/1.x\n"));
+    MarkAsDontReuse();
+  }
+
+  if (fb_http_hcon3_ws_tunnel_401_407(mInSpdyTunnel ? 1u : 0u,
+                                      responseStatus) != 0) {
+#else
   if (responseStatus != 401 && responseStatus != 407 && !mSpdySession) {
     LOG(("HTTP Upgrade in play - disable keepalive for http/1.x\n"));
     MarkAsDontReuse();
@@ -1521,6 +1571,7 @@ void nsHttpConnection::HandleWebSocketResponse(nsHttpRequestHead* requestHead,
   // h2 basic authentication 401, due to MakeSticky() work around
   // so we DontReuse() in this circumstance
   if (mInSpdyTunnel && (responseStatus == 401 || responseStatus == 407)) {
+#endif
     MarkAsDontReuse();
     return;
   }
@@ -1547,6 +1598,11 @@ void nsHttpConnection::HandleWebSocketResponse(nsHttpRequestHead* requestHead,
 }
 
 bool nsHttpConnection::IsReused() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_hcon3_is_reused_after(
+             mIsReused ? 1u : 0u, mConsiderReusedAfterInterval,
+             PR_IntervalNow() - mConsiderReusedAfterEpoch) != 0;
+#else
   if (mIsReused) return true;
   if (!mConsiderReusedAfterInterval) return false;
 
@@ -1554,6 +1610,7 @@ bool nsHttpConnection::IsReused() {
   // interval of time has passed
   return (PR_IntervalNow() - mConsiderReusedAfterEpoch) >=
          mConsiderReusedAfterInterval;
+#endif
 }
 
 void nsHttpConnection::SetIsReusedAfter(uint32_t afterMilliseconds) {
@@ -1564,11 +1621,21 @@ void nsHttpConnection::SetIsReusedAfter(uint32_t afterMilliseconds) {
 nsresult nsHttpConnection::TakeTransport(nsISocketTransport** aTransport,
                                          nsIAsyncInputStream** aInputStream,
                                          nsIAsyncOutputStream** aOutputStream) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t takeAct = fb_http_hcon3_take_transport_precheck(
+      (mUsingSpdyVersion == SpdyVersion::NONE) ? 1u : 0u,
+      (mTransaction && !mTransaction->IsDone()) ? 1u : 0u,
+      (mSocketTransport && mSocketIn && mSocketOut) ? 1u : 0u);
+  if (takeAct == 1u) return NS_ERROR_FAILURE;
+  if (takeAct == 2u) return NS_ERROR_IN_PROGRESS;
+  if (takeAct == 3u) return NS_ERROR_NOT_INITIALIZED;
+#else
   if (mUsingSpdyVersion != SpdyVersion::NONE) return NS_ERROR_FAILURE;
   if (mTransaction && !mTransaction->IsDone()) return NS_ERROR_IN_PROGRESS;
   if (!(mSocketTransport && mSocketIn && mSocketOut)) {
     return NS_ERROR_NOT_INITIALIZED;
   }
+#endif
 
   // The new owner sets its own callbacks; until then, one of ours left on a
   // stream would be called back into this connection, which no longer has

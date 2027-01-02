@@ -1030,8 +1030,15 @@ bool SSLTokensCache::DecodePayload(const SSLTokensCacheRecordInfo& aRec,
 // static
 nsDependentCSubstring SSLTokensCache::BasePartFromKey(const nsACString& aKey) {
   int32_t caretPos = aKey.FindChar('^');
+#ifdef MOZ_FIREBLOOD_GECKO
+  return nsDependentCSubstring(
+      aKey, 0,
+      fb_net_stkc3_base_part_len(caretPos,
+                                 static_cast<uint32_t>(aKey.Length())));
+#else
   return nsDependentCSubstring(
       aKey, 0, caretPos == kNotFound ? aKey.Length() : caretPos);
+#endif
 }
 
 // static
@@ -1040,10 +1047,15 @@ nsDependentCSubstring SSLTokensCache::BasePartFromKey(const nsACString& aKey) {
 nsDependentCSubstring SSLTokensCache::HostFromBasePart(
     const nsDependentCSubstring& aBasePart) {
   int32_t lastColon = aBasePart.RFindChar(':');
+#ifdef MOZ_FIREBLOOD_GECKO
+  return nsDependentCSubstring(aBasePart, 0,
+                               fb_net_stkc3_host_from_base_len(lastColon));
+#else
   if (lastColon == kNotFound) {
     return nsDependentCSubstring();
   }
   return nsDependentCSubstring(aBasePart, 0, lastColon);
+#endif
 }
 
 // static
@@ -1065,7 +1077,11 @@ bool SSLTokensCache::SetupPersistenceLocked(uint32_t& aLoadGen,
   MOZ_ASSERT(gInstance);
   MOZ_ASSERT(!gInstance->mDBActive);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_stkc3_setup_persist_ok(aStorageServiceAvailable ? 1u : 0u) == 0) {
+#else
   if (!aStorageServiceAvailable) {
+#endif
     return false;
   }
 
@@ -1129,7 +1145,12 @@ nsresult SSLTokensCache::Init() {
     obs->AddObserver(gInstance, "last-pb-context-exited", false);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_stkc3_init_register_writes(
+          StaticPrefs::network_ssl_tokens_cache_persistence() ? 1u : 0u) == 0) {
+#else
   if (!StaticPrefs::network_ssl_tokens_cache_persistence()) {
+#endif
     return NS_OK;
   }
 
@@ -1158,7 +1179,12 @@ nsresult SSLTokensCache::Shutdown() {
     }
 
     instance = gInstance;
+#ifdef MOZ_FIREBLOOD_GECKO
+    blockerRegistered = fb_net_stkc3_shutdown_has_blocker(
+                            gInstance->mShutdownBarrier ? 1u : 0u) != 0;
+#else
     blockerRegistered = gInstance->mShutdownBarrier != nullptr;
+#endif
   }
 
   // With no blocker, BlockShutdown will never fire: write synchronously
@@ -1235,17 +1261,28 @@ nsresult SSLTokensCache::EnsureSchema(mozIStorageConnection* aConn) {
   rv = aConn->TableExists("ssl_certs"_ns, &certsExist);
   NS_ENSURE_SUCCESS(rv, rv);
 
+  int32_t dbSchemaVersion = 0;
+  rv = (tokensExist && certsExist) ? aConn->GetSchemaVersion(&dbSchemaVersion)
+                                   : NS_ERROR_FAILURE;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t schemaAct = fb_net_stkc3_ensure_schema_act(
+      tokensExist ? 1u : 0u, certsExist ? 1u : 0u, NS_SUCCEEDED(rv) ? 1u : 0u,
+      dbSchemaVersion, kSSLTokensCacheSchemaVersion);
+  if (schemaAct == 1u) {
+    return CreateSchemaOn(aConn);
+  }
+  if (schemaAct == 2u) {
+    return NS_OK;
+  }
+#else
   if (!tokensExist && !certsExist) {
     return CreateSchemaOn(aConn);
   }
-
-  // An unreadable version is as good as a wrong one: recreate.
-  int32_t dbSchemaVersion = 0;
-  rv = aConn->GetSchemaVersion(&dbSchemaVersion);
   if (tokensExist && certsExist && NS_SUCCEEDED(rv) &&
       dbSchemaVersion == kSSLTokensCacheSchemaVersion) {
     return NS_OK;
   }
+#endif
 
   mozStorageTransaction transaction(aConn, false);
   rv = transaction.Start();
@@ -1365,7 +1402,12 @@ static bool ReadCertFromDB(mozIStorageStatement* aCertStmt,
     }
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_stkc3_read_cert_len_ok(derLen,
+                                    static_cast<uint32_t>(kMaxCertSize)) == 0) {
+#else
   if (derLen > kMaxCertSize) {
+#endif
     return false;
   }
 
@@ -1410,7 +1452,13 @@ bool SSLTokensCache::LoadRecordCerts(mozIStorageStatement* aCertStmt,
 
         // Count every occurrence: decoding copies DER bytes into each chain.
         const size_t length = aOut.Lookup(key).Data().Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_stkc3_load_cert_fits(
+                static_cast<uint64_t>(totalSize), static_cast<uint64_t>(length),
+                static_cast<uint64_t>(kMaxPayloadSize)) == 0) {
+#else
         if (length > kMaxPayloadSize - totalSize) {
+#endif
           return false;
         }
         totalSize += length;
@@ -1471,9 +1519,19 @@ uint32_t SSLTokensCache::LoadValidRecordsFrom(mozIStorageConnection* aConn,
       }
       continue;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool hashesOk =
+        (hashesLen <= kMaxCertHashesSize) &&
+        DecodeCertHashes(Span(hashes, hashesLen), rec.succeededHashes,
+                         rec.handshakeHashes);
+    if (fb_net_stkc3_load_hashes_ok(hashesLen,
+                                    static_cast<uint32_t>(kMaxCertHashesSize),
+                                    hashesOk ? 1u : 0u) == 0) {
+#else
     if (hashesLen > kMaxCertHashesSize ||
         !DecodeCertHashes(Span(hashes, hashesLen), rec.succeededHashes,
                           rec.handshakeHashes)) {
+#endif
       if (aCorrupted) {
         *aCorrupted = true;
       }
@@ -1481,7 +1539,13 @@ uint32_t SSLTokensCache::LoadValidRecordsFrom(mozIStorageConnection* aConn,
     }
     rec.expirationTime = stmt->AsInt64(1);
     rec.overridableError = static_cast<uint8_t>(stmt->AsInt32(2));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_stkc3_load_payload_ok(len,
+                                     static_cast<uint32_t>(kMaxPayloadSize)) ==
+        0) {
+#else
     if (len > kMaxPayloadSize) {
+#endif
       LOG(("SSLTokensCache: implausible payload length %" PRIu32, len));
       continue;
     }

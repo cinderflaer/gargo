@@ -29121,6 +29121,57 @@ uint32_t fb_sec_tlsca2_hook_skip_reason(uint32_t deny_client_cert, uint32_t join
 int32_t fb_sec_tlsca2_pkix_success(uint32_t is_success);
 int32_t fb_sec_tlsca2_chain_match_head(uint32_t chain_len, uint32_t eq_selected);
 int32_t fb_sec_tlsca2_can_dispatch_continuation(uint32_t has_socket_thread);
+/* ---------- Wave 105: HttpConnMgr5 / Http2Session3 / HttpConn3 / SSLTokensCache3 / ProtocolProxyService3 (50 exports) ---------- */
+uint32_t fb_http_cmgr5_ext_connect_act(uint32_t support, uint32_t no_support_val, uint32_t supported_val, uint32_t is_webtransport);
+int32_t fb_http_cmgr5_dispatch_is_muxed(uint32_t using_spdy, uint32_t using_h3);
+int32_t fb_http_cmgr5_dispatch_record_wait(uint32_t rv_ok, uint32_t pending_null);
+uint32_t fb_http_cmgr5_dec_active_count(uint32_t cur_active);
+int32_t fb_http_cmgr5_dec_spdy_h3_count(uint32_t is_tcp_conn, uint32_t ever_used_spdy);
+int32_t fb_http_cmgr5_spdy_pending_skip(uint32_t allow_keepalive, uint32_t resetting_for_tunnel);
+uint32_t fb_http_cmgr5_spdy_pending_pick(uint32_t disallow_h3, uint32_t h3_can_act, uint32_t disallow_spdy, uint32_t h2_can_act);
+int32_t fb_http_cmgr5_can_remove_pending_set(uint32_t pending_empty, uint32_t urgent_empty);
+int32_t fb_http_cmgr5_h2_or_h3_both_disabled(uint32_t no_h2, uint32_t no_h3);
+int32_t fb_http_cmgr5_process_new_drop_canceled(uint32_t status_failed);
+int32_t fb_http_h2s3_reset_downstream_fin(uint32_t input_final, uint32_t has_data_stream);
+uint32_t fb_http_h2s3_try_activate_act(uint32_t already_queued, uint32_t room_for_more);
+int32_t fb_http_h2s3_inc_concurrent_should_count(uint32_t has_trans, uint32_t is_null_trans);
+uint32_t fb_http_h2s3_high_water(uint32_t concurrent, uint32_t cur_high_water);
+uint32_t fb_http_h2s3_dec_concurrent_next(uint32_t cur_concurrent);
+int32_t fb_http_h2s3_rst_should_skip(uint32_t has_stream, uint32_t sent_reset);
+int32_t fb_http_h2s3_hello_send_max_hdr_list(uint32_t max_hdr_list_sz, uint32_t send_pref);
+int32_t fb_http_h2s3_hello_disable_rfc7540(uint32_t enabled_deps_pref, uint32_t crit_prio_pref);
+uint32_t fb_http_h2s3_hello_bump_rwin(uint32_t default_rwin, uint32_t initial_rwin);
+int32_t fb_http_h2s3_prio_update_urgency_non_default(uint32_t urgency);
+int32_t fb_http_hcon3_drain_continue(uint32_t rv_ok, uint32_t count, uint32_t total, uint32_t limit);
+int32_t fb_http_hcon3_can_reuse_pending_data(uint32_t has_sock_in, uint32_t is_h1, uint32_t h1_tx_count, uint32_t avail_ok, uint64_t data_size);
+int32_t fb_http_hcon3_can_directly_activate(uint32_t using_spdy, uint32_t can_reuse, uint32_t has_session, uint32_t room_more);
+int32_t fb_http_hcon3_explicit_keepalive(uint32_t explicit_close, uint32_t status, uint32_t has_ka_hdr);
+int32_t fb_http_hcon3_keepalive_default(uint32_t resp_lt_11, uint32_t req_lt_11, uint32_t explicit_ka, uint32_t explicit_close);
+uint32_t fb_http_hcon3_dec_remaining_uses(uint32_t found_max, uint32_t rem_uses, uint32_t is_h1);
+int32_t fb_http_hcon3_ws_disable_ka(uint32_t status, uint32_t has_spdy);
+int32_t fb_http_hcon3_ws_tunnel_401_407(uint32_t in_tunnel, uint32_t status);
+int32_t fb_http_hcon3_is_reused_after(uint32_t is_reused, uint32_t interval, uint32_t elapsed);
+uint32_t fb_http_hcon3_take_transport_precheck(uint32_t is_h1, uint32_t tx_busy, uint32_t ready_streams);
+uint32_t fb_net_stkc3_base_part_len(int32_t caret_pos, uint32_t key_len);
+uint32_t fb_net_stkc3_host_from_base_len(int32_t last_colon);
+int32_t fb_net_stkc3_setup_persist_ok(uint32_t storage_avail);
+int32_t fb_net_stkc3_init_register_writes(uint32_t persist_pref);
+uint32_t fb_net_stkc3_ensure_schema_act(uint32_t tokens_exist, uint32_t certs_exist, uint32_t ver_ok, int32_t db_ver, int32_t expected_ver);
+int32_t fb_net_stkc3_read_cert_len_ok(uint32_t der_len, uint32_t max_cert_size);
+int32_t fb_net_stkc3_load_cert_fits(uint64_t total_size, uint64_t length, uint64_t max_payload);
+int32_t fb_net_stkc3_load_hashes_ok(uint32_t hashes_len, uint32_t max_hashes_size, uint32_t decoded_ok);
+int32_t fb_net_stkc3_load_payload_ok(uint32_t payload_len, uint32_t max_payload_size);
+int32_t fb_net_stkc3_shutdown_has_blocker(uint32_t has_barrier);
+int32_t fb_net_pps3_can_use_port(int32_t port, int32_t default_port);
+int32_t fb_net_pps3_local_host_bypass(uint32_t is_ipaddr, uint32_t filter_local, uint32_t has_dot, uint32_t allow_hijack_pref, uint32_t is_loopback);
+int32_t fb_net_pps3_domain_tail_match(uint32_t host_len, uint32_t filter_len, uint32_t first_is_dot, uint32_t prev_is_dot);
+int32_t fb_net_pps3_extract_default_port(uint32_t is_http, uint32_t is_https);
+uint32_t fb_net_pps3_extract_socks_flags(uint32_t is_socks, uint32_t socks5_rdns, uint32_t transparent_flag);
+uint32_t fb_net_pps3_seconds_since_start(int64_t now_usec, int64_t start_usec, int64_t usec_per_sec);
+uint32_t fb_net_pps3_setup_pac_can_proceed(uint32_t is_shutdown, uint32_t has_pacman);
+int32_t fb_net_pps3_configure_pac_skip(uint32_t force_reload, uint32_t autodetect, uint32_t is_pac_uri, uint32_t is_wpad);
+int32_t fb_net_pps3_should_drop_https_proxy(uint32_t is_https_type, uint32_t proxy_over_tls);
+int32_t fb_net_pps3_prefs_need_pac_section(int32_t cfg, int32_t pac, int32_t wpad, int32_t sys);
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

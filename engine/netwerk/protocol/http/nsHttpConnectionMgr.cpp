@@ -2452,6 +2452,26 @@ nsresult nsHttpConnectionMgr::TryDispatchExtendedCONNECTransaction(
 
   ExtendedCONNECTSupport extendedConnect = aConn->GetExtendedCONNECTSupport();
   LOG(("TryingDispatchTransaction: extended CONNECT"));
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t extAct = fb_http_cmgr5_ext_connect_act(
+      static_cast<uint32_t>(extendedConnect),
+      static_cast<uint32_t>(ExtendedCONNECTSupport::NO_SUPPORT),
+      static_cast<uint32_t>(ExtendedCONNECTSupport::SUPPORTED),
+      aTrans->IsForWebTransport() ? 1u : 0u);
+  if (extAct == 1u || extAct == 2u) {
+    LOG(
+        ("TryingDispatchTransaction: no support for extended CONNECT over "
+         "HTTP/2"));
+    aTrans->DisableSpdy();
+    if (extAct == 1u) {
+      aTrans->Close(NS_ERROR_CONNECTION_REFUSED);
+      return NS_ERROR_CONNECTION_REFUSED;
+    }
+    aTrans->MakeSticky();
+    aTrans->MakeRestartable();
+    return NS_ERROR_HTTP2_FALLBACK_TO_HTTP1;
+  } else if (extAct == 3u) {
+#else
   if (extendedConnect == ExtendedCONNECTSupport::NO_SUPPORT) {
     LOG(
         ("TryingDispatchTransaction: no support for extended CONNECT over "
@@ -2478,6 +2498,7 @@ nsresult nsHttpConnectionMgr::TryDispatchExtendedCONNECTransaction(
 
     return NS_ERROR_HTTP2_FALLBACK_TO_HTTP1;
   } else if (extendedConnect == ExtendedCONNECTSupport::SUPPORTED) {
+#endif
     LOG(("TryingDispatchTransaction: extended CONNECT supported"));
 
     // No limit for number of websockets, dispatch transaction to the
@@ -2544,6 +2565,18 @@ nsresult nsHttpConnectionMgr::DispatchTransaction(ConnectionEntry* ent,
       UrlMarker, trans->GetUrl(), elapsed, trans->ChannelId());
 
   nsAutoCString httpVersionkey("h1"_ns);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr5_dispatch_is_muxed(conn->UsingSpdy() ? 1u : 0u,
+                                      conn->UsingHttp3() ? 1u : 0u) != 0) {
+    LOG(
+        ("Spdy Dispatch Transaction via Activate(). Transaction host = %s, "
+         "Connection host = %s\n",
+         trans->ConnectionInfo()->Origin(), conn->ConnectionInfo()->Origin()));
+    rv = conn->Activate(trans, caps, priority);
+    if (fb_http_cmgr5_dispatch_record_wait(
+            NS_SUCCEEDED(rv) ? 1u : 0u,
+            trans->GetPendingTime().IsNull() ? 1u : 0u) != 0) {
+#else
   if (conn->UsingSpdy() || conn->UsingHttp3()) {
     LOG(
         ("Spdy Dispatch Transaction via Activate(). Transaction host = %s, "
@@ -2551,6 +2584,7 @@ nsresult nsHttpConnectionMgr::DispatchTransaction(ConnectionEntry* ent,
          trans->ConnectionInfo()->Origin(), conn->ConnectionInfo()->Origin()));
     rv = conn->Activate(trans, caps, priority);
     if (NS_SUCCEEDED(rv) && !trans->GetPendingTime().IsNull()) {
+#endif
       if (conn->UsingSpdy()) {
         httpVersionkey = "h2"_ns;
         glean::http::transaction_wait_time_spdy.AccumulateRawDuration(
@@ -2624,7 +2658,12 @@ nsresult nsHttpConnectionMgr::ProcessNewTransaction(nsHttpTransaction* trans) {
   // various events might trigger an "add" directly on the socket thread,
   // we must take care to avoid dispatching a transaction that has already
   // been canceled (see bug 190001).
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr5_process_new_drop_canceled(
+          NS_FAILED(trans->Status()) ? 1u : 0u) != 0) {
+#else
   if (NS_FAILED(trans->Status())) {
+#endif
     LOG(("  transaction was canceled... dropping event!\n"));
     return NS_OK;
   }
@@ -2782,12 +2821,22 @@ void nsHttpConnectionMgr::IncrementActiveConnCount() {
 
 void nsHttpConnectionMgr::DecrementActiveConnCount(HttpConnectionBase* conn) {
   MOZ_DIAGNOSTIC_ASSERT(mNumActiveConns > 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mNumActiveConns = fb_http_cmgr5_dec_active_count(mNumActiveConns);
+  RefPtr<nsHttpConnection> connTCP = do_QueryObject(conn);
+  if (fb_http_cmgr5_dec_spdy_h3_count(
+          connTCP ? 1u : 0u,
+          (connTCP && connTCP->EverUsedSpdy()) ? 1u : 0u) != 0) {
+    mNumSpdyHttp3ActiveConns--;
+  }
+#else
   if (mNumActiveConns > 0) {
     mNumActiveConns--;
   }
 
   RefPtr<nsHttpConnection> connTCP = do_QueryObject(conn);
   if (!connTCP || connTCP->EverUsedSpdy()) mNumSpdyHttp3ActiveConns--;
+#endif
   ConditionallyStopTimeoutTick();
 }
 
@@ -2825,6 +2874,35 @@ void nsHttpConnectionMgr::DispatchSpdyPendingQ(
     // For WebTransport case, we can't dispatch the transaction here. We need to
     // put the transaction back, so TryDispatchTransaction can be called later.
     // TODO: this is hacky and should be improved.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_cmgr5_spdy_pending_skip(
+            (pendingTransInfo->Transaction()->Caps() & NS_HTTP_ALLOW_KEEPALIVE)
+                ? 1u
+                : 0u,
+            pendingTransInfo->Transaction()->IsResettingForTunnelConn() ? 1u
+                                                                        : 0u) !=
+        0) {
+      leftovers.AppendElement(pendingTransInfo);
+      continue;
+    }
+
+    HttpConnectionBase* conn = nullptr;
+    const uint32_t pick = fb_http_cmgr5_spdy_pending_pick(
+        (pendingTransInfo->Transaction()->Caps() & NS_HTTP_DISALLOW_HTTP3) ? 1u
+                                                                           : 0u,
+        (connH3 && connH3->CanDirectlyActivate()) ? 1u : 0u,
+        (pendingTransInfo->Transaction()->Caps() & NS_HTTP_DISALLOW_SPDY) ? 1u
+                                                                          : 0u,
+        (connH2 && connH2->CanDirectlyActivate()) ? 1u : 0u);
+    if (pick == 1u) {
+      conn = connH3;
+    } else if (pick == 2u) {
+      conn = connH2;
+    } else {
+      leftovers.AppendElement(pendingTransInfo);
+      continue;
+    }
+#else
     if (!(pendingTransInfo->Transaction()->Caps() & NS_HTTP_ALLOW_KEEPALIVE) ||
         pendingTransInfo->Transaction()->IsResettingForTunnelConn()) {
       leftovers.AppendElement(pendingTransInfo);
@@ -2844,6 +2922,7 @@ void nsHttpConnectionMgr::DispatchSpdyPendingQ(
       leftovers.AppendElement(pendingTransInfo);
       continue;
     }
+#endif
 
     nsresult rv =
         DispatchTransaction(ent, pendingTransInfo->Transaction(), conn);
@@ -2876,7 +2955,13 @@ void nsHttpConnectionMgr::DispatchSpdyPendingQ(
 
 void nsHttpConnectionMgr::MaybeRemoveEntryFromPendingSet(ConnectionEntry* ent) {
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr5_can_remove_pending_set(
+          ent->PendingQueueIsEmpty() ? 1u : 0u,
+          ent->UrgentStartQueueIsEmpty() ? 1u : 0u) != 0) {
+#else
   if (ent->PendingQueueIsEmpty() && ent->UrgentStartQueueIsEmpty()) {
+#endif
     mPendingQEntries.Remove(ent);
   }
 }
@@ -2936,7 +3021,12 @@ void nsHttpConnectionMgr::OnMsgProcessAllSpdyPendingQ(int32_t, ARefBase*) {
 // that can be directly activated or null.
 HttpConnectionBase* nsHttpConnectionMgr::GetH2orH3ActiveConn(
     ConnectionEntry* ent, bool aNoHttp2, bool aNoHttp3) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_cmgr5_h2_or_h3_both_disabled(aNoHttp2 ? 1u : 0u,
+                                           aNoHttp3 ? 1u : 0u) != 0) {
+#else
   if (aNoHttp2 && aNoHttp3) {
+#endif
     return nullptr;
   }
   MOZ_ASSERT(OnSocketThread(), "not on socket thread");
