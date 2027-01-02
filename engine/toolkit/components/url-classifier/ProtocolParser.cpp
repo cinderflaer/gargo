@@ -21,6 +21,9 @@
 #include "mozilla/ErrorNames.h"
 #include "mozilla/IntegerPrintfMacros.h"
 #include "nsCharSeparatedTokenizer.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 // MOZ_LOG=UrlClassifierProtocolParser:5
 extern mozilla::LazyLogModule gUrlClassifierDbServiceLog;
@@ -45,6 +48,7 @@ const uint32_t DOMAIN_SIZE = 4;
 // Parse one stringified range of chunks of the form "n" or "n-m" from a
 // comma-separated list of chunks.  Upon return, 'begin' will point to the
 // next range of chunks in the list of chunks.
+#ifndef MOZ_FIREBLOOD_GECKO
 static bool ParseChunkRange(const nsAutoCString& string, uint32_t* aFirst,
                             uint32_t* aLast) {
   uint32_t numRead = PR_sscanf(string.get(), "%u-%u", aFirst, aLast);
@@ -64,6 +68,7 @@ static bool ParseChunkRange(const nsAutoCString& string, uint32_t* aFirst,
 
   return false;
 }
+#endif
 
 ///////////////////////////////////////////////////////////////
 // ProtocolParser implementation
@@ -217,7 +222,15 @@ nsresult ProtocolParserV2::ProcessExpirations(const nsCString& aLine) {
   const nsACString& list = Substring(aLine, 3);
   for (const auto& str : list.Split(',')) {
     uint32_t first, last;
-    if (ParseChunkRange(nsAutoCString(str), &first, &last)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool parsedRange =
+        fb_media_uc_parse_chunk_range(
+            reinterpret_cast<const uint8_t*>(str.BeginReading()),
+            static_cast<uint64_t>(str.Length()), &first, &last) == 1;
+#else
+    const bool parsedRange = ParseChunkRange(nsAutoCString(str), &first, &last);
+#endif
+    if (parsedRange) {
       if (last < first) return NS_ERROR_FAILURE;
       if (last - first > MAX_CHUNK_RANGE) return NS_ERROR_FAILURE;
       for (uint32_t num = first; num <= last; num++) {

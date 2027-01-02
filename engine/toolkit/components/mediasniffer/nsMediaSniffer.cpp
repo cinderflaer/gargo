@@ -17,6 +17,9 @@
 #include "nsMimeTypes.h"
 #include "nsQueryObject.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include <algorithm>
 
@@ -103,6 +106,7 @@ MOZ_RUNINIT nsMediaSnifferFtypEntry sFtypEntries[] = {
      PatternLabel::eFtypAvif},
 };
 
+#ifndef MOZ_FIREBLOOD_GECKO
 static bool MatchesBrands(const uint8_t aData[4], nsACString& aSniffedType) {
   for (const auto& currentEntry : sFtypEntries) {
     bool matched = true;
@@ -133,6 +137,7 @@ static bool MatchesBrands(const uint8_t aData[4], nsACString& aSniffedType) {
 
   return false;
 }
+#endif
 
 // This function implements sniffing algorithm for MP4 family file types,
 // including MP4 (described at
@@ -140,6 +145,21 @@ static bool MatchesBrands(const uint8_t aData[4], nsACString& aSniffedType) {
 // audio), and 3GPP.
 bool MatchesMP4(const uint8_t* aData, const uint32_t aLength,
                 nsACString& aSniffedType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t allowIso =
+      mozilla::StaticPrefs::media_mp4_sniff_iso_brand() ? 1u : 0u;
+  const int32_t idx =
+      fb_media_sniff_mp4(aData, static_cast<uint64_t>(aLength), allowIso);
+  if (idx >= 1 && static_cast<size_t>(idx) <=
+                      (sizeof(sFtypEntries) / sizeof(sFtypEntries[0]))) {
+    const auto& entry = sFtypEntries[idx - 1];
+    aSniffedType.AssignASCII(entry.mContentType);
+    mozilla::glean::media_sniffer::mp4_brand_pattern.EnumGet(entry.mLabel)
+        .Add();
+    return true;
+  }
+  return false;
+#else
   if (aLength <= MP4_MIN_BYTES_COUNT) {
     return false;
   }
@@ -169,6 +189,7 @@ bool MatchesMP4(const uint8_t* aData, const uint32_t aLength,
   }
 
   return false;
+#endif
 }
 
 static bool MatchesWebM(const uint8_t* aData, const uint32_t aLength) {
@@ -195,6 +216,9 @@ static bool MatchesADTS(const uint8_t* aData, const uint32_t aLength) {
 // begins on a packet boundary, so the first sync byte is at offset 0. We do not
 // consider the BDAV container format extra header nor an FEC trailer.
 static bool MatchesMPEGTS(const uint8_t* aData, const uint32_t aLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_sniff_mpegts(aData, static_cast<uint64_t>(aLength)) == 1;
+#else
   static const uint8_t kSyncByte = 0x47;
   static const uint32_t kPacketSize = 188;
   static const uint32_t kPacketsToMatch = 5;
@@ -211,6 +235,7 @@ static bool MatchesMPEGTS(const uint8_t* aData, const uint32_t aLength) {
     }
   }
   return true;
+#endif
 }
 
 NS_IMETHODIMP
@@ -250,6 +275,18 @@ nsMediaSniffer::GetMIMETypeFromContent(nsIRequest* aRequest,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t entryIdx =
+        fb_media_sniff_container(aData, static_cast<uint64_t>(clampedLength));
+    if (entryIdx >= 1 &&
+        static_cast<size_t>(entryIdx) <=
+            (sizeof(sSnifferEntries) / sizeof(sSnifferEntries[0]))) {
+      aSniffedType.AssignASCII(sSnifferEntries[entryIdx - 1].mContentType);
+      return NS_OK;
+    }
+  }
+#else
   for (const auto& currentEntry : sSnifferEntries) {
     if (clampedLength < currentEntry.mLength || currentEntry.mLength == 0) {
       continue;
@@ -266,6 +303,7 @@ nsMediaSniffer::GetMIMETypeFromContent(nsIRequest* aRequest,
       return NS_OK;
     }
   }
+#endif
 
   if (MatchesMP4(aData, clampedLength, aSniffedType)) {
     LOG("Sniffed MP4 content");

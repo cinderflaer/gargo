@@ -41,6 +41,9 @@
 #include "Entries.h"
 #include "prprf.h"
 #include "prtime.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define DEFAULT_PROTOCOL_VERSION "2.2"
 
@@ -54,6 +57,7 @@ static char int_to_hex_digit(int32_t i) {
   return static_cast<char>(((i < 10) ? (i + '0') : ((i - 10) + 'A')));
 }
 
+#ifndef MOZ_FIREBLOOD_GECKO
 static bool IsDecimal(const nsACString& num) {
   for (uint32_t i = 0; i < num.Length(); i++) {
     if (!mozilla::IsAsciiDigit(num[i])) {
@@ -99,6 +103,7 @@ static bool IsOctal(const nsACString& num) {
 
   return true;
 }
+#endif
 
 /////////////////////////////////////////////////////////////////
 // SafeBrowsing V4 related utits.
@@ -1233,7 +1238,15 @@ void nsUrlClassifierUtils::CanonicalNum(const nsACString& num, uint32_t bytes,
     return;
   }
 
-  uint32_t val;
+  uint32_t val = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uc_parse_canonical_num(
+          reinterpret_cast<const uint8_t*>(num.BeginReading()),
+          static_cast<uint64_t>(num.Length()), allowOctal ? 1u : 0u,
+          &val) != 1) {
+    return;
+  }
+#else
   if (allowOctal && IsOctal(num)) {
     if (PR_sscanf(PromiseFlatCString(num).get(), "%o", &val) != 1) {
       return;
@@ -1250,6 +1263,7 @@ void nsUrlClassifierUtils::CanonicalNum(const nsACString& num, uint32_t bytes,
   } else {
     return;
   }
+#endif
 
   while (bytes--) {
     char buf[20];

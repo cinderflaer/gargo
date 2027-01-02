@@ -23,6 +23,9 @@
 #include "nsURLHelper.h"
 #include "nsVariant.h"
 #include "nsICryptoHash.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 // Maximum number of chars to search through.
 // MatchAutoCompleteFunction won't look for matches over this threshold.
@@ -267,6 +270,11 @@ getSharedUTF8String(mozIStorageValueArray* aValues, uint32_t aIndex) {
  *         returns 0.
  */
 static MOZ_ALWAYS_INLINE size_type getPrefixLength(const nsACString& aSpec) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<size_type>(fb_media_places_prefix_len(
+      reinterpret_cast<const uint8_t*>(aSpec.BeginReading()),
+      static_cast<uint64_t>(aSpec.Length())));
+#else
   // To keep the search bounded, look at 64 characters at most.  The longest
   // IANA schemes are ~30, so double that and round up to a nice number.
   size_type length = std::min(static_cast<size_type>(64), aSpec.Length());
@@ -282,6 +290,7 @@ static MOZ_ALWAYS_INLINE size_type getPrefixLength(const nsACString& aSpec) {
     }
   }
   return 0;
+#endif
 }
 
 /**
@@ -322,6 +331,19 @@ static MOZ_ALWAYS_INLINE size_type getPrefixLength(const nsACString& aSpec) {
  */
 static MOZ_ALWAYS_INLINE size_type
 indexOfHostAndPort(const nsACString& aSpec, size_type* _hostAndPortLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t fbIdx = 0;
+  uint64_t fbLen = 0;
+  if (fb_media_places_host_port_range(
+          reinterpret_cast<const uint8_t*>(aSpec.BeginReading()),
+          static_cast<uint64_t>(aSpec.Length()), &fbIdx,
+          _hostAndPortLength ? &fbLen : nullptr) == 1) {
+    if (_hostAndPortLength) {
+      *_hostAndPortLength = static_cast<size_type>(fbLen);
+    }
+    return static_cast<size_type>(fbIdx);
+  }
+#endif
   size_type index = getPrefixLength(aSpec);
   size_type i = index;
   for (; i < aSpec.Length(); ++i) {

@@ -5,7 +5,11 @@
 /* MPEG format parsing */
 
 #include "mp3sniff.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
+#ifndef MOZ_FIREBLOOD_GECKO
 /* Maximum packet size is 320 kbits/s * 144 / 32 kHz + 1 padding byte */
 #define MP3_MAX_SIZE 1441
 
@@ -115,8 +119,15 @@ static int id3_framesize(const uint8_t* p, long length) {
 
   return size;
 }
+#endif
 
 int mp3_sniff(const uint8_t* buf, long length) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (length <= 0) {
+    return 0;
+  }
+  return fb_media_sniff_mp3(buf, (uint64_t)length) == 1 ? 1 : 0;
+#else
   mp3_header header;
   const uint8_t* p;
   long skip;
@@ -153,4 +164,5 @@ int mp3_sniff(const uint8_t* buf, long length) {
   }
 
   return 0;
+#endif
 }

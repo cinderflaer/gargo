@@ -11065,6 +11065,56 @@ int32_t fb_net_dir_index_file_type(
     const uint8_t *val_ptr,
     uint64_t val_len);
 
+/* GARGO Wave 1 Pure-Blood Media / Places / URL-Classifier exports */
+int32_t fb_media_sniff_mp3(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_sniff_mpegts(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_sniff_container(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_sniff_mp4(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t allow_iso);
+
+int32_t fb_media_places_is_valid_guid(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_places_hash_url(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t mode,
+    uint64_t *out_hash);
+
+uint64_t fb_media_places_prefix_len(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_media_places_host_port_range(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_index,
+    uint64_t *out_len);
+
+int32_t fb_media_uc_parse_canonical_num(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t allow_octal,
+    uint32_t *out_val);
+
+int32_t fb_media_uc_parse_chunk_range(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint32_t *out_first,
+    uint32_t *out_last);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

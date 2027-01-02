@@ -15,6 +15,9 @@
 #include "mozilla/RandomNum.h"
 #include <algorithm>
 #include "mozilla/Services.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 // The length of guids that are used by history and bookmarks.
 #define GUID_LENGTH 12
@@ -214,6 +217,11 @@ nsresult GenerateGUID(nsACString& _guid) {
 }
 
 bool IsValidGUID(const nsACString& aGUID) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_places_is_valid_guid(
+             reinterpret_cast<const uint8_t*>(aGUID.BeginReading()),
+             static_cast<uint64_t>(aGUID.Length())) == 1;
+#else
   nsCString::size_type len = aGUID.Length();
   if (len != GUID_LENGTH) {
     return false;
@@ -230,6 +238,7 @@ bool IsValidGUID(const nsACString& aGUID) {
     return false;
   }
   return true;
+#endif
 }
 
 void TruncateTitle(const nsACString& aTitle, nsACString& aTrimmed) {
@@ -251,6 +260,7 @@ PRTime RoundedPRNow() { return RoundToMilliseconds(PR_Now()); }
 // NOTE(emilio): This can't match mozilla::HashString() because we persist
 // this hash in the places database. We'd need a migration to switch to regular
 // HashString(). See bug 2048255.
+#ifndef MOZ_FIREBLOOD_GECKO
 static constexpr HashNumber PlacesHashString(const char* aStr, uint32_t aLen) {
   HashNumber hash = 0;
   for (uint32_t i = 0; i < aLen; i++) {
@@ -258,11 +268,30 @@ static constexpr HashNumber PlacesHashString(const char* aStr, uint32_t aLen) {
   }
   return hash;
 }
+#endif
 
 nsresult HashURL(const nsACString& aSpec, const nsACString& aMode,
                  uint64_t* _hash) {
   NS_ENSURE_ARG_POINTER(_hash);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t fbMode = 3;
+  if (aMode.IsEmpty()) {
+    fbMode = 0;
+  } else if (aMode.EqualsLiteral("prefix_lo")) {
+    fbMode = 1;
+  } else if (aMode.EqualsLiteral("prefix_hi")) {
+    fbMode = 2;
+  } else {
+    return NS_ERROR_FAILURE;
+  }
+  if (fb_media_places_hash_url(
+          reinterpret_cast<const uint8_t*>(aSpec.BeginReading()),
+          static_cast<uint64_t>(aSpec.Length()), fbMode, _hash) == 1) {
+    return NS_OK;
+  }
+  return NS_ERROR_FAILURE;
+#else
   const uint32_t maxLenToHash =
       std::min(static_cast<uint32_t>(aSpec.Length()), MAX_CHARS_TO_HASH);
 
@@ -309,6 +338,7 @@ nsresult HashURL(const nsACString& aSpec, const nsACString& aMode,
   }
 
   return NS_OK;
+#endif
 }
 
 bool GetHiddenState(bool aIsRedirect, uint32_t aTransitionType) {
