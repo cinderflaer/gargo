@@ -44,20 +44,43 @@ LazyLogModule sContentCacheLog("ContentCacheWidgets");
 bool ContentCache::IsValid() const {
   if (mText.isNothing()) {
     // mSelection and mCaret depend on mText.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(!fb_widget_cc_valid_no_text(mSelection.isSome() ? 1 : 0,
+                                               mCaret.isSome() ? 1 : 0))) {
+#else
     if (NS_WARN_IF(mSelection.isSome()) || NS_WARN_IF(mCaret.isSome())) {
+#endif
       return false;
     }
   } else {
     // mSelection depends on mText.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_cc_sel_invalid(
+            mSelection.isSome() ? 1 : 0,
+            (mSelection.isSome() && mSelection->IsValidIn(*mText)) ? 1 : 0)) {
+      NS_WARNING("Invalid mSelection in ContentCache");
+#else
     if (mSelection.isSome() && NS_WARN_IF(!mSelection->IsValidIn(*mText))) {
+#endif
       return false;
     }
 
     // mCaret depends on mSelection.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_cc_caret_invalid(
+            mCaret.isSome() ? 1 : 0, mSelection.isSome() ? 1 : 0,
+            (mSelection.isSome() && mSelection->mHasRange) ? 1 : 0,
+            (mSelection.isSome() && mSelection->mHasRange)
+                ? mSelection->StartOffset()
+                : 0u,
+            mCaret.isSome() ? mCaret->Offset() : 0u)) {
+      NS_WARNING("Invalid mCaret in ContentCache");
+#else
     if (mCaret.isSome() &&
         (NS_WARN_IF(mSelection.isNothing()) ||
          NS_WARN_IF(!mSelection->mHasRange) ||
          NS_WARN_IF(mSelection->StartOffset() != mCaret->Offset()))) {
+#endif
       return false;
     }
   }
@@ -65,11 +88,19 @@ bool ContentCache::IsValid() const {
   // mTextRectArray stores character rects around composition string.
   // Note that even if we fail to collect the rects, we may keep storing
   // mCompositionStart.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_cc_rect_arr_invalid(mTextRectArray.isSome() ? 1 : 0,
+                                    mCompositionStart.isSome() ? 1 : 0)) {
+    NS_WARNING("mTextRectArray requires mCompositionStart");
+    return false;
+  }
+#else
   if (mTextRectArray.isSome()) {
     if (NS_WARN_IF(mCompositionStart.isNothing())) {
       return false;
     }
   }
+#endif
 
   return true;
 }
@@ -184,7 +215,12 @@ bool ContentCacheInChild::CacheAll(nsIWidget* aWidget,
   const bool textCached = CacheText(aWidget, aNotification);
   const bool editorRectCached = CacheEditorRect(aWidget, aNotification);
   AssertIfInvalid();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_cc_cache_all_ok(textCached ? 1 : 0, editorRectCached ? 1 : 0,
+                                   IsValid() ? 1 : 0);
+#else
   return (textCached || editorRectCached) && IsValid();
+#endif
 }
 
 bool ContentCacheInChild::CacheSelection(nsIWidget* aWidget,
@@ -234,9 +270,15 @@ bool ContentCacheInChild::CacheSelection(nsIWidget* aWidget,
     mSelection.emplace(querySelectedTextEvent);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_cc_cache_sel_ok(
+      CacheCaretAndTextRects(aWidget, aNotification) ? 1 : 0,
+      querySelectedTextEvent.Succeeded() ? 1 : 0, IsValid() ? 1 : 0);
+#else
   return (CacheCaretAndTextRects(aWidget, aNotification) ||
           querySelectedTextEvent.Succeeded()) &&
          IsValid();
+#endif
 }
 
 bool ContentCacheInChild::CacheCaret(nsIWidget* aWidget,
@@ -326,7 +368,12 @@ bool ContentCacheInChild::CacheCaretAndTextRects(
   const bool caretCached = CacheCaret(aWidget, aNotification);
   const bool textRectsCached = CacheTextRects(aWidget, aNotification);
   AssertIfInvalid();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_cc_cache_caret_rects_ok(
+      caretCached ? 1 : 0, textRectsCached ? 1 : 0, IsValid() ? 1 : 0);
+#else
   return (caretCached || textRectsCached) && IsValid();
+#endif
 }
 
 bool ContentCacheInChild::CacheText(nsIWidget* aWidget,
@@ -369,10 +416,21 @@ bool ContentCacheInChild::CacheText(nsIWidget* aWidget,
 
   // Forget last commit range if string in the range is different from the
   // last commit string.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_cc_cache_text_forget_commit(
+          mLastCommit.isSome() ? 1 : 0, mText.isSome() ? 1 : 0,
+          (mLastCommit.isSome() && mText.isSome() &&
+           nsDependentSubstring(mText.ref(), mLastCommit->StartOffset(),
+                                mLastCommit->Length()) ==
+               mLastCommit->DataRef())
+              ? 1
+              : 0)) {
+#else
   if (mLastCommit.isSome() &&
       (mText.isNothing() ||
        nsDependentSubstring(mText.ref(), mLastCommit->StartOffset(),
                             mLastCommit->Length()) != mLastCommit->DataRef())) {
+#endif
     MOZ_LOG_FMT(
         sContentCacheLog, LogLevel::Debug,
         "{}   CacheText(), resetting the last composition string data "
@@ -418,12 +476,17 @@ bool ContentCacheInChild::QueryCharRect(nsIWidget* aWidget, uint32_t aOffset,
   aCharRect = queryTextRectEvent.mReply->mRect;
 
   // Guarantee the rect is not empty.
+#ifdef MOZ_FIREBLOOD_GECKO
+  aCharRect.SetHeight(fb_widget_cc_char_rect_dim_fix(aCharRect.Height()));
+  aCharRect.SetWidth(fb_widget_cc_char_rect_dim_fix(aCharRect.Width()));
+#else
   if (NS_WARN_IF(!aCharRect.Height())) {
     aCharRect.SetHeight(1);
   }
   if (NS_WARN_IF(!aCharRect.Width())) {
     aCharRect.SetWidth(1);
   }
+#endif
   return true;
 }
 
@@ -491,10 +554,24 @@ bool ContentCacheInChild::CacheTextRects(nsIWidget* aWidget,
   if (mSelection.isSome()) {
     // Set mSelection->mAnchorCharRects
     // If we've already have the rect in mTextRectArray, save the query cost.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_cc_can_reuse_anchor_rects(
+            mSelection->mHasRange ? 1 : 0, mTextRectArray.isSome() ? 1 : 0,
+            (mTextRectArray.isSome() &&
+             mTextRectArray->IsOffsetInRange(mSelection->mAnchor))
+                ? 1
+                : 0,
+            mSelection->mAnchor,
+            (mTextRectArray.isSome() && mSelection->mAnchor &&
+             mTextRectArray->IsOffsetInRange(mSelection->mAnchor - 1))
+                ? 1
+                : 0)) {
+#else
     if (mSelection->mHasRange && mTextRectArray.isSome() &&
         mTextRectArray->IsOffsetInRange(mSelection->mAnchor) &&
         (!mSelection->mAnchor ||
          mTextRectArray->IsOffsetInRange(mSelection->mAnchor - 1))) {
+#endif
       mSelection->mAnchorCharRects[eNextCharRect] =
           mTextRectArray->GetRect(mSelection->mAnchor);
       if (mSelection->mAnchor) {
@@ -505,11 +582,18 @@ bool ContentCacheInChild::CacheTextRects(nsIWidget* aWidget,
     // Otherwise, get it from content even if there is no selection ranges.
     else {
       RectArray rects;
+#ifdef MOZ_FIREBLOOD_GECKO
+      const uint32_t startOffset = fb_widget_cc_sel_start_off(
+          mSelection->mHasRange ? 1 : 0, mSelection->mAnchor);
+      const uint32_t length = fb_widget_cc_sel_query_len(
+          mSelection->mHasRange ? 1 : 0, mSelection->mAnchor);
+#else
       const uint32_t startOffset = mSelection->mHasRange && mSelection->mAnchor
                                        ? mSelection->mAnchor - 1u
                                        : 0u;
       const uint32_t length =
           mSelection->mHasRange && mSelection->mAnchor ? 2u : 1u;
+#endif
       if (NS_WARN_IF(
               !QueryCharRectArray(aWidget, startOffset, length, rects))) {
         MOZ_LOG_FMT(sContentCacheLog, LogLevel::Error,
@@ -539,10 +623,24 @@ bool ContentCacheInChild::CacheTextRects(nsIWidget* aWidget,
       mSelection->mFocusCharRects[1] = mSelection->mAnchorCharRects[1];
     }
     // If the selection range is in mTextRectArray, save the query cost.
+#ifdef MOZ_FIREBLOOD_GECKO
+    else if (fb_widget_cc_can_reuse_focus_rects(
+                 mTextRectArray.isSome() ? 1 : 0,
+                 (mTextRectArray.isSome() &&
+                  mTextRectArray->IsOffsetInRange(mSelection->mFocus))
+                     ? 1
+                     : 0,
+                 mSelection->mFocus,
+                 (mTextRectArray.isSome() && mSelection->mFocus &&
+                  mTextRectArray->IsOffsetInRange(mSelection->mFocus - 1))
+                     ? 1
+                     : 0)) {
+#else
     else if (mTextRectArray.isSome() &&
              mTextRectArray->IsOffsetInRange(mSelection->mFocus) &&
              (!mSelection->mFocus ||
               mTextRectArray->IsOffsetInRange(mSelection->mFocus - 1))) {
+#endif
       MOZ_ASSERT(mSelection->mHasRange);
       mSelection->mFocusCharRects[eNextCharRect] =
           mTextRectArray->GetRect(mSelection->mFocus);
@@ -555,9 +653,16 @@ bool ContentCacheInChild::CacheTextRects(nsIWidget* aWidget,
     else {
       MOZ_ASSERT(mSelection->mHasRange);
       RectArray rects;
+#ifdef MOZ_FIREBLOOD_GECKO
+      const uint32_t startOffset =
+          fb_widget_cc_focus_start_off(mSelection->mFocus);
+      const uint32_t length =
+          fb_widget_cc_focus_query_len(mSelection->mFocus);
+#else
       const uint32_t startOffset =
           mSelection->mFocus ? mSelection->mFocus - 1u : 0u;
       const uint32_t length = mSelection->mFocus ? 2u : 1u;
+#endif
       if (NS_WARN_IF(
               !QueryCharRectArray(aWidget, startOffset, length, rects))) {
         MOZ_LOG_FMT(sContentCacheLog, LogLevel::Error,
@@ -589,8 +694,15 @@ bool ContentCacheInChild::CacheTextRects(nsIWidget* aWidget,
   // text rect.  Note that the result cannot be computed from first character
   // rect and last character rect of the selection because they both may be in
   // middle of different line.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_cc_should_query_sel_rect(
+          mSelection.isSome() ? 1 : 0,
+          (mSelection.isSome() && mSelection->mHasRange) ? 1 : 0,
+          (mSelection.isSome() && mSelection->IsCollapsed()) ? 1 : 0)) {
+#else
   if (mSelection.isSome() && mSelection->mHasRange &&
       !mSelection->IsCollapsed()) {
+#endif
     WidgetQueryContentEvent queryTextRectEvent(true, eQueryTextRect, aWidget);
     queryTextRectEvent.InitForQueryTextRect(mSelection->StartOffset(),
                                             mSelection->Length());
@@ -611,6 +723,35 @@ bool ContentCacheInChild::CacheTextRects(nsIWidget* aWidget,
 
   // Even if there is no selection range, we should have the first character
   // rect for the last resort of suggesting position of IME UI.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t firstCharKind = fb_widget_cc_first_char_kind(
+      mSelection.isSome() ? 1 : 0,
+      (mSelection.isSome() && mSelection->mHasRange) ? 1 : 0,
+      mSelection.isSome() ? mSelection->mFocus : 0u,
+      mSelection.isSome() ? mSelection->mAnchor : 0u,
+      mTextRectArray.isSome() ? 1 : 0,
+      (mTextRectArray.isSome() && mTextRectArray->IsOffsetInRange(0u)) ? 1 : 0);
+  if (firstCharKind == 1) {
+    mFirstCharRect = mSelection->mFocusCharRects[eNextCharRect];
+  } else if (firstCharKind == 2) {
+    mFirstCharRect = mSelection->mFocusCharRects[ePrevCharRect];
+  } else if (firstCharKind == 3) {
+    mFirstCharRect = mSelection->mAnchorCharRects[eNextCharRect];
+  } else if (firstCharKind == 4) {
+    mFirstCharRect = mTextRectArray->GetRect(0u);
+  } else {
+    LayoutDeviceIntRect charRect;
+    if (MOZ_UNLIKELY(NS_WARN_IF(!QueryCharRect(aWidget, 0, charRect)))) {
+      MOZ_LOG_FMT(
+          sContentCacheLog, LogLevel::Error,
+          "{}   CacheTextRects(), FAILED, couldn't retrieve first char rect",
+          static_cast<void*>(this));
+      mFirstCharRect.SetEmpty();
+    } else {
+      mFirstCharRect = charRect;
+    }
+  }
+#else
   if (mSelection.isSome() && mSelection->mHasRange && !mSelection->mFocus) {
     mFirstCharRect = mSelection->mFocusCharRects[eNextCharRect];
   } else if (mSelection.isSome() && mSelection->mHasRange &&
@@ -636,6 +777,7 @@ bool ContentCacheInChild::CacheTextRects(nsIWidget* aWidget,
       mFirstCharRect = charRect;
     }
   }
+#endif
 
   // Finally, let's cache the last commit string's character rects until
   // selection change or something other editing because user may reconvert
@@ -645,10 +787,22 @@ bool ContentCacheInChild::CacheTextRects(nsIWidget* aWidget,
     RectArray rects;
     mLastCommitStringTextRectArray =
         Some(TextRectArray(mLastCommit->StartOffset()));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_cc_last_commit_reuse(
+            mLastCommit->Length(), mSelection.isSome() ? 1 : 0,
+            (mSelection.isSome() && mSelection->mHasRange) ? 1 : 0,
+            mSelection.isSome() ? mSelection->mAnchor : 0u,
+            mLastCommit->StartOffset(),
+            (mSelection.isSome() &&
+             mSelection->mAnchorCharRects[ePrevCharRect].IsEmpty())
+                ? 1
+                : 0)) {
+#else
     if (mLastCommit->Length() == 1 && mSelection.isSome() &&
         mSelection->mHasRange &&
         mSelection->mAnchor - 1 == mLastCommit->StartOffset() &&
         !mSelection->mAnchorCharRects[ePrevCharRect].IsEmpty()) {
+#endif
       mLastCommitStringTextRectArray->mRects.AppendElement(
           mSelection->mAnchorCharRects[ePrevCharRect]);
     } else if (NS_WARN_IF(!QueryCharRectArray(aWidget,
@@ -699,8 +853,14 @@ bool ContentCacheInChild::SetSelection(
   if (mLastCommit.isSome()) {
     // Forget last commit string range if selection is not collapsed
     // at end of the last commit string.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_cc_forget_last_commit(
+            mSelection->mHasRange ? 1 : 0, mSelection->IsCollapsed() ? 1 : 0,
+            mSelection->mAnchor, mLastCommit->EndOffset())) {
+#else
     if (!mSelection->mHasRange || !mSelection->IsCollapsed() ||
         mSelection->mAnchor != mLastCommit->EndOffset()) {
+#endif
       MOZ_LOG_FMT(sContentCacheLog, LogLevel::Debug,
                   "{}   SetSelection(), forgetting last commit composition "
                   "data (mSelection={}, mLastCommit={})",
@@ -742,8 +902,15 @@ void ContentCacheInParent::AssignContent(const ContentCache& aOther,
   // process is managing the composition in the remote process.  Therefore,
   // we shouldn't update composition start offset of TextComposition with
   // old composition which is still being handled by the child process.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_cc_sel_update_need_notify(
+          WidgetHasComposition() ? 1 : 0,
+          static_cast<uint32_t>(mHandlingCompositions.Length()),
+          mCompositionStart.isSome() ? 1 : 0)) {
+#else
   if (WidgetHasComposition() && mHandlingCompositions.Length() == 1 &&
       mCompositionStart.isSome()) {
+#endif
     IMEStateManager::MaybeStartOffsetUpdatedInChild(aWidget,
                                                     mCompositionStart.value());
   }
@@ -753,6 +920,28 @@ void ContentCacheInParent::AssignContent(const ContentCache& aOther,
   // remote process because now we have the information around the composition
   // string.
   mCompositionStartInChild = aOther.mCompositionStart;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_cc_parent_update_comp_start(
+          WidgetHasComposition() ? 1 : 0, HasPendingCommit() ? 1 : 0,
+          mCompositionStartInChild.isSome() ? 1 : 0,
+          mCompositionStart.valueOr(UINT32_MAX),
+          mCompositionStartInChild.valueOr(0u))) {
+    mCompositionStart = mCompositionStartInChild;
+    mPendingCommitLength = 0;
+  } else if ((WidgetHasComposition() || HasPendingCommit()) &&
+             mCompositionStartInChild.isNothing() &&
+             fb_widget_cc_parent_fallback_comp_start(
+                 mCompositionStart.isSome() ? 1 : 0,
+                 mSelection.isSome() ? 1 : 0,
+                 (mSelection.isSome() && mSelection->mHasRange) ? 1 : 0,
+                 mCompositionStart.valueOr(0u),
+                 (mSelection.isSome() && mSelection->mHasRange)
+                     ? mSelection->StartOffset()
+                     : 0u)) {
+    mCompositionStart = Some(mSelection->StartOffset());
+    mPendingCommitLength = 0;
+  }
+#else
   if (WidgetHasComposition() || HasPendingCommit()) {
     if (mCompositionStartInChild.isSome()) {
       if (mCompositionStart.valueOr(UINT32_MAX) !=
@@ -767,6 +956,7 @@ void ContentCacheInParent::AssignContent(const ContentCache& aOther,
       mPendingCommitLength = 0;
     }
   }
+#endif
 
   MOZ_LOG_FMT(sContentCacheLog, LogLevel::Info,
               "{}   AssignContent(aNotification={}), "
@@ -815,8 +1005,14 @@ bool ContentCacheInParent::HandleQueryContentEvent(
                 mPendingCommitLength, mSelection);
     if (WidgetHasComposition() || HasPendingCommit()) {
       if (NS_WARN_IF(mCompositionStart.isNothing()) ||
+#ifdef MOZ_FIREBLOOD_GECKO
+          NS_WARN_IF(!aEvent.mInput.MakeOffsetAbsolute(
+              fb_widget_cc_abs_offset_add(mCompositionStart.value(),
+                                          mPendingCommitLength)))) {
+#else
           NS_WARN_IF(!aEvent.mInput.MakeOffsetAbsolute(
               mCompositionStart.value() + mPendingCommitLength))) {
+#endif
         MOZ_LOG_FMT(sContentCacheLog, LogLevel::Error,
                     "{} HandleQueryContentEvent(), FAILED due to "
                     "aEvent.mInput.MakeOffsetAbsolute(mCompositionStart + "
@@ -913,9 +1109,17 @@ bool ContentCacheInParent::HandleQueryContentEvent(
         return false;
       }
       const uint32_t inputOffset = aEvent.mInput.mOffset;
+#ifdef MOZ_FIREBLOOD_GECKO
+      const uint32_t inputEndOffset = fb_widget_cc_query_text_end(
+          aEvent.mInput.EndOffset(), mText.isSome() ? mText->Length() : 0u);
+      if (MOZ_UNLIKELY(
+              NS_WARN_IF(!fb_widget_cc_query_range_valid(inputEndOffset,
+                                                         inputOffset)))) {
+#else
       const uint32_t inputEndOffset = std::min<uint32_t>(
           aEvent.mInput.EndOffset(), mText.isSome() ? mText->Length() : 0u);
       if (MOZ_UNLIKELY(NS_WARN_IF(inputEndOffset < inputOffset))) {
+#endif
         MOZ_LOG_FMT(sContentCacheLog, LogLevel::Error,
                     "{}   HandleQueryContentEvent(), FAILED because "
                     "inputOffset={} is larger than inputEndOffset={}",
@@ -925,11 +1129,20 @@ bool ContentCacheInParent::HandleQueryContentEvent(
       }
       aEvent.EmplaceReply();
       aEvent.mReply->mFocusedWidget = aWidget;
+#ifdef MOZ_FIREBLOOD_GECKO
+      const uint32_t sliceLen =
+          fb_widget_cc_query_text_slice_len(inputEndOffset, inputOffset);
+      const nsAString& textInQueriedRange =
+          sliceLen ? static_cast<const nsAString&>(
+                         Substring(mText.ref(), inputOffset, sliceLen))
+                   : static_cast<const nsAString&>(EmptyString());
+#else
       const nsAString& textInQueriedRange =
           inputEndOffset > inputOffset
               ? static_cast<const nsAString&>(Substring(
                     mText.ref(), inputOffset, inputEndOffset - inputOffset))
               : static_cast<const nsAString&>(EmptyString());
+#endif
       aEvent.mReply->mOffsetAndData.emplace(inputOffset, textInQueriedRange,
                                             OffsetAndDataFor::EditorString);
       // TODO: Support font ranges
@@ -981,11 +1194,18 @@ bool ContentCacheInParent::HandleQueryContentEvent(
           mText.isSome() && aEvent.mInput.mOffset <
                                 static_cast<int64_t>(
                                     mText.isSome() ? mText->Length() : 0u)
-              ? static_cast<const nsAString&>(
-                    Substring(mText.ref(), aEvent.mInput.mOffset,
-                              mText->Length() >= aEvent.mInput.EndOffset()
-                                  ? aEvent.mInput.mLength
-                                  : UINT32_MAX))
+              ? static_cast<const nsAString&>(Substring(
+                    mText.ref(), aEvent.mInput.mOffset,
+#ifdef MOZ_FIREBLOOD_GECKO
+                    fb_widget_cc_query_rect_full_len(mText->Length(),
+                                                     aEvent.mInput.EndOffset(),
+                                                     aEvent.mInput.mLength)
+#else
+                    mText->Length() >= aEvent.mInput.EndOffset()
+                        ? aEvent.mInput.mLength
+                        : UINT32_MAX
+#endif
+                        ))
               : static_cast<const nsAString&>(EmptyString());
       aEvent.mReply->mOffsetAndData.emplace(aEvent.mInput.mOffset,
                                             textInQueriedRange,
@@ -1089,7 +1309,11 @@ bool ContentCacheInParent::GetTextRect(uint32_t aOffset,
       aTextRect = mSelection->mAnchorCharRects[eNextCharRect];
       return !aTextRect.IsEmpty();
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_cc_offset_matches_prev(mSelection->mAnchor, aOffset)) {
+#else
     if (mSelection->mAnchor && aOffset == mSelection->mAnchor - 1) {
+#endif
       NS_WARNING_ASSERTION(
           !mSelection->mAnchorCharRects[ePrevCharRect].IsEmpty(), "empty rect");
       aTextRect = mSelection->mAnchorCharRects[ePrevCharRect];
@@ -1143,12 +1367,17 @@ bool ContentCacheInParent::GetTextRect(uint32_t aOffset,
   // because it's stored really short time after commiting a composition.
   // So, multiple query may return different rect and it may cause flickerling
   // the IME UI.
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t offset = fb_widget_cc_text_rect_clamp_off(
+      aOffset, mTextRectArray->StartOffset(), mTextRectArray->EndOffset());
+#else
   uint32_t offset = aOffset;
   if (offset < mTextRectArray->StartOffset()) {
     offset = mTextRectArray->StartOffset();
   } else {
     offset = mTextRectArray->EndOffset() - 1;
   }
+#endif
   aTextRect = mTextRectArray->GetRect(offset);
   return !aTextRect.IsEmpty();
 }
@@ -1169,8 +1398,16 @@ bool ContentCacheInParent::GetUnionTextRects(
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_cc_union_sel_match(
+          mSelection.isSome() ? 1 : 0,
+          (mSelection.isSome() && mSelection->IsCollapsed()) ? 1 : 0, aOffset,
+          mSelection.isSome() ? mSelection->StartOffset() : 0u, aLength,
+          mSelection.isSome() ? mSelection->Length() : 0u)) {
+#else
   if (mSelection.isSome() && !mSelection->IsCollapsed() &&
       aOffset == mSelection->StartOffset() && aLength == mSelection->Length()) {
+#endif
     NS_WARNING_ASSERTION(!mSelection->mRect.IsEmpty(), "empty rect");
     aUnionTextRect = mSelection->mRect;
     return !aUnionTextRect.IsEmpty();
@@ -1219,12 +1456,27 @@ bool ContentCacheInParent::GetUnionTextRects(
   // since the first character rect is important and the others are not so
   // in most cases.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_cc_union_first_char_missing(
+          aOffset, mSelection.isSome() ? 1 : 0,
+          (mSelection.isSome() && mSelection->mHasRange) ? 1 : 0,
+          mSelection.isSome() ? mSelection->mAnchor : 0u,
+          mSelection.isSome() ? mSelection->mFocus : 0u,
+          (mTextRectArray.isSome() && mTextRectArray->IsOffsetInRange(aOffset))
+              ? 1
+              : 0,
+          (mLastCommitStringTextRectArray.isSome() &&
+           mLastCommitStringTextRectArray->IsOffsetInRange(aOffset))
+              ? 1
+              : 0)) {
+#else
   if (!aOffset && mSelection.isSome() && mSelection->mHasRange &&
       aOffset != mSelection->mAnchor && aOffset != mSelection->mFocus &&
       (mTextRectArray.isNothing() ||
        !mTextRectArray->IsOffsetInRange(aOffset)) &&
       (mLastCommitStringTextRectArray.isNothing() ||
        !mLastCommitStringTextRectArray->IsOffsetInRange(aOffset))) {
+#endif
     // The first character rect isn't cached.
     return false;
   }
@@ -1241,9 +1493,16 @@ bool ContentCacheInParent::GetUnionTextRects(
     aUnionTextRect.SetEmpty();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (mTextRectArray.isSome() &&
+      fb_widget_cc_union_use_arr(
+          aRoundToExistingOffset ? 1 : 0, mTextRectArray->HasRects() ? 1 : 0,
+          mTextRectArray->IsOverlappingWith(aOffset, aLength) ? 1 : 0)) {
+#else
   if (mTextRectArray.isSome() &&
       ((aRoundToExistingOffset && mTextRectArray->HasRects()) ||
        mTextRectArray->IsOverlappingWith(aOffset, aLength))) {
+#endif
     aUnionTextRect =
         aUnionTextRect.Union(mTextRectArray->GetUnionRectAsFarAsPossible(
             aOffset, aLength, aRoundToExistingOffset));
@@ -1253,6 +1512,28 @@ bool ContentCacheInParent::GetUnionTextRects(
     aUnionTextRect = aUnionTextRect.Union(mFirstCharRect);
   }
   if (mSelection.isSome() && mSelection->mHasRange) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_cc_union_contains_anchor(aOffset, mSelection->mAnchor,
+                                           endOffset.value())) {
+      aUnionTextRect =
+          aUnionTextRect.Union(mSelection->mAnchorCharRects[eNextCharRect]);
+    }
+    if (fb_widget_cc_union_contains_prev(aOffset, mSelection->mAnchor,
+                                         endOffset.value())) {
+      aUnionTextRect =
+          aUnionTextRect.Union(mSelection->mAnchorCharRects[ePrevCharRect]);
+    }
+    if (fb_widget_cc_union_contains_anchor(aOffset, mSelection->mFocus,
+                                           endOffset.value())) {
+      aUnionTextRect =
+          aUnionTextRect.Union(mSelection->mFocusCharRects[eNextCharRect]);
+    }
+    if (fb_widget_cc_union_contains_prev(aOffset, mSelection->mFocus,
+                                         endOffset.value())) {
+      aUnionTextRect =
+          aUnionTextRect.Union(mSelection->mFocusCharRects[ePrevCharRect]);
+    }
+#else
     if (aOffset <= mSelection->mAnchor &&
         mSelection->mAnchor < endOffset.value()) {
       aUnionTextRect =
@@ -1273,6 +1554,7 @@ bool ContentCacheInParent::GetUnionTextRects(
       aUnionTextRect =
           aUnionTextRect.Union(mSelection->mFocusCharRects[ePrevCharRect]);
     }
+#endif
   }
 
   return !aUnionTextRect.IsEmpty();
@@ -1287,7 +1569,13 @@ bool ContentCacheInParent::GetCaretRect(uint32_t aOffset,
               static_cast<const void*>(this), aOffset, aRoundToExistingOffset,
               mCaret, mTextRectArray, mSelection, mFirstCharRect);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_cc_caret_matches(mCaret.isSome() ? 1 : 0,
+                                 mCaret.isSome() ? mCaret->mOffset : 0u,
+                                 aOffset)) {
+#else
   if (mCaret.isSome() && mCaret->mOffset == aOffset) {
+#endif
     aCaretRect = mCaret->mRect;
     return true;
   }
@@ -1296,8 +1584,17 @@ bool ContentCacheInParent::GetCaretRect(uint32_t aOffset,
   if (!GetTextRect(aOffset, aRoundToExistingOffset, aCaretRect)) {
     // There might be previous character rect in the cache.  If so, we can
     // guess the caret rect with it.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_widget_cc_should_fallback_caret_prev(
+            aOffset,
+            (aOffset && GetTextRect(aOffset - 1, aRoundToExistingOffset,
+                                    aCaretRect))
+                ? 1
+                : 0)) {
+#else
     if (!aOffset ||
         !GetTextRect(aOffset - 1, aRoundToExistingOffset, aCaretRect)) {
+#endif
       aCaretRect.SetEmpty();
       return false;
     }
@@ -1314,9 +1611,19 @@ bool ContentCacheInParent::GetCaretRect(uint32_t aOffset,
   //     direction.  However, this is usually used by IME, so, assuming the
   //     character is in LRT context must not cause any problem.
   if (mSelection.isSome() && mSelection->mWritingMode.IsVertical()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    aCaretRect.SetHeight(fb_widget_cc_caret_guess_dim(
+        mCaret.isSome() ? 1 : 0, mCaret.isSome() ? mCaret->mRect.Height() : 0));
+#else
     aCaretRect.SetHeight(mCaret.isSome() ? mCaret->mRect.Height() : 1);
+#endif
   } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+    aCaretRect.SetWidth(fb_widget_cc_caret_guess_dim(
+        mCaret.isSome() ? 1 : 0, mCaret.isSome() ? mCaret->mRect.Width() : 0));
+#else
     aCaretRect.SetWidth(mCaret.isSome() ? mCaret->mRect.Width() : 1);
+#endif
   }
   return true;
 }
@@ -1353,9 +1660,18 @@ bool ContentCacheInParent::OnCompositionEvent(
       // around it must make sense.
       mCompositionStart = mCompositionStartInChild;
     } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+      mCompositionStart = Some(fb_widget_cc_parent_comp_start_sel(
+          mSelection.isSome() ? 1 : 0,
+          (mSelection.isSome() && mSelection->mHasRange) ? 1 : 0,
+          (mSelection.isSome() && mSelection->mHasRange)
+              ? mSelection->StartOffset()
+              : 0u));
+#else
       mCompositionStart = Some(mSelection.isSome() && mSelection->mHasRange
                                    ? mSelection->StartOffset()
                                    : 0u);
+#endif
     }
     MOZ_ASSERT(aCompositionEvent.mMessage == eCompositionStart);
     mHandlingCompositions.AppendElement(
@@ -1367,6 +1683,19 @@ bool ContentCacheInParent::OnCompositionEvent(
   MOZ_ASSERT(mHandlingCompositions.LastElement().mCompositionId ==
              aCompositionEvent.mCompositionId);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_cc_comp_update_pending(
+          WidgetHasComposition() ? 1 : 0,
+          static_cast<uint32_t>(mHandlingCompositions.Length()))) {
+    mPendingCommitLength = aCompositionEvent.mData.Length();
+    MOZ_ASSERT(HasPendingCommit());
+  } else if (!WidgetHasComposition()) {
+    MOZ_ASSERT(HasPendingCommit());
+  } else if (aCompositionEvent.mMessage != eCompositionStart) {
+    mHandlingCompositions.LastElement().mCompositionString =
+        aCompositionEvent.mData;
+  }
+#else
   if (!WidgetHasComposition()) {
     // mCompositionStart will be reset when commit event is completely handled
     // in the remote process.
@@ -1378,6 +1707,7 @@ bool ContentCacheInParent::OnCompositionEvent(
     mHandlingCompositions.LastElement().mCompositionString =
         aCompositionEvent.mData;
   }
+#endif
 
   // During REQUEST_TO_COMMIT_COMPOSITION or REQUEST_TO_CANCEL_COMPOSITION,
   // widget usually sends a eCompositionChange and/or eCompositionCommit event
@@ -1517,12 +1847,19 @@ void ContentCacheInParent::OnEventNeedingAckHandled(nsIWidget* aWidget,
   mReceivedEventMessages.AppendElement(aMessage);
 #endif  // #if MOZ_DIAGNOSTIC_ASSERT_ENABLED
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isCommittedInChild = fb_widget_cc_is_committed_in_child(
+      aMessage == eCompositionCommitRequestHandled ? 1 : 0,
+      mIsChildIgnoringCompositionEvents ? 1 : 0,
+      WidgetCompositionEvent::IsFollowedByCompositionEnd(aMessage) ? 1 : 0);
+#else
   const bool isCommittedInChild =
       // Commit requester in the remote process has committed the composition.
       aMessage == eCompositionCommitRequestHandled ||
       // The commit event has been handled normally in the remote process.
       (!mIsChildIgnoringCompositionEvents &&
        WidgetCompositionEvent::IsFollowedByCompositionEnd(aMessage));
+#endif
   const bool hasPendingCommit = HasPendingCommit();
 
   if (isCommittedInChild) {
@@ -1594,10 +1931,18 @@ void ContentCacheInParent::OnEventNeedingAckHandled(nsIWidget* aWidget,
     mPendingCommitLength = 0;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mIsChildIgnoringCompositionEvents = fb_widget_cc_next_ignoring_state(
+      WidgetCompositionEvent::IsFollowedByCompositionEnd(aMessage) ? 1 : 0,
+      aMessage == eCompositionCommitRequestHandled ? 1 : 0,
+      hasPendingCommit ? 1 : 0, mIsChildIgnoringCompositionEvents ? 1 : 0);
+  if (WidgetCompositionEvent::IsFollowedByCompositionEnd(aMessage)) {
+#else
   if (WidgetCompositionEvent::IsFollowedByCompositionEnd(aMessage)) {
     // After the remote process receives eCompositionCommit(AsIs) event,
     // it'll restart to handle composition events.
     mIsChildIgnoringCompositionEvents = false;
+#endif
 
 #if MOZ_DIAGNOSTIC_ASSERT_ENABLED && !defined(FUZZING_SNAPSHOT)
     if (NS_WARN_IF(!hasPendingCommit)) {
@@ -1612,12 +1957,14 @@ void ContentCacheInParent::OnEventNeedingAckHandled(nsIWidget* aWidget,
           "No pending commit events but received unexpected commit event");
     }
 #endif  // #if MOZ_DIAGNOSTIC_ASSERT_ENABLED
+#ifndef MOZ_FIREBLOOD_GECKO
   } else if (aMessage == eCompositionCommitRequestHandled && hasPendingCommit) {
     // If the remote process commits composition synchronously after
     // requesting commit composition and we've already sent commit composition,
     // it starts to ignore following composition events until receiving
     // eCompositionStart event.
     mIsChildIgnoringCompositionEvents = true;
+#endif
   }
 
   // If neither widget (i.e., IME) nor the remote process has composition,
@@ -1655,8 +2002,15 @@ void ContentCacheInParent::OnEventNeedingAckHandled(nsIWidget* aWidget,
     } else {
       mPendingSetSelectionEventNeedingAck--;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_widget_cc_is_content_cmd(
+                 static_cast<uint32_t>(aMessage),
+                 static_cast<uint32_t>(eContentCommandEventFirst),
+                 static_cast<uint32_t>(eContentCommandEventLast))) {
+#else
   } else if (aMessage >= eContentCommandEventFirst &&
              aMessage <= eContentCommandEventLast) {
+#endif
     if (NS_WARN_IF(!mPendingContentCommandEventNeedingAck)) {
 #if MOZ_DIAGNOSTIC_ASSERT_ENABLED && !defined(FUZZING_SNAPSHOT)
       nsAutoCString info(
@@ -1714,7 +2068,14 @@ bool ContentCacheInParent::RequestIMEToCommitComposition(
   // too late for IME.  The remote process should wait following composition
   // events for cleaning up TextComposition and handle the request as it's
   // handled asynchronously.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_cc_req_commit_is_latest(
+          handlingCompositionData == &mHandlingCompositions.LastElement()
+              ? 1
+              : 0)) {
+#else
   if (handlingCompositionData != &mHandlingCompositions.LastElement()) {
+#endif
 #if MOZ_DIAGNOSTIC_ASSERT_ENABLED
     mRequestIMEToCommitCompositionResults.AppendElement(
         RequestIMEToCommitCompositionResult::eToOldCompositionReceived);
@@ -1901,9 +2262,16 @@ void ContentCacheInParent::FlushPendingNotifications(nsIWidget* aWidget) {
     mHandlingCompositions.LastElement().mPendingEventsNeedingAck--;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_cc_flush_should_repeat(
+          PendingEventsNeedingAck() ? 1 : 0, widget->Destroyed() ? 1 : 0,
+          mPendingContentChange.HasNotification() ? 1 : 0,
+          mPendingCompositionUpdate.HasNotification() ? 1 : 0)) {
+#else
   if (!PendingEventsNeedingAck() && !widget->Destroyed() &&
       (mPendingContentChange.HasNotification() ||
        mPendingCompositionUpdate.HasNotification())) {
+#endif
     FlushPendingNotifications(widget);
   }
 }
@@ -2079,7 +2447,12 @@ std::string format_as(const ContentCache::Caret& aCaret) {
 LayoutDeviceIntRect ContentCache::TextRectArray::GetRect(
     uint32_t aOffset) const {
   LayoutDeviceIntRect rect;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_cc_rect_arr_in_bounds(aOffset, mStart,
+                                      static_cast<uint32_t>(mRects.Length()))) {
+#else
   if (IsOffsetInRange(aOffset)) {
+#endif
     rect = mRects[aOffset - mStart];
   }
   return rect;
