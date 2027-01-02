@@ -32,7 +32,11 @@ nsresult nsINIParser::InitFromString(const nsCString& aStr,
   nsCString fileContents;
   char* buffer;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ini2_has_err_ptr(aContainedErrors ? 1u : 0u) != 0u) {
+#else
   if (aContainedErrors) {
+#endif
     *aContainedErrors = false;
   }
 
@@ -40,14 +44,14 @@ nsresult nsINIParser::InitFromString(const nsCString& aStr,
   const uint8_t fbBom = fb_xpcom_ini_detect_bom(
       reinterpret_cast<const uint8_t*>(aStr.BeginReading()),
       static_cast<uint64_t>(aStr.Length()));
-  if (fbBom == 1u) {
+  if (fb_xpcom_ini2_is_bom_utf8(fbBom) != 0u) {
     // Someone set us up the Utf-8 BOM
     // This case is easy, since we assume that BOM-less
     // files are Utf-8 anyway.  Just skip the BOM and process as usual.
     fileContents.Append(aStr);
     buffer = fileContents.BeginWriting() + 3;
   } else {
-    if (fbBom == 2u) {
+    if (fb_xpcom_ini2_is_bom_utf16(fbBom) != 0u) {
       // Someone set us up the Utf-16LE BOM
       nsDependentSubstring str(reinterpret_cast<const char16_t*>(aStr.get()),
                                aStr.Length() / 2);
@@ -86,17 +90,18 @@ nsresult nsINIParser::InitFromString(const nsCString& aStr,
   // outer loop tokenizes into lines
   while (char* token = NS_strtok(kNL, &buffer)) {
 #ifdef MOZ_FIREBLOOD_GECKO
-    if (fb_xpcom_ini_line_kind(static_cast<uint8_t>(token[0])) == 1u) {
+    if (fb_xpcom_ini2_is_comment(
+            fb_xpcom_ini_line_kind(static_cast<uint8_t>(token[0]))) != 0u) {
       continue;
     }
 
     token = (char*)NS_strspnp(kWhitespace, token);
     const uint8_t kind = fb_xpcom_ini_line_kind(static_cast<uint8_t>(*token));
-    if (kind == 2u) {  // empty line
+    if (fb_xpcom_ini2_is_empty(kind) != 0u) {  // empty line
       continue;
     }
 
-    if (kind == 3u) {  // section header!
+    if (fb_xpcom_ini2_is_section(kind) != 0u) {  // section header!
 #else
     if (token[0] == '#' || token[0] == ';') {  // it's a comment
       continue;
@@ -127,7 +132,11 @@ nsresult nsINIParser::InitFromString(const nsCString& aStr,
       continue;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ini2_has_curr_sec(currSection ? 1u : 0u) == 0u) {
+#else
     if (!currSection) {
+#endif
       // If we haven't found a section header (or we found a malformed
       // section header), don't bother parsing this line.
 
@@ -217,7 +226,12 @@ nsresult nsINIParser::GetString(const char* aSection, const char* aKey,
 
 nsresult nsINIParser::GetString(const char* aSection, const char* aKey,
                                 char* aResult, uint32_t aResultLen) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ini2_sec_key_valid(IsValidSection(aSection) ? 1u : 0u,
+                                  IsValidKey(aKey) ? 1u : 0u) == 0u) {
+#else
   if (!IsValidSection(aSection) || !IsValidKey(aKey)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -228,7 +242,12 @@ nsresult nsINIParser::GetString(const char* aSection, const char* aKey,
     if (strcmp(val->key, aKey) == 0) {
       strncpy(aResult, val->value, aResultLen);
       aResult[aResultLen - 1] = '\0';
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_ini2_is_lossy_len(static_cast<uint64_t>(strlen(val->value)),
+                                     aResultLen) != 0u) {
+#else
       if (strlen(val->value) >= aResultLen) {
+#endif
         return NS_ERROR_LOSS_OF_SIGNIFICANT_DATA;
       }
 
@@ -348,7 +367,12 @@ nsresult nsINIParser::DeleteSection(const char* aSection) {
 
 nsresult nsINIParser::RenameSection(const char* aSection,
                                     const char* aNewName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ini2_rename_valid(IsValidSection(aSection) ? 1u : 0u,
+                                 IsValidSection(aNewName) ? 1u : 0u) == 0u) {
+#else
   if (!IsValidSection(aSection) || !IsValidSection(aNewName)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 

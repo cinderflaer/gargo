@@ -75,7 +75,11 @@ class nsInputStreamTeeWriteEvent : public Runnable {
   }
 
   NS_IMETHOD Run() override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_tee2_has_buf(mBuf ? 1u : 0u) == 0u) {
+#else
     if (!mBuf) {
+#endif
       NS_WARNING(
           "nsInputStreamTeeWriteEvent::Run() "
           "memory not allocated\n");
@@ -150,10 +154,18 @@ void nsInputStreamTee::InvalidateSink() {
 }
 
 nsresult nsInputStreamTee::TeeSegment(const char* aBuf, uint32_t aCount) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tee2_has_sink(mSink ? 1u : 0u) == 0u) {
+#else
   if (!mSink) {
+#endif
     return NS_OK;  // nothing to do
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tee2_is_async(mLock ? 1u : 0u) != 0u) {  // asynchronous case
+#else
   if (mLock) {  // asynchronous case
+#endif
     NS_ASSERTION(mEventTarget, "mEventTarget is null, mLock is not null.");
     if (!SinkIsValid()) {
       return NS_OK;  // nothing to do
@@ -222,7 +234,11 @@ nsresult nsInputStreamTee::WriteSegmentFun(nsIInputStream* aIn, void* aClosure,
 NS_IMPL_ISUPPORTS(nsInputStreamTee, nsIInputStreamTee, nsIInputStream)
 NS_IMETHODIMP
 nsInputStreamTee::Close() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_tee2_has_source(mSource ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!mSource)) {
+#endif
     return NS_ERROR_NOT_INITIALIZED;
   }
   nsresult rv = mSource->Close();
@@ -233,7 +249,11 @@ nsInputStreamTee::Close() {
 
 NS_IMETHODIMP
 nsInputStreamTee::Available(uint64_t* aAvail) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_tee2_avail_has_src(mSource ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!mSource)) {
+#endif
     return NS_ERROR_NOT_INITIALIZED;
   }
   return mSource->Available(aAvail);
@@ -241,7 +261,11 @@ nsInputStreamTee::Available(uint64_t* aAvail) {
 
 NS_IMETHODIMP
 nsInputStreamTee::StreamStatus() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_tee2_status_has_src(mSource ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!mSource)) {
+#endif
     return NS_ERROR_NOT_INITIALIZED;
   }
   return mSource->StreamStatus();
@@ -249,7 +273,11 @@ nsInputStreamTee::StreamStatus() {
 
 NS_IMETHODIMP
 nsInputStreamTee::Read(char* aBuf, uint32_t aCount, uint32_t* aBytesRead) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_tee2_read_has_src(mSource ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!mSource)) {
+#endif
     return NS_ERROR_NOT_INITIALIZED;
   }
 
@@ -268,7 +296,11 @@ nsInputStreamTee::Read(char* aBuf, uint32_t aCount, uint32_t* aBytesRead) {
 NS_IMETHODIMP
 nsInputStreamTee::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
                                uint32_t aCount, uint32_t* aBytesRead) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_tee2_rseg_has_src(mSource ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!mSource)) {
+#endif
     return NS_ERROR_NOT_INITIALIZED;
   }
 
@@ -280,7 +312,11 @@ nsInputStreamTee::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
 
 NS_IMETHODIMP
 nsInputStreamTee::IsNonBlocking(bool* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_tee2_nonblk_has_src(mSource ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!mSource)) {
+#endif
     return NS_ERROR_NOT_INITIALIZED;
   }
   return mSource->IsNonBlocking(aResult);
@@ -322,7 +358,11 @@ nsInputStreamTee::GetSink(nsIOutputStream** aSink) {
 NS_IMETHODIMP
 nsInputStreamTee::SetEventTarget(nsIEventTarget* aEventTarget) {
   mEventTarget = aEventTarget;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tee2_has_target(mEventTarget ? 1u : 0u) != 0u) {
+#else
   if (mEventTarget) {
+#endif
     // Only need synchronization if this is an async tee
     mLock.emplace("nsInputStreamTee.mLock");
   }

@@ -58,9 +58,15 @@ static int32_t ns_strtol(const char* aPart, char** aNext) {
   // you somehow end up in a situation where an old version is invalid. It is
   // much easier to create a version either larger or smaller than 0, much
   // harder to do the same with INT_MAX.
+#if defined(MOZ_FIREBLOOD_GECKO) && defined(IMPL_LIBXUL)
+  if (fb_xpcom_ver2_errno_nz(errno) != 0u) {
+    return fb_xpcom_ver2_zero_i32();
+  }
+#else
   if (errno != 0) {
     return 0;
   }
+#endif
 
   mozilla::CheckedInt<int32_t> result = result_long;
   if (!result.isValid()) {
@@ -78,6 +84,20 @@ static int32_t ns_strtol(const char* aPart, char** aNext) {
 static char* ParseVP(char* aPart, VersionPart& aResult) {
   char* dot;
 
+#if defined(MOZ_FIREBLOOD_GECKO) && defined(IMPL_LIBXUL)
+  aResult.numA = fb_xpcom_ver2_zero_i32();
+  aResult.strB = nullptr;
+  aResult.strBlen = fb_xpcom_ver2_zero_u32();
+  aResult.numC = 0;
+  aResult.extraD = nullptr;
+
+  if (fb_xpcom_ver2_has_part(aPart ? 1u : 0u) == 0u) {
+    return aPart;
+  }
+
+  dot = strchr(aPart, '.');
+  if (fb_xpcom_ver2_has_dot(dot ? 1u : 0u) != 0u) {
+#else
   aResult.numA = 0;
   aResult.strB = nullptr;
   aResult.strBlen = 0;
@@ -90,6 +110,7 @@ static char* ParseVP(char* aPart, VersionPart& aResult) {
 
   dot = strchr(aPart, '.');
   if (dot) {
+#endif
     *dot = '\0';
   }
 
@@ -105,16 +126,28 @@ static char* ParseVP(char* aPart, VersionPart& aResult) {
     aResult.numA = ns_strtol(aPart, const_cast<char**>(&aResult.strB));
   }
 
+#if defined(MOZ_FIREBLOOD_GECKO) && defined(IMPL_LIBXUL)
+  if (fb_xpcom_ver2_is_empty_str(static_cast<uint8_t>(*aResult.strB)) != 0u) {
+#else
   if (!*aResult.strB) {
+#endif
     aResult.strB = nullptr;
     aResult.strBlen = 0;
   } else {
+#if defined(MOZ_FIREBLOOD_GECKO) && defined(IMPL_LIBXUL)
+    if (fb_xpcom_ver2_is_plus(static_cast<uint8_t>(aResult.strB[0])) != 0u) {
+#else
     if (aResult.strB[0] == '+') {
+#endif
       static const char kPre[] = "pre";
 
       ++aResult.numA;
       aResult.strB = kPre;
+#if defined(MOZ_FIREBLOOD_GECKO) && defined(IMPL_LIBXUL)
+      aResult.strBlen = fb_xpcom_ver2_pre_len();
+#else
       aResult.strBlen = sizeof(kPre) - 1;
+#endif
     } else {
       const char* numstart = nullptr;
 #if defined(MOZ_FIREBLOOD_GECKO) && defined(IMPL_LIBXUL)
@@ -127,7 +160,11 @@ static char* ParseVP(char* aPart, VersionPart& aResult) {
 #else
       numstart = strpbrk(aResult.strB, "0123456789+-");
 #endif
+#if defined(MOZ_FIREBLOOD_GECKO) && defined(IMPL_LIBXUL)
+      if (fb_xpcom_ver2_has_numstart(numstart ? 1u : 0u) == 0u) {
+#else
       if (!numstart) {
+#endif
         aResult.strBlen = strlen(aResult.strB);
       } else {
         aResult.strBlen = numstart - aResult.strB;
@@ -316,7 +353,11 @@ static int32_t ns_cmp(int32_t aNum1, int32_t aNum2) {
  */
 static int32_t CompareVP(VersionPart& aVer1, VersionPart& aVer2) {
   int32_t r = ns_cmp(aVer1.numA, aVer2.numA);
+#if defined(MOZ_FIREBLOOD_GECKO) && defined(IMPL_LIBXUL)
+  if (fb_xpcom_ver2_is_nz(r) != 0u) {
+#else
   if (r) {
+#endif
     return r;
   }
 

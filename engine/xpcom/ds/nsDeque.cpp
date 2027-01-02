@@ -35,7 +35,12 @@ nsDequeBase::nsDequeBase() {
 nsDequeBase::~nsDequeBase() {
   MOZ_COUNT_DTOR(nsDequeBase);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_deq2_has_buf(mData ? 1u : 0u, (mData != mBuffer) ? 1u : 0u) !=
+      0u) {
+#else
   if (mData && mData != mBuffer) {
+#endif
     free(mData);
   }
   mData = nullptr;
@@ -44,7 +49,11 @@ nsDequeBase::~nsDequeBase() {
 size_t nsDequeBase::SizeOfExcludingThis(
     mozilla::MallocSizeOf aMallocSizeOf) const {
   size_t size = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_deq2_is_heap((mData != mBuffer) ? 1u : 0u) != 0u) {
+#else
   if (mData != mBuffer) {
+#endif
     size += aMallocSizeOf(mData);
   }
 
@@ -55,7 +64,12 @@ size_t nsDequeBase::SizeOfExcludingThis(
  * Remove all items from container without destroying them.
  */
 void nsDequeBase::Empty() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_deq2_empty_needed(static_cast<uint64_t>(mSize),
+                                 mData ? 1u : 0u) != 0u) {
+#else
   if (mSize && mData) {
+#endif
     memset(mData, 0, mCapacity * sizeof(*mData));
   }
   mSize = 0;
@@ -72,8 +86,8 @@ void nsDequeBase::Empty() {
 bool nsDequeBase::GrowCapacity() {
 #ifdef MOZ_FIREBLOOD_GECKO
   uint64_t fbBytes = fb_xpcom_deque_grow_bytes(mCapacity, sizeof(void*));
-  NS_ASSERTION(fbBytes != 0, "Overflow");
-  if (fbBytes == 0) {
+  NS_ASSERTION(fb_xpcom_deq2_grow_zero(fbBytes) == 0u, "Overflow");
+  if (fb_xpcom_deq2_grow_zero(fbBytes) != 0u) {
     return false;
   }
   mozilla::CheckedInt<size_t> newCapacity = mCapacity * 4;
@@ -129,15 +143,23 @@ bool nsDequeBase::GrowCapacity() {
  * @param   aItem: new item to be added to deque
  */
 bool nsDequeBase::Push(void* aItem, const fallible_t&) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_deq2_is_full(static_cast<uint64_t>(mSize),
+                            static_cast<uint64_t>(mCapacity)) != 0u &&
+      !GrowCapacity()) {
+#else
   if (mSize == mCapacity && !GrowCapacity()) {
+#endif
     return false;
   }
 #ifdef MOZ_FIREBLOOD_GECKO
   mData[fb_xpcom_deque_wrap_idx(mOrigin, mSize, mCapacity)] = aItem;
+  mSize = static_cast<size_t>(
+      fb_xpcom_deq2_inc_size(static_cast<uint64_t>(mSize)));
 #else
   mData[modulus(mOrigin + mSize, mCapacity)] = aItem;
-#endif
   mSize++;
+#endif
   return true;
 }
 
@@ -203,8 +225,14 @@ bool nsDequeBase::PushFront(void* aItem, const fallible_t&) {
  */
 void* nsDequeBase::Pop() {
   void* result = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_deq2_has_size(static_cast<uint64_t>(mSize)) != 0u) {
+    mSize = static_cast<size_t>(
+        fb_xpcom_deq2_dec_size(static_cast<uint64_t>(mSize)));
+#else
   if (mSize > 0) {
     --mSize;
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
     size_t offset = fb_xpcom_deque_wrap_idx(mOrigin, mSize, mCapacity);
 #else
@@ -234,7 +262,13 @@ void* nsDequeBase::PopFront() {
     mSize--;
     // Cycle around if we pop off the end
     // and reset origin if when we pop the last element
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_deq2_should_reset_org(static_cast<uint64_t>(mCapacity),
+                                       static_cast<uint64_t>(mOrigin),
+                                       static_cast<uint64_t>(mSize)) != 0u) {
+#else
     if (mCapacity == mOrigin || !mSize) {
+#endif
       mOrigin = 0;
     }
   }
@@ -284,7 +318,12 @@ void* nsDequeBase::PeekFront() const {
  */
 void* nsDequeBase::ObjectAt(size_t aIndex) const {
   void* result = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_deq2_in_bounds(static_cast<uint64_t>(aIndex),
+                              static_cast<uint64_t>(mSize)) != 0u) {
+#else
   if (aIndex < mSize) {
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
     result = mData[fb_xpcom_deque_wrap_idx(mOrigin, aIndex, mCapacity)];
 #else
