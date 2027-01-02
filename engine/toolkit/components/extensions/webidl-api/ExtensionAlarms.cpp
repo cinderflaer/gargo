@@ -8,6 +8,10 @@
 #include "mozilla/dom/ExtensionAlarmsBinding.h"
 #include "nsIGlobalObject.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 namespace extensions {
 
@@ -26,20 +30,38 @@ NS_IMPL_WEBEXT_EVENTMGR(ExtensionAlarms, u"onAlarm"_ns, OnAlarm)
 ExtensionAlarms::ExtensionAlarms(nsIGlobalObject* aGlobal,
                                  ExtensionBrowser* aExtensionBrowser)
     : mGlobal(aGlobal), mExtensionBrowser(aExtensionBrowser) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_DIAGNOSTIC_ASSERT(fb_media_eala_has_global(mGlobal != nullptr ? 1 : 0) !=
+                        0);
+  MOZ_DIAGNOSTIC_ASSERT(
+      fb_media_eala_has_browser(mExtensionBrowser != nullptr ? 1 : 0) != 0);
+#else
   MOZ_DIAGNOSTIC_ASSERT(mGlobal);
   MOZ_DIAGNOSTIC_ASSERT(mExtensionBrowser);
+#endif
 }
 
 /* static */
 bool ExtensionAlarms::IsAllowed(JSContext* aCx, JSObject* aGlobal) {
   // TODO(Bug 1725478): this API visibility should be gated by the "alarms"
   // permission.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_eala_is_allowed() != 0;
+#else
   return true;
+#endif
 }
 
 JSObject* ExtensionAlarms::WrapObject(JSContext* aCx,
                                       JS::Handle<JSObject*> aGivenProto) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  JSObject* wrapper =
+      dom::ExtensionAlarms_Binding::Wrap(aCx, this, aGivenProto);
+  return fb_media_eala_has_wrapper(wrapper != nullptr ? 1 : 0) != 0 ? wrapper
+                                                                    : nullptr;
+#else
   return dom::ExtensionAlarms_Binding::Wrap(aCx, this, aGivenProto);
+#endif
 }
 
 nsIGlobalObject* ExtensionAlarms::GetParentObject() const { return mGlobal; }
