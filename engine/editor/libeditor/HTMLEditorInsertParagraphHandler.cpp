@@ -165,7 +165,12 @@ HTMLEditor::AutoInsertParagraphHandler::Run() {
 
   auto pointToInsert =
       selectionRanges.GetFirstRangeStartPoint<EditorDOMPoint>();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_iph2_run_not_in_content(
+                     pointToInsert.IsInContentNode() ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!pointToInsert.IsInContentNode())) {
+#endif
     return Err(NS_ERROR_FAILURE);
   }
   // If the element can have a <br> element (it means that the element or its
@@ -173,12 +178,21 @@ HTMLEditor::AutoInsertParagraphHandler::Run() {
   // insertParagraph at the point.
   pointToInsert = HTMLEditUtils::GetPossiblePointToInsert(
       pointToInsert, *nsGkAtoms::br, mEditingHost);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_iph2_run_not_set(pointToInsert.IsSet() ? 1 : 0) !=
+                 0)) {
+#else
   if (NS_WARN_IF(!pointToInsert.IsSet())) {
+#endif
     return Err(NS_ERROR_FAILURE);
   }
   MOZ_ASSERT(pointToInsert.IsInContentNode());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iph2_run_is_mail(mHTMLEditor.IsMailEditor() ? 1 : 0) != 0) {
+#else
   if (mHTMLEditor.IsMailEditor()) {
+#endif
     if (const RefPtr<Element> mailCiteElement =
             mHTMLEditor.GetMostDistantAncestorMailCiteElement(
                 *pointToInsert.ContainerAs<nsIContent>())) {
@@ -238,7 +252,12 @@ HTMLEditor::AutoInsertParagraphHandler::Run() {
     const Maybe<LineBreakType> lineBreakType =
         mHTMLEditor.GetPreferredLineBreakType(
             *pointToInsert.ContainerAs<nsIContent>(), mEditingHost);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (MOZ_UNLIKELY(
+            fb_widget_iph2_run_no_lb_type(lineBreakType ? 1 : 0) != 0)) {
+#else
     if (MOZ_UNLIKELY(!lineBreakType)) {
+#endif
       // Cannot insert a line break there.
       return EditActionResult::IgnoredResult();
     }
@@ -313,7 +332,12 @@ HTMLEditor::AutoInsertParagraphHandler::Run() {
         *pointToInsert.ContainerAs<nsIContent>(),
         HTMLEditUtils::ClosestEditableBlockElementOrButtonElement,
         BlockInlineCheck::UseComputedDisplayOutsideStyle);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_widget_iph2_run_no_edit_block(
+                       editableBlockElement ? 1 : 0) != 0)) {
+#else
     if (NS_WARN_IF(!editableBlockElement)) {
+#endif
       return Err(NS_ERROR_UNEXPECTED);
     }
 #ifdef MOZ_FIREBLOOD_GECKO
@@ -370,8 +394,17 @@ HTMLEditor::AutoInsertParagraphHandler::Run() {
   RefPtr<Element> maybeNonEditableListItem =
       HTMLEditUtils::GetClosestInclusiveAncestorListItemElement(
           *editableBlockElement, &mEditingHost);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iph2_run_list_splittable(
+          maybeNonEditableListItem ? 1 : 0,
+          maybeNonEditableListItem
+              ? (HTMLEditUtils::IsSplittableNode(*maybeNonEditableListItem) ? 1
+                                                                            : 0)
+              : 0) != 0) {
+#else
   if (maybeNonEditableListItem &&
       HTMLEditUtils::IsSplittableNode(*maybeNonEditableListItem)) {
+#endif
     Result<InsertParagraphResult, nsresult> insertParagraphInListItemResult =
         HandleInListItemElement(*maybeNonEditableListItem, pointToInsert);
     if (MOZ_UNLIKELY(insertParagraphInListItemResult.isErr())) {
@@ -524,7 +557,12 @@ HTMLEditor::AutoInsertParagraphHandler::HandleInsertBRElement(
   }
   const EditorDOMPoint pointToPutCaret =
       insertBRElementResult.unwrap().UnwrapCaretPoint();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(
+          fb_widget_iph2_hibe_no_caret(pointToPutCaret.IsSet() ? 1 : 0) != 0)) {
+#else
   if (MOZ_UNLIKELY(!pointToPutCaret.IsSet())) {
+#endif
     NS_WARNING(
         "AutoInsertParagraphHandler::InsertBRElement() didn't suggest a "
         "point to put caret");
@@ -565,7 +603,11 @@ bool HTMLEditor::AutoInsertParagraphHandler::ShouldInsertLineBreakInstead(
   // If there is no block parent in the editing host, i.e., the editing
   // host itself is also a non-block element, we should insert a line
   // break.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iph2_silb_no_block(aEditableBlockElement ? 1 : 0) != 0) {
+#else
   if (!aEditableBlockElement) {
+#endif
     // XXX Chromium checks if the CSS box of the editing host is a block.
     return true;
   }
@@ -574,7 +616,13 @@ bool HTMLEditor::AutoInsertParagraphHandler::ShouldInsertLineBreakInstead(
   // editing host, and the default paragraph separator is <br> or the
   // element cannot contain a <p> element, we should insert a <br>
   // element.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iph2_silb_not_splittable(
+          HTMLEditUtils::IsSplittableNode(*aEditableBlockElement) ? 1 : 0) !=
+      0) {
+#else
   if (!HTMLEditUtils::IsSplittableNode(*aEditableBlockElement)) {
+#endif
     return mDefaultParagraphSeparator == ParagraphSeparator::br ||
            !HTMLEditUtils::CanElementContainParagraph(*aEditableBlockElement) ||
            (aCandidatePointToSplit.IsInContentNode() &&
@@ -590,7 +638,14 @@ bool HTMLEditor::AutoInsertParagraphHandler::ShouldInsertLineBreakInstead(
   // If the nearest block parent is a single-line container declared in
   // the execCommand spec and not the editing host, we should separate the
   // block even if the default paragraph separator is <br> element.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iph2_silb_single_line(
+          HTMLEditUtils::IsSingleLineContainer(*aEditableBlockElement) ? 1
+                                                                       : 0) !=
+      0) {
+#else
   if (HTMLEditUtils::IsSingleLineContainer(*aEditableBlockElement)) {
+#endif
     return false;
   }
 
@@ -602,7 +657,14 @@ bool HTMLEditor::AutoInsertParagraphHandler::ShouldInsertLineBreakInstead(
            *editableBlockAncestor,
            HTMLEditUtils::ClosestEditableBlockElementOrButtonElement,
            BlockInlineCheck::UseComputedDisplayOutsideStyle)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_iph2_silb_can_contain(
+            HTMLEditUtils::CanElementContainParagraph(*editableBlockAncestor)
+                ? 1
+                : 0) != 0) {
+#else
     if (HTMLEditUtils::CanElementContainParagraph(*editableBlockAncestor)) {
+#endif
       return false;
     }
   }
@@ -615,7 +677,12 @@ nsresult HTMLEditor::AutoInsertParagraphHandler::
         const EditorDOMPoint& aCandidatePointToPutCaret,
         const Element* aBlockElementShouldHaveCaret,
         const SuggestCaretOptions& aOptions) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iph2_cs_not_set(aCandidatePointToPutCaret.IsSet() ? 1 : 0) !=
+      0) {
+#else
   if (!aCandidatePointToPutCaret.IsSet()) {
+#endif
     if (aOptions.contains(SuggestCaret::OnlyIfHasSuggestion)) {
       return NS_OK;
     }
@@ -624,7 +691,11 @@ nsresult HTMLEditor::AutoInsertParagraphHandler::
                : NS_ERROR_FAILURE;
   }
   EditorDOMPoint pointToPutCaret(aCandidatePointToPutCaret);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iph2_cs_has_block(aBlockElementShouldHaveCaret ? 1 : 0) != 0) {
+#else
   if (aBlockElementShouldHaveCaret) {
+#endif
     Result<EditorDOMPoint, nsresult> pointToPutCaretOrError =
         HTMLEditUtils::ComputePointToPutCaretInElementIfOutside<EditorDOMPoint>(
             *aBlockElementShouldHaveCaret, aCandidatePointToPutCaret);
@@ -655,11 +726,23 @@ HTMLEditor::AutoInsertParagraphHandler::InsertBRElement(
                                   aPointToBreak);
   const WSScanResult backwardScanResult =
       wsRunScanner.ScanPreviousVisibleNodeOrBlockBoundaryFrom(aPointToBreak);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(
+          fb_widget_iph2_ibr_prev_failed(backwardScanResult.Failed() ? 1 : 0) !=
+          0)) {
+#else
   if (MOZ_UNLIKELY(backwardScanResult.Failed())) {
+#endif
     NS_WARNING(
         "WSRunScanner::ScanPreviousVisibleNodeOrBlockBoundaryFrom() failed");
     return Err(NS_ERROR_FAILURE);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool brElementIsAfterBlock =
+      fb_widget_iph2_ibr_after_block(
+          backwardScanResult.ReachedBlockBoundary() ? 1 : 0,
+          backwardScanResult.ReachedInlineEditingHostBoundary() ? 1 : 0) != 0;
+#else
   const bool brElementIsAfterBlock =
       backwardScanResult.ReachedBlockBoundary() ||
       // FIXME: This is wrong considering because the inline editing host may
@@ -668,21 +751,40 @@ HTMLEditor::AutoInsertParagraphHandler::InsertBRElement(
       // starting to fail some WPT.  Therefore, we need to keep doing this for
       // now.
       backwardScanResult.ReachedInlineEditingHostBoundary();
+#endif
   const WSScanResult forwardScanResult =
       wsRunScanner.ScanInclusiveNextVisibleNodeOrBlockBoundaryFrom(
           aPointToBreak);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(
+          fb_widget_iph2_ibr_fwd_failed(forwardScanResult.Failed() ? 1 : 0) !=
+          0)) {
+#else
   if (MOZ_UNLIKELY(forwardScanResult.Failed())) {
+#endif
     NS_WARNING("WSRunScanner::ScanNextVisibleNodeOrBlockBoundaryFrom() failed");
     return Err(NS_ERROR_FAILURE);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool brElementIsBeforeBlock =
+      fb_widget_iph2_ibr_before_block(
+          forwardScanResult.ReachedBlockBoundary() ? 1 : 0,
+          forwardScanResult.ReachedInlineEditingHostBoundary() ? 1 : 0) != 0;
+#else
   const bool brElementIsBeforeBlock =
       forwardScanResult.ReachedBlockBoundary() ||
       // FIXME: See above comment
       forwardScanResult.ReachedInlineEditingHostBoundary();
+#endif
 
   // First, insert a <br> element.
   RefPtr<Element> brElement;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iph2_ibr_plaintext_mail(
+          mHTMLEditor.IsPlaintextMailComposer() ? 1 : 0) != 0) {
+#else
   if (mHTMLEditor.IsPlaintextMailComposer()) {
+#endif
     Result<CreateLineBreakResult, nsresult> insertBRElementResultOrError =
         mHTMLEditor.InsertLineBreak(WithTransaction::Yes,
                                     LineBreakType::BRElement, aPointToBreak);
@@ -748,7 +850,13 @@ HTMLEditor::AutoInsertParagraphHandler::InsertBRElement(
     brElement = &insertBRElementResult->BRElementRef();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(
+          fb_widget_iph2_ibr_no_parent(brElement->GetParentNode() ? 1 : 0) !=
+          0)) {
+#else
   if (MOZ_UNLIKELY(!brElement->GetParentNode())) {
+#endif
     NS_WARNING("Inserted <br> element was removed by the web app");
     return Err(NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE);
   }
@@ -775,7 +883,12 @@ HTMLEditor::AutoInsertParagraphHandler::InsertBRElement(
     return insertPaddingBRElementResultOrError;
   };
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iph2_ibr_both_blocks(brElementIsAfterBlock ? 1 : 0,
+                                     brElementIsBeforeBlock ? 1 : 0) != 0) {
+#else
   if (brElementIsAfterBlock && brElementIsBeforeBlock) {
+#endif
     // We just placed a <br> between block boundaries.  This is the one case
     // where we want the selection to be before the br we just placed, as the
     // br will be on a new line, rather than at end of prior line.
@@ -803,19 +916,39 @@ HTMLEditor::AutoInsertParagraphHandler::InsertBRElement(
   const WSScanResult forwardScanFromAfterBRElementResult =
       WSRunScanner::ScanInclusiveNextVisibleNodeOrBlockBoundary(
           {WSRunScanner::Option::OnlyEditableNodes}, afterBRElement);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_iph2_ibr_fwd_after_failed(
+                       forwardScanFromAfterBRElementResult.Failed() ? 1 : 0) !=
+                   0)) {
+#else
   if (MOZ_UNLIKELY(forwardScanFromAfterBRElementResult.Failed())) {
+#endif
     NS_WARNING("WSRunScanner::ScanNextVisibleNodeOrBlockBoundary() failed");
     return Err(NS_ERROR_FAILURE);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iph2_ibr_reached_br(
+          forwardScanFromAfterBRElementResult.ReachedBRElement() ? 1 : 0) !=
+      0) {
+#else
   if (forwardScanFromAfterBRElementResult.ReachedBRElement()) {
+#endif
     // The next thing after the break we inserted is another break.  Move the
     // second break to be the first break's sibling.  This will prevent them
     // from being in different inline nodes, which would break
     // SetInterlinePosition().  It will also assure that if the user clicks
     // away and then clicks back on their new blank line, they will still get
     // the style from the line above.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_iph2_ibr_diff_sibling(
+            brElement->GetNextSibling() ==
+                    forwardScanFromAfterBRElementResult.BRElementPtr()
+                ? 1
+                : 0) != 0) {
+#else
     if (brElement->GetNextSibling() !=
         forwardScanFromAfterBRElementResult.BRElementPtr()) {
+#endif
       MOZ_ASSERT(forwardScanFromAfterBRElementResult.BRElementPtr());
       Result<MoveNodeResult, nsresult> moveBRElementResult =
           mHTMLEditor.MoveNodeWithTransaction(
@@ -842,6 +975,16 @@ HTMLEditor::AutoInsertParagraphHandler::InsertBRElement(
       // invisible <br>.
       afterBRElement.Set(forwardScanFromAfterBRElementResult.BRElementPtr());
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_widget_iph2_ibr_need_pad(
+                 forwardScanFromAfterBRElementResult.ReachedBlockBoundary() ? 1
+                                                                            : 0,
+                 forwardScanFromAfterBRElementResult
+                         .ReachedInlineEditingHostBoundary()
+                     ? 1
+                     : 0,
+                 brElementIsAfterBlock ? 1 : 0) != 0) {
+#else
   } else if ((forwardScanFromAfterBRElementResult.ReachedBlockBoundary() ||
               // FIXME: This is wrong considering because the inline editing
               // host may be surrounded by visible inline content.  However,
@@ -851,6 +994,7 @@ HTMLEditor::AutoInsertParagraphHandler::InsertBRElement(
               forwardScanFromAfterBRElementResult
                   .ReachedInlineEditingHostBoundary()) &&
              !brElementIsAfterBlock) {
+#endif
     Result<CreateLineBreakResult, nsresult>
         insertPaddingBRElementResultOrError =
             InsertAdditionalInvisibleLineBreak();
@@ -867,12 +1011,27 @@ HTMLEditor::AutoInsertParagraphHandler::InsertBRElement(
   // An exception to this is if the break has a next sibling that is a block
   // node.  Then we stick to the left to avoid an uber caret.
   nsIContent* nextSiblingOfBRElement = brElement->GetNextSibling();
+#ifdef MOZ_FIREBLOOD_GECKO
+  afterBRElement.SetInterlinePosition(
+      fb_widget_iph2_ibr_next_block(
+          nextSiblingOfBRElement ? 1 : 0,
+          nextSiblingOfBRElement
+              ? (HTMLEditUtils::IsBlockElement(
+                     *nextSiblingOfBRElement,
+                     BlockInlineCheck::UseComputedDisplayStyle)
+                     ? 1
+                     : 0)
+              : 0) != 0
+          ? InterlinePosition::EndOfLine
+          : InterlinePosition::StartOfNextLine);
+#else
   afterBRElement.SetInterlinePosition(
       nextSiblingOfBRElement && HTMLEditUtils::IsBlockElement(
                                     *nextSiblingOfBRElement,
                                     BlockInlineCheck::UseComputedDisplayStyle)
           ? InterlinePosition::EndOfLine
           : InterlinePosition::StartOfNextLine);
+#endif
   return CreateElementResult(std::move(brElement), afterBRElement);
 }
 
@@ -1003,7 +1162,14 @@ HTMLEditor::AutoInsertParagraphHandler::HandleInMailCiteElement(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_iph2_himc_not_composed(
+                     insertBRElementResult.LineBreakIsInComposedDoc() ? 1
+                                                                      : 0) !=
+                 0)) {
+#else
   if (NS_WARN_IF(!insertBRElementResult.LineBreakIsInComposedDoc())) {
+#endif
     return Err(NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE);
   }
   auto pointToPutCaret = insertBRElementResult.AtLineBreak<EditorDOMPoint>();
@@ -1029,7 +1195,12 @@ HTMLEditor::AutoInsertParagraphHandler::SplitMailCiteElement(
           {WSRunScanner::Option::OnlyEditableNodes,
            WSRunScanner::Option::ReferHTMLDefaultStyle},
           pointToSplit);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iph2_smce_fwd_failed(
+          forwardScanFromPointToSplitResult.Failed() ? 1 : 0) != 0) {
+#else
   if (forwardScanFromPointToSplitResult.Failed()) {
+#endif
     return Err(NS_ERROR_FAILURE);
   }
   // If selection start point is before a break and it's inside the
@@ -1042,7 +1213,12 @@ HTMLEditor::AutoInsertParagraphHandler::SplitMailCiteElement(
                        .PointAfterReachedContent<EditorDOMPoint>();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_iph2_smce_not_content(
+                     pointToSplit.IsInContentNode() ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!pointToSplit.IsInContentNode())) {
+#endif
     return Err(NS_ERROR_FAILURE);
   }
 
@@ -1089,8 +1265,16 @@ nsresult HTMLEditor::AutoInsertParagraphHandler::
     MaybeInsertPaddingBRElementToInlineMailCiteElement(
         const EditorDOMPoint& aPointToInsertBRElement,
         Element& aMailCiteElement) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iph2_mipb_not_inline(
+          HTMLEditUtils::IsInlineContent(aMailCiteElement,
+                                         BlockInlineCheck::UseHTMLDefaultStyle)
+              ? 1
+              : 0) != 0) {
+#else
   if (!HTMLEditUtils::IsInlineContent(aMailCiteElement,
                                       BlockInlineCheck::UseHTMLDefaultStyle)) {
+#endif
     return NS_SUCCESS_DOM_NO_OPERATION;
   }
   // XXX Cannot we replace this complicated check with just a call of
@@ -1101,7 +1285,14 @@ nsresult HTMLEditor::AutoInsertParagraphHandler::
           {WSRunScanner::Option::OnlyEditableNodes,
            WSRunScanner::Option::ReferHTMLDefaultStyle},
           aPointToInsertBRElement);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_iph2_mipb_back_failed(
+                       backwardScanFromPointToCreateNewBRElementResult.Failed()
+                           ? 1
+                           : 0) != 0)) {
+#else
   if (MOZ_UNLIKELY(backwardScanFromPointToCreateNewBRElementResult.Failed())) {
+#endif
     NS_WARNING(
         "WSRunScanner::ScanPreviousVisibleNodeOrBlockBoundary() "
         "failed");
@@ -1120,7 +1311,14 @@ nsresult HTMLEditor::AutoInsertParagraphHandler::
           {WSRunScanner::Option::OnlyEditableNodes,
            WSRunScanner::Option::ReferHTMLDefaultStyle},
           EditorRawDOMPoint::After(aPointToInsertBRElement));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_iph2_mipb_fwd_failed(
+                       forwardScanFromPointAfterNewBRElementResult.Failed()
+                           ? 1
+                           : 0) != 0)) {
+#else
   if (MOZ_UNLIKELY(forwardScanFromPointAfterNewBRElementResult.Failed())) {
+#endif
     NS_WARNING("WSRunScanner::ScanNextVisibleNodeOrBlockBoundary() failed");
     return NS_ERROR_FAILURE;
   }
@@ -1182,7 +1380,14 @@ HTMLEditor::AutoInsertParagraphHandler::HandleInHeadingElement(
   }
   SplitNodeResult splitHeadingResult = splitHeadingResultOrError.unwrap();
   splitHeadingResult.IgnoreCaretPointSuggestion();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(
+          fb_widget_iph2_hihe_not_split(splitHeadingResult.DidSplit() ? 1
+                                                                      : 0) !=
+          0)) {
+#else
   if (MOZ_UNLIKELY(!splitHeadingResult.DidSplit())) {
+#endif
     NS_WARNING(
         "AutoInsertParagraphHandler::SplitParagraphWithTransaction() didn't "
         "split aHeadingElement");
@@ -1245,27 +1450,62 @@ HTMLEditor::AutoInsertParagraphHandler::HandleAtEndOfHeadingElement(
 bool HTMLEditor::AutoInsertParagraphHandler::
     IsNullOrInvisibleBRElementOrPaddingOneForEmptyLastLine(
         const dom::HTMLBRElement* aBRElement) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_iph2_ini_null_or_invis(
+             aBRElement ? 1 : 0,
+             aBRElement
+                 ? (HTMLEditUtils::IsBRElementFollowedByBlockBoundary(
+                        *aBRElement)
+                        ? 1
+                        : 0)
+                 : 0,
+             aBRElement
+                 ? (EditorUtils::IsPaddingBRElementForEmptyLastLine(*aBRElement)
+                        ? 1
+                        : 0)
+                 : 0) != 0;
+#else
   return !aBRElement ||
          HTMLEditUtils::IsBRElementFollowedByBlockBoundary(*aBRElement) ||
          // XXX It's odd to check the <br> element's flag. It may be wrong if
          // the web app moved the <br> or changed the preceding conent.
          EditorUtils::IsPaddingBRElementForEmptyLastLine(*aBRElement);
+#endif
 }
 
 bool HTMLEditor::AutoInsertParagraphHandler::ShouldCreateNewParagraph(
     Element& aParentDivOrP, const EditorDOMPoint& aPointToSplit) const {
   MOZ_ASSERT(aPointToSplit.IsInContentNodeAndValidInComposedDoc());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_LIKELY(fb_widget_iph2_scnp_default_true(
+                     mHTMLEditor.GetReturnInParagraphCreatesNewParagraph()
+                         ? 1
+                         : 0) != 0)) {
+#else
   if (MOZ_LIKELY(mHTMLEditor.GetReturnInParagraphCreatesNewParagraph())) {
+#endif
     // We should always create a new paragraph by default.
     return true;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iph2_scnp_same_cont(
+          aPointToSplit.GetContainer() == &aParentDivOrP ? 1 : 0) != 0) {
+#else
   if (aPointToSplit.GetContainer() == &aParentDivOrP) {
+#endif
     // We are trying to split only the current paragraph, let's do it.
     return true;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iph2_scnp_is_text(aPointToSplit.IsInTextNode() ? 1 : 0) != 0) {
+    if (fb_widget_iph2_scnp_is_start(aPointToSplit.IsStartOfContainer() ? 1
+                                                                        : 0) !=
+        0) {
+#else
   if (aPointToSplit.IsInTextNode()) {
     if (aPointToSplit.IsStartOfContainer()) {
+#endif
       // If we're splitting the paragraph at start of a `Text` and it does
       // not follow a <br> or follows an invisible <br>, we should not create a
       // new paragraph.
@@ -1278,7 +1518,12 @@ bool HTMLEditor::AutoInsertParagraphHandler::ShouldCreateNewParagraph(
       return !IsNullOrInvisibleBRElementOrPaddingOneForEmptyLastLine(
           precedingBRElement);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_iph2_scnp_is_end(aPointToSplit.IsEndOfContainer() ? 1 : 0) !=
+        0) {
+#else
     if (aPointToSplit.IsEndOfContainer()) {
+#endif
       // If we're splitting the paragraph at end of a `Text` and it's not
       // followed by a <br> or is followed by an invisible <br>, we should not
       // create a new paragraph.
@@ -1426,14 +1671,25 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::AutoInsertParagraphHandler::
   const WSScanResult nextVisibleThing =
       WSRunScanner::ScanInclusiveNextVisibleNodeOrBlockBoundary(
           {}, aPointToSplit, &aBlockElementToSplit);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iph2_enilb_not_block(
+          nextVisibleThing.ReachedBlockBoundary() ? 1 : 0) != 0) {
+#else
   if (!nextVisibleThing.ReachedBlockBoundary()) {
+#endif
     return aPointToSplit;
   }
   const WSScanResult prevVisibleThing =
       WSRunScanner::ScanPreviousVisibleNodeOrBlockBoundary(
           {WSRunScanner::Option::StopAtVisibleEmptyInlineContainers},
           aPointToSplit, &aBlockElementToSplit);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iph2_enilb_not_lb(prevVisibleThing.ReachedLineBreak() ? 1
+                                                                      : 0) !=
+      0) {
+#else
   if (!prevVisibleThing.ReachedLineBreak()) {
+#endif
     return aPointToSplit;
   }
   EditorDOMPoint pointToSplit = aPointToSplit;
@@ -1607,7 +1863,13 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::AutoInsertParagraphHandler::
           &aBlockElementToSplit))) {
     return Err(NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iph2_mifb_not_br_mode(
+          static_cast<int32_t>(mHTMLEditor.GetDefaultParagraphSeparator()),
+          static_cast<int32_t>(ParagraphSeparator::br)) != 0) {
+#else
   if (mHTMLEditor.GetDefaultParagraphSeparator() != ParagraphSeparator::br) {
+#endif
     return pointToSplit;
   }
   // If we're in the legacy mode, we don't want the right paragraph start with
@@ -1617,14 +1879,26 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::AutoInsertParagraphHandler::
   const WSScanResult nextVisibleThing =
       WSRunScanner::ScanInclusiveNextVisibleNodeOrBlockBoundary(
           {}, pointToSplit, &aBlockElementToSplit);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iph2_mifb_not_br1(nextVisibleThing.ReachedBRElement() ? 1
+                                                                      : 0) !=
+      0) {
+#else
   if (!nextVisibleThing.ReachedBRElement()) {
+#endif
     return pointToSplit;
   }
   const WSScanResult nextVisibleThingAfterFirstBRElement =
       WSRunScanner::ScanInclusiveNextVisibleNodeOrBlockBoundary(
           {}, nextVisibleThing.PointAfterReachedContent<EditorRawDOMPoint>(),
           &aBlockElementToSplit);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iph2_mifb_not_br2(
+          nextVisibleThingAfterFirstBRElement.ReachedBRElement() ? 1 : 0) !=
+      0) {
+#else
   if (!nextVisibleThingAfterFirstBRElement.ReachedBRElement()) {
+#endif
     return pointToSplit;
   }
   nsresult rv = mHTMLEditor.DeleteNodeWithTransaction(
@@ -1708,7 +1982,12 @@ HTMLEditor::AutoInsertParagraphHandler::SplitParagraphWithTransaction(
           HTMLEditUtils::ClosestContainerElementOrVoidAncestorLimiter,
           BlockInlineCheck::UseComputedDisplayOutsideStyle,
           &aBlockElementToSplit);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_iph2_spwt_no_deepest(
+                     deepestContainerElementToSplit ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!deepestContainerElementToSplit)) {
+#endif
     return Err(NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE);
   }
   Result<SplitNodeResult, nsresult> splitDivOrPResultOrError =
@@ -1720,7 +1999,13 @@ HTMLEditor::AutoInsertParagraphHandler::SplitParagraphWithTransaction(
     return splitDivOrPResultOrError;
   }
   SplitNodeResult splitDivOrPResult = splitDivOrPResultOrError.unwrap();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(
+          fb_widget_iph2_spwt_not_split(splitDivOrPResult.DidSplit() ? 1 : 0) !=
+          0)) {
+#else
   if (MOZ_UNLIKELY(!splitDivOrPResult.DidSplit())) {
+#endif
     NS_WARNING(
         "HTMLEditor::SplitNodeDeepWithTransaction() didn't split any nodes");
     return splitDivOrPResult;
@@ -1812,7 +2097,11 @@ HTMLEditor::AutoInsertParagraphHandler::SplitParagraphWithTransaction(
   nsIContent* child = HTMLEditUtils::GetFirstLeafContent(
       *rightDivOrParagraphElement, {LeafNodeOption::TreatChildBlockAsLeafNode},
       BlockInlineCheck::UseComputedDisplayStyle);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_iph2_spwt_no_child(child ? 1 : 0) != 0)) {
+#else
   if (MOZ_UNLIKELY(!child)) {
+#endif
     return SplitNodeResult(std::move(splitDivOrPResult),
                            EditorDOMPoint(rightDivOrParagraphElement, 0u));
   }
@@ -1829,13 +2118,29 @@ HTMLEditor::AutoInsertParagraphHandler::InsertBRElementIfEmptyBlockElement(
     Element& aMaybeBlockElement,
     InsertBRElementIntoEmptyBlock aInsertBRElementIntoEmptyBlock,
     BlockInlineCheck aBlockInlineCheck) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iph2_ibie_not_block(
+          HTMLEditUtils::IsBlockElement(aMaybeBlockElement, aBlockInlineCheck)
+              ? 1
+              : 0) != 0) {
+#else
   if (!HTMLEditUtils::IsBlockElement(aMaybeBlockElement, aBlockInlineCheck)) {
+#endif
     return CreateLineBreakResult::NotHandled();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_iph2_ibie_not_empty(
+          HTMLEditUtils::IsEmptyNode(
+              aMaybeBlockElement,
+              {EmptyCheckOption::TreatSingleBRElementAsVisible})
+              ? 1
+              : 0) != 0) {
+#else
   if (!HTMLEditUtils::IsEmptyNode(
           aMaybeBlockElement,
           {EmptyCheckOption::TreatSingleBRElementAsVisible})) {
+#endif
     return CreateLineBreakResult::NotHandled();
   }
 
@@ -2020,7 +2325,12 @@ HTMLEditor::AutoInsertParagraphHandler::HandleInListItemElement(
   }
   SplitNodeResult splitListItemElement = splitListItemResultOrError.unwrap();
   EditorDOMPoint pointToPutCaret = splitListItemElement.UnwrapCaretPoint();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_iph2_hili_no_parent(
+                       aListItemElement.GetParent() ? 1 : 0) != 0)) {
+#else
   if (MOZ_UNLIKELY(!aListItemElement.GetParent())) {
+#endif
     NS_WARNING("Somebody disconnected the target listitem from the parent");
     return Err(NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE);
   }
@@ -2048,7 +2358,12 @@ bool HTMLEditor::AutoInsertParagraphHandler::SplitPointIsStartOfSplittingBlock(
   while (true) {
     const WSScanResult prevVisibleThing =
         WSRunScanner::ScanPreviousVisibleNodeOrBlockBoundary({}, pointToSplit);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_iph2_spis_not_block(
+            prevVisibleThing.ReachedCurrentBlockBoundary() ? 1 : 0) != 0) {
+#else
     if (!prevVisibleThing.ReachedCurrentBlockBoundary()) {
+#endif
       return false;
     }
     if (prevVisibleThing.ElementPtr() == &aBlockElementToSplit) {
