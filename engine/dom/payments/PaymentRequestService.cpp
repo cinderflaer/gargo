@@ -90,7 +90,11 @@ uint32_t PaymentRequestService::NumPayments() const {
 
 already_AddRefed<payments::PaymentRequest>
 PaymentRequestService::GetPaymentRequestByIndex(const uint32_t aIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_22_paymentr_1(static_cast<int64_t>(aIndex), static_cast<int64_t>(mRequestQueue.Length())) != 0u) {
+#else
   if (aIndex >= mRequestQueue.Length()) {
+#endif
     return nullptr;
   }
   RefPtr<payments::PaymentRequest> request = mRequestQueue[aIndex];

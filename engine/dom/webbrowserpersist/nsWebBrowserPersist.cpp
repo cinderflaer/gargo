@@ -2597,7 +2597,11 @@ void nsWebBrowserPersist::CalcTotalProgress() {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_28_nswebbro_1(static_cast<int64_t>(mUploadList.Count()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mUploadList.Count() > 0) {
+#endif
     // Total up the progress of each upload
     for (const auto& data : mUploadList.Values()) {
       if (data) {

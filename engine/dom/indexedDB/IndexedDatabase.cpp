@@ -458,7 +458,11 @@ JSObject* CommonStructuredCloneReadCallback(
 
     uint32_t fileListLength = aData;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w88_17_indexedd_1(static_cast<int64_t>(fileListLength), static_cast<int64_t>(files.Length())) != 0u) {
+#else
     if (fileListLength > files.Length()) {
+#endif
       MOZ_ASSERT(false, "Bad file list length value!");
 
       return nullptr;

@@ -86,7 +86,11 @@ nsresult DocumentFunctionCall::evaluate(txIEvalContext* aContext,
   nsAutoString baseURI;
   bool baseURISet = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_32_txdocume_1(static_cast<int64_t>(mParams.Length()), static_cast<int64_t>(2)) != 0u) {
+#else
   if (mParams.Length() == 2) {
+#endif
     // We have 2 arguments, get baseURI from the first node
     // in the resulting nodeset
     RefPtr<txNodeSet> nodeSet2;

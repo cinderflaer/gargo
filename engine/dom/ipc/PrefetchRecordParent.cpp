@@ -355,7 +355,11 @@ void PrefetchRecordParent::FillResponseOnLastEntry(nsIChannel* aChannel) {
 }
 
 already_AddRefed<nsIURI> PrefetchRecordParent::CacheEntryURI() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_20_prefetch_1(static_cast<int64_t>(mRedirectChain.Length()), static_cast<int64_t>(1)) != 0u) {
+#else
   if (mRedirectChain.Length() != 1) {
+#endif
     return nullptr;
   }
   nsCOMPtr<nsICacheEntry> entry = do_QueryInterface(mCacheToken);

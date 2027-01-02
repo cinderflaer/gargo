@@ -533,7 +533,11 @@ void XRSession::LastRelease() {
 RefPtr<XRViewerPose> XRSession::PooledViewerPose(
     const gfx::Matrix4x4Double& aTransform, bool aEmulatedPosition) {
   RefPtr<XRViewerPose> pose;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_27_xrsessio_1(static_cast<int64_t>(mViewerPosePool.Length()), static_cast<int64_t>(mViewerPosePoolIndex)) != 0u) {
+#else
   if (mViewerPosePool.Length() > mViewerPosePoolIndex) {
+#endif
     pose = mViewerPosePool.ElementAt(mViewerPosePoolIndex);
     pose->Transform()->Update(aTransform);
     pose->SetEmulatedPosition(aEmulatedPosition);
@@ -562,7 +566,11 @@ RefPtr<XRViewerPose> XRSession::PooledViewerPose(
 
 RefPtr<XRFrame> XRSession::PooledFrame() {
   RefPtr<XRFrame> frame;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_27_xrsessio_2(static_cast<int64_t>(mFramePool.Length()), static_cast<int64_t>(mFramePoolIndex)) != 0u) {
+#else
   if (mFramePool.Length() > mFramePoolIndex) {
+#endif
     frame = mFramePool.ElementAt(mFramePoolIndex);
   } else {
     frame = new XRFrame(GetParentObject(), this);

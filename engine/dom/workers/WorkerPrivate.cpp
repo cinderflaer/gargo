@@ -5738,7 +5738,11 @@ nsresult WorkerPrivate::DestroySyncLoop(uint32_t aLoopIndex) {
   }
 
   // Are we making a 1 -> 0 transition here?
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_30_workerpr_1(static_cast<int64_t>(mSyncLoopStack.Length()), static_cast<int64_t>(1)) != 0u) {
+#else
   if (mSyncLoopStack.Length() == 1) {
+#endif
     if ((mPostSyncLoopOperations & eDispatchCancelingRunnable)) {
       LOG(WorkerLog(),
           ("WorkerPrivate::DestroySyncLoop [%p] Dispatching CancelingRunnables",

@@ -179,7 +179,11 @@ void WebGLContext::DrawBuffers(const std::vector<GLenum>& buffers) {
   //  constant must be BACK or NONE. [...] If DrawBuffers is supplied with a
   //  constant other than BACK and NONE, or with a value of `n` other than 1,
   //  the error INVALID_OPERATION is generated."
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_09_webglcon_1(static_cast<int64_t>(buffers.size()), static_cast<int64_t>(1)) != 0u) {
+#else
   if (buffers.size() != 1) {
+#endif
     ErrorInvalidOperation(
         "For the default framebuffer, `buffers` must have a"
         " length of 1.");

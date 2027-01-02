@@ -63,7 +63,11 @@ nsresult txFormatNumberFunctionCall::evaluate(txIEvalContext* aContext,
   rv = mParams[1]->evaluateToString(aContext, formatStr);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_33_txformat_1(static_cast<int64_t>(mParams.Length()), static_cast<int64_t>(3)) != 0u) {
+#else
   if (mParams.Length() == 3) {
+#endif
     nsAutoString formatQName;
     rv = mParams[2]->evaluateToString(aContext, formatQName);
     NS_ENSURE_SUCCESS(rv, rv);

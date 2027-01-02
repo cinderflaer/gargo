@@ -1434,7 +1434,11 @@ nsGlobalWindowOuter::~nsGlobalWindowOuter() {
 
       // Data URLs can be very long, so truncate to avoid flooding the log.
       const uint32_t maxURLLength = 1000;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w88_05_nsglobal_1(static_cast<int64_t>(url.Length()), static_cast<int64_t>(maxURLLength)) != 0u) {
+#else
       if (url.Length() > maxURLLength) {
+#endif
         url.Truncate(maxURLLength);
       }
     }

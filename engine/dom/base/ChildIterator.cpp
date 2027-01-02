@@ -436,7 +436,11 @@ nsIContent* AllChildrenIterator::GetNextChild() {
       } else {
         mAnonKidsIdx++;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w88_02_childite_1(static_cast<int64_t>(mAnonKidsIdx), static_cast<int64_t>(mAnonKids.Length())) != 0u) {
+#else
       if (mAnonKidsIdx < mAnonKids.Length()) {
+#endif
         mPhase = Phase::AtAnonKids;
         return mAnonKids[mAnonKidsIdx];
       }
@@ -485,7 +489,11 @@ nsIContent* AllChildrenIterator::GetPreviousChild() {
       // If 0 then it turns into UINT32_MAX, which indicates the iterator is
       // before the anonymous children.
       --mAnonKidsIdx;
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w88_02_childite_2(static_cast<int64_t>(mAnonKidsIdx), static_cast<int64_t>(mAnonKids.Length())) != 0u) {
+#else
       if (mAnonKidsIdx < mAnonKids.Length()) {
+#endif
         mPhase = Phase::AtAnonKids;
         return mAnonKids[mAnonKidsIdx];
       }

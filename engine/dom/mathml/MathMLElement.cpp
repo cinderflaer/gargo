@@ -463,7 +463,11 @@ void MathMLElement::MapGlobalMathMLAttributesInto(
     // FIXME: Should we remove whitespace trimming?
     // See https://github.com/w3c/mathml/issues/122
     str.CompressWhitespace();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w88_21_mathmlel_1(static_cast<int64_t>(str.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
     if (str.Length() > 0) {
+#endif
       nsresult errorCode;
       int32_t intValue = str.ToInteger(&errorCode);
       bool reportParseError = true;

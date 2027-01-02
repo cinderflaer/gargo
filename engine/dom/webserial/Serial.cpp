@@ -665,7 +665,11 @@ static nsAutoString BluetoothCanonicalUUID(uint32_t aAlias) {
 // https://webbluetoothcg.github.io/web-bluetooth/#valid-uuid
 bool Serial::IsValidBluetoothUUID(const nsAString& aString) {
   // 8-4-4-4-12 = 32 hex chars + 4 dashes = 36 chars
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_29_serial_1(static_cast<int64_t>(aString.Length()), static_cast<int64_t>(36)) != 0u) {
+#else
   if (aString.Length() != 36) {
+#endif
     return false;
   }
   const char16_t* data = aString.BeginReading();

@@ -826,7 +826,11 @@ void WebGLProgram::UniformBlockBinding(GLuint uniformBlockIndex,
   }
 
   auto& uniformBlocks = LinkInfo()->uniformBlocks;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_10_webglpro_1(static_cast<int64_t>(uniformBlockIndex), static_cast<int64_t>(uniformBlocks.size())) != 0u) {
+#else
   if (uniformBlockIndex >= uniformBlocks.size()) {
+#endif
     mContext->ErrorInvalidValue("Index %u invalid.", uniformBlockIndex);
     return;
   }

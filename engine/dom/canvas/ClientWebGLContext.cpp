@@ -5567,7 +5567,11 @@ void ClientWebGLContext::VertexAttribPointerImpl(bool isFuncInt, GLuint index,
   }
 
   auto& list = state.mBoundVao->mAttribBuffers;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_06_clientwe_1(static_cast<int64_t>(index), static_cast<int64_t>(list.size())) != 0u) {
+#else
   if (index >= list.size()) {
+#endif
     EnqueueError(LOCAL_GL_INVALID_VALUE,
                  "`index` (%u) must be < MAX_VERTEX_ATTRIBS.", index);
     return;
@@ -6891,7 +6895,11 @@ void ClientWebGLContext::UniformBlockBinding(WebGLProgramJS& prog,
 
   (void)GetLinkResult(prog);
   auto& list = prog.mUniformBlockBindings;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_06_clientwe_2(static_cast<int64_t>(blockIndex), static_cast<int64_t>(list.size())) != 0u) {
+#else
   if (blockIndex >= list.size()) {
+#endif
     EnqueueError(
         LOCAL_GL_INVALID_VALUE,
         "`blockIndex` (%u) must be less than ACTIVE_UNIFORM_BLOCKS (%zu).",
@@ -6924,7 +6932,11 @@ already_AddRefed<WebGLActiveInfoJS> ClientWebGLContext::GetActiveAttrib(
 
   const auto& res = GetLinkResult(prog);
   const auto& list = res.active.activeAttribs;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_06_clientwe_3(static_cast<int64_t>(index), static_cast<int64_t>(list.size())) != 0u) {
+#else
   if (index >= list.size()) {
+#endif
     EnqueueError(LOCAL_GL_INVALID_VALUE, "`index` too large.");
     return nullptr;
   }
@@ -6945,7 +6957,11 @@ already_AddRefed<WebGLActiveInfoJS> ClientWebGLContext::GetActiveUniform(
 
   const auto& res = GetLinkResult(prog);
   const auto& list = res.active.activeUniforms;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_06_clientwe_4(static_cast<int64_t>(index), static_cast<int64_t>(list.size())) != 0u) {
+#else
   if (index >= list.size()) {
+#endif
     EnqueueError(LOCAL_GL_INVALID_VALUE, "`index` too large.");
     return nullptr;
   }
@@ -6973,7 +6989,11 @@ void ClientWebGLContext::GetActiveUniformBlockName(const WebGLProgramJS& prog,
   }
 
   const auto& list = res.active.activeUniformBlocks;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_06_clientwe_5(static_cast<int64_t>(index), static_cast<int64_t>(list.size())) != 0u) {
+#else
   if (index >= list.size()) {
+#endif
     EnqueueError(LOCAL_GL_INVALID_VALUE, "`index` too large.");
     return;
   }
@@ -6995,7 +7015,11 @@ void ClientWebGLContext::GetActiveUniformBlockParameter(
 
   const auto& res = GetLinkResult(prog);
   const auto& list = res.active.activeUniformBlocks;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_06_clientwe_6(static_cast<int64_t>(index), static_cast<int64_t>(list.size())) != 0u) {
+#else
   if (index >= list.size()) {
+#endif
     EnqueueError(LOCAL_GL_INVALID_VALUE, "`index` too large.");
     return;
   }
@@ -7051,7 +7075,11 @@ void ClientWebGLContext::GetActiveUniforms(
 
   for (const auto i : IntegerRange(count)) {
     const auto index = uniformIndices[i];
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w88_06_clientwe_7(static_cast<int64_t>(index), static_cast<int64_t>(list.size())) != 0u) {
+#else
     if (index >= list.size()) {
+#endif
       EnqueueError(LOCAL_GL_INVALID_VALUE,
                    "`uniformIndices[%u]`: `%u` too large.", i, index);
       return;
@@ -7111,7 +7139,11 @@ ClientWebGLContext::GetTransformFeedbackVarying(const WebGLProgramJS& prog,
 
   const auto& res = GetLinkResult(prog);
   const auto& list = res.active.activeTfVaryings;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_06_clientwe_8(static_cast<int64_t>(index), static_cast<int64_t>(list.size())) != 0u) {
+#else
   if (index >= list.size()) {
+#endif
     EnqueueError(LOCAL_GL_INVALID_VALUE, "`index` too large.");
     return nullptr;
   }

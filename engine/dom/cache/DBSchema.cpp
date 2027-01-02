@@ -1265,7 +1265,11 @@ Result<EntryIds, nsresult> QueryCache(mozIStorageConnection& aConn,
 
   QM_TRY(CollectWhile(
       [&state, &entryIdList, aMaxResults]() -> Result<bool, nsresult> {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w88_31_txcorefu_1(static_cast<int64_t>(entryIdList.Length()), static_cast<int64_t>(aMaxResults)) != 0u) {
+#else
         if (entryIdList.Length() == aMaxResults) {
+#endif
           return false;
         }
         QM_TRY_RETURN(MOZ_TO_RESULT_INVOKE_MEMBER(state, ExecuteStep));

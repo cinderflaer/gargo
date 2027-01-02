@@ -673,7 +673,11 @@ nsCSSPropertyIDSet EffectCompositor::GetOverriddenProperties(
       }
       // Skip iterating over the rest of the effects if we've already
       // found all the compositor-animatable properties.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w88_01_effectco_1(static_cast<int64_t>(propertiesToTrack.Length()), static_cast<int64_t>(compositorAnimatableCount)) != 0u) {
+#else
       if (propertiesToTrack.Length() == compositorAnimatableCount) {
+#endif
         break;
       }
     }

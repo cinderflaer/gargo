@@ -297,7 +297,11 @@ void XRInputSource::Update(XRSession* aSession) {
   const uint32_t squeezeIndex = 1;
 
   // Checking selectstart, select, selectend
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_26_xrinputs_1(static_cast<int64_t>(buttons.Length()), static_cast<int64_t>(selectIndex)) != 0u) {
+#else
   if (buttons.Length() > selectIndex) {
+#endif
     if (controllerState.selectActionStartFrameId >
         controllerState.selectActionStopFrameId) {
       if (mSelectAction == ActionState::ActionState_Released &&
@@ -340,7 +344,11 @@ void XRInputSource::Update(XRSession* aSession) {
   }
 
   // Checking squeezestart, squeeze, squeezeend
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_26_xrinputs_2(static_cast<int64_t>(buttons.Length()), static_cast<int64_t>(squeezeIndex)) != 0u) {
+#else
   if (buttons.Length() > squeezeIndex) {
+#endif
     if (controllerState.squeezeActionStartFrameId >
         controllerState.squeezeActionStopFrameId) {
       if (mSqueezeAction == ActionState::ActionState_Released &&

@@ -76,10 +76,18 @@ bool FilterNodeWebgl::ReserveInputIndex(uint32_t aIndex) {
   if (std::numeric_limits<size_t>::max() - inputIndex < 1) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_07_filterno_1(static_cast<int64_t>(mInputSurfaces.size()), static_cast<int64_t>(inputIndex)) != 0u) {
+#else
   if (mInputSurfaces.size() <= inputIndex) {
+#endif
     mInputSurfaces.resize(inputIndex + 1);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_07_filterno_2(static_cast<int64_t>(mInputFilters.size()), static_cast<int64_t>(inputIndex)) != 0u) {
+#else
   if (mInputFilters.size() <= inputIndex) {
+#endif
     mInputFilters.resize(inputIndex + 1);
   }
   return true;

@@ -204,7 +204,11 @@ void ScriptHashKey::ToStringForLookup(nsACString& aResult) {
 /* static */
 Maybe<ScriptHashKey> ScriptHashKey::FromStringsForLookup(
     const nsACString& aKey, const nsACString& aURI) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_23_sharedsc_1(static_cast<int64_t>(aKey.Length()), static_cast<int64_t>(22)) != 0u) {
+#else
   if (aKey.Length() < 22) {
+#endif
     return Nothing();
   }
 

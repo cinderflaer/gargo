@@ -2143,7 +2143,11 @@ nsresult ContentEventHandler::OnQueryTextRectArray(
       }
       // If we've reached end of the root, append caret rect at the end of
       // the root later.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w88_11_contente_1(static_cast<int64_t>(offset), static_cast<int64_t>(flattenedAllText.Length())) != 0u) {
+#else
       if (offset >= flattenedAllText.Length()) {
+#endif
         break;
       }
       // Otherwise, we're in an invisible node. If the node is followed by a

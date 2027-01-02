@@ -859,7 +859,11 @@ nsresult XULContentSinkImpl::AddAttributes(const char16_t** aAttributes,
 
 nsresult XULContentSinkImpl::AddText(Span<const char16_t> aNewText) {
   // Create buffer when we first need it
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_34_nsxulcon_1(static_cast<int64_t>(mText.Capacity()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mText.Capacity() == 0) {
+#endif
     if (!mText.SetCapacity(4096, mozilla::fallible)) {
       return NS_ERROR_OUT_OF_MEMORY;
     }

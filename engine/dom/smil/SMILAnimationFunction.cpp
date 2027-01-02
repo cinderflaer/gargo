@@ -476,7 +476,11 @@ nsresult SMILAnimationFunction::ComputePacedPosition(
   // Trivial case: If we have just 2 values, then there's only one interval
   // for us to traverse, and our progress across that interval is the exact
   // same as our overall progress.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_24_smilanim_1(static_cast<int64_t>(aValues.Length()), static_cast<int64_t>(2)) != 0u) {
+#else
   if (aValues.Length() == 2) {
+#endif
     aIntervalProgress = aSimpleProgress;
     aFrom = &aValues[0];
     aTo = &aValues[1];

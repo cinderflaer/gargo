@@ -190,7 +190,11 @@ WritableStreamToOutputAlgorithms::OnOutputStreamReady(
   if (NS_SUCCEEDED(rv)) {
     mWritten += written;
     MOZ_ASSERT(mWritten <= mData->Length());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w88_25_underlyi_1(static_cast<int64_t>(mWritten), static_cast<int64_t>(mData->Length())) != 0u) {
+#else
     if (mWritten >= mData->Length()) {
+#endif
       mPromise->MaybeResolveWithUndefined();
       ClearData();
       return NS_OK;

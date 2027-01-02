@@ -877,7 +877,11 @@ void ContentList::RemoveFromHashtable() {
   if (gContentListHashTable) {
     gContentListHashTable->RemoveEntry(&key);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w88_03_contentl_1(static_cast<int64_t>(gContentListHashTable->Count()), static_cast<int64_t>(0)) != 0u) {
+#else
     if (gContentListHashTable->Count() == 0) {
+#endif
       gContentListHashTable = nullptr;
     }
   }
@@ -914,7 +918,11 @@ void CacheableFuncStringContentList::RemoveFromFuncStringHashtable() {
   FuncStringCacheKey key(mRootNode, mFunc, mString);
   gFuncStringContentListHashTable->RemoveEntry(&key);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_03_contentl_2(static_cast<int64_t>(gFuncStringContentListHashTable->Count()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (gFuncStringContentListHashTable->Count() == 0) {
+#endif
     gFuncStringContentListHashTable = nullptr;
   }
 

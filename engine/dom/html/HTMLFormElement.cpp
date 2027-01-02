@@ -1965,7 +1965,11 @@ void HTMLFormElement::RemoveElementFromPastNamesMap(Element* aElement) {
       iter.Remove();
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_14_htmlform_1(static_cast<int64_t>(oldCount), static_cast<int64_t>(mPastNameLookupTable.Count())) != 0u) {
+#else
   if (oldCount != mPastNameLookupTable.Count()) {
+#endif
     ++mExpandoAndGeneration.generation;
   }
 }

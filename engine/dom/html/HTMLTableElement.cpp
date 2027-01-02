@@ -204,7 +204,11 @@ uint32_t TableRowsCollection::Length() {
 
 Element* TableRowsCollection::Item(uint32_t aIndex) {
   EnsureInitialized();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_15_htmltabl_1(static_cast<int64_t>(aIndex), static_cast<int64_t>(mRows.Length())) != 0u) {
+#else
   if (aIndex < mRows.Length()) {
+#endif
     return mRows[aIndex]->AsElement();
   }
   return nullptr;

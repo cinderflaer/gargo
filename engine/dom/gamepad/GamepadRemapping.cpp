@@ -419,7 +419,11 @@ class Playstation3Remapper final : public GamepadRemapper {
                                           BUTTON_INDEX_TERTIARY,
                                           BUTTON_INDEX_META};
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w88_13_gamepadr_1(static_cast<int64_t>(buttonMapping.size()), static_cast<int64_t>(aButton)) != 0u) {
+#else
     if (buttonMapping.size() <= aButton) {
+#endif
       NS_WARNING(
           nsPrintfCString(
               "Button idx '%d' doesn't support in Playstation3Remapper().",
@@ -614,7 +618,11 @@ class Dualshock4Remapper final : public GamepadRemapper {
         BUTTON_INDEX_META,
         DUALSHOCK_BUTTON_TOUCHPAD};
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w88_13_gamepadr_2(static_cast<int64_t>(buttonMapping.size()), static_cast<int64_t>(aButton)) != 0u) {
+#else
     if (buttonMapping.size() <= aButton) {
+#endif
       NS_WARNING(nsPrintfCString(
                      "Button idx '%d' doesn't support in Dualshock4Remapper().",
                      aButton)
@@ -818,7 +826,11 @@ class DualSenseRemapper final : public GamepadRemapper {
                                                  BUTTON_INDEX_META,
                                                  DUALSENSE_BUTTON_TOUCHPAD};
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w88_13_gamepadr_3(static_cast<int64_t>(buttonMapping.size()), static_cast<int64_t>(aButton)) != 0u) {
+#else
     if (buttonMapping.size() <= aButton) {
+#endif
       NS_WARNING(nsPrintfCString(
                      "Button idx '%d' doesn't support in DualSenseRemapper().",
                      aButton)
@@ -1871,7 +1883,11 @@ class BoomN64PsxRemapper final : public GamepadRemapper {
         BUTTON_INDEX_DPAD_UP,          BUTTON_INDEX_DPAD_RIGHT,
         BUTTON_INDEX_DPAD_DOWN,        BUTTON_INDEX_DPAD_LEFT};
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w88_13_gamepadr_4(static_cast<int64_t>(buttonMapping.size()), static_cast<int64_t>(aButton)) != 0u) {
+#else
     if (buttonMapping.size() <= aButton) {
+#endif
       NS_WARNING(nsPrintfCString(
                      "Button idx '%d' doesn't support in BoomN64PsxRemapper().",
                      aButton)

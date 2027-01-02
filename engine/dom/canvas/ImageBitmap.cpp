@@ -1359,12 +1359,20 @@ already_AddRefed<ImageBitmap> ImageBitmap::CreateInternal(
     nsIGlobalObject* aGlobal, HTMLCanvasElement& aCanvasEl,
     const Maybe<IntRect>& aCropRect, const ImageBitmapOptions& aOptions,
     ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_08_imagebit_1(static_cast<int64_t>(aCanvasEl.Width()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aCanvasEl.Width() == 0) {
+#endif
     aRv.ThrowInvalidStateError("Passed-in canvas has width 0");
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_08_imagebit_2(static_cast<int64_t>(aCanvasEl.Height()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aCanvasEl.Height() == 0) {
+#endif
     aRv.ThrowInvalidStateError("Passed-in canvas has height 0");
     return nullptr;
   }
@@ -1407,12 +1415,20 @@ already_AddRefed<ImageBitmap> ImageBitmap::CreateInternal(
     nsIGlobalObject* aGlobal, OffscreenCanvas& aOffscreenCanvas,
     const Maybe<IntRect>& aCropRect, const ImageBitmapOptions& aOptions,
     ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_08_imagebit_3(static_cast<int64_t>(aOffscreenCanvas.Width()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aOffscreenCanvas.Width() == 0) {
+#endif
     aRv.ThrowInvalidStateError("Passed-in canvas has width 0");
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_08_imagebit_4(static_cast<int64_t>(aOffscreenCanvas.Height()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (aOffscreenCanvas.Height() == 0) {
+#endif
     aRv.ThrowInvalidStateError("Passed-in canvas has height 0");
     return nullptr;
   }

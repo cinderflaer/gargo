@@ -2056,7 +2056,11 @@ void ContentParent::ActorDestroy(ActorDestroyReason why) {
   }
 
   // Remove any and all idle listeners.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w88_19_contentp_1(static_cast<int64_t>(mIdleListeners.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mIdleListeners.Length() > 0) {
+#endif
     nsCOMPtr<nsIUserIdleService> idleService =
         do_GetService("@mozilla.org/widget/useridleservice;1");
     if (idleService) {

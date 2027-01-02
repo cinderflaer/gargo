@@ -4960,7 +4960,11 @@ void ContentChild::ConfigureThreadPerformanceHints(
         // If CPUs are homogeneous there is no point setting affinity.
         if (cpuInfo->mBigCpus.Count() != cpuInfo->mTotalNumCpus) {
           BitSet<hal::HeterogeneousCpuInfo::MAX_CPUS> cpus = cpuInfo->mBigCpus;
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_w88_18_contentc_1(static_cast<int64_t>(cpus.Count()), static_cast<int64_t>(2)) != 0u) {
+#else
           if (cpus.Count() < 2) {
+#endif
             // From testing on a variety of devices it appears using only the
             // big cores gives best performance when there are 2 or more big
             // cores. If there are fewer than 2 big cores then additionally

@@ -561,7 +561,11 @@ class ReleasingTimerHolder final : public Runnable,
         iter.Remove();
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w88_12_bloburlp_1(static_cast<int64_t>(gDataTable->Count()), static_cast<int64_t>(0)) != 0u) {
+#else
       if (gDataTable->Count() == 0) {
+#endif
         delete gDataTable;
         gDataTable = nullptr;
       }
