@@ -1923,6 +1923,42 @@ nsresult nsSystemInfo::Init() {
 #if defined(XP_LINUX) && defined(MOZ_SANDBOX)
   SandboxInfo sandInfo = SandboxInfo::Get();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  SetPropertyAsBool(u"hasSeccompBPF"_ns,
+                    sandInfo.Test(SandboxInfo::kHasSeccompBPF) &&
+                        fb_xpcom_sysi2_has_seccomp_bpf(
+                            SandboxInfo::kHasSeccompBPF,
+                            SandboxInfo::kHasSeccompBPF) != 0u);
+  SetPropertyAsBool(u"hasSeccompTSync"_ns,
+                    sandInfo.Test(SandboxInfo::kHasSeccompTSync) &&
+                        fb_xpcom_sysi2_has_seccomp_tsync(
+                            SandboxInfo::kHasSeccompTSync,
+                            SandboxInfo::kHasSeccompTSync) != 0u);
+  SetPropertyAsBool(u"hasUserNamespaces"_ns,
+                    sandInfo.Test(SandboxInfo::kHasUserNamespaces) &&
+                        fb_xpcom_sysi2_has_user_ns(
+                            SandboxInfo::kHasUserNamespaces,
+                            SandboxInfo::kHasUserNamespaces) != 0u);
+  SetPropertyAsBool(u"hasPrivilegedUserNamespaces"_ns,
+                    sandInfo.Test(SandboxInfo::kHasPrivilegedUserNamespaces) &&
+                        fb_xpcom_sysi2_has_priv_user_ns(
+                            SandboxInfo::kHasPrivilegedUserNamespaces,
+                            SandboxInfo::kHasPrivilegedUserNamespaces) != 0u);
+
+  if (sandInfo.Test(SandboxInfo::kEnabledForContent) &&
+      fb_xpcom_sysi2_sandbox_enabled_content(
+          SandboxInfo::kEnabledForContent,
+          SandboxInfo::kEnabledForContent) != 0u) {
+    SetPropertyAsBool(u"canSandboxContent"_ns, sandInfo.CanSandboxContent());
+  }
+
+  if (sandInfo.Test(SandboxInfo::kEnabledForMedia) &&
+      fb_xpcom_sysi2_sandbox_enabled_media(
+          SandboxInfo::kEnabledForMedia,
+          SandboxInfo::kEnabledForMedia) != 0u) {
+    SetPropertyAsBool(u"canSandboxMedia"_ns, sandInfo.CanSandboxMedia());
+  }
+#else
   SetPropertyAsBool(u"hasSeccompBPF"_ns,
                     sandInfo.Test(SandboxInfo::kHasSeccompBPF));
   SetPropertyAsBool(u"hasSeccompTSync"_ns,
@@ -1939,6 +1975,7 @@ nsresult nsSystemInfo::Init() {
   if (sandInfo.Test(SandboxInfo::kEnabledForMedia)) {
     SetPropertyAsBool(u"canSandboxMedia"_ns, sandInfo.CanSandboxMedia());
   }
+#endif
 #endif  // XP_LINUX && MOZ_SANDBOX
 
   return NS_OK;
@@ -2021,7 +2058,11 @@ void nsSystemInfo::SetupAndroidInfo(const AndroidSystemInfo& aInfo) {
 void nsSystemInfo::SetInt32Property(const nsAString& aPropertyName,
                                     const int32_t aValue) {
   NS_WARNING_ASSERTION(aValue > 0, "Unable to read system value");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sysi2_int32_positive(aValue) != 0u) {
+#else
   if (aValue > 0) {
+#endif
 #ifdef DEBUG
     nsresult rv =
 #endif
@@ -2044,7 +2085,11 @@ void nsSystemInfo::SetUint32Property(const nsAString& aPropertyName,
 void nsSystemInfo::SetUint64Property(const nsAString& aPropertyName,
                                      const uint64_t aValue) {
   NS_WARNING_ASSERTION(aValue > 0, "Unable to read system value");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sysi2_uint64_positive(aValue) != 0u) {
+#else
   if (aValue > 0) {
+#endif
 #ifdef DEBUG
     nsresult rv =
 #endif
@@ -2133,7 +2178,15 @@ JSObject* GetJSObjForProcessInfo(JSContext* aCx, const ProcessInfo& info) {
   JS_SetProperty(aCx, jsInfo, "count", valCountInfo);
 
   JS::Rooted<JS::Value> valCoreInfo(
-      aCx, info.cpuCores ? JS::Int32Value(info.cpuCores) : JS::NullValue());
+      aCx,
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_xpcom_sysi2_has_cores(info.cpuCores) != 0u
+          ? JS::Int32Value(info.cpuCores)
+          : JS::NullValue()
+#else
+      info.cpuCores ? JS::Int32Value(info.cpuCores) : JS::NullValue()
+#endif
+  );
   JS_SetProperty(aCx, jsInfo, "cores", valCoreInfo);
 
   JS::Rooted<JS::Value> valPCountInfo(
@@ -2180,7 +2233,11 @@ JSObject* GetJSObjForProcessInfo(JSContext* aCx, const ProcessInfo& info) {
 }
 
 RefPtr<nsISerialEventTarget> nsSystemInfo::GetBackgroundTarget() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sysi2_has_bg_target(mBackgroundET ? 1u : 0u) == 0u) {
+#else
   if (!mBackgroundET) {
+#endif
     MOZ_ALWAYS_SUCCEEDS(NS_CreateBackgroundTaskQueue(
         "SystemInfoThread", getter_AddRefs(mBackgroundET)));
   }
@@ -2427,32 +2484,62 @@ nsSystemInfo::GetCountryCode(JSContext* aCx, Promise** aResult) {
 NS_IMETHODIMP
 nsSystemInfo::GetProcessInfo(JSContext* aCx, Promise** aResult) {
   NS_ENSURE_ARG_POINTER(aResult);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sysi2_has_result_ptr(aResult ? 1u : 0u) == 0u) {
+    return NS_ERROR_INVALID_POINTER;
+  }
+#endif
   *aResult = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sysi2_is_parent_proc(XRE_IsParentProcess() ? 1u : 0u) == 0u) {
+#else
   if (!XRE_IsParentProcess()) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
   nsIGlobalObject* global = xpc::CurrentNativeGlobal(aCx);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_sysi2_has_global(global ? 1u : 0u) == 0u)) {
+#else
   if (NS_WARN_IF(!global)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
   ErrorResult erv;
   RefPtr<Promise> promise = Promise::Create(global, erv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_sysi2_is_erv_failed(erv.Failed() ? 1u : 0u) != 0u)) {
+#else
   if (NS_WARN_IF(erv.Failed())) {
+#endif
     return erv.StealNSResult();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_sysi2_has_promise_cache(mProcessInfoPromise ? 1u : 0u) == 0u) {
+#else
   if (!mProcessInfoPromise) {
+#endif
     RefPtr<nsISerialEventTarget> backgroundET = GetBackgroundTarget();
 
     mProcessInfoPromise = InvokeAsync(backgroundET, __func__, []() {
       ProcessInfo info;
       nsresult rv = CollectProcessInfo(info);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_sysi2_rv_succeeded(static_cast<uint32_t>(rv)) != 0u) {
+#else
       if (NS_SUCCEEDED(rv)) {
+#endif
         return ProcessInfoPromise::CreateAndResolve(info, __func__);
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_sysi2_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+        return ProcessInfoPromise::CreateAndReject(rv, __func__);
+      }
+#endif
       return ProcessInfoPromise::CreateAndReject(rv, __func__);
     });
   };

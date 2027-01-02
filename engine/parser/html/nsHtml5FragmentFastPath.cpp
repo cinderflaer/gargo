@@ -1974,17 +1974,35 @@ class Parser {
     }
     while (true) {
       const char16_t* segment = mPos;
+#ifdef MOZ_FIREBLOOD_GECKO
+      while (mPos != mEnd &&
+             fb_xpcom_ffp3_is_decoded_stop(
+                 static_cast<uint16_t>(*mPos),
+                 static_cast<uint16_t>(aQuote)) == 0u) {
+#else
       while (mPos != mEnd && *mPos != aQuote && *mPos != '&' && *mPos != '\r' &&
              *mPos) {
+#endif
         ++mPos;
       }
       if (!mDecodedData.Append(segment, mPos - segment, fallible)) {
         return false;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (AtEnd() ||
+          fb_xpcom_ffp3_is_decoded_bad(static_cast<uint16_t>(*mPos)) != 0u) {
+#else
       if (AtEnd() || *mPos == '\r' || !*mPos) {
+#endif
         return false;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_ffp3_is_decoded_quote(
+              static_cast<uint16_t>(*mPos),
+              static_cast<uint16_t>(aQuote)) != 0u) {
+#else
       if (*mPos == aQuote) {
+#endif
         break;
       }
       if (!AppendCharacterReference(true)) {
@@ -2043,7 +2061,11 @@ class Parser {
     RefPtr<Element> element =
         mTables.mElementNames[aToken.mTagIndex]->getHtmlCreator()(
             do_AddRef(nodeInfo), FROM_PARSER_FRAGMENT);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ffp3_has_attr_count(aToken.mAttributeCount) != 0u) {
+#else
     if (aToken.mAttributeCount) {
+#endif
       MOZ_TRY(SetAttributes(element, aToken));
     }
     return element;
@@ -2073,7 +2095,11 @@ class Parser {
   }
 
   already_AddRefed<nsAtom> MakeName(const AttributeToken& aAttribute) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ffp3_has_known_name(aAttribute.mKnownName ? 1u : 0u) != 0u) {
+#else
     if (aAttribute.mKnownName) {
+#endif
       return do_AddRef(
           aAttribute.mKnownName->getLocal(nsHtml5AttributeName::HTML));
     }
@@ -2089,7 +2115,11 @@ class Parser {
   // Whether the unknown name of aAttribute is the lowercase aName.
   bool UnknownNameEquals(const AttributeToken& aAttribute,
                          const char16_t* aName, uint32_t aLength) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ffp3_is_single_len_eq(aAttribute.mNameLength, aLength) == 0u) {
+#else
     if (aAttribute.mNameLength != aLength) {
+#endif
       return false;
     }
     const char16_t* source = mStart + aAttribute.mNameOffset;
@@ -2111,7 +2141,11 @@ class Parser {
             nsHtml5Portability::newSingleDigitAttributeValue(value, length)) {
       return digit;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ffp3_is_zero_len(static_cast<uint32_t>(length)) != 0u) {
+#else
     if (!length) {
+#endif
       return nsHtml5String::EmptyString();
     }
     if (aAttribute.mUseAtom) {
@@ -2244,7 +2278,13 @@ bool nsHtml5FragmentFastPath::TryParse(const nsAString& aSource,
   if (contextName != nsGkAtoms::_template) {
     const uint8_t index = LookupTagIndex(
         Tables(), contextName->GetUTF16String(), contextName->GetLength());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ffp3_is_context_void(
+            index, kNoTag,
+            (index != kNoTag && kTags[index].mVoid) ? 1u : 0u) != 0u) {
+#else
     if (index == kNoTag || kTags[index].mVoid) {
+#endif
       return false;
     }
   }
@@ -2343,12 +2383,25 @@ bool nsHtml5FragmentFastPath::TryParseDocument(const nsAString& aSource,
   // the input does for input that is only whitespace.
   const char16_t* start = aSource.BeginReading();
   const char16_t* const end = aSource.EndReading();
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (start != end &&
+         fb_xpcom_ffp3_is_ascii_ws_u16(static_cast<uint16_t>(*start)) != 0u) {
+#else
   while (start != end && IsAsciiWhitespace(*start)) {
+#endif
     ++start;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (start != end &&
+      fb_xpcom_ffp3_is_doc_start_reject(
+          static_cast<uint16_t>(*start),
+          (end - start >= 2) ? static_cast<uint16_t>(start[1]) : 0u,
+          static_cast<int64_t>(end - start)) != 0u) {
+#else
   if (start != end && (*start == '&' || (*start == '<' && end - start >= 2 &&
                                          (start[1] == '!' || start[1] == '?' ||
                                           start[1] == '/')))) {
+#endif
     return false;
   }
   // nsContentUtils::ParseDocumentHTML() fails when it is reentered.
@@ -2406,7 +2459,11 @@ namespace metrics = glean::dom_fragment_parsing;
 
 // The index of the size label of aLength code units.
 size_t SizeIndex(uint32_t aLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<size_t>(fb_xpcom_ffp3_size_index(aLength));
+#else
   return aLength < 1000 ? 0 : aLength < 10000 ? 1 : aLength < 100000 ? 2 : 3;
+#endif
 }
 
 // By outcome (fast, fallback, full), then by SizeIndex().
@@ -2464,14 +2521,25 @@ bool ShouldSample() {
   // calls at the same positions.
   static uint32_t sState = [] {
     const uint32_t seed = uint32_t(RandomUint64OrDie());
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_xpcom_ffp3_seed_nonzero(seed);
+#else
     return seed ? seed : 2463534242;
+#endif
   }();
+#ifdef MOZ_FIREBLOOD_GECKO
+  sState = fb_xpcom_ffp3_xorshift32(sState);
+  const uint32_t shift = fb_xpcom_ffp3_clamp_shift(
+      StaticPrefs::dom_html_fragment_fast_path_telemetry_sample_shift());
+  return fb_xpcom_ffp3_sample_hit(sState, shift) != 0u;
+#else
   sState ^= sState << 13;
   sState ^= sState >> 17;
   sState ^= sState << 5;
   const uint32_t shift = std::min(
       StaticPrefs::dom_html_fragment_fast_path_telemetry_sample_shift(), 31u);
   return !(sState & ((1u << shift) - 1));
+#endif
 }
 
 }  // namespace
@@ -2488,14 +2556,23 @@ void nsHtml5FragmentFastPath::ParseTimer::FastPathTried(bool aParsed) {
   if (!mSampled) {
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ffp3_outcome_is_fast(aParsed ? 1u : 0u) != 0u) {
+#else
   if (aParsed) {
+#endif
     mOutcome = Outcome::Fast;
     return;
   }
   mOutcome = Outcome::Fallback;
   const TimeDuration elapsed = TimeStamp::Now() - mStart;
   const size_t size = SizeIndex(mLength);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ffp3_caller_is_inner_html(
+          mCaller == Caller::InnerHTML ? 0u : 1u) != 0u) {
+#else
   if (mCaller == Caller::InnerHTML) {
+#endif
     metrics::inner_html_fast_path_rejected
         .EnumGet(kInnerHtmlRejectedLabels[size])
         .AccumulateRawDuration(elapsed);

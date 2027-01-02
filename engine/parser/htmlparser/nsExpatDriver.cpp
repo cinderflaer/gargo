@@ -1320,7 +1320,11 @@ void nsExpatDriver::ChunkAndParseBuffer(const char16_t* aBuffer,
   *aLastLineLength = 0;
 
   uint32_t remainder = aLength;
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_xpcom_ed3_needs_more_chunks(remainder, sMaxChunkLength) != 0u) {
+#else
   while (remainder > sMaxChunkLength) {
+#endif
     ParseChunk(aBuffer, sMaxChunkLength, ChunkOrBufferIsFinal::None, aConsumed,
                aLastLineLength);
     aBuffer += sMaxChunkLength;
@@ -1328,14 +1332,24 @@ void nsExpatDriver::ChunkAndParseBuffer(const char16_t* aBuffer,
     if (NS_FAILED(mInternalState)) {
       // Stop parsing if there's an error (including if we're blocked or
       // interrupted).
+#ifdef MOZ_FIREBLOOD_GECKO
+      *aPassedToExpat = fb_xpcom_ed3_passed_offset(aLength, remainder);
+#else
       *aPassedToExpat = aLength - remainder;
+#endif
       return;
     }
   }
 
   ParseChunk(aBuffer, remainder,
+#ifdef MOZ_FIREBLOOD_GECKO
+             fb_xpcom_ed3_is_chunk_final(aIsFinal ? 1u : 0u) != 0u
+                 ? ChunkOrBufferIsFinal::FinalChunkAndBuffer
+                 : ChunkOrBufferIsFinal::FinalChunk,
+#else
              aIsFinal ? ChunkOrBufferIsFinal::FinalChunkAndBuffer
                       : ChunkOrBufferIsFinal::FinalChunk,
+#endif
              aConsumed, aLastLineLength);
   *aPassedToExpat = aLength;
 }
@@ -1398,19 +1412,35 @@ void nsExpatDriver::ParseChunk(const char16_t* aBuffer, uint32_t aLength,
 
   // Consumed something.
   mozilla::CheckedInt<uint32_t> consumed = *aConsumed;
+#ifdef MOZ_FIREBLOOD_GECKO
+  consumed += static_cast<uint32_t>(
+      fb_xpcom_ed3_bytes_to_chars_u16(parserBytesBefore, parserBytesConsumed));
+#else
   consumed += (parserBytesConsumed - parserBytesBefore) / sizeof(char16_t);
+#endif
   MOZ_RELEASE_ASSERT(consumed.isValid(), "Consumed too much?");
   *aConsumed = consumed.value();
 
   NS_ASSERTION(status != XML_STATUS_SUSPENDED || BlockedOrInterrupted(),
                "Inconsistent expat suspension state.");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ed3_is_status_err(static_cast<uint32_t>(status),
+                                 static_cast<uint32_t>(XML_STATUS_ERROR)) !=
+      0u) {
+#else
   if (status == XML_STATUS_ERROR) {
+#endif
     mInternalState = NS_ERROR_HTMLPARSER_STOPPARSING;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ed3_is_consumed_gt_zero(*aConsumed) != 0u &&
+      (aIsFinal != ChunkOrBufferIsFinal::None || NS_FAILED(mInternalState))) {
+#else
   if (*aConsumed > 0 &&
       (aIsFinal != ChunkOrBufferIsFinal::None || NS_FAILED(mInternalState))) {
+#endif
     *aLastLineLength = RLBOX_EXPAT_SAFE_MCALL(MOZ_XML_GetCurrentColumnNumber,
                                               safe_unverified<XML_Size>);
   }
@@ -1438,8 +1468,15 @@ nsresult nsExpatDriver::ResumeParse(nsScanner& aScanner, bool aIsFinalChunk) {
   // We want to call Expat if we have more buffers, or if we know there won't
   // be more buffers (and so we want to flush the remaining data), or if we're
   // currently blocked and there's data in Expat's buffer.
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_xpcom_ed3_is_resume_loop_active(
+             start != end ? 1u : 0u, aIsFinalChunk ? 1u : 0u,
+             mMadeFinalCallToExpat ? 1u : 0u, BlockedOrInterrupted() ? 1u : 0u,
+             mExpatBuffered) != 0u) {
+#else
   while (start != end || (aIsFinalChunk && !mMadeFinalCallToExpat) ||
          (BlockedOrInterrupted() && mExpatBuffered > 0)) {
+#endif
     bool noMoreBuffers = start == end && aIsFinalChunk;
     bool blocked = BlockedOrInterrupted();
 
@@ -1488,7 +1525,11 @@ nsresult nsExpatDriver::ResumeParse(nsScanner& aScanner, bool aIsFinalChunk) {
                         &consumed, &lastLineLength);
     MOZ_ASSERT_IF(passedToExpat != length, NS_FAILED(mInternalState));
     MOZ_ASSERT(consumed <= passedToExpat + mExpatBuffered);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ed3_is_consumed_gt_zero(consumed) != 0u) {
+#else
     if (consumed > 0) {
+#endif
       nsScannerIterator oldExpatPosition = currentExpatPosition;
       currentExpatPosition.advance(consumed);
 
@@ -1496,7 +1537,12 @@ nsresult nsExpatDriver::ResumeParse(nsScanner& aScanner, bool aIsFinalChunk) {
       // was consumed in case we run into an error (to show the line in which
       // the error occurred).
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_ed3_last_line_le_consumed(
+              static_cast<uint64_t>(lastLineLength), consumed) != 0u) {
+#else
       if (lastLineLength <= consumed) {
+#endif
         // The length of the last line was less than what expat consumed, so
         // there was at least one line break in the consumed data. Store the
         // last line until the point where we stopped parsing.
@@ -1515,7 +1561,12 @@ nsresult nsExpatDriver::ResumeParse(nsScanner& aScanner, bool aIsFinalChunk) {
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    mExpatBuffered =
+        fb_xpcom_ed3_calc_buffered(mExpatBuffered, passedToExpat, consumed);
+#else
     mExpatBuffered += passedToExpat - consumed;
+#endif
 
     if (BlockedOrInterrupted()) {
       MOZ_LOG(gExpatDriverLog, LogLevel::Debug,
@@ -1528,13 +1579,25 @@ nsresult nsExpatDriver::ResumeParse(nsScanner& aScanner, bool aIsFinalChunk) {
       return mInternalState;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ed3_should_flush_final(noMoreBuffers ? 1u : 0u,
+                                        mExpatBuffered) != 0u) {
+#else
     if (noMoreBuffers && mExpatBuffered == 0) {
+#endif
       mMadeFinalCallToExpat = true;
     }
 
     if (NS_FAILED(mInternalState)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_ed3_is_err_none(
+              static_cast<uint32_t>(RLBOX_EXPAT_SAFE_MCALL(
+                  MOZ_XML_GetErrorCode, error_verifier)),
+              static_cast<uint32_t>(XML_ERROR_NONE)) != 0u) {
+#else
       if (RLBOX_EXPAT_SAFE_MCALL(MOZ_XML_GetErrorCode, error_verifier) !=
           XML_ERROR_NONE) {
+#endif
         NS_ASSERTION(mInternalState == NS_ERROR_HTMLPARSER_STOPPARSING,
                      "Unexpected error");
 
@@ -1544,8 +1607,14 @@ nsresult nsExpatDriver::ResumeParse(nsScanner& aScanner, bool aIsFinalChunk) {
           length = uint32_t(lastLine.size_forward());
           uint32_t endOffset = 0;
           const char16_t* buffer = lastLine.get();
+#ifdef MOZ_FIREBLOOD_GECKO
+          while (endOffset < length &&
+                 fb_xpcom_ed3_is_newline_u16(
+                     static_cast<uint16_t>(buffer[endOffset])) == 0u) {
+#else
           while (endOffset < length && buffer[endOffset] != '\n' &&
                  buffer[endOffset] != '\r') {
+#endif
             ++endOffset;
           }
           mLastLine.Append(Substring(buffer, buffer + endOffset));
@@ -1806,7 +1875,11 @@ nsresult nsExpatDriver::Initialize(nsIURI* aURI, nsIContentSink* aSink) {
 nsresult nsExpatDriver::BuildModel() { return mInternalState; }
 
 void nsExpatDriver::DidBuildModel() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ed3_not_in_parser(mInParser ? 1u : 0u) != 0u) {
+#else
   if (!mInParser) {
+#endif
     // Because nsExpatDriver is cycle-collected, it gets destroyed
     // asynchronously. We want to eagerly release the sandbox back into the
     // pool so that it can be reused immediately, unless this is a reentrant
@@ -1819,7 +1892,11 @@ void nsExpatDriver::DidBuildModel() {
 
 void nsExpatDriver::Terminate() {
   // XXX - not sure what happens to the unparsed data.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ed3_has_expat_parser(mExpatParser ? 1u : 0u) != 0u) {
+#else
   if (mExpatParser) {
+#endif
     RLBOX_EXPAT_MCALL(MOZ_XML_StopParser, XML_FALSE);
   }
   mInternalState = NS_ERROR_HTMLPARSER_STOPPARSING;
@@ -1869,11 +1946,20 @@ nsExpatDriver::ExpatBaseURI nsExpatDriver::GetExpatBaseURI(nsIURI* aURI) {
 nsIURI* nsExpatDriver::GetBaseURI(const XML_Char* aBase) const {
   MOZ_ASSERT(aBase[0] != '\0' && aBase[1] == '\0');
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ed3_base_invalid(static_cast<uint16_t>(aBase[0]),
+                                static_cast<uint16_t>(aBase[1])) != 0u) {
+#else
   if (aBase[0] == '\0' || aBase[1] != '\0') {
+#endif
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t index = fb_xpcom_ed3_base_to_idx(static_cast<uint16_t>(aBase[0]));
+#else
   uint32_t index = aBase[0] - 1;
+#endif
   MOZ_ASSERT(index < mURIs.Length());
 
   return mURIs.SafeElementAt(index);
