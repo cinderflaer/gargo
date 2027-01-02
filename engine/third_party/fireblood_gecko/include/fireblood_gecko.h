@@ -19579,6 +19579,105 @@ uint8_t fb_widget_alog_no_node(
     uint8_t has_node);
 uint8_t fb_widget_alog_is_element(
     uint8_t is_elem);
+uint8_t fb_widget_tsd_offset_in_range(
+    uint32_t off,
+    uint32_t start,
+    uint32_t end);
+uint32_t fb_widget_tsd_end_offset(
+    uint32_t start,
+    uint32_t len);
+uint8_t fb_widget_tsd_len_changed(
+    uint64_t cur_len,
+    uint64_t old_len);
+uint8_t fb_widget_tsd_selcon_invalid(
+    uint8_t has_selcon,
+    uint8_t has_m,
+    uint8_t diff);
+uint8_t fb_widget_tsd_no_selcon(
+    uint8_t has_m);
+uint8_t fb_widget_tsd_doc_invalid(
+    uint8_t has_doc,
+    uint8_t has_m,
+    uint8_t diff);
+uint8_t fb_widget_tsd_no_doc(
+    uint8_t has_m);
+uint8_t fb_widget_tsd_no_doc_extent(
+    uint8_t has_doc);
+uint8_t fb_widget_tsd_no_extent(
+    uint8_t has_ext);
+uint8_t fb_widget_tsd_iter_done(
+    int32_t status,
+    int32_t done_val);
+uint8_t fb_widget_tsd_no_first_text(
+    uint8_t has_ptr);
+uint8_t fb_widget_tsd_no_last_text(
+    uint8_t has_ptr);
+uint8_t fb_widget_tsd_node_mismatch(
+    uint64_t a,
+    uint64_t b);
+uint8_t fb_widget_tsd_result_err(
+    uint8_t is_err);
+uint32_t fb_widget_dac_is_outer_doc(
+    uint8_t is_outer,
+    uint32_t child_count);
+uint8_t fb_widget_dac_not_moving(
+    uint8_t is_moving);
+uint8_t fb_widget_dac_fields_empty(
+    uint32_t count);
+uint8_t fb_widget_dac_batch_full(
+    uint32_t data_len,
+    uint32_t batch_cnt,
+    uint32_t max_cnt);
+uint8_t fb_widget_dac_is_shutdown(
+    uint8_t shutting_down);
+uint8_t fb_widget_dac_data_nonempty(
+    uint8_t is_empty);
+uint8_t fb_widget_dac_has_acc(
+    uint8_t has_acc);
+uint8_t fb_widget_dac_has_range(
+    uint8_t has_range);
+uint8_t fb_widget_dac_is_text_acc(
+    uint8_t has_acc,
+    uint8_t is_text_role);
+uint8_t fb_widget_dac_has_numeric(
+    uint8_t has_num);
+uint32_t fb_widget_dac_batch_room(
+    uint32_t max_cnt,
+    uint32_t cur_cnt);
+uint32_t fb_widget_dac_remaining_accs(
+    uint32_t total,
+    uint32_t idx);
+uint8_t fb_widget_dac_has_async_acc(
+    uint8_t has_acc);
+uint32_t fb_widget_dac_min_batch(
+    uint32_t room,
+    uint32_t total);
+uint8_t fb_widget_upp_has_mem_req(
+    uint8_t has_req);
+uint8_t fb_widget_upp_is_abnormal(
+    int32_t why,
+    int32_t abnormal_val);
+uint8_t fb_widget_upp_has_crash_rep(
+    uint8_t has_rep);
+uint8_t fb_widget_upp_dump_nonempty(
+    uint8_t is_empty);
+uint8_t fb_widget_upp_has_obs(
+    uint8_t has_obs);
+uint8_t fb_widget_elb_br_followed_block(
+    uint8_t is_br);
+uint8_t fb_widget_elb_br_followed_cur_block(
+    uint8_t is_br);
+uint8_t fb_widget_elb_br_following_cur_block(
+    uint8_t is_br);
+uint8_t fb_widget_elb_br_followed_line(
+    uint8_t is_br);
+uint8_t fb_widget_elb_br_following_line(
+    uint8_t is_br);
+uint8_t fb_widget_elb_br_following_lb(
+    uint8_t is_br);
+uint8_t fb_widget_elb_is_padding_empty(
+    uint8_t followed,
+    uint8_t following);
 
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(

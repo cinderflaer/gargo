@@ -7,6 +7,9 @@
 #include "HTMLEditUtils.h"
 #include "WSRunScanner.h"
 #include "mozilla/dom/AncestorIterator.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -18,7 +21,11 @@ NS_INSTANTIATE_EDITOR_LINE_BREAK_CONST_METHOD(bool, IsFollowedByBlockBoundary,
 template <typename ContentType>
 bool EditorLineBreakBase<ContentType>::IsFollowedByBlockBoundary(
     const dom::Element* aAncestorLimiter /* = nullptr */) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_elb_br_followed_block(IsHTMLBRElement() ? 1 : 0) != 0
+#else
   return IsHTMLBRElement()
+#endif
              ? HTMLEditUtils::IsBRElementFollowedByBlockBoundary(
                    BRElementRef(), aAncestorLimiter)
              : HTMLEditUtils::IsPreformattedLineBreakFollowedByBlockBoundary(
@@ -34,7 +41,11 @@ NS_INSTANTIATE_EDITOR_LINE_BREAK_CONST_METHOD(bool,
 template <typename ContentType>
 bool EditorLineBreakBase<ContentType>::IsFollowedByCurrentBlockBoundary(
     const dom::Element* aAncestorLimiter /* = nullptr */) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_elb_br_followed_cur_block(IsHTMLBRElement() ? 1 : 0) != 0
+#else
   return IsHTMLBRElement()
+#endif
              ? HTMLEditUtils::IsBRElementFollowedByCurrentBlockBoundary(
                    BRElementRef(), aAncestorLimiter)
              : HTMLEditUtils::
@@ -51,7 +62,11 @@ NS_INSTANTIATE_EDITOR_LINE_BREAK_CONST_METHOD(bool,
 template <typename ContentType>
 bool EditorLineBreakBase<ContentType>::IsFollowingCurrentBlockBoundary(
     const dom::Element* aAncestorLimiter /* = nullptr */) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_elb_br_following_cur_block(IsHTMLBRElement() ? 1 : 0) != 0
+#else
   return IsHTMLBRElement()
+#endif
              ? HTMLEditUtils::IsBRElementFollowingCurrentBlockBoundary(
                    BRElementRef(), aAncestorLimiter)
              : HTMLEditUtils::
@@ -67,7 +82,11 @@ NS_INSTANTIATE_EDITOR_LINE_BREAK_CONST_METHOD(bool, IsFollowedByLineBoundary,
 template <typename ContentType>
 bool EditorLineBreakBase<ContentType>::IsFollowedByLineBoundary(
     const dom::Element* aAncestorLimiter /* = nullptr */) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_elb_br_followed_line(IsHTMLBRElement() ? 1 : 0) != 0
+#else
   return IsHTMLBRElement()
+#endif
              ? HTMLEditUtils::IsBRElementFollowedByLineBoundary(
                    BRElementRef(), aAncestorLimiter)
              : HTMLEditUtils::IsPreformattedLineBreakFollowedByLineBoundary(
@@ -82,7 +101,11 @@ NS_INSTANTIATE_EDITOR_LINE_BREAK_CONST_METHOD(bool, IsFollowingLineBoundary,
 template <typename ContentType>
 bool EditorLineBreakBase<ContentType>::IsFollowingLineBoundary(
     const dom::Element* aAncestorLimiter /* = nullptr */) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_elb_br_following_line(IsHTMLBRElement() ? 1 : 0) != 0
+#else
   return IsHTMLBRElement()
+#endif
              ? HTMLEditUtils::IsBRElementFollowingLineBoundary(BRElementRef(),
                                                                aAncestorLimiter)
              : HTMLEditUtils::IsPreformattedLineBreakFollowingLineBoundary(
@@ -97,7 +120,11 @@ NS_INSTANTIATE_EDITOR_LINE_BREAK_CONST_METHOD(bool, IsFollowingAnotherLineBreak,
 template <typename ContentType>
 bool EditorLineBreakBase<ContentType>::IsFollowingAnotherLineBreak(
     const dom::Element* aAncestorLimiter /* = nullptr */) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_elb_br_following_lb(IsHTMLBRElement() ? 1 : 0) != 0
+#else
   return IsHTMLBRElement()
+#endif
              ? HTMLEditUtils::IsBRElementFollowingLineBreak(BRElementRef(),
                                                             aAncestorLimiter)
              : HTMLEditUtils::IsPreformattedLineBreakFollowingLineBreak(
@@ -112,8 +139,15 @@ NS_INSTANTIATE_EDITOR_LINE_BREAK_CONST_METHOD(bool, IsPaddingForEmptyBlock,
 template <typename ContentType>
 bool EditorLineBreakBase<ContentType>::IsPaddingForEmptyBlock(
     const dom::Element* /*aAncestorLimiter = nullptr */) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool followed = IsFollowedByCurrentBlockBoundary();
+  return fb_widget_elb_is_padding_empty(
+             followed ? 1 : 0,
+             (followed && IsFollowingCurrentBlockBoundary()) ? 1 : 0) != 0;
+#else
   return IsFollowedByCurrentBlockBoundary() &&
          IsFollowingCurrentBlockBoundary();
+#endif
 }
 
 NS_INSTANTIATE_EDITOR_LINE_BREAK_CONST_METHOD(bool, IsUnnecessary,

@@ -58,5 +58,8 @@ include("/ipc/chromium/chromium-config.mozbuild")
 
 FINAL_LIBRARY = "xul"
 
+if CONFIG["MOZ_FIREBLOOD_GECKO"]:
+    LOCAL_INCLUDES += ["/third_party/fireblood_gecko/include"]
+
 # Add libFuzzer configuration directives
 include("/tools/fuzzing/libfuzzer-config.mozbuild")

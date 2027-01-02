@@ -41,6 +41,9 @@
 #include "nsISupportsUtils.h"        // for NS_IF_ADDREF, NS_ADDREF, etc
 #include "nsString.h"                // for nsString, nsAutoString
 #include "nscore.h"                  // for nsresult, NS_IMETHODIMP, etc
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -78,15 +81,26 @@ class OffsetEntry final {
    * EndOffsetInTextNode() returns end offset in the text node, which is
    * managed by the instance.
    */
-  uint32_t EndOffsetInTextNode() const { return mOffsetInTextNode + mLength; }
+  uint32_t EndOffsetInTextNode() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_tsd_end_offset(mOffsetInTextNode, mLength);
+#else
+    return mOffsetInTextNode + mLength;
+#endif
+  }
 
   /**
    * OffsetInTextNodeIsInRangeOrEndOffset() checks whether the offset in
    * the text node is managed by the instance or not.
    */
   bool OffsetInTextNodeIsInRangeOrEndOffset(uint32_t aOffsetInTextNode) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_tsd_offset_in_range(aOffsetInTextNode, mOffsetInTextNode,
+                                         EndOffsetInTextNode()) != 0;
+#else
     return aOffsetInTextNode >= mOffsetInTextNode &&
            aOffsetInTextNode <= EndOffsetInTextNode();
+#endif
   }
 
   /**
@@ -94,7 +108,11 @@ class OffsetEntry final {
    * block of the text node, which is managed by the instance.
    */
   uint32_t EndOffsetInTextInBlock() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_tsd_end_offset(mOffsetInTextInBlock, mLength);
+#else
     return mOffsetInTextInBlock + mLength;
+#endif
   }
 
   /**
@@ -104,8 +122,14 @@ class OffsetEntry final {
    */
   bool OffsetInTextInBlockIsInRangeOrEndOffset(
       uint32_t aOffsetInTextInBlock) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_tsd_offset_in_range(
+               aOffsetInTextInBlock, mOffsetInTextInBlock,
+               EndOffsetInTextInBlock()) != 0;
+#else
     return aOffsetInTextInBlock >= mOffsetInTextInBlock &&
            aOffsetInTextInBlock <= EndOffsetInTextInBlock();
+#endif
   }
 
   RawRangeBoundary StartRef() const {
@@ -132,7 +156,11 @@ struct MOZ_STACK_CLASS ArrayLengthMutationGuard final {
   explicit ArrayLengthMutationGuard(const nsTArray<ElementType>& aArray)
       : mArray(aArray), mOldLength(aArray.Length()) {}
   ~ArrayLengthMutationGuard() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_tsd_len_changed(mArray.Length(), mOldLength) != 0) {
+#else
     if (mArray.Length() != mOldLength) {
+#endif
       MOZ_CRASH("The array length was changed unexpectedly");
     }
   }
@@ -175,11 +203,21 @@ nsresult TextServicesDocument::InitWithEditor(nsIEditor* aEditor) {
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_selcon_invalid(
+          selCon ? 1 : 0, mSelCon ? 1 : 0,
+          (selCon && mSelCon && selCon != mSelCon) ? 1 : 0) != 0) {
+#else
   if (!selCon || (mSelCon && selCon != mSelCon)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_no_selcon(mSelCon ? 1 : 0) != 0) {
+#else
   if (!mSelCon) {
+#endif
     mSelCon = std::move(selCon);
   }
 
@@ -187,11 +225,21 @@ nsresult TextServicesDocument::InitWithEditor(nsIEditor* aEditor) {
   // better be the same one the editor uses!
 
   RefPtr<Document> doc = aEditor->AsEditorBase()->GetDocument();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_doc_invalid(doc ? 1 : 0, mDocument ? 1 : 0,
+                                (doc && mDocument && doc != mDocument) ? 1 : 0) !=
+      0) {
+#else
   if (!doc || (mDocument && doc != mDocument)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_no_doc(mDocument ? 1 : 0) != 0) {
+#else
   if (!mDocument) {
+#endif
     mDocument = doc;
 
     rv = CreateDocumentContentIterator(getter_AddRefs(mFilteredIter));
@@ -219,14 +267,22 @@ nsresult TextServicesDocument::InitWithEditor(nsIEditor* aEditor) {
 nsresult TextServicesDocument::SetExtent(const AbstractRange* aAbstractRange) {
   MOZ_ASSERT(aAbstractRange);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_tsd_no_doc_extent(mDocument ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!mDocument)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
   // We need to store a copy of aAbstractRange since we don't know where it
   // came from.
   mExtent = dom::Range::Create(aAbstractRange, IgnoreErrors());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_tsd_no_extent(mExtent ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!mExtent)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -277,13 +333,23 @@ nsresult TextServicesDocument::ExpandRangeToWordBoundaries(
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_iter_done(static_cast<int32_t>(iterStatus),
+                              static_cast<int32_t>(IteratorStatus::eDone)) !=
+      0) {
+#else
   if (iterStatus == IteratorStatus::eDone) {
+#endif
     // No text was found so there's no adjustment necessary!
     return NS_OK;
   }
 
   nsINode* firstText = filteredIter->GetCurrentNode();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_tsd_no_first_text(firstText ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!firstText)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -294,7 +360,13 @@ nsresult TextServicesDocument::ExpandRangeToWordBoundaries(
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_iter_done(static_cast<int32_t>(iterStatus),
+                              static_cast<int32_t>(IteratorStatus::eDone)) !=
+      0) {
+#else
   if (iterStatus == IteratorStatus::eDone) {
+#endif
     // We should never get here because a first text block
     // was found above.
     NS_ASSERTION(false, "Found a first without a last!");
@@ -302,19 +374,33 @@ nsresult TextServicesDocument::ExpandRangeToWordBoundaries(
   }
 
   nsINode* lastText = filteredIter->GetCurrentNode();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_tsd_no_last_text(lastText ? 1 : 0) != 0)) {
+#else
   if (NS_WARN_IF(!lastText)) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
   // Now make sure our end points are in terms of text nodes in the range!
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_node_mismatch(reinterpret_cast<uintptr_t>(rngStartNode.get()),
+                                  reinterpret_cast<uintptr_t>(firstText)) != 0) {
+#else
   if (rngStartNode != firstText) {
+#endif
     // The range includes the start of the first text node!
     rngStartNode = firstText;
     rngStartOffset = 0;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_node_mismatch(reinterpret_cast<uintptr_t>(rngEndNode.get()),
+                                  reinterpret_cast<uintptr_t>(lastText)) != 0) {
+#else
   if (rngEndNode != lastText) {
+#endif
     // The range includes the end of the last text node!
     rngEndNode = lastText;
     rngEndOffset = lastText->Length();
@@ -413,7 +499,11 @@ nsresult TextServicesDocument::GetCurrentTextBlock(nsAString& aStr) {
 
   Result<IteratorStatus, nsresult> result =
       mOffsetTable.Init(*mFilteredIter, mIteratorStatus, mExtent, &aStr);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_tsd_result_err(result.isErr() ? 1 : 0) != 0) {
+#else
   if (result.isErr()) {
+#endif
     NS_WARNING("OffsetEntryArray::Init() failed");
     return result.unwrapErr();
   }

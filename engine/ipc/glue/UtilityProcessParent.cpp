@@ -20,6 +20,9 @@
 #include "nsHashPropertyBag.h"
 #include "mozilla/Services.h"
 #include "nsIObserverService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::ipc {
 
@@ -56,7 +59,11 @@ bool UtilityProcessParent::SendRequestMemoryReport(
 
 mozilla::ipc::IPCResult UtilityProcessParent::RecvAddMemoryReport(
     const MemoryReport& aReport) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_upp_has_mem_req(mMemoryReportRequest ? 1 : 0) != 0) {
+#else
   if (mMemoryReportRequest) {
+#endif
     mMemoryReportRequest->RecvReport(aReport);
   }
   return IPC_OK();
@@ -152,10 +159,19 @@ mozilla::ipc::IPCResult UtilityProcessParent::RecvFinishShutdown() {
 void UtilityProcessParent::ActorDestroy(ActorDestroyReason aWhy) {
   RefPtr props = MakeRefPtr<nsHashPropertyBag>();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_upp_is_abnormal(static_cast<int32_t>(aWhy),
+                                static_cast<int32_t>(AbnormalShutdown)) != 0) {
+#else
   if (aWhy == AbnormalShutdown) {
+#endif
     nsAutoString dumpID;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_upp_has_crash_rep(mCrashReporter ? 1 : 0) != 0) {
+#else
     if (mCrashReporter) {
+#endif
 #if defined(MOZ_SANDBOX)
       RefPtr<mozilla::ipc::UtilityProcessManager> upm =
           mozilla::ipc::UtilityProcessManager::GetSingleton();
@@ -179,7 +195,11 @@ void UtilityProcessParent::ActorDestroy(ActorDestroyReason aWhy) {
     // It's okay for dumpID to be empty if there was no minidump generated
     // tests like ipc/glue/test/browser/browser_utility_crashReporter.js are
     // there to verify this
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_upp_dump_nonempty(dumpID.IsEmpty() ? 1 : 0) != 0) {
+#else
     if (!dumpID.IsEmpty()) {
+#endif
       props->SetPropertyAsAString(u"dumpID"_ns, dumpID);
     }
     MaybeTerminateProcess(dumpID);
@@ -189,7 +209,11 @@ void UtilityProcessParent::ActorDestroy(ActorDestroyReason aWhy) {
   pid.AppendInt(static_cast<uint64_t>(OtherPid()));
 
   nsCOMPtr<nsIObserverService> obs = mozilla::services::GetObserverService();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_upp_has_obs(obs ? 1 : 0) != 0) {
+#else
   if (obs) {
+#endif
     obs->NotifyObservers((nsIPropertyBag2*)props, "ipc:utility-shutdown",
                          pid.get());
   } else {

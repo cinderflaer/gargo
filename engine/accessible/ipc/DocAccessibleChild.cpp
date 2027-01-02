@@ -16,6 +16,9 @@
 #  include "Logging.h"
 #endif
 #include "TextLeafRange.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace a11y {
@@ -35,7 +38,13 @@ void DocAccessibleChild::FlattenTree(LocalAccessible* aRoot,
   // OuterDocAccessibles are special because we don't want to serialize the
   // child doc here, we'll call PDocAccessibleConstructor in
   // NotificationController.
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t childCount = fb_widget_dac_is_outer_doc(
+      aRoot->IsOuterDoc() ? 1 : 0,
+      aRoot->IsOuterDoc() ? 0 : aRoot->ChildCount());
+#else
   uint32_t childCount = aRoot->IsOuterDoc() ? 0 : aRoot->ChildCount();
+#endif
 
   for (uint32_t i = 0; i < childCount; i++) {
     FlattenTree(aRoot->LocalChildAt(i), aTree);
@@ -45,7 +54,11 @@ void DocAccessibleChild::FlattenTree(LocalAccessible* aRoot,
 /* static */
 AccessibleData DocAccessibleChild::SerializeAcc(LocalAccessible* aAcc) {
   AccGenericType genericTypes = aAcc->GenericTypes();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dac_has_numeric(aAcc->ARIAHasNumericValue() ? 1 : 0) != 0) {
+#else
   if (aAcc->ARIAHasNumericValue()) {
+#endif
     // XXX: We need to do this because this requires a state check.
     genericTypes |= eNumericValue;
   }
@@ -53,10 +66,19 @@ AccessibleData DocAccessibleChild::SerializeAcc(LocalAccessible* aAcc) {
   RefPtr<AccAttributes> fields;
   // Even though we send moves as a hide and a show, we don't want to
   // push the cache again for moves.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dac_not_moving(
+          aAcc->Document()->IsAccessibleBeingMoved(aAcc) ? 1 : 0) != 0) {
+#else
   if (!aAcc->Document()->IsAccessibleBeingMoved(aAcc)) {
+#endif
     fields = aAcc->BundleFieldsForCache(
         aAcc->Document()->EffectiveCacheDomains(), CacheUpdateType::Initial);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_dac_fields_empty(fields->Count()) != 0) {
+#else
     if (fields->Count() == 0) {
+#endif
       fields = nullptr;
     }
   }
@@ -72,15 +94,30 @@ void DocAccessibleChild::InsertIntoIpcTree(LocalAccessible* aChild,
   nsTArray<LocalAccessible*> shownTree;
   FlattenTree(aChild, shownTree);
   uint32_t totalAccs = shownTree.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsTArray<AccessibleData> data(fb_widget_dac_min_batch(
+      fb_widget_dac_batch_room(kMaxAccsPerMessage,
+                               mMutationEventBatcher.AccCount()),
+      totalAccs));
+#else
   nsTArray<AccessibleData> data(std::min(
       kMaxAccsPerMessage - mMutationEventBatcher.AccCount(), totalAccs));
+#endif
 
   for (uint32_t accIndex = 0; accIndex < totalAccs; ++accIndex) {
     // This batch of mutation events has no more room left without exceeding our
     // limit. Write the show event data to the queue.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_dac_batch_full(data.Length(),
+                                 mMutationEventBatcher.AccCount(),
+                                 kMaxAccsPerMessage) != 0) {
+      if (fb_widget_dac_is_shutdown(AppShutdown::IsShutdownImpending() ? 1 : 0) !=
+          0) {
+#else
     if (data.Length() + mMutationEventBatcher.AccCount() ==
         kMaxAccsPerMessage) {
       if (AppShutdown::IsShutdownImpending()) {
+#endif
         return;
       }
       // Note: bool(...) used on aSuppressShowEvent to force selection of the
@@ -93,16 +130,30 @@ void DocAccessibleChild::InsertIntoIpcTree(LocalAccessible* aChild,
 
       // Reset data to avoid relying on state of moved-from object.
       // Preallocate an appropriate capacity to avoid resizing.
+#ifdef MOZ_FIREBLOOD_GECKO
+      data = nsTArray<AccessibleData>(fb_widget_dac_min_batch(
+          kMaxAccsPerMessage, fb_widget_dac_remaining_accs(totalAccs, accIndex)));
+#else
       data = nsTArray<AccessibleData>(
           std::min(kMaxAccsPerMessage, totalAccs - accIndex));
+#endif
     }
     LocalAccessible* child = shownTree[accIndex];
     data.AppendElement(SerializeAcc(child));
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dac_is_shutdown(AppShutdown::IsShutdownImpending() ? 1 : 0) !=
+      0) {
+#else
   if (AppShutdown::IsShutdownImpending()) {
+#endif
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dac_data_nonempty(data.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (!data.IsEmpty()) {
+#endif
     const uint32_t accCount = data.Length();
     PushMutationEventData(
         ShowEventData{std::move(data), std::move(aSuppressShowEvent), true,
@@ -142,7 +193,11 @@ size_t DocAccessibleChild::MutationEventQueueLength() const {
 
 mozilla::ipc::IPCResult DocAccessibleChild::RecvTakeFocus(const uint64_t& aID) {
   LocalAccessible* acc = IdToAccessible(aID);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dac_has_acc(acc ? 1 : 0) != 0) {
+#else
   if (acc) {
+#endif
     acc->TakeFocus();
   }
   return IPC_OK();
@@ -239,7 +294,13 @@ mozilla::ipc::IPCResult DocAccessibleChild::RecvVerifyCache(
 mozilla::ipc::IPCResult DocAccessibleChild::RecvDoActionAsync(
     const uint64_t& aID, const uint8_t& aIndex) {
   if (LocalAccessible* acc = IdToAccessible(aID)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_dac_has_async_acc(acc ? 1 : 0) != 0) {
+      (void)acc->DoAction(aIndex);
+    }
+#else
     (void)acc->DoAction(aIndex);
+#endif
   }
 
   return IPC_OK();
@@ -251,7 +312,11 @@ mozilla::ipc::IPCResult DocAccessibleChild::RecvSetTextSelection(
     const int32_t& aSelectionNum, const bool& aSetFocus) {
   TextLeafRange range(TextLeafPoint(IdToAccessible(aStartID), aStartOffset),
                       TextLeafPoint(IdToAccessible(aEndID), aEndOffset));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dac_has_range(range ? 1 : 0) != 0) {
+#else
   if (range) {
+#endif
     range.SetSelection(aSelectionNum, aSetFocus);
   }
 
@@ -274,7 +339,12 @@ mozilla::ipc::IPCResult DocAccessibleChild::RecvScrollTextLeafRangeIntoView(
 mozilla::ipc::IPCResult DocAccessibleChild::RecvRemoveTextSelection(
     const uint64_t& aID, const int32_t& aSelectionNum) {
   HyperTextAccessible* acc = IdToHyperTextAccessible(aID);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dac_is_text_acc(acc ? 1 : 0,
+                                (acc && acc->IsTextRole()) ? 1 : 0) != 0) {
+#else
   if (acc && acc->IsTextRole()) {
+#endif
     acc->RemoveFromSelection(aSelectionNum);
   }
 
