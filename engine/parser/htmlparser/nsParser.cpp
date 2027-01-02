@@ -428,6 +428,23 @@ nsParser::Terminate(void) {
   // If NS_PARSER_FLAG_PENDING_CONTINUE_EVENT is set then reset it so
   // DidBuildModel will call DidBuildModel on the DTD. Note: The IsComplete()
   // call inside of DidBuildModel looks at the pendingContinueEvents flag.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_prs2_has_pending_continue(
+          static_cast<uint32_t>(mFlags),
+          static_cast<uint32_t>(NS_PARSER_FLAG_PENDING_CONTINUE_EVENT)) != 0u) {
+    NS_ASSERTION(mContinueEvent, "mContinueEvent is null");
+    // Revoke the pending continue parsing event
+    mContinueEvent = nullptr;
+    mFlags = fb_xpcom_prs2_clear_flag(
+        static_cast<uint32_t>(mFlags),
+        static_cast<uint32_t>(NS_PARSER_FLAG_PENDING_CONTINUE_EVENT));
+  }
+
+  if (fb_xpcom_prs2_has_expat_driver(mExpatDriver ? 1u : 0u) != 0u) {
+    mExpatDriver->Terminate();
+    DidBuildModel();
+  } else if (fb_xpcom_prs2_has_sink(mSink ? 1u : 0u) != 0u) {
+#else
   if (mFlags & NS_PARSER_FLAG_PENDING_CONTINUE_EVENT) {
     NS_ASSERTION(mContinueEvent, "mContinueEvent is null");
     // Revoke the pending continue parsing event
@@ -439,6 +456,7 @@ nsParser::Terminate(void) {
     mExpatDriver->Terminate();
     DidBuildModel();
   } else if (mSink) {
+#endif
     // We have no parser context or no DTD yet (so we got terminated before we
     // got any data).  Manually break the reference cycle with the sink.
     result = mSink->DidBuildModel(true);
@@ -450,13 +468,23 @@ nsParser::Terminate(void) {
 
 NS_IMETHODIMP
 nsParser::ContinueInterruptedParsing() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_prs2_is_oom(static_cast<uint32_t>(mInternalState),
+                           static_cast<uint32_t>(NS_ERROR_OUT_OF_MEMORY)) !=
+      0u) {
+#else
   if (mInternalState == NS_ERROR_OUT_OF_MEMORY) {
+#endif
     // Checking NS_ERROR_OUT_OF_MEMORY instead of NS_FAILED
     // to avoid introducing unintentional changes to behavior.
     return mInternalState;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_prs2_is_blocked(static_cast<uint32_t>(mBlocked)) != 0u) {
+#else
   if (mBlocked) {
+#endif
     // Whatever blocked the parser is responsible for ensuring
     // that we don't stall.
     return NS_OK;
@@ -469,7 +497,11 @@ nsParser::ContinueInterruptedParsing() {
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_prs2_is_processing_net(mProcessingNetworkData ? 1u : 0u) != 0u) {
+#else
   if (mProcessingNetworkData) {
+#endif
     // The call already on stack is responsible for ensuring that we
     // don't stall.
     return NS_OK;
@@ -483,8 +515,17 @@ nsParser::ContinueInterruptedParsing() {
   nsCOMPtr<nsIParser> kungFuDeathGrip(this);
   nsCOMPtr<nsIContentSink> sinkDeathGrip(mSink);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool isFinalChunk =
+      fb_xpcom_prs2_is_final_chunk(
+          mParserContext ? 1u : 0u,
+          (mParserContext && mParserContext->mStreamListenerState == eOnStop)
+              ? 1u
+              : 0u) != 0u;
+#else
   bool isFinalChunk =
       mParserContext && mParserContext->mStreamListenerState == eOnStop;
+#endif
 
   mProcessingNetworkData = true;
   if (sinkDeathGrip) {
@@ -497,7 +538,12 @@ nsParser::ContinueInterruptedParsing() {
   // Check if someone spun the event loop while we were parsing (XML
   // script...) If so, and OnStop was called during the spin, process it
   // now.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_prs2_need_deferred_stop(static_cast<uint32_t>(result),
+                                       mOnStopPending ? 1u : 0u) != 0u) {
+#else
   if ((result == NS_OK) && mOnStopPending) {
+#endif
     mOnStopPending = false;
     mParserContext->mStreamListenerState = eOnStop;
     mParserContext->mScanner.SetIncremental(false);
@@ -509,7 +555,11 @@ nsParser::ContinueInterruptedParsing() {
   }
   mProcessingNetworkData = false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_prs2_is_rv_nonzero(static_cast<uint32_t>(result)) != 0u) {
+#else
   if (result != NS_OK) {
+#endif
     result = mInternalState;
   }
 
@@ -523,7 +573,13 @@ nsParser::ContinueInterruptedParsing() {
  *  page, or any number of extension content scripts).
  */
 NS_IMETHODIMP_(void)
+#ifdef MOZ_FIREBLOOD_GECKO
+nsParser::BlockParser() {
+  mBlocked = fb_xpcom_prs2_inc_blocked(static_cast<uint32_t>(mBlocked));
+}
+#else
 nsParser::BlockParser() { mBlocked++; }
+#endif
 
 /**
  *  Open up the parser for tokenization, building up content
@@ -534,9 +590,16 @@ nsParser::BlockParser() { mBlocked++; }
 NS_IMETHODIMP_(void)
 nsParser::UnblockParser() {
   MOZ_DIAGNOSTIC_ASSERT(mBlocked > 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_LIKELY(fb_xpcom_prs2_is_blocked(static_cast<uint32_t>(mBlocked)) !=
+                 0u)) {
+    mBlocked = fb_xpcom_prs2_dec_blocked(static_cast<uint32_t>(mBlocked));
+  }
+#else
   if (MOZ_LIKELY(mBlocked > 0)) {
     mBlocked--;
   }
+#endif
 }
 
 NS_IMETHODIMP_(void)
@@ -551,19 +614,36 @@ nsParser::ContinueInterruptedParsingAsync() {
  * Call this to query whether the parser is enabled or not.
  */
 NS_IMETHODIMP_(bool)
+#ifdef MOZ_FIREBLOOD_GECKO
+nsParser::IsParserEnabled() {
+  return fb_xpcom_prs2_is_enabled(static_cast<uint32_t>(mBlocked)) != 0u;
+}
+#else
 nsParser::IsParserEnabled() { return !mBlocked; }
+#endif
 
 /**
  * Call this to query whether the parser thinks it's done with parsing.
  */
 NS_IMETHODIMP_(bool)
 nsParser::IsComplete() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_prs2_is_complete(
+             static_cast<uint32_t>(mFlags),
+             static_cast<uint32_t>(NS_PARSER_FLAG_PENDING_CONTINUE_EVENT)) !=
+         0u;
+#else
   return !(mFlags & NS_PARSER_FLAG_PENDING_CONTINUE_EVENT);
+#endif
 }
 
 void nsParser::HandleParserContinueEvent(nsParserContinueEvent* ev) {
   // Ignore any revoked continue events...
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_prs2_event_mismatch(mContinueEvent == ev ? 1u : 0u) != 0u) return;
+#else
   if (mContinueEvent != ev) return;
+#endif
 
   mFlags &= ~NS_PARSER_FLAG_PENDING_CONTINUE_EVENT;
   mContinueEvent = nullptr;

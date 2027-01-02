@@ -533,15 +533,27 @@ class LogModuleManager {
     if (!modules || !modules[0]) {
 #endif
       modules = PR_GetEnv("MOZ_LOG_MODULES");
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_lg3_has_deprecated_env(modules ? 1u : 0u) != 0u) {
+#else
       if (modules) {
+#endif
         NS_WARNING(
             "MOZ_LOG_MODULES is deprecated."
             "\nPlease use MOZ_LOG instead.");
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lg3_has_modules_str(modules ? 1u : 0u,
+                                     modules ? static_cast<uint8_t>(modules[0])
+                                             : 0u) == 0u) {
+      modules = PR_GetEnv("NSPR_LOG_MODULES");
+      if (fb_xpcom_lg3_has_deprecated_env(modules ? 1u : 0u) != 0u) {
+#else
     if (!modules || !modules[0]) {
       modules = PR_GetEnv("NSPR_LOG_MODULES");
       if (modules) {
+#endif
         NS_WARNING(
             "NSPR_LOG_MODULES is deprecated."
             "\nPlease use MOZ_LOG instead.");
@@ -839,6 +851,25 @@ class LogModuleManager {
                 const char* aPrepend, fmt::string_view aFmt,
                 fmt::format_args aArgs) {
     AutoSuspendLateWriteChecks suspendLateWriteChecks;
+#ifdef MOZ_FIREBLOOD_GECKO
+    const size_t kBuffSize = static_cast<size_t>(fb_xpcom_lg3_fmt_buf_cap());
+    char buff[1024];
+
+    char* buffToWrite = buff;
+    UniquePtr<char[]> allocatedBuff;
+    size_t charsWritten;
+
+    auto [out, size] = fmt::vformat_to_n(
+        buff, static_cast<size_t>(fb_xpcom_lg3_fmt_max_chars()), aFmt, aArgs);
+    *out = '\0';
+    charsWritten = size;
+
+    // We may have maxed out, allocate a buffer and re-format
+    if (fb_xpcom_lg3_fmt_overflow(static_cast<uint64_t>(charsWritten),
+                                  static_cast<uint64_t>(kBuffSize)) != 0u) {
+      allocatedBuff = std::make_unique<char[]>(static_cast<size_t>(
+          fb_xpcom_lg3_fmt_alloc_len(static_cast<uint64_t>(charsWritten))));
+#else
     const size_t kBuffSize = 1024;
     char buff[kBuffSize];
 
@@ -853,6 +884,7 @@ class LogModuleManager {
     // We may have maxed out, allocate a buffer and re-format
     if (charsWritten >= kBuffSize) {
       allocatedBuff = std::make_unique<char[]>(charsWritten + 1);  // + final \0
+#endif
       auto [out, size] =
           fmt::vformat_to_n(allocatedBuff.get(), charsWritten, aFmt, aArgs);
       MOZ_ASSERT(size == charsWritten);
@@ -878,6 +910,18 @@ class LogModuleManager {
     int charsWritten = VsprintfLiteral(buff, aFmt, argsCopy);
     va_end(argsCopy);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lg3_vsprint_neg(charsWritten) != 0u) {
+      // Print out at least something.  We must copy to the local buff,
+      // can't just assign aFmt to buffToWrite, since when
+      // buffToWrite != buff, we try to release it.
+      MOZ_ASSERT(false, "Probably incorrect format string in LOG?");
+      strncpy(buff, aFmt, kBuffSize - 1);
+      buff[kBuffSize - 1] = '\0';
+      charsWritten = strlen(buff);
+    } else if (fb_xpcom_lg3_vsprint_overflow(
+                   charsWritten, static_cast<uint64_t>(kBuffSize)) != 0u) {
+#else
     if (charsWritten < 0) {
       // Print out at least something.  We must copy to the local buff,
       // can't just assign aFmt to buffToWrite, since when
@@ -887,6 +931,7 @@ class LogModuleManager {
       buff[kBuffSize - 1] = '\0';
       charsWritten = strlen(buff);
     } else if (static_cast<size_t>(charsWritten) >= kBuffSize - 1) {
+#endif
       // We may have maxed out, allocate a buffer instead.
       allocatedBuff = mozilla::Vsmprintf(aFmt, aArgs);
       buffToWrite = allocatedBuff.get();
@@ -899,6 +944,95 @@ class LogModuleManager {
                    const char* aPrepend, const char* aLogMessage,
                    size_t aLogMessageSize) {
     long pid = static_cast<long>(base::GetCurrentProcId());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lg3_is_profiled(
+            profiler_thread_is_being_profiled_for_markers() ? 1u : 0u) != 0u) {
+      const char* color = [aLevel]() -> const char* {
+        switch (fb_xpcom_lg3_level_color_id(static_cast<uint8_t>(aLevel))) {
+          case 1:
+            return "red";
+          case 2:
+            return "orange";
+          case 3:
+            return "green";
+          case 4:
+            return "blue";
+          default:
+            return "grey";
+        }
+      }();
+
+      const char* levelStr = [aLevel]() -> const char* {
+        switch (fb_xpcom_lg3_level_name_id(static_cast<uint8_t>(aLevel))) {
+          case 1:
+            return "Error";
+          case 2:
+            return "Warning";
+          case 3:
+            return "Info";
+          case 4:
+            return "Debug";
+          case 5:
+            return "Verbose";
+          default:
+            return "Disabled";
+        }
+      }();
+
+      profiler_add_marker(
+          ProfilerString8View::WrapNullTerminatedString(aName),
+          geckoprofiler::category::LOGS,
+          {fb_xpcom_lg3_has_start_ts(aStart ? 1u : 0u) != 0u
+               ? MarkerTiming::IntervalUntilNowFrom(*aStart)
+               : MarkerTiming::InstantNow(),
+           MarkerStack::MaybeCapture(mCaptureProfilerStack)},
+          LogMarker{}, ProfilerString8View::WrapNullTerminatedString(levelStr),
+          ProfilerString8View::WrapNullTerminatedString(aLogMessage),
+          ProfilerString8View::WrapNullTerminatedString(color));
+    }
+
+    // Determine if a newline needs to be appended to the message.
+    const char* newline = "";
+    if (fb_xpcom_lg3_need_newline(
+            static_cast<uint64_t>(aLogMessageSize),
+            aLogMessageSize > 0
+                ? static_cast<uint8_t>(aLogMessage[aLogMessageSize - 1])
+                : 0u) != 0u) {
+      MOZ_ASSERT(fb_xpcom_lg3_is_lf(10u) != 0u);
+      newline = "\n";
+    }
+
+    FILE* out = stderr;
+
+    // In case we use rotate, this ensures the FILE is kept alive during
+    // its use.  Increased before we load mOutFile.
+    ++mPrintEntryCount;
+    MOZ_ASSERT(fb_xpcom_lg3_inc_print_entry(0u) == 1u);
+
+    detail::LogFile* outFile = mOutFile;
+    if (fb_xpcom_lg3_has_out_file(outFile ? 1u : 0u) != 0u &&
+        fb_xpcom_lg3_has_log_file(outFile ? 1u : 0u) != 0u) {
+      out = outFile->File();
+    }
+
+    // This differs from the NSPR format in that we do not output the
+    // opaque system specific thread pointer (ie pthread_t) cast
+    // to a long. The address of the current PR_Thread continues to be
+    // prefixed.
+    //
+    // Additionally we prefix the output with the abbreviated log level
+    // and the module name.
+    PRThread* currentThread = PR_GetCurrentThread();
+    const char* currentThreadName =
+        fb_xpcom_lg3_is_main_thread(mMainThread == currentThread ? 1u : 0u) !=
+                0u
+            ? "Main Thread"
+            : PR_GetThreadName(currentThread);
+
+    char noNameThread[40];
+    MOZ_ASSERT(fb_xpcom_lg3_thread_buf_len() == 40u);
+    if (fb_xpcom_lg3_missing_thread_name(currentThreadName ? 1u : 0u) != 0u) {
+#else
     if (profiler_thread_is_being_profiled_for_markers()) {
       const char* color = [aLevel]() -> const char* {
         switch (aLevel) {
@@ -977,6 +1111,7 @@ class LogModuleManager {
 
     char noNameThread[40];
     if (!currentThreadName) {
+#endif
       SprintfLiteral(noNameThread, "Unnamed thread %p", currentThread);
       currentThreadName = noNameThread;
     }

@@ -429,7 +429,11 @@ static void DumpSerialNumbers(const SerialHash::ConstIterator& aHashEntry,
           record->serialNumber, aHashEntry.Key(), record->refCount);
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tr4_dump_as_strbuf(aDumpAsStringBuffer ? 1u : 0u) != 0u) {
+#else
   if (aDumpAsStringBuffer) {
+#endif
     // This output will be wrong if the StringBuffer was used to
     // store a char16_t string.
     auto* buffer = static_cast<const mozilla::StringBuffer*>(aHashEntry.Key());
@@ -441,8 +445,14 @@ static void DumpSerialNumbers(const SerialHash::ConstIterator& aHashEntry,
         buffer->StorageSize(), bufferString.get());
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tr4_has_alloc_stack(record->allocationStack.empty() ? 1u : 0u) !=
+      0u) {
+    static const size_t bufLen = fb_xpcom_tr4_buf_cap();
+#else
   if (!record->allocationStack.empty()) {
     static const size_t bufLen = 1024;
+#endif
     char buf[bufLen];
     fprintf(outputFile, "allocation stack:\n");
     for (size_t i = 0, length = record->allocationStack.size(); i < length;
@@ -453,8 +463,13 @@ static void DumpSerialNumbers(const SerialHash::ConstIterator& aHashEntry,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tr4_log_js_stacks(gLogJSStacks ? 1u : 0u) != 0u) {
+    if (fb_xpcom_tr4_has_js_stack(record->jsStack ? 1u : 0u) != 0u) {
+#else
   if (gLogJSStacks) {
     if (record->jsStack) {
+#endif
       fprintf(outputFile, "JS allocation stack:\n%s\n", record->jsStack.get());
     } else {
       fprintf(outputFile, "There is no JS context on the stack.\n");
@@ -466,10 +481,20 @@ template <>
 class nsDefaultComparator<BloatEntry*, BloatEntry*> {
  public:
   bool Equals(BloatEntry* const& aEntry1, BloatEntry* const& aEntry2) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_xpcom_tr4_is_strcmp_eq(
+               strcmp(aEntry1->GetClassName(), aEntry2->GetClassName())) != 0u;
+#else
     return strcmp(aEntry1->GetClassName(), aEntry2->GetClassName()) == 0;
+#endif
   }
   bool LessThan(BloatEntry* const& aEntry1, BloatEntry* const& aEntry2) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_xpcom_tr4_is_strcmp_lt(
+               strcmp(aEntry1->GetClassName(), aEntry2->GetClassName())) != 0u;
+#else
     return strcmp(aEntry1->GetClassName(), aEntry2->GetClassName()) < 0;
+#endif
   }
 };
 
@@ -508,7 +533,11 @@ nsresult nsTraceRefcnt::DumpStatistics() {
   }
 
   const char* msg;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tr4_log_leaks_only(gLogLeaksOnly ? 1u : 0u) != 0u) {
+#else
   if (gLogLeaksOnly) {
+#endif
     msg = "ALL (cumulative) LEAK STATISTICS";
   } else {
     msg = "ALL (cumulative) LEAK AND BLOAT STATISTICS";
@@ -541,7 +570,11 @@ nsresult nsTraceRefcnt::DumpStatistics() {
 
   fprintf(gBloatLog, "nsTraceRefcnt::DumpStatistics: %d entries\n", count);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tr4_has_serial_nums(gSerialNumbers ? 1u : 0u) != 0u) {
+#else
   if (gSerialNumbers) {
+#endif
 #ifdef MOZ_FIREBLOOD_GECKO
     bool onlyLoggingStringBuffers =
         fb_xpcom_tr2_only_string_buf(
@@ -554,7 +587,12 @@ nsresult nsTraceRefcnt::DumpStatistics() {
 #endif
 
     fprintf(gBloatLog, "\nSerial Numbers of Leaked Objects:\n");
+#ifdef MOZ_FIREBLOOD_GECKO
+    for (auto iter = gSerialNumbers->ConstIter();
+         fb_xpcom_tr4_iter_done(iter.Done() ? 1u : 0u) == 0u; iter.Next()) {
+#else
     for (auto iter = gSerialNumbers->ConstIter(); !iter.Done(); iter.Next()) {
+#endif
       DumpSerialNumbers(iter, gBloatLog, onlyLoggingStringBuffers);
     }
   }
@@ -568,6 +606,17 @@ void nsTraceRefcnt::ResetStatistics() {
 }
 
 static intptr_t GetSerialNumber(void* aPtr, bool aCreate, void* aFirstFramePC) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tr4_not_creating_sn(aCreate ? 1u : 0u) != 0u) {
+    auto record = gSerialNumbers->Get(aPtr);
+    return fb_xpcom_tr4_has_sn_record(record ? 1u : 0u) != 0u
+               ? record->serialNumber
+               : 0;
+  }
+
+  gSerialNumbers->WithEntryHandle(aPtr, [aFirstFramePC](auto&& entry) {
+    if (fb_xpcom_tr4_entry_exists(entry ? 1u : 0u) != 0u) {
+#else
   if (!aCreate) {
     auto record = gSerialNumbers->Get(aPtr);
     return record ? record->serialNumber : 0;
@@ -575,6 +624,7 @@ static intptr_t GetSerialNumber(void* aPtr, bool aCreate, void* aFirstFramePC) {
 
   gSerialNumbers->WithEntryHandle(aPtr, [aFirstFramePC](auto&& entry) {
     if (entry) {
+#endif
       MOZ_CRASH(
           "If an object already has a serial number, we should be destroying "
           "it.");
@@ -610,9 +660,15 @@ static bool InitLog(const EnvCharType* aEnvVar, const char* aMsg,
 #  define ENVVAR_PRINTF "%s"
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tr4_has_env_val(value ? 1u : 0u) != 0u) {
+    nsTDependentString<EnvCharType> fname(value);
+    if (fb_xpcom_tr4_is_stdout_val(fname.EqualsLiteral("1") ? 1u : 0u) != 0u) {
+#else
   if (value) {
     nsTDependentString<EnvCharType> fname(value);
     if (fname.EqualsLiteral("1")) {
+#endif
       *aResult = stdout;
       fprintf(stdout, "### " ENVVAR_PRINTF " defined -- logging %s to stdout\n",
               envvar, aMsg);
