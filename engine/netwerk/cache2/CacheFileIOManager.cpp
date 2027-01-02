@@ -3529,6 +3529,16 @@ nsresult CacheFileIOManager::RenameFile(CacheFileHandle* aHandle,
   LOG(("CacheFileIOManager::RenameFile() [handle=%p, newName=%s, listener=%p]",
        aHandle, PromiseFlatCString(aNewName).get(), aCallback));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t renGuard = fb_net_cfio5_rename_guard(
+      aHandle->IsClosed() ? 1u : 0u, aHandle->IsSpecialFile() ? 1u : 0u);
+  if (renGuard == 1u) {
+    return NS_ERROR_NOT_INITIALIZED;
+  }
+  if (renGuard == 2u) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   if (aHandle->IsClosed()) {
     return NS_ERROR_NOT_INITIALIZED;
   }
@@ -3536,6 +3546,7 @@ nsresult CacheFileIOManager::RenameFile(CacheFileHandle* aHandle,
   if (!aHandle->IsSpecialFile()) {
     return NS_ERROR_UNEXPECTED;
   }
+#endif
 
   nsresult rv;
   RefPtr<CacheFileIOManager> ioMan = GetInstance();
@@ -3568,8 +3579,14 @@ nsresult CacheFileIOManager::RenameFileInternal(CacheFileHandle* aHandle,
 
   // Doom old handle if it exists and is not doomed
   for (uint32_t i = 0; i < mSpecialHandles.Length(); i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cfio5_rename_match_handle(
+            mSpecialHandles[i]->IsDoomed() ? 1u : 0u,
+            mSpecialHandles[i]->Key() == aNewName ? 1u : 0u) != 0) {
+#else
     if (!mSpecialHandles[i]->IsDoomed() &&
         mSpecialHandles[i]->Key() == aNewName) {
+#endif
       MOZ_ASSERT(aHandle != mSpecialHandles[i]);
       rv = DoomFileInternal(mSpecialHandles[i]);
       NS_ENSURE_SUCCESS(rv, rv);
@@ -3642,6 +3659,19 @@ nsresult CacheFileIOManager::EvictIfOverLimitInternal() {
 
   MOZ_ASSERT(mIOThread->IsCurrentThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t evGuard = fb_net_cfio5_evict_already_running(
+      mShuttingDown ? 1u : 0u, mOverLimitEvicting ? 1u : 0u);
+  if (evGuard == 1u) {
+    return NS_ERROR_NOT_INITIALIZED;
+  }
+  if (evGuard == 2u) {
+    LOG(
+        ("CacheFileIOManager::EvictIfOverLimitInternal() - Eviction already "
+         "running."));
+    return NS_OK;
+  }
+#else
   if (mShuttingDown) {
     return NS_ERROR_NOT_INITIALIZED;
   }
@@ -3652,6 +3682,7 @@ nsresult CacheFileIOManager::EvictIfOverLimitInternal() {
          "running."));
     return NS_OK;
   }
+#endif
 
   CacheIOThread::Cancelable cancelable(true);
 
@@ -3677,8 +3708,13 @@ nsresult CacheFileIOManager::EvictIfOverLimitInternal() {
   uint32_t cacheLimit = CacheObserver::DiskCacheCapacity();
   uint32_t freeSpaceLimit = CacheObserver::DiskFreeSpaceSoftLimit();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio5_evict_limits_ok(cacheUsage, cacheLimit, freeSpace,
+                                   static_cast<int64_t>(freeSpaceLimit)) != 0) {
+#else
   if (cacheUsage <= cacheLimit &&
       (freeSpace == -1 || freeSpace >= freeSpaceLimit)) {
+#endif
     LOG(
         ("CacheFileIOManager::EvictIfOverLimitInternal() - Cache size and free "
          "space in limits. [cacheSize=%ukB, cacheSizeLimit=%ukB, "
@@ -3757,7 +3793,11 @@ nsresult CacheFileIOManager::OverLimitEvictionInternal() {
       // set flag mCacheSizeOnHardLimit when the size reaches 105% of the limit
       // and WriteInternal() and TruncateSeekSetEOFInternal() fail to cache
       // additional data.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_cfio5_evict_hard_limit(cacheUsage, cacheLimit) != 0) {
+#else
       if ((cacheUsage - cacheLimit) > (cacheLimit / 20)) {
+#endif
         LOG(
             ("CacheFileIOManager::OverLimitEvictionInternal() - Cache size "
              "reached hard limit."));
@@ -3765,7 +3805,12 @@ nsresult CacheFileIOManager::OverLimitEvictionInternal() {
       } else {
         mCacheSizeOnHardLimit = false;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_net_cfio5_evict_free_under_limit(
+                   freeSpace, static_cast<int64_t>(freeSpaceLimit)) != 0) {
+#else
     } else if (freeSpace != -1 && freeSpace < freeSpaceLimit) {
+#endif
       LOG(
           ("CacheFileIOManager::OverLimitEvictionInternal() - Free space under "
            "limit. [freeSpace=%" PRId64 "kB, freeSpaceLimit=%ukB]",
@@ -3821,7 +3866,11 @@ nsresult CacheFileIOManager::OverLimitEvictionInternal() {
            "DoomFileByKeyInternal() failed. [rv=0x%08" PRIx32 "]",
            static_cast<uint32_t>(rv)));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_cfio5_evict_consec_limit(++consecutiveFailures, cnt) != 0) {
+#else
       if (++consecutiveFailures >= cnt) {
+#endif
         // This doesn't necessarily mean that we've tried to doom every entry
         // but we've reached a sane number of tries. It is likely that another
         // eviction will start soon. And as said earlier, this normally doesn't
@@ -3890,6 +3939,17 @@ nsresult CacheFileIOManager::EvictAllInternal() {
 
   RefPtr<EvictionNotifierRunnable> r = new EvictionNotifierRunnable();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t evAllGuard = fb_net_cfio5_evict_all_guard(
+      mCacheDirectory ? 1u : 0u, mShuttingDown ? 1u : 0u);
+  if (evAllGuard == 1u) {
+    NS_DispatchToMainThread(r);
+    return NS_ERROR_FILE_INVALID_PATH;
+  }
+  if (evAllGuard == 2u) {
+    return NS_ERROR_NOT_INITIALIZED;
+  }
+#else
   if (!mCacheDirectory) {
     // This is a kind of hack. Somebody called EvictAll() without a profile.
     // This happens in xpcshell tests that use cache without profile. We need
@@ -3901,6 +3961,7 @@ nsresult CacheFileIOManager::EvictAllInternal() {
   if (mShuttingDown) {
     return NS_ERROR_NOT_INITIALIZED;
   }
+#endif
 
   if (!mTreeCreated) {
     rv = CreateCacheTree();
@@ -4015,7 +4076,12 @@ nsresult CacheFileIOManager::EvictByContextInternal(
     MOZ_ASSERT(mIOThread->IsCurrentThread());
 
     MOZ_ASSERT(!aLoadContextInfo->IsPrivate());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cfio5_evict_ctx_private(
+            1u, aLoadContextInfo->IsPrivate() ? 1u : 0u) != 0) {
+#else
     if (aLoadContextInfo->IsPrivate()) {
+#endif
       return NS_ERROR_INVALID_ARG;
     }
   }
@@ -4028,7 +4094,11 @@ nsresult CacheFileIOManager::EvictByContextInternal(
 
     // XXX This doesn't actually clear anything in this case (is there anything
     // to clear?)
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cfio5_evict_ctx_notify_empty(aLoadContextInfo ? 1u : 0u) != 0) {
+#else
     if (!aLoadContextInfo) {
+#endif
       RefPtr<EvictionNotifierRunnable> r = new EvictionNotifierRunnable();
       NS_DispatchToMainThread(r);
     }

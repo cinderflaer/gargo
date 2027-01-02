@@ -1186,9 +1186,18 @@ static nsresult NormalizeUploadStream(nsIInputStream* aUploadStream,
   // nsStorageStream requires a power-of-two segment size.
   static constexpr uint32_t kMinCopySegmentSize = 4 * 1024;
   static constexpr uint32_t kMaxCopySegmentSize = 1u << 31;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t maxCopySegmentSize = RoundUpPow2(static_cast<uint32_t>(
+      fb_net_hbc_seg_clamp_u32(
+          static_cast<int64_t>(
+              StaticPrefs::network_http_upload_copy_max_segment_size()),
+          static_cast<int64_t>(kMinCopySegmentSize),
+          static_cast<int64_t>(kMaxCopySegmentSize))));
+#else
   const uint32_t maxCopySegmentSize = RoundUpPow2(
       std::clamp(StaticPrefs::network_http_upload_copy_max_segment_size(),
                  kMinCopySegmentSize, kMaxCopySegmentSize));
+#endif
   uint32_t segmentSize = maxCopySegmentSize;
   int64_t length;
   if (InputStreamLengthHelper::GetSyncLength(aUploadStream, &length) &&
@@ -1247,7 +1256,11 @@ HttpBaseChannel::CloneUploadStream(int64_t* aContentLength,
   NS_ENSURE_ARG_POINTER(aClonedStream);
   *aClonedStream = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc_clone_parent_ok(XRE_IsParentProcess() ? 1u : 0u) == 0) {
+#else
   if (!XRE_IsParentProcess()) {
+#endif
     NS_WARNING("CloneUploadStream is only supported in the parent process");
     return NS_ERROR_NOT_AVAILABLE;
   }
@@ -1258,7 +1271,12 @@ HttpBaseChannel::CloneUploadStream(int64_t* aContentLength,
 
   // Teeing an async pipe would buffer an upload of unbounded size in memory,
   // so report no clone.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc_clone_is_streaming(LoadUploadStreamIsStreaming() ? 1u : 0u) !=
+      0) {
+#else
   if (LoadUploadStreamIsStreaming()) {
+#endif
     *aContentLength = -1;
     return NS_OK;
   }
@@ -1289,6 +1307,15 @@ HttpBaseChannel::ExplicitSetUploadStream(nsIInputStream* aStream,
   nsresult rv = SetRequestMethod(aMethod);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t ctMode = fb_net_hbc_explicit_ct_empty(
+      aContentType.IsVoid() ? 1u : 0u, aContentType.IsEmpty() ? 1u : 0u);
+  if (ctMode == 1u) {
+    SetEmptyRequestHeader("Content-Type"_ns);
+  } else if (ctMode == 2u) {
+    SetRequestHeader("Content-Type"_ns, aContentType, false);
+  }
+#else
   if (!aContentType.IsVoid()) {
     if (aContentType.IsEmpty()) {
       SetEmptyRequestHeader("Content-Type"_ns);
@@ -1296,6 +1323,7 @@ HttpBaseChannel::ExplicitSetUploadStream(nsIInputStream* aStream,
       SetRequestHeader("Content-Type"_ns, aContentType, false);
     }
   }
+#endif
 
   return InternalSetUploadStream(aStream, aContentLength, true);
 }
@@ -1306,14 +1334,24 @@ nsresult HttpBaseChannel::InternalSetUploadStream(
   // If we're not on the main thread, such as for TRR, the content length must
   // be provided, as we can't normalize our upload stream.
   if (!NS_IsMainThread()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_hbc_upload_omt_cl_invalid(aContentLength) != 0) {
+#else
     if (aContentLength < 0) {
+#endif
       MOZ_ASSERT_UNREACHABLE(
           "Upload content length must be explicit off-main-thread");
       return NS_ERROR_INVALID_ARG;
     }
 
     nsCOMPtr<nsISeekableStream> seekable = do_QueryInterface(aUploadStream);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_hbc_upload_omt_stream_ok(
+            NS_InputStreamIsCloneable(aUploadStream) ? 1u : 0u,
+            seekable ? 1u : 0u) == 0) {
+#else
     if (!NS_InputStreamIsCloneable(aUploadStream) || !seekable) {
+#endif
       MOZ_ASSERT_UNREACHABLE(
           "Upload stream must be cloneable & seekable off-main-thread");
       return NS_ERROR_INVALID_ARG;
@@ -1333,8 +1371,14 @@ nsresult HttpBaseChannel::InternalSetUploadStream(
     // for a redirect or auth retry, so nsHttpTransaction must be able to read
     // a clone of it.
     nsCOMPtr<nsISeekableStream> seekable = do_QueryInterface(aUploadStream);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_hbc_upload_stream_seekable_bad(
+            XRE_IsParentProcess() ? 1u : 0u, seekable ? 1u : 0u,
+            NS_InputStreamIsCloneable(aUploadStream) ? 1u : 0u) != 0) {
+#else
     if (XRE_IsParentProcess() && seekable &&
         !NS_InputStreamIsCloneable(aUploadStream)) {
+#endif
       return NS_ERROR_INVALID_ARG;
     }
 
@@ -1366,8 +1410,14 @@ nsresult HttpBaseChannel::InternalSetUploadStream(
                   stream = mUploadStream]() {
     auto setLengthAndResume = [self, aSetContentLengthHeader](int64_t aLength) {
       self->StorePendingUploadStreamNormalization(false);
+#ifdef MOZ_FIREBLOOD_GECKO
+      self->ExplicitSetUploadStreamLength(
+          static_cast<uint64_t>(fb_net_hbc_upload_len_nonneg(aLength)),
+          aSetContentLengthHeader);
+#else
       self->ExplicitSetUploadStreamLength(aLength >= 0 ? aLength : 0,
                                           aSetContentLengthHeader);
+#endif
       self->MaybeResumeAsyncOpen();
     };
 
@@ -1508,7 +1558,13 @@ class InterceptFailedOnStop : public nsIThreadRetargetableStreamListener {
 
   NS_IMETHOD OnStopRequest(nsIRequest* aRequest,
                            nsresult aStatusCode) override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_hbc_intercept_propagate_err(
+            NS_FAILED(aStatusCode) ? 1u : 0u,
+            NS_SUCCEEDED(mChannel->mStatus) ? 1u : 0u) != 0) {
+#else
     if (NS_FAILED(aStatusCode) && NS_SUCCEEDED(mChannel->mStatus)) {
+#endif
       LOG(("HttpBaseChannel::InterceptFailedOnStop %p seting status %" PRIx32,
            mChannel, static_cast<uint32_t>(aStatusCode)));
       mChannel->mStatus = aStatusCode;
@@ -1568,7 +1624,12 @@ nsresult HttpBaseChannel::DoApplyContentConversionsInternal(
     nsIStreamListener* aNextListener, nsIStreamListener** aNewNextListener,
     bool aRemoveEncodings, nsISupports* aCtxt) {
   *aNewNextListener = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc_conv_args_ready(mResponseHead ? 1u : 0u,
+                                 aNextListener ? 1u : 0u) == 0) {
+#else
   if (!mResponseHead || !aNextListener) {
+#endif
     return NS_OK;
   }
 

@@ -723,7 +723,15 @@ nsresult CacheFile::OnMetadataWritten(nsresult aResult) {
     SetError(aResult);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cf2_meta_written_keep_open(
+          mOutput ? 1u : 0u, static_cast<uint32_t>(mInputs.Length()),
+          static_cast<uint32_t>(mChunks.Count())) != 0) {
+    return NS_OK;
+  }
+#else
   if (mOutput || mInputs.Length() || mChunks.Count()) return NS_OK;
+#endif
 
   if (IsDirty()) WriteMetadataIfNeededLocked();
 
@@ -779,6 +787,22 @@ nsresult CacheFile::OpenInputStream(nsICacheEntry* aEntryHandle,
 
   MOZ_ASSERT(mHandle || mMemoryOnly || mOpeningFile);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t openInGuard =
+      fb_net_cf2_open_in_guard(mReady ? 1u : 0u, NS_FAILED(mStatus) ? 1u : 0u);
+  if (openInGuard == 1u) {
+    LOG(("CacheFile::OpenInputStream() - CacheFile is not ready [this=%p]",
+         this));
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+  if (openInGuard == 2u) {
+    LOG(
+        ("CacheFile::OpenInputStream() - CacheFile is in a failure state "
+         "[this=%p, status=0x%08" PRIx32 "]",
+         this, static_cast<uint32_t>(mStatus)));
+    return mStatus;
+  }
+#else
   if (!mReady) {
     LOG(("CacheFile::OpenInputStream() - CacheFile is not ready [this=%p]",
          this));
@@ -800,6 +824,7 @@ nsresult CacheFile::OpenInputStream(nsICacheEntry* aEntryHandle,
     // files, we must allow reading the data.
     return mStatus;
   }
+#endif
 
   // Once we open input stream we no longer allow preloading of chunks without
   // input stream, i.e. we will no longer keep first few chunks preloaded when
@@ -826,6 +851,31 @@ nsresult CacheFile::OpenAlternativeInputStream(nsICacheEntry* aEntryHandle,
 
   MOZ_ASSERT(mHandle || mMemoryOnly || mOpeningFile);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t openAltInGuard = fb_net_cf2_open_alt_in_guard(
+      mReady ? 1u : 0u, mAltDataOffset, NS_FAILED(mStatus) ? 1u : 0u);
+  if (openAltInGuard == 1u) {
+    LOG(
+        ("CacheFile::OpenAlternativeInputStream() - CacheFile is not ready "
+         "[this=%p]",
+         this));
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+  if (openAltInGuard == 2u) {
+    LOG(
+        ("CacheFile::OpenAlternativeInputStream() - Alternative data is not "
+         "available [this=%p]",
+         this));
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+  if (openAltInGuard == 3u) {
+    LOG(
+        ("CacheFile::OpenAlternativeInputStream() - CacheFile is in a failure "
+         "state [this=%p, status=0x%08" PRIx32 "]",
+         this, static_cast<uint32_t>(mStatus)));
+    return mStatus;
+  }
+#else
   if (NS_WARN_IF(!mReady)) {
     LOG(
         ("CacheFile::OpenAlternativeInputStream() - CacheFile is not ready "
@@ -856,6 +906,7 @@ nsresult CacheFile::OpenAlternativeInputStream(nsICacheEntry* aEntryHandle,
     // files, we must allow reading the data.
     return mStatus;
   }
+#endif
 
   if (mAltDataType != aAltDataType) {
     LOG(
@@ -896,6 +947,29 @@ nsresult CacheFile::OpenOutputStream(CacheOutputCloseListener* aCloseListener,
 
   nsresult rv;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t openOutGuard = fb_net_cf2_open_out_guard(
+      mReady ? 1u : 0u, mOutput ? 1u : 0u, NS_FAILED(mStatus) ? 1u : 0u);
+  if (openOutGuard == 1u) {
+    LOG(("CacheFile::OpenOutputStream() - CacheFile is not ready [this=%p]",
+         this));
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+  if (openOutGuard == 2u) {
+    LOG(
+        ("CacheFile::OpenOutputStream() - We already have output stream %p "
+         "[this=%p]",
+         mOutput, this));
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+  if (openOutGuard == 3u) {
+    LOG(
+        ("CacheFile::OpenOutputStream() - CacheFile is in a failure state "
+         "[this=%p, status=0x%08" PRIx32 "]",
+         this, static_cast<uint32_t>(mStatus)));
+    return mStatus;
+  }
+#else
   if (!mReady) {
     LOG(("CacheFile::OpenOutputStream() - CacheFile is not ready [this=%p]",
          this));
@@ -922,6 +996,7 @@ nsresult CacheFile::OpenOutputStream(CacheOutputCloseListener* aCloseListener,
     // data to such entry.
     return mStatus;
   }
+#endif
 
   // Fail if there is any input stream opened for alternative data
   for (uint32_t i = 0; i < mInputs.Length(); ++i) {
@@ -930,7 +1005,11 @@ nsresult CacheFile::OpenOutputStream(CacheOutputCloseListener* aCloseListener,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cf2_has_alt_data(mAltDataOffset) != 0) {
+#else
   if (mAltDataOffset != -1) {
+#endif
     // Remove alt-data
     rv = Truncate(mAltDataOffset);
     if (NS_FAILED(rv)) {
@@ -1087,6 +1166,24 @@ nsresult CacheFile::SetMemoryOnly() {
   LOG(("CacheFile::SetMemoryOnly() mMemoryOnly=%d [this=%p]", mMemoryOnly,
        this));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t memGuard = fb_net_cf2_set_mem_only_guard(
+      mMemoryOnly ? 1u : 0u, mReady ? 1u : 0u, mDataAccessed ? 1u : 0u);
+  if (memGuard == 1u) {
+    return NS_OK;
+  }
+  MOZ_ASSERT(mReady);
+  if (memGuard == 2u) {
+    LOG(("CacheFile::SetMemoryOnly() - CacheFile is not ready [this=%p]",
+         this));
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+  if (memGuard == 3u) {
+    LOG(("CacheFile::SetMemoryOnly() - Data was already accessed [this=%p]",
+         this));
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+#else
   if (mMemoryOnly) return NS_OK;
 
   MOZ_ASSERT(mReady);
@@ -1103,6 +1200,7 @@ nsresult CacheFile::SetMemoryOnly() {
          this));
     return NS_ERROR_NOT_AVAILABLE;
   }
+#endif
 
   // TODO what to do when this isn't a new entry and has an existing metadata???
   mMemoryOnly = true;
@@ -1125,6 +1223,17 @@ nsresult CacheFile::DoomLocked(CacheFileListener* aCallback) {
 
   nsresult rv = NS_OK;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cf2_doom_already_gone(
+          mMemoryOnly ? 1u : 0u, mHandle ? 1u : 0u,
+          (mHandle && mHandle->IsDoomed()) ? 1u : 0u) != 0) {
+    return NS_ERROR_FILE_NOT_FOUND;
+  }
+
+  nsCOMPtr<CacheFileIOListener> listener;
+  if (fb_net_cf2_doom_need_listener(aCallback ? 1u : 0u, mHandle ? 1u : 0u) !=
+      0) {
+#else
   if (mMemoryOnly) {
     return NS_ERROR_FILE_NOT_FOUND;
   }
@@ -1135,6 +1244,7 @@ nsresult CacheFile::DoomLocked(CacheFileListener* aCallback) {
 
   nsCOMPtr<CacheFileIOListener> listener;
   if (aCallback || !mHandle) {
+#endif
     listener = new DoomFileHelper(aCallback);
   }
   if (mHandle) {
@@ -1151,6 +1261,24 @@ nsresult CacheFile::ThrowMemoryCachedData() {
 
   LOG(("CacheFile::ThrowMemoryCachedData() [this=%p]", this));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t throwGuard = fb_net_cf2_throw_mem_guard(
+      mMemoryOnly ? 1u : 0u, mOpeningFile ? 1u : 0u);
+  if (throwGuard == 1u) {
+    LOG(
+        ("CacheFile::ThrowMemoryCachedData() - Ignoring request because the "
+         "entry is memory-only. [this=%p]",
+         this));
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+  if (throwGuard == 2u) {
+    LOG(
+        ("CacheFile::ThrowMemoryCachedData() - Ignoring request because the "
+         "entry is still opening the file [this=%p]",
+         this));
+    return NS_ERROR_ABORT;
+  }
+#else
   if (mMemoryOnly) {
     // This method should not be called when the CacheFile was initialized as
     // memory-only, but it can be called when CacheFile end up as memory-only
@@ -1174,6 +1302,7 @@ nsresult CacheFile::ThrowMemoryCachedData() {
 
     return NS_ERROR_ABORT;
   }
+#endif
 
   // We cannot release all cached chunks since we need to keep preloaded chunks
   // in memory. See initialization of mPreloadChunkCount for explanation.
@@ -1215,7 +1344,11 @@ nsresult CacheFile::SetElement(const char* aKey, const char* aValue) {
   // Only schedule a write when the metadata actually changed. Re-storing an
   // element with the value it already holds is a no-op and must not rewrite the
   // entry file.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cf2_set_elem_write_timer(mMetadata->IsDirty() ? 1u : 0u) != 0) {
+#else
   if (mMetadata->IsDirty()) {
+#endif
     PostWriteTimer();
   }
 

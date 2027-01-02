@@ -1197,7 +1197,12 @@ nsresult nsSocketTransport::BuildSocket(PRFileDesc*& fd, bool& proxyTransparent,
     controlFlags |= nsISocketProvider::NO_PERMANENT_STORAGE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_st2_flag_set(mConnectionFlags,
+                          nsISocketTransport::BE_CONSERVATIVE) != 0) {
+#else
   if (mConnectionFlags & nsISocketTransport::BE_CONSERVATIVE) {
+#endif
     controlFlags |= nsISocketProvider::BE_CONSERVATIVE;
   }
 
@@ -1274,7 +1279,12 @@ nsresult nsSocketTransport::BuildSocket(PRFileDesc*& fd, bool& proxyTransparent,
           mOriginAttributes, controlFlags, mTlsFlags, &fd,
           getter_AddRefs(tlsSocketControl));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_st2_sock_missing_fd(NS_SUCCEEDED(rv) ? 1u : 0u,
+                                     fd ? 1u : 0u) != 0) {
+#else
       if (NS_SUCCEEDED(rv) && !fd) {
+#endif
         MOZ_ASSERT_UNREACHABLE(
             "NewSocket succeeded but failed to "
             "create a PRFileDesc");
@@ -1333,8 +1343,16 @@ static bool ShouldBlockAddress(const NetAddr& aAddr, const nsCString& aHost) {
   bool hasOverride = FindNetAddrOverride(aAddr, overrideAddr);
   const NetAddr& addrToCheck = hasOverride ? overrideAddr : aAddr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_st2_addr_is_local_ok(
+          addrToCheck.IsIPAddrAny() ? 1u : 0u,
+          addrToCheck.IsIPAddrLocal() ? 1u : 0u,
+          addrToCheck.IsIPAddrShared() ? 1u : 0u,
+          addrToCheck.IsLoopbackAddr() ? 1u : 0u) != 0) {
+#else
   if (addrToCheck.IsIPAddrAny() || addrToCheck.IsIPAddrLocal() ||
       addrToCheck.IsIPAddrShared() || addrToCheck.IsLoopbackAddr()) {
+#endif
     return false;
   }
 
@@ -1405,8 +1423,15 @@ nsresult nsSocketTransport::InitiateSocket() {
     return NS_ERROR_ABORT;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_st2_init_port_blocked(
+          mNetAddr.IsLoopbackAddr() ? 1u : 0u,
+          mNetAddr.IsIPAddrAny() ? 1u : 0u,
+          IsBlockedLocalPort(mNetAddr) ? 1u : 0u) != 0) {
+#else
   if ((mNetAddr.IsLoopbackAddr() || mNetAddr.IsIPAddrAny()) &&
       IsBlockedLocalPort(mNetAddr)) {
+#endif
     SOCKET_LOG(("nsSocketTransport::InitiateSocket blocked local port %s\n",
                 mNetAddr.ToString().get()));
     return NS_ERROR_PORT_ACCESS_NOT_ALLOWED;
@@ -1414,15 +1439,31 @@ nsresult nsSocketTransport::InitiateSocket() {
 
   // Since https://github.com/whatwg/fetch/pull/1763,
   // we need to disable access to 0.0.0.0 for non-test purposes
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_st2_init_any_blocked(
+          mNetAddr.IsIPAddrAny() ? 1u : 0u,
+          mProxyTransparentResolvesHost ? 1u : 0u,
+          StaticPrefs::network_socket_ip_addr_any_disabled() ? 1u : 0u) != 0) {
+    SOCKET_LOG(("connection refused NS_ERROR_CONNECTION_REFUSED\n"));
+    return NS_ERROR_CONNECTION_REFUSED;
+  }
+#else
   if (mNetAddr.IsIPAddrAny() && !mProxyTransparentResolvesHost) {
     if (StaticPrefs::network_socket_ip_addr_any_disabled()) {
       SOCKET_LOG(("connection refused NS_ERROR_CONNECTION_REFUSED\n"));
       return NS_ERROR_CONNECTION_REFUSED;
     }
   }
+#endif
 
   if (gIOService->IsOffline()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_st2_init_offline_block(
+            StaticPrefs::network_disable_localhost_when_offline() ? 1u : 0u,
+            isLocal ? 1u : 0u) != 0) {
+#else
     if (StaticPrefs::network_disable_localhost_when_offline() || !isLocal) {
+#endif
       return NS_ERROR_OFFLINE;
     }
   } else if (!isLocal) {
@@ -1455,8 +1496,15 @@ nsresult nsSocketTransport::InitiateSocket() {
 
   // Hosts/Proxy Hosts that are Local IP Literals should not be speculatively
   // connected - Bug 853423.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_st2_init_disable_rfc1918(mConnectionFlags,
+                                      nsISocketTransport::DISABLE_RFC1918,
+                                      mNetAddr.IsIPAddrLocal() ? 1u : 0u) !=
+      0) {
+#else
   if (mConnectionFlags & nsISocketTransport::DISABLE_RFC1918 &&
       mNetAddr.IsIPAddrLocal()) {
+#endif
     SOCKET_LOG(
         ("nsSocketTransport::InitiateSocket skipping "
          "speculative connection for host [%s:%d] proxy "
@@ -1699,8 +1747,14 @@ nsresult nsSocketTransport::InitiateSocket() {
       MutexAutoLock lock(mLock);
       echConfig = mEchConfig;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_st2_init_ech_eligible(
+            echConfig.IsEmpty() ? 1u : 0u, mConnectionFlags,
+            DONT_TRY_ECH | BE_CONSERVATIVE) != 0) {
+#else
     if (!echConfig.IsEmpty() &&
         !(mConnectionFlags & (DONT_TRY_ECH | BE_CONSERVATIVE))) {
+#endif
       SOCKET_LOG(("nsSocketTransport::InitiateSocket set echconfig."));
       rv = mTLSSocketControl->SetEchConfig(echConfig);
       if (NS_FAILED(rv)) {
@@ -1759,7 +1813,12 @@ nsresult nsSocketTransport::InitiateSocket() {
     //
     // If the PR_Connect(...) would block, then poll for a connection.
     //
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_st2_connect_would_block(code, PR_WOULD_BLOCK_ERROR,
+                                       PR_IN_PROGRESS_ERROR) != 0) {
+#else
     if ((PR_WOULD_BLOCK_ERROR == code) || (PR_IN_PROGRESS_ERROR == code)) {
+#endif
       mPollFlags = (PR_POLL_EXCEPT | PR_POLL_WRITE);
       //
       // If the socket is already connected, then return success...
@@ -1773,8 +1832,14 @@ nsresult nsSocketTransport::InitiateSocket() {
       //
       OnSocketConnected();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_st2_proxy_start_ssl(
+              mTLSSocketControl ? 1u : 0u, mProxyHost.IsEmpty() ? 1u : 0u,
+              proxyTransparent ? 1u : 0u, usingSSL ? 1u : 0u) != 0) {
+#else
       if (mTLSSocketControl && !mProxyHost.IsEmpty() && proxyTransparent &&
           usingSSL) {
+#endif
         // if the connection phase is finished, and the ssl layer has
         // been pushed, and we were proxying (transparently; ie. nothing
         // has to happen in the protocol layer above us), it's time for

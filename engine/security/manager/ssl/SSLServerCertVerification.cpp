@@ -1052,7 +1052,11 @@ SSLServerCertVerificationJob::Run() {
       madeOCSPRequests);
 
   TimeDuration elapsed = TimeStamp::Now() - jobStartTime;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_scv2_job_is_success(result == Success ? 1u : 0u) != 0) {
+#else
   if (result == Success) {
+#endif
     mozilla::glean::cert_verification_time::success.AccumulateRawDuration(
         elapsed);
     glean::ssl::cert_error_overrides.AccumulateSingleSample(1);
@@ -1117,7 +1121,12 @@ SECStatus AuthCertificateHookInternal(
   MOZ_LOG(gPIPNSSLog, LogLevel::Debug,
           ("[%p] starting AuthCertificateHookInternal\n", aPtrForLogging));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_scv2_hook_internal_guard(socketControl ? 1u : 0u,
+                                      peerCertChain.IsEmpty() ? 1u : 0u) == 0) {
+#else
   if (!socketControl || peerCertChain.IsEmpty()) {
+#endif
     PR_SetError(PR_INVALID_STATE_ERROR, 0);
     return SECFailure;
   }
@@ -1181,8 +1190,15 @@ SECStatus AuthCertificateHook(void* arg, PRFileDesc* fd, PRBool checkSig,
   SECStatus rv =
       SSL_PeerCertificateChainDER(fd, TempPtrToSetter(&peerCertChain));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_scv2_hook_args_valid(
+          checkSig ? 1u : 0u, isServer ? 1u : 0u, socketInfo ? 1u : 0u,
+          rv == SECSuccess ? 1u : 0u, peerCertChain ? 1u : 0u,
+          peerCertChain ? peerCertChain->len : 0u) == 0) {
+#else
   if (!checkSig || isServer || !socketInfo || rv != SECSuccess ||
       !peerCertChain || peerCertChain->len == 0) {
+#endif
     PR_SetError(PR_INVALID_STATE_ERROR, 0);
     return SECFailure;
   }
@@ -1203,7 +1219,12 @@ SECStatus AuthCertificateHook(void* arg, PRFileDesc* fd, PRBool checkSig,
   const SECItemArray* csa = SSL_PeerStapledOCSPResponses(fd);
   Maybe<nsTArray<uint8_t>> stapledOCSPResponse;
   // we currently only support single stapled responses
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_scv2_single_stapled_ocsp(csa ? 1u : 0u, csa ? csa->len : 0u) !=
+      0) {
+#else
   if (csa && csa->len == 1) {
+#endif
     stapledOCSPResponse.emplace();
     stapledOCSPResponse->SetCapacity(csa->items[0].len);
     stapledOCSPResponse->AppendElements(csa->items[0].data, csa->items[0].len);
@@ -1222,8 +1243,14 @@ SECStatus AuthCertificateHook(void* arg, PRFileDesc* fd, PRBool checkSig,
   socketInfo->GetProviderFlags(&providerFlags);
 
   uint32_t certVerifierFlags = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_scv2_ignore_status_req(
+          StaticPrefs::security_ssl_enable_ocsp_stapling() ? 1u : 0u,
+          StaticPrefs::security_ssl_enable_ocsp_must_staple() ? 1u : 0u) != 0) {
+#else
   if (!StaticPrefs::security_ssl_enable_ocsp_stapling() ||
       !StaticPrefs::security_ssl_enable_ocsp_must_staple()) {
+#endif
     certVerifierFlags |= CertVerifier::FLAG_TLS_IGNORE_STATUS_REQUEST;
   }
 
@@ -1247,8 +1274,16 @@ SECStatus AuthCertificateHook(void* arg, PRFileDesc* fd, PRBool checkSig,
   // any provided retry_configs if successful). See draft-ietf-tls-esni-08.
   nsCString echConfig;
   nsresult nsrv = socketInfo->GetEchConfig(echConfig);
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool verifyToEchPublicName =
+      fb_sec_scv2_verify_ech_public_name(
+          NS_SUCCEEDED(nsrv) ? 1u : 0u,
+          static_cast<uint64_t>(echConfig.Length()),
+          channelPreInfo.echPublicName ? 1u : 0u) != 0;
+#else
   bool verifyToEchPublicName =
       NS_SUCCEEDED(nsrv) && echConfig.Length() && channelPreInfo.echPublicName;
+#endif
 
   const nsCString echPublicName(channelPreInfo.echPublicName);
   const nsACString& hostname =
@@ -1276,7 +1311,15 @@ SECStatus AuthCertificateHookWithInfo(
 
   // we currently only support single stapled responses
   Maybe<nsTArray<uint8_t>> stapledOCSPResponse;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_scv2_quic_has_single_ocsp(
+          stapledOCSPResponses ? 1u : 0u,
+          stapledOCSPResponses
+              ? static_cast<uint64_t>(stapledOCSPResponses->Length())
+              : 0u) != 0) {
+#else
   if (stapledOCSPResponses && (stapledOCSPResponses->Length() == 1)) {
+#endif
     stapledOCSPResponse.emplace(stapledOCSPResponses->ElementAt(0).Clone());
   }
 
@@ -1332,10 +1375,20 @@ nsresult SSLServerCertVerificationResult::Dispatch(
   mProviderFlags = aProviderFlags;
   mMadeOCSPRequests = aMadeOCSPRequests;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_scv2_result_success_inconsistent(
+          mSucceeded ? 1u : 0u, mBuiltChain.IsEmpty() ? 1u : 0u, mFinalError,
+          mOverridableErrorCategory !=
+                  nsITransportSecurityInfo::OverridableErrorCategory::
+                      ERROR_UNSET
+              ? 1u
+              : 0u) != 0) {
+#else
   if (mSucceeded &&
       (mBuiltChain.IsEmpty() || mFinalError != 0 ||
        mOverridableErrorCategory !=
            nsITransportSecurityInfo::OverridableErrorCategory::ERROR_UNSET)) {
+#endif
     MOZ_ASSERT_UNREACHABLE(
         "if certificate verification succeeded without overridden errors, the "
         "built chain shouldn't be empty and any error bits should be unset");
@@ -1344,7 +1397,12 @@ nsresult SSLServerCertVerificationResult::Dispatch(
   }
   // Note that mSucceeded can be false while mFinalError is 0, in which case
   // the connection will proceed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_scv2_result_fail_empty_chain(
+          mSucceeded ? 1u : 0u, mPeerCertChain.IsEmpty() ? 1u : 0u) != 0) {
+#else
   if (!mSucceeded && mPeerCertChain.IsEmpty()) {
+#endif
     MOZ_ASSERT_UNREACHABLE(
         "if certificate verification failed, the peer chain shouldn't be "
         "empty");
@@ -1397,8 +1455,16 @@ SSLServerCertVerificationResult::Run() {
     nsTArray<uint8_t> certBytes(mPeerCertChain.ElementAt(0).Clone());
     nsCOMPtr<nsIX509Cert> cert(new nsNSSCertificate(std::move(certBytes)));
     mSocketControl->SetServerCert(cert, EVStatus::NotEV);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_sec_scv2_result_set_error_bits(
+            static_cast<uint32_t>(mOverridableErrorCategory),
+            static_cast<uint32_t>(
+                nsITransportSecurityInfo::OverridableErrorCategory::
+                    ERROR_UNSET)) != 0) {
+#else
     if (mOverridableErrorCategory !=
         nsITransportSecurityInfo::OverridableErrorCategory::ERROR_UNSET) {
+#endif
       mSocketControl->SetStatusErrorBits(mOverridableErrorCategory);
     }
   }
