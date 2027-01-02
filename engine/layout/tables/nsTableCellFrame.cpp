@@ -41,6 +41,9 @@
 #ifdef ACCESSIBILITY
 #  include "nsAccessibilityService.h"
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -255,6 +258,9 @@ nsMargin nsTableCellFrame::GetUsedMargin() const {
 
 // ASSURE DIFFERENT COLORS for selection
 inline nscolor EnsureDifferentColors(nscolor colorA, nscolor colorB) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_table_ensure_diff_colors(colorA, colorB);
+#endif
   if (colorA == colorB) {
     nscolor res;
     res = NS_RGB(NS_GET_R(colorA) ^ 0xff, NS_GET_G(colorA) ^ 0xff,

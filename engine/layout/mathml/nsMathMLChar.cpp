@@ -33,6 +33,9 @@
 #include "nsLayoutUtils.h"
 #include "nsMathMLOperators.h"
 #include "nsNetUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsPresContext.h"
 #include "nsUnicharUtils.h"
 #ifdef ACCESSIBILITY
@@ -547,6 +550,17 @@ static constexpr float kMathMLDelimiterFactor = 0.901;
 static constexpr float kMathMLDelimiterShortfallPoints = 5.0;
 
 static bool IsSizeOK(nscoord a, nscoord b, MathMLStretchFlags aStretchFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t flags =
+      (aStretchFlags.contains(MathMLStretchFlag::Normal) ? 1u : 0u) |
+      (aStretchFlags.contains(MathMLStretchFlag::Nearer) ? 2u : 0u) |
+      (aStretchFlags.contains(MathMLStretchFlag::Smaller) ? 4u : 0u) |
+      (aStretchFlags.contains(MathMLStretchFlag::Larger) ? 8u : 0u) |
+      (aStretchFlags.contains(MathMLStretchFlag::LargeOperator) ? 16u : 0u);
+  int32_t shortfallAu =
+      nsPresContext::CSSPointsToAppUnits(kMathMLDelimiterShortfallPoints);
+  return fb_gfx_mathml_is_size_ok(a, b, flags, shortfallAu) != 0;
+#endif
   // Normal: True if 'a' is around +/-10% of the target 'b' (10% is
   // 1-DelimiterFactor). This often gives a chance to the base size to
   // win, especially in the context of sloppy markups without protective
@@ -583,6 +597,13 @@ static bool IsSizeOK(nscoord a, nscoord b, MathMLStretchFlags aStretchFlags) {
 
 static bool IsSizeBetter(nscoord a, nscoord olda, nscoord b,
                          MathMLStretchFlags aStretchFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t flags =
+      (aStretchFlags.contains(MathMLStretchFlag::Smaller) ? 4u : 0u) |
+      (aStretchFlags.contains(MathMLStretchFlag::Larger) ? 8u : 0u) |
+      (aStretchFlags.contains(MathMLStretchFlag::LargeOperator) ? 16u : 0u);
+  return fb_gfx_mathml_is_size_better(a, olda, b, flags) != 0;
+#endif
   if (0 == olda) {
     return true;
   }
@@ -1164,6 +1185,9 @@ static void InsertMathFallbacks(StyleFontFamilyList& aFamilyList,
 // 0x2A11: Anticlockwise Integration.
 // 0x2A17: Integral with Leftwards Arrow with Hook.
 bool CanBeMirroredWithScaleFallback(uint32_t ch) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_mathml_can_mirror_scale(ch) != 0;
+#endif
   return ch != 0x2231 && ch != 0x2232 && ch != 0x2233 && ch != 0x2A11 &&
          ch != 0x2A17;
 }

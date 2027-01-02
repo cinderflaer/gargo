@@ -19,6 +19,9 @@
 #include "nsLayoutUtils.h"
 #include "nsNameSpaceManager.h"
 #include "nsPresContext.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -1012,6 +1015,10 @@ static constexpr uint8_t
 
 static int32_t GetInterFrameSpacing(MathMLFrameType aFirstFrameType,
                                     MathMLFrameType aSecondFrameType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_mathml_inter_frame_spacing(int32_t(aFirstFrameType),
+                                           int32_t(aSecondFrameType));
+#endif
   // no space if there is a frame that we know nothing about.
   if (aFirstFrameType == MathMLFrameType::Unknown ||
       aSecondFrameType == MathMLFrameType::Unknown) {

@@ -29,6 +29,9 @@
 #ifdef ACCESSIBILITY
 #  include "mozilla/a11y/PdfStructTreeBuilder.h"
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -51,11 +54,17 @@ nsDeviceContext::~nsDeviceContext() = default;
 
 int32_t nsDeviceContext::ComputeAppUnitsPerDevPixelForWidgetScale(
     CSSToLayoutDeviceScale aScale) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dc_apd_for_scale(aScale.scale, AppUnitsPerCSSPixel());
+#endif
   return std::max(1, NS_lround(AppUnitsPerCSSPixel() / aScale.scale));
 }
 
 int32_t nsDeviceContext::ApplyFullZoomToAPD(int32_t aUnzoomedAppUnits,
                                             float aFullZoom) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dc_apply_full_zoom_apd(aUnzoomedAppUnits, aFullZoom);
+#endif
   if (aFullZoom == 1.0f) {
     return aUnzoomedAppUnits;
   }

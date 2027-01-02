@@ -21,6 +21,9 @@
 #include "mozilla/dom/SVGStopElement.h"
 #include "mozilla/dom/SVGUnitTypesBinding.h"
 #include "nsContentUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 using namespace mozilla::dom::SVGGradientElement_Binding;
@@ -616,6 +619,12 @@ bool SVGLinearGradientFrame::GetWebRenderGeometry(
   // gradient when the lines of constant color, which are perpendicular to the
   // vector, remain perpendicular to the transformed vector.
   const gfxMatrix& m = aGradientToUserSpace;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_svg_linear_grad_ortho(p1.x, p1.y, p2.x, p2.y, m._11, m._12, m._21,
+                                    m._22)) {
+    return false;
+  }
+#else
   double vx = p2.x - p1.x;
   double vy = p2.y - p1.y;
   double nx = -vy;
@@ -629,6 +638,7 @@ bool SVGLinearGradientFrame::GetWebRenderGeometry(
   if (norm == 0.0 || std::abs(dot) > 1e-4 * norm) {
     return false;
   }
+#endif
 
   aGradient.mType = GradientType::Linear;
   aGradient.mStart = CSSPoint::FromUnknownPoint(ToPoint(m.TransformPoint(p1)));
@@ -771,11 +781,21 @@ bool SVGRadialGradientFrame::GetWebRenderGeometry(
   // under a similarity. Anything else (skew, non-uniform scale with rotation)
   // has no WebRender equivalent.
   const gfxMatrix& m = aGradientToUserSpace;
+  CSSSize radii;
+#ifdef MOZ_FIREBLOOD_GECKO
+  double rx = 0.0;
+  double ry = 0.0;
+  if (!fb_gfx_svg_radial_grad_wr_radii(
+          r, m._11, m._12, m._21, m._22,
+          m.HasNonAxisAlignedTransform() ? 1 : 0, &rx, &ry)) {
+    return false;
+  }
+  radii = CSSSize(rx, ry);
+#else
   double exx = m._11 * r;
   double exy = m._12 * r;
   double eyx = m._21 * r;
   double eyy = m._22 * r;
-  CSSSize radii;
   if (!m.HasNonAxisAlignedTransform()) {
     radii = CSSSize(std::abs(exx), std::abs(eyy));
   } else {
@@ -787,6 +807,7 @@ bool SVGRadialGradientFrame::GetWebRenderGeometry(
     }
     radii = CSSSize(lx, ly);
   }
+#endif
 
   aGradient.mType = GradientType::Radial;
   aGradient.mCenter =

@@ -43,6 +43,9 @@
 #include "mozilla/ipc/CrossProcessSemaphore.h"
 #include "mozilla/layers/SynchronousTask.h"
 #include "mozilla/webrender/webrender_ffi.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsAppRunner.h"
 #include "nsComponentManagerUtils.h"
 #include "nsIClipboardHelper.h"
@@ -546,6 +549,9 @@ void gfxUtils::ClipToRegion(DrawTarget* aTarget, const nsIntRegion& aRegion) {
 
 /*static*/
 float gfxUtils::ClampToScaleFactor(float aVal, bool aRoundDown) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_utils_clamp_scale_factor(aVal, aRoundDown ? 1 : 0);
+#endif
   // Arbitary scale factor limitation. We can increase this
   // for better scaling performance at the cost of worse
   // quality.
@@ -643,6 +649,13 @@ Matrix gfxUtils::TransformRectToRect(const gfxRect& aFrom,
  * to ints then convert those ints back to doubles to make sure that
  * they equal the doubles that we got in. */
 bool gfxUtils::GfxRectToIntRect(const gfxRect& aIn, IntRect* aOut) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t ox = 0, oy = 0, ow = 0, oh = 0;
+  int32_t exact = fb_gfx_utils_rect_exact_i32(
+      aIn.X(), aIn.Y(), aIn.Width(), aIn.Height(), &ox, &oy, &ow, &oh);
+  *aOut = IntRect(ox, oy, ow, oh);
+  return exact != 0;
+#endif
   *aOut = IntRect(int32_t(aIn.X()), int32_t(aIn.Y()), int32_t(aIn.Width()),
                   int32_t(aIn.Height()));
   return gfxRect(aOut->X(), aOut->Y(), aOut->Width(), aOut->Height())
@@ -657,6 +670,16 @@ bool gfxUtils::GfxRectToIntRect(const gfxRect& aIn, IntRect* aOut) {
  */
 /*static*/
 void gfxUtils::ConditionRect(gfxRect& aRect) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  double x = aRect.X();
+  double y = aRect.Y();
+  double w = aRect.Width();
+  double h = aRect.Height();
+  if (fb_gfx_utils_condition_rect(&x, &y, &w, &h)) {
+    aRect.SetRect(x, y, w, h);
+    return;
+  }
+#endif
 #define CAIRO_COORD_MAX (16777215.0)
 #define CAIRO_COORD_MIN (-16777216.0)
   // if either x or y is way out of bounds;

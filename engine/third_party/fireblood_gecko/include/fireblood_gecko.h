@@ -14011,6 +14011,54 @@ int32_t fb_gfx_svg_filter_prims_within_limit(uint64_t count, uint32_t limit);
 float fb_gfx_svg_filter_user_to_filter(float val, double axis_scale);
 
 int32_t fb_gfx_svg_filter_bounds_valid(double w, double h);
+
+/* Wave 16 gfx/layout zero-alloc Pure-Blood replacements (208..222) */
+int32_t fb_gfx_dc_apd_for_scale(double scale, int32_t au_per_css_px);
+
+int32_t fb_gfx_dc_apply_full_zoom_apd(int32_t unzoomed_au, float full_zoom);
+
+uint32_t fb_gfx_table_ensure_diff_colors(uint32_t color_a, uint32_t color_b);
+
+int32_t fb_gfx_table_divide_bc_border(int32_t pixel_size,
+                                      int32_t* out_small,
+                                      int32_t* out_large);
+
+int32_t fb_gfx_table_is_repeatable(int32_t frame_bsize, int32_t page_bsize);
+
+int32_t fb_gfx_svg_linear_grad_ortho(double x1, double y1,
+                                     double x2, double y2,
+                                     double m11, double m12,
+                                     double m21, double m22);
+
+int32_t fb_gfx_svg_radial_grad_wr_radii(double r,
+                                        double m11, double m12,
+                                        double m21, double m22,
+                                        int32_t non_axis_aligned,
+                                        double* out_rx,
+                                        double* out_ry);
+
+float fb_gfx_utils_clamp_scale_factor(float val, int32_t round_down);
+
+int32_t fb_gfx_utils_rect_exact_i32(double x, double y, double w, double h,
+                                    int32_t* ox, int32_t* oy,
+                                    int32_t* ow, int32_t* oh);
+
+int32_t fb_gfx_utils_condition_rect(double* x_ptr, double* y_ptr,
+                                    double* w_ptr, double* h_ptr);
+
+int32_t fb_gfx_mathml_is_size_ok(int32_t a, int32_t b,
+                                 uint32_t flags, int32_t shortfall_au);
+
+int32_t fb_gfx_mathml_is_size_better(int32_t a, int32_t olda,
+                                     int32_t b, uint32_t flags);
+
+int32_t fb_gfx_mathml_can_mirror_scale(uint32_t ch);
+
+int32_t fb_gfx_mathml_inter_frame_spacing(int32_t first_type,
+                                          int32_t second_type);
+
+int32_t fb_gfx_table_bc_perpendicular(int32_t side1_inline,
+                                      int32_t side2_inline);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

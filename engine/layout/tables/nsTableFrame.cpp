@@ -43,6 +43,9 @@
 #include "nsStyleConsts.h"
 #include "nsTableCellFrame.h"
 #include "nsTableColFrame.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include "nsTableColGroupFrame.h"
 #include "nsTableRowFrame.h"
 #include "nsTableRowGroupFrame.h"
@@ -2153,6 +2156,11 @@ TableBCData* nsTableFrame::GetTableBCData() const {
 
 static void DivideBCBorderSize(nscoord aPixelSize, nscoord& aSmallHalf,
                                nscoord& aLargeHalf) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_table_divide_bc_border(aPixelSize, &aSmallHalf, &aLargeHalf)) {
+    return;
+  }
+#endif
   aSmallHalf = aPixelSize / 2;
   aLargeHalf = aPixelSize - aSmallHalf;
 }
@@ -2290,6 +2298,9 @@ auto nsTableFrame::OrderedGroups() const -> Groups {
 }
 
 static bool IsRepeatable(nscoord aFrameBSize, nscoord aPageBSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_table_is_repeatable(aFrameBSize, aPageBSize) != 0;
+#endif
   return aFrameBSize < (aPageBSize / 4);
 }
 
@@ -4310,6 +4321,10 @@ static BCCellBorder CompareBorders(
 
 static bool Perpendicular(mozilla::LogicalSide aSide1,
                           mozilla::LogicalSide aSide2) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_table_bc_perpendicular(IsInline(aSide1) ? 1 : 0,
+                                       IsInline(aSide2) ? 1 : 0) != 0;
+#endif
   return IsInline(aSide1) != IsInline(aSide2);
 }
 
