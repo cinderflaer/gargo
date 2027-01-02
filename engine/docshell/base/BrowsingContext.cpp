@@ -359,8 +359,15 @@ bool BrowsingContext::IsOwnedByProcess() const {
 }
 
 bool BrowsingContext::IsScriptClosable() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ds_is_script_closable(
+             GetTopLevelCreatedByWebContent() ? 1 : 0,
+             mChildSessionHistory ? 1 : 0,
+             mChildSessionHistory ? mChildSessionHistory->Count() : 0) != 0;
+#else
   return GetTopLevelCreatedByWebContent() ||
          (mChildSessionHistory && mChildSessionHistory->Count() == 1);
+#endif
 }
 
 bool BrowsingContext::SameOriginWithTop() {

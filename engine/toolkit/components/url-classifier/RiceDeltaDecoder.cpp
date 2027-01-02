@@ -454,7 +454,13 @@ BitBuffer::BitBuffer(const uint8_t* bytes, size_t byte_count)
 }
 
 uint64_t BitBuffer::RemainingBitCount() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_uc_bitbuf_remaining_bits(static_cast<uint64_t>(byte_count_),
+                                           static_cast<uint64_t>(byte_offset_),
+                                           static_cast<uint64_t>(bit_offset_));
+#else
   return (static_cast<uint64_t>(byte_count_) - byte_offset_) * 8 - bit_offset_;
+#endif
 }
 
 bool BitBuffer::PeekBits(uint32_t* val, size_t bit_count) {

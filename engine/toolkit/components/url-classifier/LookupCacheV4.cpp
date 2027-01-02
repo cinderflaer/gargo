@@ -78,8 +78,13 @@ class VLPrefixSet {
       MOZ_ASSERT(pos <= data.Length());
     }
     uint32_t remaining() {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_media_uc_reader_remaining(static_cast<uint32_t>(data.Length()),
+                                          pos);
+#else
       return data.Length() - pos;
       MOZ_ASSERT(pos <= data.Length());
+#endif
     }
 
     nsCString data;

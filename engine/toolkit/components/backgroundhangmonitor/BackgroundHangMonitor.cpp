@@ -580,8 +580,15 @@ BackgroundHangThread* BackgroundHangThread::FindThread() {
 
 bool BackgroundHangMonitor::ShouldDisableOnBeta(const nsCString& clientID) {
   MOZ_ASSERT(clientID.Length() == 36, "clientID is invalid");
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint64_t mod = BHR_BETA_MOD;
+  return fb_media_bhm_hex4_should_disable(
+             reinterpret_cast<const uint8_t*>(clientID.get()),
+             static_cast<uint64_t>(clientID.Length()), mod) != 0;
+#else
   const char* suffix = clientID.get() + clientID.Length() - 4;
   return strtol(suffix, nullptr, 16) % BHR_BETA_MOD;
+#endif
 }
 
 bool BackgroundHangMonitor::DisableOnBeta() {

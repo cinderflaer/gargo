@@ -1186,7 +1186,11 @@ void nsDocShellLoadState::UnsetLoadFlag(uint32_t aFlag) {
 }
 
 bool nsDocShellLoadState::HasLoadFlags(uint32_t aFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ds_has_all_flags(mLoadFlags, aFlags) != 0;
+#else
   return (mLoadFlags & aFlags) == aFlags;
+#endif
 }
 
 uint32_t nsDocShellLoadState::InternalLoadFlags() const {
@@ -1206,7 +1210,11 @@ void nsDocShellLoadState::UnsetInternalLoadFlag(uint32_t aFlag) {
 }
 
 bool nsDocShellLoadState::HasInternalLoadFlags(uint32_t aFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ds_has_all_flags(mInternalLoadFlags, aFlags) != 0;
+#else
   return (mInternalLoadFlags & aFlags) == aFlags;
+#endif
 }
 
 bool nsDocShellLoadState::FirstParty() const { return mFirstParty; }

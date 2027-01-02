@@ -1161,8 +1161,12 @@ nsresult ProtocolParserProtobuf::ProcessEncodedAddition(
     }
 
     bool LessThan(const uint32_t& aA, const uint32_t& aB) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_media_uc_be_u32_lt(aA, aB) != 0;
+#else
       return NativeEndian::swapToBigEndian(aA) <
              NativeEndian::swapToBigEndian(aB);
+#endif
     }
   };
   decoded.Sort(CompareBigEndian());

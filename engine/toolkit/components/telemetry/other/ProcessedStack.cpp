@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "ProcessedStack.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace {
 
@@ -13,11 +16,20 @@ struct StackFrame {
 };
 
 static bool CompareByPC(const StackFrame& a, const StackFrame& b) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_tel_stack_u64_lt(static_cast<uint64_t>(a.mPC),
+                                   static_cast<uint64_t>(b.mPC)) != 0;
+#else
   return a.mPC < b.mPC;
+#endif
 }
 
 static bool CompareByIndex(const StackFrame& a, const StackFrame& b) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_tel_stack_u32_lt(a.mIndex, b.mIndex) != 0;
+#else
   return a.mIndex < b.mIndex;
+#endif
 }
 
 }  // namespace

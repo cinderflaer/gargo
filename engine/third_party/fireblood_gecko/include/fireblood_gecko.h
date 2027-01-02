@@ -19363,6 +19363,47 @@ uint8_t fb_xpcom_hl_needs_rewind(uint64_t stack_len);
 uint8_t fb_xpcom_icu_is_full_parse(int32_t parsed_end, int32_t value_len);
 int32_t fb_xpcom_icu_fallback_step(int32_t cur_idx);
 
+/* Wave 23: pure numeric/value/bitwise docshell, uc, telemetry, bhm, sessionstore, places */
+int32_t fb_media_ds_sandbox_implies_cookies(
+    uint32_t sandbox_flags,
+    uint32_t sandboxed_origin,
+    uint32_t sandboxed_scripts);
+int32_t fb_media_ds_has_all_flags(uint32_t current, uint32_t mask);
+int32_t fb_media_ds_is_script_closable(
+    int32_t top_by_content,
+    int32_t has_history,
+    int32_t history_count);
+int32_t fb_media_uc_be_u32_lt(uint32_t a, uint32_t b);
+uint64_t fb_media_uc_bitbuf_remaining_bits(
+    uint64_t byte_count,
+    uint64_t byte_offset,
+    uint64_t bit_offset);
+uint32_t fb_media_uc_reader_remaining(uint32_t data_len, uint32_t pos);
+int32_t fb_media_tel_is_valid_enum_id(uint32_t id, uint32_t count);
+int32_t fb_media_tel_is_valid_scalar_id(
+    int32_t is_dynamic,
+    uint32_t id,
+    uint64_t dynamic_len,
+    uint32_t static_count);
+int32_t fb_media_tel_stack_u64_lt(uint64_t a, uint64_t b);
+int32_t fb_media_tel_stack_u32_lt(uint32_t a, uint32_t b);
+int32_t fb_media_bhm_hex4_should_disable(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint64_t modulo);
+int32_t fb_media_bhm_pc_lt(uint64_t a, uint64_t b);
+int32_t fb_media_bhm_pc_eq(uint64_t a, uint64_t b);
+int32_t fb_media_ss_scroll_has_data(int32_t scroll_x, int32_t scroll_y);
+int32_t fb_media_ss_scroll_is_empty(int32_t has_data, int32_t children_empty);
+int32_t fb_media_places_is_containers_query(
+    uint16_t result_type,
+    uint16_t r_date,
+    uint16_t r_date_site,
+    uint16_t r_tags_root,
+    uint16_t r_site,
+    uint16_t r_roots,
+    uint16_t r_left_pane);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

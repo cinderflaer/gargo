@@ -1572,12 +1572,29 @@ bool nsNavHistoryQueryResultNode::CanExpand() {
  */
 bool nsNavHistoryQueryResultNode::IsContainersQuery() {
   uint16_t resultType = Options()->ResultType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_places_is_containers_query(
+             resultType,
+             static_cast<uint16_t>(
+                 nsINavHistoryQueryOptions::RESULTS_AS_DATE_QUERY),
+             static_cast<uint16_t>(
+                 nsINavHistoryQueryOptions::RESULTS_AS_DATE_SITE_QUERY),
+             static_cast<uint16_t>(
+                 nsINavHistoryQueryOptions::RESULTS_AS_TAGS_ROOT),
+             static_cast<uint16_t>(
+                 nsINavHistoryQueryOptions::RESULTS_AS_SITE_QUERY),
+             static_cast<uint16_t>(
+                 nsINavHistoryQueryOptions::RESULTS_AS_ROOTS_QUERY),
+             static_cast<uint16_t>(
+                 nsINavHistoryQueryOptions::RESULTS_AS_LEFT_PANE_QUERY)) != 0;
+#else
   return resultType == nsINavHistoryQueryOptions::RESULTS_AS_DATE_QUERY ||
          resultType == nsINavHistoryQueryOptions::RESULTS_AS_DATE_SITE_QUERY ||
          resultType == nsINavHistoryQueryOptions::RESULTS_AS_TAGS_ROOT ||
          resultType == nsINavHistoryQueryOptions::RESULTS_AS_SITE_QUERY ||
          resultType == nsINavHistoryQueryOptions::RESULTS_AS_ROOTS_QUERY ||
          resultType == nsINavHistoryQueryOptions::RESULTS_AS_LEFT_PANE_QUERY;
+#endif
 }
 
 /**

@@ -7101,7 +7101,13 @@ nsDocShell::GetRestoringDocument(bool* aRestoring) {
 }
 
 bool nsDocShell::SandboxFlagsImplyCookies(const uint32_t& aSandboxFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ds_sandbox_implies_cookies(
+             aSandboxFlags, static_cast<uint32_t>(SANDBOXED_ORIGIN),
+             static_cast<uint32_t>(SANDBOXED_SCRIPTS)) != 0;
+#else
   return (aSandboxFlags & (SANDBOXED_ORIGIN | SANDBOXED_SCRIPTS)) == 0;
+#endif
 }
 
 nsresult nsDocShell::CreateDocumentViewer(const nsACString& aContentType,

@@ -304,16 +304,32 @@ const BaseScalarInfo& internal_GetScalarInfo(const StaticMutexAutoLock& lock,
 }
 
 bool IsValidEnumId(mozilla::Telemetry::ScalarID aID) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_tel_is_valid_enum_id(
+             static_cast<uint32_t>(aID),
+             static_cast<uint32_t>(mozilla::Telemetry::ScalarID::ScalarCount)) !=
+         0;
+#else
   return aID < mozilla::Telemetry::ScalarID::ScalarCount;
+#endif
 }
 
 bool internal_IsValidId(const StaticMutexAutoLock& lock, const ScalarKey& aId) {
   // Please note that this function needs to be called with the scalar
   // mutex being acquired: other functions might be messing with
   // |gDynamicScalarInfo|.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_tel_is_valid_scalar_id(
+             aId.dynamic ? 1 : 0, aId.id,
+             aId.dynamic ? static_cast<uint64_t>(gDynamicScalarInfo->Length())
+                         : 0,
+             static_cast<uint32_t>(mozilla::Telemetry::ScalarID::ScalarCount)) !=
+         0;
+#else
   return aId.dynamic
              ? (aId.id < gDynamicScalarInfo->Length())
              : IsValidEnumId(static_cast<mozilla::Telemetry::ScalarID>(aId.id));
+#endif
 }
 
 // Implements the methods for ScalarInfo.

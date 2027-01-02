@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "HangDetails.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include "nsIHangDetails.h"
 #include "nsPrintfCString.h"
@@ -333,12 +336,22 @@ namespace {
 // PC.
 struct PCFrameComparator {
   bool LessThan(HangEntry* const& a, HangEntry* const& b) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_media_bhm_pc_lt(a->get_HangEntryProgCounter().pc(),
+                              b->get_HangEntryProgCounter().pc()) != 0;
+#else
     return a->get_HangEntryProgCounter().pc() <
            b->get_HangEntryProgCounter().pc();
+#endif
   }
   bool Equals(HangEntry* const& a, HangEntry* const& b) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_media_bhm_pc_eq(a->get_HangEntryProgCounter().pc(),
+                              b->get_HangEntryProgCounter().pc()) != 0;
+#else
     return a->get_HangEntryProgCounter().pc() ==
            b->get_HangEntryProgCounter().pc();
+#endif
   }
 };
 

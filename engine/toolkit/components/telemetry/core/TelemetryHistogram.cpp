@@ -411,7 +411,13 @@ Histogram* internal_CreateHistogramInstance(HistogramID histogramId);
 
 bool internal_IsHistogramEnumId(HistogramID aID) {
   static_assert(((HistogramID)-1 > 0), "ID should be unsigned.");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_tel_is_valid_enum_id(static_cast<uint32_t>(aID),
+                                       static_cast<uint32_t>(HistogramCount)) !=
+         0;
+#else
   return aID < HistogramCount;
+#endif
 }
 
 // Look up a plain histogram by id.

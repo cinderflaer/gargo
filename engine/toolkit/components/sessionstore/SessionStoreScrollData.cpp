@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/dom/SessionStoreScrollData.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include "js/PropertyAndElement.h"
 #include "js/TypeDecls.h"
@@ -110,9 +113,18 @@ void SessionStoreScrollData::ClearCachedChildren() {
 bool SessionStoreScrollData::HasData(const CollectedType& aPoint) {
   int scrollX = nsPresContext::AppUnitsToIntCSSPixels(aPoint.x);
   int scrollY = nsPresContext::AppUnitsToIntCSSPixels(aPoint.y);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ss_scroll_has_data(scrollX, scrollY) != 0;
+#else
   return scrollX != 0 || scrollY != 0;
+#endif
 }
 
 bool SessionStoreScrollData::IsEmpty() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ss_scroll_is_empty(HasData(mScroll) ? 1 : 0,
+                                     mChildren.IsEmpty() ? 1 : 0) != 0;
+#else
   return !HasData(mScroll) && mChildren.IsEmpty();
+#endif
 }
