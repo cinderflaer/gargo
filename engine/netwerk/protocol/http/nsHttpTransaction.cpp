@@ -1862,14 +1862,26 @@ void nsHttpTransaction::Close(nsresult reason) {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_htx_complete_on_h23(mResponseIsComplete ? 1u : 0u,
+                                 NS_SUCCEEDED(reason) ? 1u : 0u,
+                                 isHttp2or3 ? 1u : 0u) != 0) {
+#else
   if (!mResponseIsComplete && NS_SUCCEEDED(reason) && isHttp2or3) {
+#endif
     // Responses without content-length header field are still complete if
     // they are transfered over http2 or http3 and the stream is properly
     // closed.
     mResponseIsComplete = true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_htx_reset_already_done(reason == NS_ERROR_NET_RESET ? 1u : 0u,
+                                    mResponseIsComplete ? 1u : 0u,
+                                    isHttp2or3 ? 1u : 0u) != 0) {
+#else
   if (reason == NS_ERROR_NET_RESET && mResponseIsComplete && isHttp2or3) {
+#endif
     // See bug 1940663. When using HTTP/2 or HTTP/3, receiving the
     // NS_ERROR_NET_RESET error code indicates that the connection intends
     // to restart this transaction. However, if the transaction has already
@@ -1882,11 +1894,23 @@ void nsHttpTransaction::Close(nsresult reason) {
     reason = NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_htx_partial_transfer(
+          (mChunkedDecoder || mContentLength >= int64_t(0)) ? 1u : 0u,
+          NS_SUCCEEDED(reason) ? 1u : 0u, mResponseIsComplete ? 1u : 0u) != 0) {
+#else
   if ((mChunkedDecoder || (mContentLength >= int64_t(0))) &&
       (NS_SUCCEEDED(reason) && !mResponseIsComplete)) {
+#endif
     NS_WARNING("Partial transfer, incomplete HTTP response received");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_htx_partial_is_2xx_h11(
+            static_cast<uint32_t>(mHttpResponseCode),
+            mHttpVersion >= HttpVersion::v1_1 ? 1u : 0u) != 0) {
+#else
     if ((mHttpResponseCode / 100 == 2) && (mHttpVersion >= HttpVersion::v1_1)) {
+#endif
       FrameCheckLevel clevel = gHttpHandler->GetEnforceH1Framing();
       if (clevel >= FRAMECHECK_BARELY) {
         // If clevel == FRAMECHECK_STRICT mark any incomplete response as
@@ -1902,10 +1926,22 @@ void nsHttpTransaction::Close(nsresult reason) {
         // if clevel == FRAMECHECK_STRICT_CHUNKED mark a chunked-encoded
         // response that ends on exactly a chunk boundary also as partial.
         // Here a response must have the last 0-size chunk.
+#ifdef MOZ_FIREBLOOD_GECKO
+        const bool hasChunkDec = (mChunkedDecoder != nullptr);
+        const bool chunkRemNz =
+            hasChunkDec ? (mChunkedDecoder->GetChunkRemaining() != 0) : false;
+        if (fb_net_htx_partial_strict(
+                clevel == FRAMECHECK_STRICT ? 1u : 0u, hasChunkDec ? 1u : 0u,
+                chunkRemNz ? 1u : 0u,
+                clevel == FRAMECHECK_STRICT_CHUNKED ? 1u : 0u,
+                mContentDecoding ? 1u : 0u,
+                mContentDecodingCheck ? 1u : 0u) != 0) {
+#else
         if ((clevel == FRAMECHECK_STRICT) ||
             (mChunkedDecoder && (mChunkedDecoder->GetChunkRemaining() ||
                                  (clevel == FRAMECHECK_STRICT_CHUNKED))) ||
             (!mChunkedDecoder && !mContentDecoding && mContentDecodingCheck)) {
+#endif
           reason = NS_ERROR_NET_PARTIAL_TRANSFER;
           LOG(("Partial transfer, incomplete HTTP response received: %s",
                mChunkedDecoder ? "broken chunk" : "c-l underrun"));
@@ -1941,7 +1977,11 @@ void nsHttpTransaction::Close(nsresult reason) {
     }
 
     // honor the sticky connection flag...
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_htx_keep_conn_sticky(mCaps, NS_HTTP_STICKY_CONNECTION) != 0) {
+#else
     if (mCaps & NS_HTTP_STICKY_CONNECTION) {
+#endif
       LOG(("  keeping the connection because of STICKY_CONNECTION flag"));
       relConn = false;
     }
@@ -2059,8 +2099,18 @@ void nsHttpTransaction::Close(nsresult reason) {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isTlsAlert =
+      isHttp2or3
+          ? (reason ==
+             psm::GetXPCOMFromNSSError(SSL_ERROR_PROTOCOL_VERSION_ALERT))
+          : false;
+  if (fb_net_htx_h23_tls_alert_abort(isHttp2or3 ? 1u : 0u,
+                                     isTlsAlert ? 1u : 0u) != 0) {
+#else
   if (isHttp2or3 &&
       reason == psm::GetXPCOMFromNSSError(SSL_ERROR_PROTOCOL_VERSION_ALERT)) {
+#endif
     // Change reason to NS_ERROR_ABORT, so we avoid showing a missleading
     // error page tthat TLS1.0 is disabled. H2 or H3 is used here so the
     // TLS version is not a problem.
@@ -2186,7 +2236,13 @@ nsresult nsHttpTransaction::Restart() {
   }
 
   // limit the number of restart attempts - bug 92224
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_htx_restart_max_attempts(
+          static_cast<uint32_t>(mRestartCount),
+          static_cast<uint32_t>(gHttpHandler->MaxRequestAttempts())) != 0) {
+#else
   if (mRestartCount + 1 >= gHttpHandler->MaxRequestAttempts()) {
+#endif
     LOG(("reached max request attempts, failing transaction @%p\n", this));
     return NS_ERROR_NET_RESET;
   }
@@ -2465,7 +2521,11 @@ nsresult nsHttpTransaction::ParseLineSegment(char* segment, uint32_t len) {
     uint16_t status = mResponseHead->Status();
 
     // Capture timing for interim (1xx) vs final responses
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_htx_status_is_1xx(static_cast<uint32_t>(status)) != 0) {
+#else
     if (status / 100 == 1) {
+#endif
       if (GetFirstInterimResponseStart().IsNull()) {
         TimeStamp responseStart = GetResponseStart();
         if (responseStart.IsNull()) {
@@ -2492,9 +2552,22 @@ nsresult nsHttpTransaction::ParseLineSegment(char* segment, uint32_t len) {
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool earlyHintsPref =
+        (status == 103)
+            ? StaticPrefs::network_early_hints_over_http_v1_1_enabled()
+            : false;
+    const bool isHttp11 =
+        (status == 103) ? (mResponseHead->Version() == HttpVersion::v1_1)
+                        : true;
+    if (fb_net_htx_early_hints_103(static_cast<uint32_t>(status),
+                                   earlyHintsPref ? 1u : 0u,
+                                   isHttp11 ? 1u : 0u) != 0) {
+#else
     if (status == 103 &&
         (StaticPrefs::network_early_hints_over_http_v1_1_enabled() ||
          mResponseHead->Version() != HttpVersion::v1_1)) {
+#endif
       // Observe Early Hints info for interfacing with Devtools
       ReportResponseHeader(NS_HTTP_ACTIVITY_SUBTYPE_EARLYHINT_RESPONSE_HEADER);
 

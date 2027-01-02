@@ -5072,7 +5072,12 @@ void HttpBaseChannel::ClearConsoleReports() {
 }
 
 bool HttpBaseChannel::IsNavigation() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_hbc7_is_navigation(LoadForceMainDocumentChannel() ? 1u : 0u,
+                                   mLoadFlags, LOAD_DOCUMENT_URI) != 0;
+#else
   return LoadForceMainDocumentChannel() || (mLoadFlags & LOAD_DOCUMENT_URI);
+#endif
 }
 
 nsIPrincipal* HttpBaseChannel::GetAltDataBindingPrincipal() {
@@ -5097,7 +5102,11 @@ nsresult HttpBaseChannel::GetAltDataBindingOrigin(nsACString& aOrigin) {
 }
 
 bool HttpBaseChannel::BypassServiceWorker() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_hbc7_bypass_sw(mLoadFlags, LOAD_BYPASS_SERVICE_WORKER) != 0;
+#else
   return mLoadFlags & LOAD_BYPASS_SERVICE_WORKER;
+#endif
 }
 
 bool HttpBaseChannel::ShouldIntercept(nsIURI* aURI) {
@@ -5128,7 +5137,13 @@ bool HttpBaseChannel::ShouldIntercept(nsIURI* aURI) {
   bool internalRedirect =
       mLastRedirectFlags & nsIChannelEventSink::REDIRECT_INTERNAL;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc7_should_intercept_ok(
+          controller ? 1u : 0u, mLoadInfo ? 1u : 0u,
+          BypassServiceWorker() ? 1u : 0u, internalRedirect ? 1u : 0u) != 0) {
+#else
   if (controller && mLoadInfo && !BypassServiceWorker() && !internalRedirect) {
+#endif
     nsresult rv = controller->ShouldPrepareForIntercept(
         aURI ? aURI : mURI.get(), this, &shouldIntercept);
     if (NS_FAILED(rv)) {
@@ -5206,8 +5221,15 @@ already_AddRefed<nsILoadInfo> HttpBaseChannel::CloneLoadInfoForRedirect(
 
   ExtContentPolicyType contentPolicyType =
       mLoadInfo->GetExternalContentPolicyType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc7_is_doc_or_subdoc(
+          contentPolicyType == ExtContentPolicy::TYPE_DOCUMENT ? 1u : 0u,
+          contentPolicyType == ExtContentPolicy::TYPE_SUBDOCUMENT ? 1u : 0u) !=
+      0) {
+#else
   if (contentPolicyType == ExtContentPolicy::TYPE_DOCUMENT ||
       contentPolicyType == ExtContentPolicy::TYPE_SUBDOCUMENT) {
+#endif
     // Reset PrincipalToInherit to a null principal. We'll credit the the
     // redirecting resource's result principal as the new principal's precursor.
     // This means that a data: URI will end up loading in a process based on the
@@ -5355,7 +5377,12 @@ HttpBaseChannel::SetNewListener(nsIStreamListener* aListener,
       "HttpBaseChannel::SetNewListener [this=%p, mListener=%p, newListener=%p]",
       this, mListener.get(), aListener));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc7_tracing_disabled(LoadTracingEnabled() ? 1u : 0u) != 0)
+    return NS_ERROR_FAILURE;
+#else
   if (!LoadTracingEnabled()) return NS_ERROR_FAILURE;
+#endif
 
   NS_ENSURE_STATE(mListener);
   NS_ENSURE_ARG_POINTER(aListener);
@@ -5395,7 +5422,12 @@ void HttpBaseChannel::DoNotifyListener() {
     StoreAfterOnStartRequestBegun(true);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc7_do_notify_start(mListener ? 1u : 0u,
+                                  LoadOnStartRequestCalled() ? 1u : 0u) != 0) {
+#else
   if (mListener && !LoadOnStartRequestCalled()) {
+#endif
     nsCOMPtr<nsIStreamListener> listener = mListener;
     StoreOnStartRequestCalled(true);
     listener->OnStartRequest(this);
@@ -5410,7 +5442,12 @@ void HttpBaseChannel::DoNotifyListener() {
   // notify "http-on-before-stop-request" observers
   gHttpHandler->OnBeforeStopRequest(this);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc7_do_notify_start(mListener ? 1u : 0u,
+                                  LoadOnStopRequestCalled() ? 1u : 0u) != 0) {
+#else
   if (mListener && !LoadOnStopRequestCalled()) {
+#endif
     nsCOMPtr<nsIStreamListener> listener = mListener;
     StoreOnStopRequestCalled(true);
     listener->OnStopRequest(this, mStatus);
@@ -5447,7 +5484,11 @@ void HttpBaseChannel::DoNotifyListener() {
 }
 
 void HttpBaseChannel::AddCookiesToRequest() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc7_add_cookies_skip(mLoadFlags, LOAD_ANONYMOUS) != 0) {
+#else
   if (mLoadFlags & LOAD_ANONYMOUS) {
+#endif
     return;
   }
 
@@ -5479,7 +5520,12 @@ void HttpBaseChannel::PropagateReferenceIfNeeded(
     nsIURI* aURI, nsCOMPtr<nsIURI>& aRedirectURI) {
   bool hasRef = false;
   nsresult rv = aRedirectURI->GetHasRef(&hasRef);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc7_prop_ref_needed(NS_SUCCEEDED(rv) ? 1u : 0u,
+                                  hasRef ? 1u : 0u) != 0) {
+#else
   if (NS_SUCCEEDED(rv) && !hasRef) {
+#endif
     nsAutoCString ref;
     aURI->GetRef(ref);
     if (!ref.IsEmpty()) {
@@ -5524,9 +5570,16 @@ HttpBaseChannel::ShouldStripRequestBodyHeader(const nsACString& aMethod,
   nsHttpRequestHead::ParseMethod(method, parsedMethod);
   // Fetch 4.4.11, which is slightly different than the perserved method
   // algrorithm: strip request-body-header for GET->GET redirection for 303.
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aResult = fb_net_hbc7_strip_body_hdr(
+                 ShouldRewriteRedirectToGET(httpStatus, parsedMethod) ? 1u : 0u,
+                 httpStatus,
+                 parsedMethod == nsHttpRequestHead::kMethod_Get ? 1u : 0u) != 0;
+#else
   *aResult =
       ShouldRewriteRedirectToGET(httpStatus, parsedMethod) &&
       !(httpStatus == 303 && parsedMethod == nsHttpRequestHead::kMethod_Get);
+#endif
 
   return NS_OK;
 }
@@ -5570,9 +5623,20 @@ HttpBaseChannel::CloneReplacementChannelConfig(bool aPreserveMethod,
       // See Bug 1857894 and order of https://fetch.spec.whatwg.org/#main-fetch.
       // Otherwise, if we have a new referrer policy, we want to recalculate the
       // referrer based on the old computed referrer (Bug 1678545).
+#ifdef MOZ_FIREBLOOD_GECKO
+      const bool hasStsUpgradeFlag =
+          (aRedirectFlags & nsIChannelEventSink::REDIRECT_STS_UPGRADE) != 0;
+      const bool hstsStatusVal =
+          hasStsUpgradeFlag ? mLoadInfo->GetHstsStatus() : false;
+      bool wasNonHSTSUpgrade =
+          fb_net_hbc7_non_hsts_upgrade(
+              aRedirectFlags, nsIChannelEventSink::REDIRECT_STS_UPGRADE,
+              hstsStatusVal ? 1u : 0u) != 0;
+#else
       bool wasNonHSTSUpgrade =
           (aRedirectFlags & nsIChannelEventSink::REDIRECT_STS_UPGRADE) &&
           (!mLoadInfo->GetHstsStatus());
+#endif
       if (wasNonHSTSUpgrade) {
         nsCOMPtr<nsIURI> referrer = mReferrerInfo->GetOriginalReferrer();
         config.referrerInfo =

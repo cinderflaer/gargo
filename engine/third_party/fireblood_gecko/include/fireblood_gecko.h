@@ -31498,6 +31498,62 @@ int32_t fb_net_css6_has_service(uint32_t has_ptr);
 int32_t fb_net_css6_telem_has_storage_id(uint32_t is_empty);
 int32_t fb_net_css6_corrupt_oa_invalid(uint32_t init_ok);
 
+/* ---------- Wave 121: HttpBaseChannel / nsNetUtil / nsHttpHandler / nsHttpConnectionMgr / nsHttpTransaction ---------- */
+int32_t fb_net_hbc7_is_navigation(uint32_t force_main, uint32_t load_flags, uint32_t doc_uri_flag);
+int32_t fb_net_hbc7_should_intercept_ok(uint32_t has_ctrl, uint32_t has_loadinfo, uint32_t bypass_sw, uint32_t internal_redir);
+int32_t fb_net_hbc7_is_doc_or_subdoc(uint32_t is_doc, uint32_t is_subdoc);
+int32_t fb_net_hbc7_do_notify_start(uint32_t has_listener, uint32_t already_called);
+int32_t fb_net_hbc7_strip_body_hdr(uint32_t rewrite_get, uint32_t http_status, uint32_t is_get_method);
+int32_t fb_net_hbc7_non_hsts_upgrade(uint32_t redir_flags, uint32_t sts_flag, uint32_t hsts_status);
+int32_t fb_net_hbc7_prop_ref_needed(uint32_t succeeded, uint32_t has_ref);
+int32_t fb_net_hbc7_tracing_disabled(uint32_t enabled);
+int32_t fb_net_hbc7_bypass_sw(uint32_t load_flags, uint32_t bypass_mask);
+int32_t fb_net_hbc7_add_cookies_skip(uint32_t load_flags, uint32_t anon_mask);
+
+int32_t fb_net_nu3_sec_same_ptr(uint32_t has_src, uint32_t ptr_eq);
+int32_t fb_net_nu3_sec_missing_uri(uint32_t has_src, uint32_t has_tgt);
+int32_t fb_net_nu3_sec_scheme_mismatch(uint32_t get_failed, uint32_t is_failed, uint32_t same_scheme);
+int32_t fb_net_nu3_sec_file_allow_all(uint32_t strict_policy);
+int32_t fb_net_nu3_sec_port_eq(int32_t port_a, int32_t port_b);
+int32_t fb_net_nu3_redir_not_internal(uint32_t flags, uint32_t internal_mask);
+int32_t fb_net_nu3_redir_not_hsts(uint32_t flags, uint32_t sts_mask);
+int32_t fb_net_nu3_strip_auth_skip(uint32_t flags, uint32_t sts_mask, uint32_t internal_mask);
+int32_t fb_net_nu3_coep_credentialless(int32_t code, uint32_t enabled);
+int32_t fb_net_nu3_disp_inline_or_empty(uint32_t is_empty, uint32_t is_inline, uint32_t is_filename);
+
+int32_t fb_net_hhd_clamp_i32(int32_t val, int32_t lo, int32_t hi);
+uint32_t fb_net_hhd_clamp_u32(uint32_t val, uint32_t lo, uint32_t hi);
+int32_t fb_net_hhd_pref_ok(uint32_t succeeded, uint32_t val);
+int32_t fb_net_hhd_http_ver_map(uint32_t is_11, uint32_t is_09);
+int32_t fb_net_hhd_proxy_ver_is_11(uint32_t is_11);
+int32_t fb_net_hhd_nonneg_or_zero(int32_t val);
+int32_t fb_net_hhd_ratio_valid(float ratio);
+int32_t fb_net_hhd_burst_or_one(int32_t val);
+int32_t fb_net_hhd_dict_enc_append(uint32_t succeeded, uint32_t is_empty);
+int32_t fb_net_hhd_diag_trigger(uint32_t has_pref, uint32_t succeeded, uint32_t val, uint32_t has_mgr);
+
+int32_t fb_net_hcm_global_pressure(uint32_t idle, uint32_t active, uint32_t max_conns);
+int32_t fb_net_hcm_global_pressure_active(uint32_t idle, uint32_t active, uint32_t max_conns, uint32_t h2_enabled);
+int32_t fb_net_hcm_global_pressure_done(uint32_t idle, uint32_t active, uint32_t max_conns);
+uint32_t fb_net_hcm_idle_close_excess(uint32_t idle, uint32_t active, uint32_t max_conns);
+int32_t fb_net_hcm_make_new_err_norm(uint32_t is_not_avail);
+int32_t fb_net_hcm_inner_disallow_h2(uint32_t caps, uint32_t disallow_mask);
+int32_t fb_net_hcm_is_ws_or_wt(uint32_t is_ws, uint32_t is_wt);
+int32_t fb_net_hcm_not_blocking_or_unblocked(uint32_t caps, uint32_t blocking_mask, uint32_t unblocked_mask);
+int32_t fb_net_hcm_step_hard_err(uint32_t succeeded, uint32_t is_not_avail);
+int32_t fb_net_hcm_only_urgent_flag(uint64_t idle_len);
+
+int32_t fb_net_htx_complete_on_h23(uint32_t is_complete, uint32_t succeeded, uint32_t is_h23);
+int32_t fb_net_htx_reset_already_done(uint32_t is_reset, uint32_t is_complete, uint32_t is_h23);
+int32_t fb_net_htx_partial_transfer(uint32_t has_chunked_or_cl, uint32_t succeeded, uint32_t is_complete);
+int32_t fb_net_htx_partial_is_2xx_h11(uint32_t code, uint32_t is_h11_or_gt);
+int32_t fb_net_htx_partial_strict(uint32_t is_strict, uint32_t has_chunked, uint32_t chunk_rem_nz, uint32_t is_strict_chunked, uint32_t content_decoding, uint32_t decoding_check);
+int32_t fb_net_htx_keep_conn_sticky(uint32_t caps, uint32_t sticky_mask);
+int32_t fb_net_htx_restart_max_attempts(uint32_t restart_cnt, uint32_t max_attempts);
+int32_t fb_net_htx_status_is_1xx(uint32_t status);
+int32_t fb_net_htx_early_hints_103(uint32_t status, uint32_t pref_on, uint32_t is_h11);
+int32_t fb_net_htx_h23_tls_alert_abort(uint32_t is_h23, uint32_t is_tls_alert);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

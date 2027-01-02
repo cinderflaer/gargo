@@ -1867,8 +1867,15 @@ nsresult nsHttpConnectionMgr::MakeNewConnection(
   // because we have already determined there are no idle connections
   // to our destination
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hcm_global_pressure(static_cast<uint32_t>(mNumIdleConns),
+                                 static_cast<uint32_t>(mNumActiveConns),
+                                 static_cast<uint32_t>(mMaxConns)) != 0 &&
+      profiler_thread_is_being_profiled_for_markers()) {
+#else
   if (mNumIdleConns + mNumActiveConns + 1 >= mMaxConns &&
       profiler_thread_is_being_profiled_for_markers()) {
+#endif
     // The marker payload has no 16-bit integer format.
     uint32_t active = mNumActiveConns;
     uint32_t idle = mNumIdleConns;
@@ -1900,14 +1907,29 @@ nsresult nsHttpConnectionMgr::MakeNewConnection(
         iter.Next();
         continue;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      entry->CloseIdleConnections(fb_net_hcm_idle_close_excess(
+          static_cast<uint32_t>(mNumIdleConns),
+          static_cast<uint32_t>(mNumActiveConns),
+          static_cast<uint32_t>(mMaxConns)));
+#else
       entry->CloseIdleConnections((mNumIdleConns + mNumActiveConns + 1) -
                                   mMaxConns);
+#endif
       iter.Next();
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hcm_global_pressure_active(
+          static_cast<uint32_t>(mNumIdleConns),
+          static_cast<uint32_t>(mNumActiveConns),
+          static_cast<uint32_t>(mMaxConns),
+          StaticPrefs::network_http_http2_enabled() ? 1u : 0u) != 0) {
+#else
   if ((mNumIdleConns + mNumActiveConns + 1 >= mMaxConns) && mNumActiveConns &&
       StaticPrefs::network_http_http2_enabled()) {
+#endif
     // If the global number of connections is preventing the opening of new
     // connections to a host without idle connections, then close any spdy
     // ASAP.
@@ -1918,7 +1940,14 @@ nsresult nsHttpConnectionMgr::MakeNewConnection(
       while (entry->MakeFirstActiveSpdyConnDontReuse()) {
         // Stop on <= (particularly =) because this dontreuse
         // causes async close.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_hcm_global_pressure_done(
+                static_cast<uint32_t>(mNumIdleConns),
+                static_cast<uint32_t>(mNumActiveConns),
+                static_cast<uint32_t>(mMaxConns)) != 0) {
+#else
         if (mNumIdleConns + mNumActiveConns + 1 <= mMaxConns) {
+#endif
           goto outerLoopEnd;
         }
       }
@@ -1941,7 +1970,13 @@ nsresult nsHttpConnectionMgr::MakeNewConnection(
          "CreateDnsAndConnectSocket() hard failure.\n",
          ent->mConnInfo->HashKey().get(), trans));
     trans->Close(rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_hcm_make_new_err_norm(rv == NS_ERROR_NOT_AVAILABLE ? 1u : 0u) !=
+        0)
+      rv = NS_ERROR_FAILURE;
+#else
     if (rv == NS_ERROR_NOT_AVAILABLE) rv = NS_ERROR_FAILURE;
+#endif
     return rv;
   }
 
@@ -2009,7 +2044,12 @@ nsresult nsHttpConnectionMgr::TryStartInnerConnection(
   // The proxy refused this transaction's CONNECT over HTTP/2, so it needs a
   // fresh outer connection instead of the shared HTTP/2 one in the wildcard
   // entry. Declining here leaves that to MakeNewConnection.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hcm_inner_disallow_h2(trans->Caps(),
+                                   NS_HTTP_DISALLOW_HTTP2_PROXY) != 0) {
+#else
   if (trans->Caps() & NS_HTTP_DISALLOW_HTTP2_PROXY) {
+#endif
     LOG(("TryStartInnerConnection needs a fresh outer connection [trans=%p]",
          trans));
     return NS_ERROR_NOT_AVAILABLE;
@@ -2097,7 +2137,13 @@ nsresult nsHttpConnectionMgr::TryDispatchTransaction(
     // The WebSocket transaction doesn't have a connection set (it was queued
     // without one in DnsAndConnectSocket::SetupConn to avoid triggering reclaim
     // when we clear it here).
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool hcmIsWs = trans->IsWebsocketUpgrade();
+    const bool hcmIsWt = !hcmIsWs ? trans->IsForWebTransport() : false;
+    if (fb_net_hcm_is_ws_or_wt(hcmIsWs ? 1u : 0u, hcmIsWt ? 1u : 0u) != 0) {
+#else
     if (trans->IsWebsocketUpgrade() || trans->IsForWebTransport()) {
+#endif
       // First check if there's an H2 session available (from existing tunnel)
       // This handles the case where the tunnel was already established and the
       // WebSocket transaction was reset to wait for H2 negotiation.
@@ -2208,8 +2254,14 @@ nsresult nsHttpConnectionMgr::TryDispatchTransaction(
   // currently processing one or more blocking transactions then we
   // need to just leave it in the queue until those are complete unless it is
   // explicitly marked as unblocked.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!(caps & NS_HTTP_LOAD_AS_BLOCKING)) {
+    if (fb_net_hcm_not_blocking_or_unblocked(caps, NS_HTTP_LOAD_AS_BLOCKING,
+                                             NS_HTTP_LOAD_UNBLOCKED) != 0) {
+#else
   if (!(caps & NS_HTTP_LOAD_AS_BLOCKING)) {
     if (!(caps & NS_HTTP_LOAD_UNBLOCKED)) {
+#endif
       nsIRequestContext* requestContext = trans->RequestContext();
       if (requestContext) {
         uint32_t blockers = 0;
@@ -2341,7 +2393,12 @@ nsresult nsHttpConnectionMgr::TryDispatchTransaction(
       LOG(("   dispatched step 3.5 (async inner conn) trans=%p\n", trans));
       return NS_ERROR_NOT_AVAILABLE;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_hcm_step_hard_err(NS_SUCCEEDED(rv) ? 1u : 0u,
+                                 rv == NS_ERROR_NOT_AVAILABLE ? 1u : 0u) != 0) {
+#else
     if (rv != NS_ERROR_NOT_AVAILABLE) {
+#endif
       LOG(("   failed step 3.5 (%" PRIx32 ") trans=%p\n",
            static_cast<uint32_t>(rv), trans));
       // As MakeNewConnection does: DispatchPendingQ drops a transaction that
@@ -2413,7 +2470,13 @@ nsresult nsHttpConnectionMgr::TryDispatchTransaction(
 nsresult nsHttpConnectionMgr::TryDispatchTransactionOnIdleConn(
     ConnectionEntry* ent, PendingTransactionInfo* pendingTransInfo,
     bool respectUrgency, bool* allUrgent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool onlyUrgent =
+      fb_net_hcm_only_urgent_flag(
+          static_cast<uint64_t>(ent->IdleConnectionsLength())) != 0;
+#else
   bool onlyUrgent = !!ent->IdleConnectionsLength();
+#endif
 
   nsHttpTransaction* trans = pendingTransInfo->Transaction();
   bool urgentTrans =

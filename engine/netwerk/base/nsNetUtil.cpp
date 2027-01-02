@@ -2572,6 +2572,17 @@ bool NS_SecurityCompareURIs(nsIURI* aSourceURI, nsIURI* aTargetURI,
   // security purposes.  Otherwise, for example, two javascript: URIs that
   // are otherwise unrelated could end up "same origin", which would be
   // unfortunate.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nu3_sec_same_ptr(aSourceURI ? 1u : 0u,
+                              aSourceURI == aTargetURI ? 1u : 0u) != 0) {
+    return true;
+  }
+
+  if (fb_net_nu3_sec_missing_uri(aSourceURI ? 1u : 0u,
+                                 aTargetURI ? 1u : 0u) != 0) {
+    return false;
+  }
+#else
   if (aSourceURI && aSourceURI == aTargetURI) {
     return true;
   }
@@ -2579,6 +2590,7 @@ bool NS_SecurityCompareURIs(nsIURI* aSourceURI, nsIURI* aTargetURI,
   if (!aTargetURI || !aSourceURI) {
     return false;
   }
+#endif
 
   // If either URI is a nested URI, get the base URI
   nsCOMPtr<nsIURI> sourceBaseURI = NS_GetInnermostURI(aSourceURI);
@@ -2635,9 +2647,21 @@ bool NS_SecurityCompareURIs(nsIURI* aSourceURI, nsIURI* aTargetURI,
   // Compare schemes
   nsAutoCString targetScheme;
   bool sameScheme = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool getSchemeFailed =
+      NS_FAILED(targetBaseURI->GetScheme(targetScheme));
+  const bool schemeIsFailed =
+      !getSchemeFailed
+          ? NS_FAILED(sourceBaseURI->SchemeIs(targetScheme.get(), &sameScheme))
+          : false;
+  if (fb_net_nu3_sec_scheme_mismatch(getSchemeFailed ? 1u : 0u,
+                                     schemeIsFailed ? 1u : 0u,
+                                     sameScheme ? 1u : 0u) != 0) {
+#else
   if (NS_FAILED(targetBaseURI->GetScheme(targetScheme)) ||
       NS_FAILED(sourceBaseURI->SchemeIs(targetScheme.get(), &sameScheme)) ||
       !sameScheme) {
+#endif
     // Not same-origin if schemes differ
     return false;
   }
@@ -2645,7 +2669,12 @@ bool NS_SecurityCompareURIs(nsIURI* aSourceURI, nsIURI* aTargetURI,
   // For file scheme, reject unless the files are identical.
   if (targetScheme.EqualsLiteral("file")) {
     // in traditional unsafe behavior all files are the same origin
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_nu3_sec_file_allow_all(aStrictFileOriginPolicy ? 1u : 0u) != 0)
+      return true;
+#else
     if (!aStrictFileOriginPolicy) return true;
+#endif
 
     nsCOMPtr<nsIFileURL> sourceFileURL(do_QueryInterface(sourceBaseURI));
     nsCOMPtr<nsIFileURL> targetFileURL(do_QueryInterface(targetBaseURI));
@@ -2698,7 +2727,12 @@ bool NS_SecurityCompareURIs(nsIURI* aSourceURI, nsIURI* aTargetURI,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_nu3_sec_port_eq(NS_GetRealPort(targetBaseURI),
+                                NS_GetRealPort(sourceBaseURI)) != 0;
+#else
   return NS_GetRealPort(targetBaseURI) == NS_GetRealPort(sourceBaseURI);
+#endif
 }
 
 bool NS_URIIsLocalFile(nsIURI* aURI) {
@@ -2713,7 +2747,12 @@ bool NS_URIIsLocalFile(nsIURI* aURI) {
 
 bool NS_IsInternalSameURIRedirect(nsIChannel* aOldChannel,
                                   nsIChannel* aNewChannel, uint32_t aFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nu3_redir_not_internal(
+          aFlags, nsIChannelEventSink::REDIRECT_INTERNAL) != 0) {
+#else
   if (!(aFlags & nsIChannelEventSink::REDIRECT_INTERNAL)) {
+#endif
     return false;
   }
 
@@ -2731,7 +2770,13 @@ bool NS_IsInternalSameURIRedirect(nsIChannel* aOldChannel,
 
 bool NS_IsHSTSUpgradeRedirect(nsIChannel* aOldChannel, nsIChannel* aNewChannel,
                               uint32_t aFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nu3_redir_not_hsts(aFlags,
+                                nsIChannelEventSink::REDIRECT_STS_UPGRADE) !=
+      0) {
+#else
   if (!(aFlags & nsIChannelEventSink::REDIRECT_STS_UPGRADE)) {
+#endif
     return false;
   }
 
@@ -2765,8 +2810,14 @@ bool NS_ShouldRemoveAuthHeaderOnRedirect(nsIChannel* aOldChannel,
   // - internal redirects/HSTS upgrades
   // - same origin redirects
   // Ref: https://fetch.spec.whatwg.org/#http-redirect-fetch
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nu3_strip_auth_skip(aFlags,
+                                 nsIChannelEventSink::REDIRECT_STS_UPGRADE,
+                                 nsIChannelEventSink::REDIRECT_INTERNAL) != 0) {
+#else
   if ((aFlags & (nsIChannelEventSink::REDIRECT_STS_UPGRADE |
                  nsIChannelEventSink::REDIRECT_INTERNAL))) {
+#endif
     // this is an internal redirect do not strip auth header
     return false;
   }
@@ -2808,8 +2859,12 @@ NS_GetCrossOriginEmbedderPolicyFromHeader(
   if (fbCoep == 1) {
     return nsILoadInfo::EMBEDDER_POLICY_REQUIRE_CORP;
   }
-  if (fbCoep == 2 &&
-      IsCoepCredentiallessEnabled(aIsOriginTrialCoepCredentiallessEnabled)) {
+  if (fb_net_nu3_coep_credentialless(
+          fbCoep,
+          (fbCoep == 2 &&
+           IsCoepCredentiallessEnabled(aIsOriginTrialCoepCredentiallessEnabled))
+              ? 1u
+              : 0u) != 0) {
     return nsILoadInfo::EMBEDDER_POLICY_CREDENTIALLESS;
   }
   if (fbCoep >= 0) {
@@ -2865,11 +2920,23 @@ uint32_t NS_GetContentDispositionFromToken(const nsAString& aDispToken) {
   // value should be treated as "attachment"
   // If all of these tests eval to false, then we have a content-disposition of
   // "attachment" or unknown
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool dispEmpty = aDispToken.IsEmpty();
+  const bool dispInline =
+      !dispEmpty ? aDispToken.LowerCaseEqualsLiteral("inline") : false;
+  const bool dispFilename =
+      (!dispEmpty && !dispInline)
+          ? StringHead(aDispToken, 8).LowerCaseEqualsLiteral("filename")
+          : false;
+  if (fb_net_nu3_disp_inline_or_empty(dispEmpty ? 1u : 0u, dispInline ? 1u : 0u,
+                                      dispFilename ? 1u : 0u) != 0) {
+#else
   if (aDispToken.IsEmpty() || aDispToken.LowerCaseEqualsLiteral("inline") ||
       // Broken sites just send
       // Content-Disposition: filename="file"
       // without a disposition token... screen those out.
       StringHead(aDispToken, 8).LowerCaseEqualsLiteral("filename")) {
+#endif
     return nsIChannel::DISPOSITION_INLINE;
   }
 

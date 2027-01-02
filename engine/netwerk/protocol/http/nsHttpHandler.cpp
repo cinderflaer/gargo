@@ -1341,7 +1341,12 @@ void nsHttpHandler::PrefsChanged(const char* pref) {
 
   if (PREF_CHANGED(UA_PREF("compatMode.firefox"))) {
     rv = Preferences::GetBool(UA_PREF("compatMode.firefox"), &cVar);
+#ifdef MOZ_FIREBLOOD_GECKO
+    mCompatFirefoxEnabled =
+        fb_net_hhd_pref_ok(NS_SUCCEEDED(rv) ? 1u : 0u, cVar ? 1u : 0u) != 0;
+#else
     mCompatFirefoxEnabled = (NS_SUCCEEDED(rv) && cVar);
+#endif
     mUserAgentIsDirty = true;
   }
 
@@ -1370,21 +1375,35 @@ void nsHttpHandler::PrefsChanged(const char* pref) {
   if (PREF_CHANGED(HTTP_PREF("keep-alive.timeout"))) {
     rv = Preferences::GetInt(HTTP_PREF("keep-alive.timeout"), &val);
     if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      mIdleTimeout = PR_SecondsToInterval(fb_net_hhd_clamp_i32(val, 1, 0xffff));
+#else
       mIdleTimeout = PR_SecondsToInterval(std::clamp(val, 1, 0xffff));
+#endif
     }
   }
 
   if (PREF_CHANGED(HTTP_PREF("request.max-attempts"))) {
     rv = Preferences::GetInt(HTTP_PREF("request.max-attempts"), &val);
     if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      mMaxRequestAttempts =
+          static_cast<uint16_t>(fb_net_hhd_clamp_i32(val, 1, 0xffff));
+#else
       mMaxRequestAttempts = (uint16_t)std::clamp(val, 1, 0xffff);
+#endif
     }
   }
 
   if (PREF_CHANGED(HTTP_PREF("request.max-start-delay"))) {
     rv = Preferences::GetInt(HTTP_PREF("request.max-start-delay"), &val);
     if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      mMaxRequestDelay =
+          static_cast<uint16_t>(fb_net_hhd_clamp_i32(val, 0, 0xffff));
+#else
       mMaxRequestDelay = (uint16_t)std::clamp(val, 0, 0xffff);
+#endif
       if (mConnMgr) {
         rv = mConnMgr->UpdateParam(nsHttpConnectionMgr::MAX_REQUEST_DELAY,
                                    mMaxRequestDelay);
@@ -1401,22 +1420,36 @@ void nsHttpHandler::PrefsChanged(const char* pref) {
   if (PREF_CHANGED(HTTP_PREF("response.timeout"))) {
     rv = Preferences::GetInt(HTTP_PREF("response.timeout"), &val);
     if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      mResponseTimeout =
+          PR_SecondsToInterval(fb_net_hhd_clamp_i32(val, 0, 0xffff));
+#else
       mResponseTimeout = PR_SecondsToInterval(std::clamp(val, 0, 0xffff));
+#endif
     }
   }
 
   if (PREF_CHANGED(HTTP_PREF("network-changed.timeout"))) {
     rv = Preferences::GetInt(HTTP_PREF("network-changed.timeout"), &val);
     if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      mNetworkChangedTimeout = fb_net_hhd_clamp_i32(val, 1, 600) * 1000;
+#else
       mNetworkChangedTimeout = std::clamp(val, 1, 600) * 1000;
+#endif
     }
   }
 
   if (PREF_CHANGED(HTTP_PREF("max-connections"))) {
     rv = Preferences::GetInt(HTTP_PREF("max-connections"), &val);
     if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      mMaxConnections = static_cast<uint16_t>(fb_net_hhd_clamp_u32(
+          static_cast<uint32_t>(val), 1u, MaxSocketCount()));
+#else
       mMaxConnections =
           (uint16_t)std::clamp((uint32_t)val, (uint32_t)1, MaxSocketCount());
+#endif
 
       if (mConnMgr) {
         rv = mConnMgr->UpdateParam(nsHttpConnectionMgr::MAX_CONNECTIONS,
@@ -1517,6 +1550,15 @@ void nsHttpHandler::PrefsChanged(const char* pref) {
     nsAutoCString httpVersion;
     Preferences::GetCString(HTTP_PREF("version"), httpVersion);
     if (!httpVersion.IsVoid()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      const int32_t mappedHv = fb_net_hhd_http_ver_map(
+          httpVersion.EqualsLiteral("1.1") ? 1u : 0u,
+          httpVersion.EqualsLiteral("0.9") ? 1u : 0u);
+      mHttpVersion = (mappedHv == 11)
+                         ? HttpVersion::v1_1
+                         : (mappedHv == 9 ? HttpVersion::v0_9
+                                          : HttpVersion::v1_0);
+#else
       if (httpVersion.EqualsLiteral("1.1")) {
         mHttpVersion = HttpVersion::v1_1;
       } else if (httpVersion.EqualsLiteral("0.9")) {
@@ -1524,6 +1566,7 @@ void nsHttpHandler::PrefsChanged(const char* pref) {
       } else {
         mHttpVersion = HttpVersion::v1_0;
       }
+#endif
     }
   }
 
@@ -1531,11 +1574,19 @@ void nsHttpHandler::PrefsChanged(const char* pref) {
     nsAutoCString httpVersion;
     Preferences::GetCString(HTTP_PREF("proxy.version"), httpVersion);
     if (!httpVersion.IsVoid()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      mProxyHttpVersion =
+          fb_net_hhd_proxy_ver_is_11(httpVersion.EqualsLiteral("1.1") ? 1u
+                                                                      : 0u) != 0
+              ? HttpVersion::v1_1
+              : HttpVersion::v1_0;
+#else
       if (httpVersion.EqualsLiteral("1.1")) {
         mProxyHttpVersion = HttpVersion::v1_1;
       } else {
         mProxyHttpVersion = HttpVersion::v1_0;
       }
+#endif
       // it does not make sense to issue a HTTP/0.9 request to a proxy server
     }
   }
@@ -1581,7 +1632,13 @@ void nsHttpHandler::PrefsChanged(const char* pref) {
       nsAutoCString acceptDictionaryEncodings;
       nsresult rvDic = Preferences::GetCString(
           HTTP_PREF("accept-encoding.dictionary"), acceptDictionaryEncodings);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_hhd_dict_enc_append(
+              NS_SUCCEEDED(rvDic) ? 1u : 0u,
+              acceptDictionaryEncodings.IsEmpty() ? 1u : 0u) != 0) {
+#else
       if (NS_SUCCEEDED(rvDic) && !acceptDictionaryEncodings.IsEmpty()) {
+#endif
         acceptEncodings.Append(", "_ns);
         acceptEncodings.Append(acceptDictionaryEncodings);
         rv = SetAcceptEncodings(acceptEncodings.get(), true, true);
@@ -1727,9 +1784,16 @@ void nsHttpHandler::PrefsChanged(const char* pref) {
   // a bunch of information to the console
   if (pref && PREF_CHANGED(HTTP_PREF("diagnostics"))) {
     rv = Preferences::GetBool(HTTP_PREF("diagnostics"), &cVar);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_hhd_diag_trigger(1u, NS_SUCCEEDED(rv) ? 1u : 0u, cVar ? 1u : 0u,
+                                mConnMgr ? 1u : 0u) != 0) {
+      mConnMgr->PrintDiagnostics();
+    }
+#else
     if (NS_SUCCEEDED(rv) && cVar) {
       if (mConnMgr) mConnMgr->PrintDiagnostics();
     }
+#endif
   }
 
   if (PREF_CHANGED(HTTP_PREF("throttle.enable"))) {
@@ -1778,7 +1842,11 @@ void nsHttpHandler::PrefsChanged(const char* pref) {
 
   if (PREF_CHANGED(HTTP_PREF("send_window_size"))) {
     (void)Preferences::GetInt(HTTP_PREF("send_window_size"), &val);
+#ifdef MOZ_FIREBLOOD_GECKO
+    mSendWindowSize = fb_net_hhd_nonneg_or_zero(val);
+#else
     mSendWindowSize = val >= 0 ? val : 0;
+#endif
   }
 
   if (PREF_CHANGED(HTTP_PREF("on_click_priority"))) {
@@ -1813,7 +1881,11 @@ void nsHttpHandler::PrefsChanged(const char* pref) {
     rv = Preferences::GetFloat(HTTP_PREF("focused_window_transaction_ratio"),
                                &ratio);
     if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_hhd_ratio_valid(ratio) != 0) {
+#else
       if (ratio > 0 && ratio < 1) {
+#endif
         auto lockedRatio = mFocusedWindowTransactionRatio.Lock();
         *lockedRatio = ratio;
       } else {
@@ -1896,7 +1968,11 @@ void nsHttpHandler::PrefsChanged(const char* pref) {
   if (PREF_CHANGED(HTTP_PREF("pacing.requests.burst"))) {
     rv = Preferences::GetInt(HTTP_PREF("pacing.requests.burst"), &val);
     if (NS_SUCCEEDED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      mRequestTokenBucketBurst = fb_net_hhd_burst_or_one(val);
+#else
       mRequestTokenBucketBurst = val ? val : 1;
+#endif
       requestTokenBucketUpdated = true;
     }
   }
