@@ -621,7 +621,12 @@ nsresult EditorBase::InstallEventListeners() {
   // document or create an event listener.  So, these checks should be
   // MOZ_DIAGNOSTIC_ASSERT instead.
   MOZ_ASSERT(GetDocument());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_edb_install_el_bad(
+          GetDocument() ? 1 : 0, mEventListener ? 1 : 0))) {
+#else
   if (MOZ_UNLIKELY(!GetDocument()) || NS_WARN_IF(!mEventListener)) {
+#endif
     return NS_ERROR_NOT_INITIALIZED;
   }
 
@@ -666,7 +671,13 @@ void EditorBase::RemoveEventListeners() {
 }
 
 bool EditorBase::IsListeningToEvents() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_edb_is_listening_events(
+      mEventListener ? 1 : 0,
+      (mEventListener && mEventListener->DetachedFromEditor()) ? 1 : 0);
+#else
   return mEventListener && !mEventListener->DetachedFromEditor();
+#endif
 }
 
 bool EditorBase::GetDesiredSpellCheckState() {
@@ -707,7 +718,14 @@ bool EditorBase::GetDesiredSpellCheckState() {
 
   // XXX I'm not sure whether we don't use this path when we're a plaintext mail
   // composer.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb_spell_is_html_not_plain_mail(
+          IsHTMLEditor() ? 1 : 0,
+          (IsHTMLEditor() && AsHTMLEditor()->IsPlaintextMailComposer()) ? 1
+                                                                        : 0)) {
+#else
   if (IsHTMLEditor() && !AsHTMLEditor()->IsPlaintextMailComposer()) {
+#endif
     // Some of the page content might be editable and some not, if spellcheck=
     // is explicitly set anywhere, so if there's anything editable on the page,
     // return true and let the spellchecker figure it out.
@@ -787,7 +805,11 @@ NS_IMETHODIMP EditorBase::GetFlags(uint32_t* aFlags) {
 }
 
 NS_IMETHODIMP EditorBase::SetFlags(uint32_t aFlags) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb_set_flags_same(mFlags, aFlags)) {
+#else
   if (mFlags == aFlags) {
+#endif
     return NS_OK;
   }
 
@@ -807,7 +829,12 @@ NS_IMETHODIMP EditorBase::SetFlags(uint32_t aFlags) {
   // not available with `TextEditor` instance.
   MOZ_ASSERT_IF(IsTextEditor(), !(aFlags & nsIEditor::eEditorAllowInteraction));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isCalledByPostCreate =
+      fb_widget_edb_set_flags_is_post_create(mFlags, aFlags);
+#else
   const bool isCalledByPostCreate = (mFlags == ~aFlags);
+#endif
   const bool spellcheckerWasEnabled =
       !isCalledByPostCreate && CanEnableSpellCheck();
   const bool wasPasswordEditor = !isCalledByPostCreate && IsPasswordEditor();
@@ -821,18 +848,33 @@ NS_IMETHODIMP EditorBase::SetFlags(uint32_t aFlags) {
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb_set_flags_pw_changed(isCalledByPostCreate ? 1 : 0,
+                                         IsPasswordEditor() ? 1 : 0,
+                                         wasPasswordEditor ? 1 : 0)) {
+#else
   if (!isCalledByPostCreate && IsPasswordEditor() != wasPasswordEditor) {
+#endif
     AsTextEditor()->ResetPasswordMaskData();
   }
 
   // The flag change may cause the spellchecker state change
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb_set_flags_spell_changed(CanEnableSpellCheck() ? 1 : 0,
+                                            spellcheckerWasEnabled ? 1 : 0)) {
+#else
   if (CanEnableSpellCheck() != spellcheckerWasEnabled) {
+#endif
     SyncRealTimeSpell();
   }
 
   // If this is called from PostCreate(), it will update the IME state if it's
   // necessary.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb_set_flags_update_ime(mDidPostCreate ? 1 : 0)) {
+#else
   if (!mDidPostCreate) {
+#endif
     return NS_OK;
   }
 
@@ -876,36 +918,65 @@ bool EditorBase::IsSelectionEditable() {
     // XXX we just check that the anchor node is editable at the moment
     //     we should check that all nodes in the selection are editable
     const nsINode* anchorNode = SelectionRef().GetAnchorNode();
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_edb_sel_ed_text_ok(
+        anchorNode ? 1 : 0, (anchorNode && anchorNode->IsContent()) ? 1 : 0,
+        (anchorNode && anchorNode->IsEditable()) ? 1 : 0);
+#else
     return anchorNode && anchorNode->IsContent() && anchorNode->IsEditable();
+#endif
   }
 
   const nsINode* anchorNode = SelectionRef().GetAnchorNode();
   const nsINode* focusNode = SelectionRef().GetFocusNode();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb_sel_ed_missing_node(anchorNode ? 1 : 0,
+                                        focusNode ? 1 : 0)) {
+#else
   if (!anchorNode || !focusNode) {
+#endif
     return false;
   }
 
   // if anchorNode or focusNode is in a native anonymous subtree, HTMLEditor
   // shouldn't edit content in it.
   // XXX This must be a bug of Selection API.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(fb_widget_edb_sel_ed_in_nas(
+          anchorNode->IsInNativeAnonymousSubtree() ? 1 : 0,
+          focusNode->IsInNativeAnonymousSubtree() ? 1 : 0))) {
+#else
   if (MOZ_UNLIKELY(anchorNode->IsInNativeAnonymousSubtree() ||
                    focusNode->IsInNativeAnonymousSubtree())) {
+#endif
     return false;
   }
 
   // Per the editing spec as of June 2012: we have to have a selection whose
   // start and end nodes are editable, and which share an ancestor editing
   // host.  (Bug 766387.)
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool isSelectionEditable = fb_widget_edb_sel_ed_both_ed(
+      SelectionRef().RangeCount(), anchorNode->IsEditable() ? 1 : 0,
+      focusNode->IsEditable() ? 1 : 0);
+#else
   bool isSelectionEditable = SelectionRef().RangeCount() &&
                              anchorNode->IsEditable() &&
                              focusNode->IsEditable();
+#endif
   if (!isSelectionEditable) {
     return false;
   }
 
   const nsINode* commonAncestor =
       SelectionRef().GetAnchorFocusRange()->GetClosestCommonInclusiveAncestor();
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_widget_edb_sel_ed_common_loop(
+      commonAncestor ? 1 : 0,
+      (commonAncestor && commonAncestor->IsEditable()) ? 1 : 0)) {
+#else
   while (commonAncestor && !commonAncestor->IsEditable()) {
+#endif
     commonAncestor = commonAncestor->GetParentNode();
   }
   // If there is no editable common ancestor, return false.
@@ -917,7 +988,12 @@ NS_IMETHODIMP EditorBase::GetIsDocumentEditable(bool* aIsDocumentEditable) {
     return NS_ERROR_INVALID_ARG;
   }
   RefPtr<Document> document = GetDocument();
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aIsDocumentEditable =
+      fb_widget_edb_doc_ed_ok(document ? 1 : 0, IsModifiable() ? 1 : 0);
+#else
   *aIsDocumentEditable = document && IsModifiable();
+#endif
   return NS_OK;
 }
 
@@ -996,7 +1072,13 @@ nsresult EditorBase::GetSelection(SelectionType aSelectionType,
 
 Selection* EditorBase::GetExistingSelection(
     SelectionType aSelectionType) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb_get_sel_use_active(
+          aSelectionType == SelectionType::eNormal ? 1 : 0,
+          IsEditActionDataAvailable() ? 1 : 0)) {
+#else
   if (aSelectionType == SelectionType::eNormal && IsEditActionDataAvailable()) {
+#endif
     return &SelectionRef();
   }
   nsISelectionController* sc = GetSelectionController();
@@ -1008,7 +1090,13 @@ Selection* EditorBase::GetExistingSelection(
 
 nsFrameSelection* EditorBase::GetEditableFrameSelection() const {
   EditContext* editContext = GetEditActionEditContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_edb_frame_sel_skip_canvas(
+             editContext ? 1 : 0,
+             (editContext && editContext->IsCanvas()) ? 1 : 0)
+#else
   return editContext && editContext->IsCanvas()
+#endif
              ? nullptr
              : SelectionRef().GetFrameSelection();
 }
@@ -1026,7 +1114,12 @@ nsresult EditorBase::DoTransactionInternal(nsITransaction* aTransaction) {
           GetEditAction() != EditAction::eCut,
       !ShouldAlreadyHaveHandledBeforeInputEventDispatching());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb_do_tx_make_placeholder(mPlaceholderBatch ? 1 : 0,
+                                           mPlaceholderTransaction ? 1 : 0)) {
+#else
   if (mPlaceholderBatch && !mPlaceholderTransaction) {
+#endif
     MOZ_DIAGNOSTIC_ASSERT(mPlaceholderName);
     mPlaceholderTransaction = PlaceholderTransaction::Create(
         *this, *mPlaceholderName, std::move(mSelState));
@@ -1042,7 +1135,13 @@ nsresult EditorBase::DoTransactionInternal(nsITransaction* aTransaction) {
         "EditorBase::DoTransactionInternal() failed, but ignored");
 
     // A transient placeholder transaction is never put on the undo stack.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_edb_do_tx_track_top(
+            mTransactionManager ? 1 : 0,
+            placeholderTransaction->IsTransient() ? 1 : 0)) {
+#else
     if (mTransactionManager && !placeholderTransaction->IsTransient()) {
+#endif
       if (nsCOMPtr<nsITransaction> topTransaction =
               mTransactionManager->PeekUndoStack()) {
         if (RefPtr<EditTransactionBase> topTransactionBase =
@@ -1085,9 +1184,17 @@ nsresult EditorBase::DoTransactionInternal(nsITransaction* aTransaction) {
 
     // Nothing in the batch of a transient placeholder transaction is stored
     // for undo, even if undo is enabled during the batch.
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool storeForUndo = fb_widget_edb_do_tx_store_undo(
+        mTransactionManager ? 1 : 0, mPlaceholderTransaction ? 1 : 0,
+        (mPlaceholderTransaction && mPlaceholderTransaction->IsTransient())
+            ? 1
+            : 0);
+#else
     const bool storeForUndo =
         mTransactionManager &&
         (!mPlaceholderTransaction || !mPlaceholderTransaction->IsTransient());
+#endif
     if (storeForUndo) {
       RefPtr<TransactionManager> transactionManager(mTransactionManager);
       nsresult rv = transactionManager->DoTransaction(aTransaction);
@@ -1175,7 +1282,11 @@ NS_IMETHODIMP EditorBase::GetCanRedo(bool* aCanRedo) {
 }
 
 nsresult EditorBase::UndoAsAction(uint32_t aCount, nsIPrincipal* aPrincipal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb_undo_skip(aCount, IsReadonly() ? 1 : 0)) {
+#else
   if (aCount == 0 || IsReadonly()) {
+#endif
     return NS_OK;
   }
 
@@ -1209,7 +1320,12 @@ nsresult EditorBase::UndoAsAction(uint32_t aCount, nsIPrincipal* aPrincipal) {
   AutoUpdateViewBatch preventSelectionChangeEvent(*this, __FUNCTION__);
 
   NotifyEditorObservers(eNotifyEditorObserversOfBefore);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_edb_undo_destroyed_or_cant(CanUndo() ? 1 : 0,
+                                                      Destroyed() ? 1 : 0))) {
+#else
   if (NS_WARN_IF(!CanUndo()) || NS_WARN_IF(Destroyed())) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -1244,7 +1360,11 @@ nsresult EditorBase::UndoAsAction(uint32_t aCount, nsIPrincipal* aPrincipal) {
 }
 
 nsresult EditorBase::RedoAsAction(uint32_t aCount, nsIPrincipal* aPrincipal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb_redo_skip(aCount, IsReadonly() ? 1 : 0)) {
+#else
   if (aCount == 0 || IsReadonly()) {
+#endif
     return NS_OK;
   }
 
@@ -1278,7 +1398,12 @@ nsresult EditorBase::RedoAsAction(uint32_t aCount, nsIPrincipal* aPrincipal) {
   AutoUpdateViewBatch preventSelectionChangeEvent(*this, __FUNCTION__);
 
   NotifyEditorObservers(eNotifyEditorObserversOfBefore);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_edb_redo_destroyed_or_cant(CanRedo() ? 1 : 0,
+                                                      Destroyed() ? 1 : 0))) {
+#else
   if (NS_WARN_IF(!CanRedo()) || NS_WARN_IF(Destroyed())) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -1371,7 +1496,11 @@ void EditorBase::BeginPlaceholderTransaction(nsStaticAtom& aTransactionName,
     // and merging transactions in the undo stack, so don't save it while undo
     // is disabled.
     MOZ_ASSERT(mSelState.isNothing());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_edb_begin_ph_save_sel(IsUndoRedoEnabled() ? 1 : 0)) {
+#else
     if (IsUndoRedoEnabled()) {
+#endif
       mSelState.emplace();
       mSelState->SaveSelection(SelectionRef());
       // Composition transaction can modify multiple nodes and it merges text
@@ -1379,7 +1508,12 @@ void EditorBase::BeginPlaceholderTransaction(nsStaticAtom& aTransactionName,
       // So if current selection is into IME text node, it might be failed
       // to restore selection by UndoTransaction.
       // So we need update selection by range updater.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_edb_begin_ph_is_ime_txn(
+              mPlaceholderName == nsGkAtoms::IMETxnName ? 1 : 0)) {
+#else
       if (mPlaceholderName == nsGkAtoms::IMETxnName) {
+#endif
         RangeUpdaterRef().RegisterSelectionState(*mSelState);
       }
     }
@@ -1411,7 +1545,13 @@ void EditorBase::EndPlaceholderTransaction(
     // flushed and PresShell/PresContext/Frames may be dead. See bug 418470.
     // XXX Even if we're destroyed, we need to keep handling below because
     //     this method changes a lot of status.  We should rewrite this safer.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_edb_end_ph_should_scroll(
+            static_cast<int32_t>(aScrollSelectionIntoView),
+            static_cast<int32_t>(ScrollSelectionIntoView::Yes))) {
+#else
     if (aScrollSelectionIntoView == ScrollSelectionIntoView::Yes) {
+#endif
       DebugOnly<nsresult> rvIgnored = ScrollSelectionFocusIntoView();
       NS_WARNING_ASSERTION(
           NS_SUCCEEDED(rvIgnored),
@@ -1444,7 +1584,11 @@ void EditorBase::EndPlaceholderTransaction(
           "PlaceholderTransaction::EndPlaceHolderBatch() failed, but ignored");
       // notify editor observers of action but if composing, it's done by
       // compositionchange event handler.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_edb_end_ph_notify_end(mComposition ? 1 : 0)) {
+#else
       if (!mComposition) {
+#endif
         NotifyEditorObservers(eNotifyEditorObserversOfEnd);
       }
     } else if (!mComposition) {
@@ -1516,7 +1660,16 @@ MOZ_CAN_RUN_SCRIPT_BOUNDARY NS_IMETHODIMP EditorBase::BeginningOfDocument() {
   // If we're `TextEditor`, the first editable leaf node is a text node or
   // padding `<br>` element.  In the first case, we need to collapse selection
   // into it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb_beg_doc_first_is_text(
+          rootElement->GetFirstChild() ? 1 : 0,
+          (rootElement->GetFirstChild() &&
+           rootElement->GetFirstChild()->IsText())
+              ? 1
+              : 0)) {
+#else
   if (rootElement->GetFirstChild() && rootElement->GetFirstChild()->IsText()) {
+#endif
     firstEditableLeaf = rootElement->GetFirstChild();
   }
   if (!firstEditableLeaf) {
@@ -1564,7 +1717,11 @@ NS_IMETHODIMP EditorBase::GetDocumentModified(bool* aOutDocModified) {
       NS_SUCCEEDED(rvIgnored),
       "EditorBase::GetModificationCount() failed, but ignored");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aOutDocModified = fb_widget_edb_doc_modified(modCount);
+#else
   *aOutDocModified = (modCount != 0);
+#endif
   return NS_OK;
 }
 
@@ -1618,8 +1775,15 @@ nsresult EditorBase::ComputeValueInternal(const nsAString& aFormatType,
 #else
   if (aFormatType.LowerCaseEqualsLiteral("text/plain") &&
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_widget_edb_compute_val_skip_flags(
+          aDocumentEncoderFlags,
+          static_cast<uint32_t>(nsIDocumentEncoder::OutputSelectionOnly),
+          static_cast<uint32_t>(nsIDocumentEncoder::OutputWrap))) {
+#else
       !(aDocumentEncoderFlags & (nsIDocumentEncoder::OutputSelectionOnly |
                                  nsIDocumentEncoder::OutputWrap))) {
+#endif
     // Shortcut for empty editor case.
     if (IsEmpty()) {
       aOutputString.Truncate();
@@ -1670,8 +1834,14 @@ already_AddRefed<nsIDocumentEncoder> EditorBase::GetAndInitDocEncoder(
   MOZ_ASSERT(IsEditActionDataAvailable());
 
   nsCOMPtr<nsIDocumentEncoder> docEncoder;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb_doc_enc_need_create(
+          mCachedDocumentEncoder ? 1 : 0,
+          mCachedDocumentEncoderType.Equals(aFormatType) ? 1 : 0)) {
+#else
   if (!mCachedDocumentEncoder ||
       !mCachedDocumentEncoderType.Equals(aFormatType)) {
+#endif
     nsAutoCString formatType;
     LossyAppendUTF16toASCII(aFormatType, formatType);
     docEncoder = do_createDocumentEncoder(PromiseFlatCString(formatType).get());
@@ -1721,7 +1891,13 @@ already_AddRefed<nsIDocumentEncoder> EditorBase::GetAndInitDocEncoder(
   // Set the selection, if appropriate.
   // We do this either if the OutputSelectionOnly flag is set,
   // in which case we use our existing selection ...
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb_doc_enc_sel_only(
+          aDocumentEncoderFlags,
+          static_cast<uint32_t>(nsIDocumentEncoder::OutputSelectionOnly))) {
+#else
   if (aDocumentEncoderFlags & nsIDocumentEncoder::OutputSelectionOnly) {
+#endif
     if (NS_FAILED(docEncoder->SetSelection(&SelectionRef()))) {
       NS_WARNING("nsIDocumentEncoder::SetSelection() failed");
       return nullptr;
@@ -1734,7 +1910,12 @@ already_AddRefed<nsIDocumentEncoder> EditorBase::GetAndInitDocEncoder(
     if (NS_WARN_IF(!rootElement)) {
       return nullptr;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_edb_doc_enc_not_body(
+            rootElement->IsHTMLElement(nsGkAtoms::body) ? 1 : 0)) {
+#else
     if (!rootElement->IsHTMLElement(nsGkAtoms::body)) {
+#endif
       if (NS_FAILED(docEncoder->SetContainerNode(rootElement))) {
         NS_WARNING("nsIDocumentEncoder::SetContainerNode() failed");
         return nullptr;
@@ -1747,7 +1928,15 @@ already_AddRefed<nsIDocumentEncoder> EditorBase::GetAndInitDocEncoder(
 
 bool EditorBase::AreClipboardCommandsUnconditionallyEnabled() const {
   Document* document = GetDocument();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_edb_clip_cmd_uncond_ok(
+      document ? 1 : 0,
+      (document && document->AreClipboardCommandsUnconditionallyEnabled())
+          ? 1
+          : 0);
+#else
   return document && document->AreClipboardCommandsUnconditionallyEnabled();
+#endif
 }
 
 bool EditorBase::CheckForClipboardCommandListener(
@@ -1784,7 +1973,12 @@ bool EditorBase::CheckForClipboardCommandListener(
 
   while (et) {
     EventListenerManager* elm = et->GetExistingListenerManager();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_edb_clip_listener_has(
+            elm ? 1 : 0, (elm && elm->HasListenersFor(aCommand)) ? 1 : 0)) {
+#else
     if (elm && elm->HasListenersFor(aCommand)) {
+#endif
       return true;
     }
     InternalClipboardEvent event(true, aEventMessage);
@@ -1841,8 +2035,14 @@ EditorBase::DispatchClipboardEventAndUpdateClipboard(
     AsHTMLEditor()->mLastCollapsibleWhiteSpaceAppendedTextNode = nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isPasting = fb_widget_edb_disp_clip_is_pasting(
+      static_cast<uint32_t>(aEventMessage), static_cast<uint32_t>(ePaste),
+      static_cast<uint32_t>(ePasteNoFormatting));
+#else
   const bool isPasting =
       aEventMessage == ePaste || aEventMessage == ePasteNoFormatting;
+#endif
   if (isPasting) {
     CommitComposition();
     if (NS_WARN_IF(Destroyed())) {
@@ -1856,8 +2056,15 @@ EditorBase::DispatchClipboardEventAndUpdateClipboard(
   }
 
   const RefPtr<Selection> sel = [&]() {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_edb_disp_clip_use_copy_sel(
+            IsHTMLEditor() ? 1 : 0, static_cast<uint32_t>(aEventMessage),
+            static_cast<uint32_t>(eCopy),
+            (IsHTMLEditor() && SelectionRef().IsCollapsed()) ? 1 : 0)) {
+#else
     if (IsHTMLEditor() && aEventMessage == eCopy &&
         SelectionRef().IsCollapsed()) {
+#endif
       // If we don't have a usable selection for copy and we're an HTML
       // editor (which is global for the document) try to use the last
       // focused selection instead.
@@ -1906,8 +2113,14 @@ EditorBase::DispatchClipboardEventAndUpdateClipboard(
   // actionTaken to "false" means that it's an error.  Otherwise, the "paste"
   // event is just canceled.
   if (isPasting) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_widget_edb_disp_clip_paste_res(actionTaken ? 1 : 0)
+               ? ClipboardEventResult::DefaultPreventedOfPaste
+               : ClipboardEventResult::IgnoredOrError;
+#else
     return actionTaken ? ClipboardEventResult::DefaultPreventedOfPaste
                        : ClipboardEventResult::IgnoredOrError;
+#endif
   }
   // If we handle a "copy", actionTaken is set to true only when
   // nsCopySupport::FireClipboardEvent does not meet an error.
@@ -1917,8 +2130,14 @@ EditorBase::DispatchClipboardEventAndUpdateClipboard(
   //   canceled.
   // - the event is canceled but update the clipboard with the dataTransfer
   //   of the event.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_edb_disp_clip_cut_copy_res(actionTaken ? 1 : 0)
+             ? ClipboardEventResult::CopyOrCutHandled
+             : ClipboardEventResult::IgnoredOrError;
+#else
   return actionTaken ? ClipboardEventResult::CopyOrCutHandled
                      : ClipboardEventResult::IgnoredOrError;
+#endif
 }
 
 NS_IMETHODIMP EditorBase::Cut() {
@@ -1964,16 +2183,35 @@ nsresult EditorBase::CutAsAction(nsIPrincipal* aPrincipal) {
     // the cut.
     const RefPtr<Element> newFocusedElement = focusManager->GetFocusedElement();
     if (MOZ_UNLIKELY(focusedElement != newFocusedElement)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_edb_cut_same_window(
+              focusManager->GetFocusedWindow() == GetWindow() ? 1 : 0)) {
+#else
       if (focusManager->GetFocusedWindow() != GetWindow()) {
+#endif
         return NS_OK;
       }
       RefPtr<EditorBase> editorBase =
           nsContentUtils::GetActiveEditor(GetPresContext());
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_edb_cut_focus_invalid(
+              editorBase ? 1 : 0,
+              (editorBase && editorBase->IsHTMLEditor()) ? 1 : 0,
+              (editorBase && editorBase->IsHTMLEditor() &&
+               editorBase->AsHTMLEditor()->IsActiveInDOMWindow())
+                  ? 1
+                  : 0)) {
+#else
       if (!editorBase || (editorBase->IsHTMLEditor() &&
                           !editorBase->AsHTMLEditor()->IsActiveInDOMWindow())) {
+#endif
         return NS_OK;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_edb_cut_same_editor(editorBase == this ? 1 : 0)) {
+#else
       if (editorBase != this) {
+#endif
         return NS_OK;
       }
     }
@@ -2017,7 +2255,12 @@ bool EditorBase::IsCutCommandEnabled() const {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb_cut_enabled(IsModifiable() ? 1 : 0,
+                                IsCopyToClipboardAllowedInternal() ? 1 : 0)) {
+#else
   if (IsModifiable() && IsCopyToClipboardAllowedInternal()) {
+#endif
     return true;
   }
 
@@ -2078,7 +2321,13 @@ bool EditorBase::IsCopyCommandEnabled() const {
 }
 
 NS_IMETHODIMP EditorBase::Paste(nsIClipboard::ClipboardType aClipboardType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb_paste_bad_type(
+          static_cast<uint32_t>(aClipboardType),
+          static_cast<uint32_t>(nsIClipboard::kClipboardTypeCount))) {
+#else
   if (uint32_t(aClipboardType) >= nsIClipboard::kClipboardTypeCount) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
   const nsresult rv = PasteAsAction(aClipboardType, DispatchPasteEvent::Yes);
@@ -2092,7 +2341,12 @@ nsresult EditorBase::PasteAsAction(nsIClipboard::ClipboardType aClipboardType,
                                    DispatchPasteEvent aDispatchPasteEvent,
                                    DataTransfer* aDataTransfer /* = nullptr */,
                                    nsIPrincipal* aPrincipal /* = nullptr */) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb_paste_skip_readonly_html(IsHTMLEditor() ? 1 : 0,
+                                             IsReadonly() ? 1 : 0)) {
+#else
   if (IsHTMLEditor() && IsReadonly()) {
+#endif
     return NS_OK;
   }
 
@@ -2102,7 +2356,13 @@ nsresult EditorBase::PasteAsAction(nsIClipboard::ClipboardType aClipboardType,
   // Note that this is not needed if we're not going to dispatch the paste
   // event and no aDataTransfer was passed in.
   RefPtr<DataTransfer> dataTransfer = aDataTransfer;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_edb_paste_create_dt(
+          aDataTransfer ? 1 : 0, static_cast<int32_t>(aDispatchPasteEvent),
+          static_cast<int32_t>(DispatchPasteEvent::Yes))) {
+#else
   if (!aDataTransfer && aDispatchPasteEvent == DispatchPasteEvent::Yes) {
+#endif
     dataTransfer = CreateDataTransferForPaste(ePaste, aClipboardType);
   }
   AutoEditActionDataSetter editActionData(*this, EditAction::ePaste,
@@ -2110,7 +2370,12 @@ nsresult EditorBase::PasteAsAction(nsIClipboard::ClipboardType aClipboardType,
   const auto clearDataTransfer = MakeScopeExit([&] {
     // If the caller passed in aDataTransfer, they are responsible for clearing
     // this.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_edb_paste_clear_dt(aDataTransfer ? 1 : 0,
+                                     dataTransfer ? 1 : 0)) {
+#else
     if (!aDataTransfer && dataTransfer) {
+#endif
       dataTransfer->ClearForPaste();
     }
   });
@@ -2157,16 +2422,35 @@ nsresult EditorBase::PasteAsAction(nsIClipboard::ClipboardType aClipboardType,
     if (MOZ_UNLIKELY(focusedElement != newFocusedElement)) {
       // For the privacy reason, let's top handling it if new focused element is
       // in different document.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_edb_paste_same_window(
+              focusManager->GetFocusedWindow() == GetWindow() ? 1 : 0)) {
+#else
       if (focusManager->GetFocusedWindow() != GetWindow()) {
+#endif
         return EditorBase::ToGenericNSResult(NS_ERROR_EDITOR_ACTION_CANCELED);
       }
       RefPtr<EditorBase> editorBase =
           nsContentUtils::GetActiveEditor(GetPresContext());
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_edb_paste_focus_invalid(
+              editorBase ? 1 : 0,
+              (editorBase && editorBase->IsHTMLEditor()) ? 1 : 0,
+              (editorBase && editorBase->IsHTMLEditor() &&
+               editorBase->AsHTMLEditor()->IsActiveInDOMWindow())
+                  ? 1
+                  : 0)) {
+#else
       if (!editorBase || (editorBase->IsHTMLEditor() &&
                           !editorBase->AsHTMLEditor()->IsActiveInDOMWindow())) {
+#endif
         return EditorBase::ToGenericNSResult(NS_ERROR_EDITOR_ACTION_CANCELED);
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_edb_paste_is_other_editor(editorBase == this ? 1 : 0)) {
+#else
       if (editorBase != this) {
+#endif
         nsresult rv = editorBase->PasteAsAction(
             aClipboardType, DispatchPasteEvent::No, dataTransfer, aPrincipal);
         NS_WARNING_ASSERTION(
@@ -2380,16 +2664,35 @@ nsresult EditorBase::PasteAsQuotationAsAction(
     if (MOZ_UNLIKELY(focusedElement != newFocusedElement)) {
       // For the privacy reason, let's top handling it if new focused element is
       // in different document.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_edb_paste_same_window(
+              focusManager->GetFocusedWindow() == GetWindow() ? 1 : 0)) {
+#else
       if (focusManager->GetFocusedWindow() != GetWindow()) {
+#endif
         return EditorBase::ToGenericNSResult(NS_ERROR_EDITOR_ACTION_CANCELED);
       }
       RefPtr<EditorBase> editorBase =
           nsContentUtils::GetActiveEditor(GetPresContext());
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_edb_paste_focus_invalid(
+              editorBase ? 1 : 0,
+              (editorBase && editorBase->IsHTMLEditor()) ? 1 : 0,
+              (editorBase && editorBase->IsHTMLEditor() &&
+               editorBase->AsHTMLEditor()->IsActiveInDOMWindow())
+                  ? 1
+                  : 0)) {
+#else
       if (!editorBase || (editorBase->IsHTMLEditor() &&
                           !editorBase->AsHTMLEditor()->IsActiveInDOMWindow())) {
+#endif
         return EditorBase::ToGenericNSResult(NS_ERROR_EDITOR_ACTION_CANCELED);
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_edb_paste_is_other_editor(editorBase == this ? 1 : 0)) {
+#else
       if (editorBase != this) {
+#endif
         nsresult rv = editorBase->PasteAsQuotationAsAction(
             aClipboardType, DispatchPasteEvent::No, dataTransfer, aPrincipal);
         NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
@@ -2468,16 +2771,35 @@ nsresult EditorBase::PasteTransferableAsAction(
     if (MOZ_UNLIKELY(focusedElement != newFocusedElement)) {
       // For the privacy reason, let's top handling it if new focused element is
       // in different document.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_edb_paste_same_window(
+              focusManager->GetFocusedWindow() == GetWindow() ? 1 : 0)) {
+#else
       if (focusManager->GetFocusedWindow() != GetWindow()) {
+#endif
         return EditorBase::ToGenericNSResult(NS_ERROR_EDITOR_ACTION_CANCELED);
       }
       RefPtr<EditorBase> editorBase =
           nsContentUtils::GetActiveEditor(GetPresContext());
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_edb_paste_focus_invalid(
+              editorBase ? 1 : 0,
+              (editorBase && editorBase->IsHTMLEditor()) ? 1 : 0,
+              (editorBase && editorBase->IsHTMLEditor() &&
+               editorBase->AsHTMLEditor()->IsActiveInDOMWindow())
+                  ? 1
+                  : 0)) {
+#else
       if (!editorBase || (editorBase->IsHTMLEditor() &&
                           !editorBase->AsHTMLEditor()->IsActiveInDOMWindow())) {
+#endif
         return EditorBase::ToGenericNSResult(NS_ERROR_EDITOR_ACTION_CANCELED);
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_edb_paste_is_other_editor(editorBase == this ? 1 : 0)) {
+#else
       if (editorBase != this) {
+#endif
         nsresult rv = editorBase->PasteTransferableAsAction(
             aTransferable, DispatchPasteEvent::No, aPrincipal, dataTransfer);
         NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
