@@ -4013,7 +4013,14 @@ void nsDisplayTableBackgroundImage::Destroy(nsDisplayListBuilder* aBuilder) {
 }
 
 bool nsDisplayTableBackgroundImage::IsInvalid(nsRect& aRect) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasStyleFrame = mStyleFrame != nullptr;
+  const bool frameInvalid = hasStyleFrame && mStyleFrame->IsInvalid(aRect);
+  bool result = fb_gfx_dspl2_table_bg_is_invalid(
+                    hasStyleFrame ? 1 : 0, frameInvalid ? 1 : 0) != 0;
+#else
   bool result = mStyleFrame ? mStyleFrame->IsInvalid(aRect) : false;
+#endif
   aRect += ToReferenceFrame();
   return result;
 }
@@ -4504,7 +4511,14 @@ WebRenderCommandsResult nsDisplayCompositorHitTestInfo::CreateWebRenderCommands(
 }
 
 int32_t nsDisplayCompositorHitTestInfo::ZIndex() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasOverride = mOverrideZIndex.isSome();
+  return fb_gfx_dspl2_hit_test_z_index(
+      hasOverride ? 1 : 0, hasOverride ? *mOverrideZIndex : 0,
+      hasOverride ? 0 : nsDisplayItem::ZIndex());
+#else
   return mOverrideZIndex ? *mOverrideZIndex : nsDisplayItem::ZIndex();
+#endif
 }
 
 void nsDisplayCompositorHitTestInfo::SetOverrideZIndex(int32_t aZIndex) {
@@ -5137,9 +5151,19 @@ void nsDisplayOpacity::Paint(nsDisplayListBuilder* aBuilder, gfxContext* aCtx) {
 
 /* static */
 bool nsDisplayOpacity::NeedsActiveLayer(nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasAnim = EffectCompositor::HasAnimationsForCompositor(
+      aFrame, DisplayItemType::TYPE_OPACITY);
+  return fb_gfx_dspl2_opacity_needs_active_layer(
+             hasAnim ? 1 : 0,
+             hasAnim ? 0
+                     : (ActiveLayerTracker::IsOpacityAnimated(aFrame) ? 1 : 0)) !=
+         0;
+#else
   return EffectCompositor::HasAnimationsForCompositor(
              aFrame, DisplayItemType::TYPE_OPACITY) ||
          ActiveLayerTracker::IsOpacityAnimated(aFrame);
+#endif
 }
 
 bool nsDisplayOpacity::CanApplyOpacity(WebRenderLayerManager* aManager,
@@ -5451,6 +5475,19 @@ gfx::CompositionOp nsDisplayBlendMode::BlendMode() {
 bool nsDisplayBlendMode::CanMerge(const nsDisplayItem* aItem) const {
   // Items for the same content element should be merged into a single
   // compositing group.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool diff = HasDifferentFrame(aItem);
+  const bool sameTc = diff && HasSameTypeAndClip(aItem);
+  const bool sameContent = sameTc && HasSameContent(aItem);
+  if (!sameContent) {
+    return fb_gfx_dspl2_blend_mode_can_merge(diff ? 1 : 0, sameTc ? 1 : 0, 0,
+                                             0, 0) != 0;
+  }
+  const auto* item = static_cast<const nsDisplayBlendMode*>(aItem);
+  return fb_gfx_dspl2_blend_mode_can_merge(
+             1, 1, 1, mIsForBackground ? 1 : 0,
+             item->mIsForBackground ? 1 : 0) != 0;
+#else
   if (!HasDifferentFrame(aItem) || !HasSameTypeAndClip(aItem) ||
       !HasSameContent(aItem)) {
     return false;
@@ -5463,6 +5500,7 @@ bool nsDisplayBlendMode::CanMerge(const nsDisplayItem* aItem) const {
   }
 
   return true;
+#endif
 }
 
 /* static */
@@ -5570,15 +5608,36 @@ nsDisplayOwnLayer::nsDisplayOwnLayer(
 }
 
 bool nsDisplayOwnLayer::IsScrollThumbLayer() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dspl2_is_scroll_thumb_layer(
+             mScrollbarData.mScrollbarLayerType == ScrollbarLayerType::Thumb
+                 ? 1
+                 : 0) != 0;
+#else
   return mScrollbarData.mScrollbarLayerType == ScrollbarLayerType::Thumb;
+#endif
 }
 
 bool nsDisplayOwnLayer::IsScrollbarContainer() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dspl2_is_scrollbar_container(
+             mScrollbarData.mScrollbarLayerType == ScrollbarLayerType::Container
+                 ? 1
+                 : 0) != 0;
+#else
   return mScrollbarData.mScrollbarLayerType == ScrollbarLayerType::Container;
+#endif
 }
 
 bool nsDisplayOwnLayer::IsRootScrollbarContainer() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isCont = IsScrollbarContainer();
+  return fb_gfx_dspl2_is_root_scrollbar_container(
+             isCont ? 1 : 0,
+             isCont ? (IsScrollbarLayerForRoot() ? 1 : 0) : 0) != 0;
+#else
   return IsScrollbarContainer() && IsScrollbarLayerForRoot();
+#endif
 }
 
 bool nsDisplayOwnLayer::IsScrollbarLayerForRoot() const {
@@ -5609,16 +5668,33 @@ LayerIntRect nsDisplayOwnLayer::ScrollThumbVisibleRect(nsIFrame* aFrame,
 }
 
 bool nsDisplayOwnLayer::IsZoomingLayer() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dspl2_is_zooming_layer(
+             GetType() == DisplayItemType::TYPE_ASYNC_ZOOM ? 1 : 0) != 0;
+#else
   return GetType() == DisplayItemType::TYPE_ASYNC_ZOOM;
+#endif
 }
 
 bool nsDisplayOwnLayer::IsFixedPositionLayer() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const DisplayItemType type = GetType();
+  return fb_gfx_dspl2_is_fixed_position_layer(
+             type == DisplayItemType::TYPE_FIXED_POSITION ? 1 : 0,
+             type == DisplayItemType::TYPE_TABLE_FIXED_POSITION ? 1 : 0) != 0;
+#else
   return GetType() == DisplayItemType::TYPE_FIXED_POSITION ||
          GetType() == DisplayItemType::TYPE_TABLE_FIXED_POSITION;
+#endif
 }
 
 bool nsDisplayOwnLayer::IsStickyPositionLayer() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dspl2_is_sticky_position_layer(
+             GetType() == DisplayItemType::TYPE_STICKY_POSITION ? 1 : 0) != 0;
+#else
   return GetType() == DisplayItemType::TYPE_STICKY_POSITION;
+#endif
 }
 
 /* static */
@@ -6748,11 +6824,21 @@ bool nsDisplayOpacity::CanUseAsyncAnimations(nsIFrame* aFrame) {
 }
 
 bool nsDisplayTransform::CanUseAsyncAnimations() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dspl2_transform_can_async_anim(
+             mPrerenderDecision != PrerenderDecision::No ? 1 : 0) != 0;
+#else
   return mPrerenderDecision != PrerenderDecision::No;
+#endif
 }
 
 bool nsDisplayBackgroundColor::CanUseAsyncAnimations() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dspl2_bgcolor_can_async_anim(
+             StaticPrefs::gfx_omta_background_color() ? 1 : 0) != 0;
+#else
   return StaticPrefs::gfx_omta_background_color();
+#endif
 }
 
 void nsDisplayTableBackgroundColor::Destroy(nsDisplayListBuilder* aBuilder) {
@@ -6771,9 +6857,16 @@ static bool IsInStickyPositionedSubtree(const nsIFrame* aFrame) {
 }
 
 static bool ShouldUsePartialPrerender(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool pref = StaticPrefs::layout_animation_prerender_partial();
+  return fb_gfx_dspl2_should_partial_prerender(
+             pref ? 1 : 0,
+             pref ? (IsInStickyPositionedSubtree(aFrame) ? 1 : 0) : 0) != 0;
+#else
   return StaticPrefs::layout_animation_prerender_partial() &&
          // Bug 1642547: Support partial prerender for position:sticky elements.
          !IsInStickyPositionedSubtree(aFrame);
+#endif
 }
 
 /* static */
@@ -8477,6 +8570,16 @@ static bool CanMergeDisplayMaskFrame(nsIFrame* aFrame) {
 bool nsDisplayMasksAndClipPaths::CanMerge(const nsDisplayItem* aItem) const {
   // Items for the same content element should be merged into a single
   // compositing group.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool diff = HasDifferentFrame(aItem);
+  const bool sameTc = diff && HasSameTypeAndClip(aItem);
+  const bool sameContent = sameTc && HasSameContent(aItem);
+  const bool canA = sameContent && CanMergeDisplayMaskFrame(mFrame);
+  const bool canB = canA && CanMergeDisplayMaskFrame(aItem->Frame());
+  return fb_gfx_dspl2_can_merge_mask_frames(
+             diff ? 1 : 0, sameTc ? 1 : 0, sameContent ? 1 : 0, canA ? 1 : 0,
+             canB ? 1 : 0) != 0;
+#else
   if (!HasDifferentFrame(aItem) || !HasSameTypeAndClip(aItem) ||
       !HasSameContent(aItem)) {
     return false;
@@ -8484,6 +8587,7 @@ bool nsDisplayMasksAndClipPaths::CanMerge(const nsDisplayItem* aItem) const {
 
   return CanMergeDisplayMaskFrame(mFrame) &&
          CanMergeDisplayMaskFrame(aItem->Frame());
+#endif
 }
 
 bool nsDisplayMasksAndClipPaths::IsValidMask() {
@@ -9289,7 +9393,12 @@ nsDisplaySVGWrapper::nsDisplaySVGWrapper(nsDisplayListBuilder* aBuilder,
 }
 
 bool nsDisplaySVGWrapper::ShouldFlattenAway(nsDisplayListBuilder* aBuilder) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dspl2_svg_wrapper_flatten(
+             aBuilder->GetWidgetLayerManager() ? 1 : 0) != 0;
+#else
   return !aBuilder->GetWidgetLayerManager();
+#endif
 }
 
 WebRenderCommandsResult nsDisplaySVGWrapper::CreateWebRenderCommands(
@@ -9308,7 +9417,12 @@ nsDisplayForeignObject::nsDisplayForeignObject(nsDisplayListBuilder* aBuilder,
 }
 
 bool nsDisplayForeignObject::ShouldFlattenAway(nsDisplayListBuilder* aBuilder) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dspl2_foreign_obj_flatten(
+             aBuilder->GetWidgetLayerManager() ? 1 : 0) != 0;
+#else
   return !aBuilder->GetWidgetLayerManager();
+#endif
 }
 
 WebRenderCommandsResult nsDisplayForeignObject::CreateWebRenderCommands(

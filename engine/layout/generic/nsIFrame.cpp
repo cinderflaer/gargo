@@ -2005,6 +2005,13 @@ bool nsIFrame::In3DContextAndBackfaceIsHidden() const {
 }
 
 bool nsIFrame::HasPerspective() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isTf = IsCSSTransformed();
+  nsIFrame* parent = isTf ? GetClosestFlattenedTreeAncestorPrimaryFrame() : nullptr;
+  return fb_gfx_ifrm2_has_perspective(
+             isTf ? 1 : 0, parent ? 1 : 0,
+             parent ? (parent->ChildrenHavePerspective() ? 1 : 0) : 0) != 0;
+#else
   if (!IsCSSTransformed()) {
     return false;
   }
@@ -2013,6 +2020,7 @@ bool nsIFrame::HasPerspective() const {
     return false;
   }
   return parent->ChildrenHavePerspective();
+#endif
 }
 
 nsRect nsIFrame::GetContentRectRelativeToSelf() const {
@@ -2975,11 +2983,27 @@ Maybe<nsRect> nsIFrame::GetClipPropClipRect(const nsSize& aSize) const {
 // style check.
 bool nsIFrame::ForcesStackingContextForViewTransition() const {
   auto* style = Style();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isRoot = style->IsRootElementStyle();
+  const bool hasVt =
+      !isRoot && style->StyleUIReset()->HasViewTransitionName();
+  const bool captured =
+      (!isRoot && !hasVt) &&
+      HasAnyStateBits(NS_FRAME_CAPTURED_IN_VIEW_TRANSITION);
+  const bool willChange =
+      (!isRoot && !hasVt && !captured) &&
+      bool(style->StyleDisplay()->mWillChange.bits &
+           mozilla::StyleWillChangeBits::VIEW_TRANSITION_NAME);
+  return fb_gfx_ifrm2_forces_sc_view_transition(
+             isRoot ? 1 : 0, hasVt ? 1 : 0, captured ? 1 : 0,
+             willChange ? 1 : 0) != 0;
+#else
   return !style->IsRootElementStyle() &&
          (style->StyleUIReset()->HasViewTransitionName() ||
           HasAnyStateBits(NS_FRAME_CAPTURED_IN_VIEW_TRANSITION) ||
           style->StyleDisplay()->mWillChange.bits &
               mozilla::StyleWillChangeBits::VIEW_TRANSITION_NAME);
+#endif
 }
 
 /**
@@ -5064,12 +5088,22 @@ nsresult nsIFrame::GetDataForTableSelection(
 }
 
 static bool IsEditingHost(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isEditRoot =
+      aFrame->Style()->GetPseudoType() ==
+      PseudoStyleType::MozTextControlEditingRoot;
+  nsIContent* content = isEditRoot ? nullptr : aFrame->GetContent();
+  return fb_gfx_ifrm2_is_editing_host(
+             isEditRoot ? 1 : 0, content ? 1 : 0,
+             content ? (content->IsEditingHost() ? 1 : 0) : 0) != 0;
+#else
   if (aFrame->Style()->GetPseudoType() ==
       PseudoStyleType::MozTextControlEditingRoot) {
     return true;
   }
   nsIContent* content = aFrame->GetContent();
   return content && content->IsEditingHost();
+#endif
 }
 
 mozilla::StyleUserSelect nsIFrame::UsedUserSelect(
@@ -6212,11 +6246,22 @@ static bool FrameContentCanHaveParentSelectionRange(nsIFrame* aFrame) {
 }
 
 static bool SelectionDescendToKids(nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool canHave = FrameContentCanHaveParentSelectionRange(aFrame);
+  if (!canHave) {
+    return fb_gfx_ifrm2_selection_descend(0, 0, 0) != 0;
+  }
+  auto style = aFrame->Style()->UserSelect();
+  return fb_gfx_ifrm2_selection_descend(
+             1, style == StyleUserSelect::All ? 1 : 0,
+             style == StyleUserSelect::None ? 1 : 0) != 0;
+#else
   if (!FrameContentCanHaveParentSelectionRange(aFrame)) {
     return false;
   }
   auto style = aFrame->Style()->UserSelect();
   return style != StyleUserSelect::All && style != StyleUserSelect::None;
+#endif
 }
 
 static FrameTarget GetSelectionClosestFrameForChild(nsIFrame* aChild,
@@ -6420,6 +6465,14 @@ static FrameTarget GetSelectionClosestFrameForBlock(nsIFrame* aFrame,
 // there when we didn't find selectable children... Editable images need _not_
 // to use the frame edge tho, see below.
 static bool UseFrameEdge(nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isFgt = aFrame->IsFlexOrGridContainer() || aFrame->IsTableFrame();
+  const bool isRep = !isFgt && aFrame->IsReplaced();
+  const bool isTxt = isRep && aFrame->IsTextFrame();
+  const bool isEdit = (isRep && !isTxt) && aFrame->GetContent()->IsEditable();
+  return fb_gfx_ifrm2_use_frame_edge(isFgt ? 1 : 0, isRep ? 1 : 0,
+                                     isTxt ? 1 : 0, isEdit ? 1 : 0) != 0;
+#else
   if (aFrame->IsFlexOrGridContainer() || aFrame->IsTableFrame()) {
     return true;
   }
@@ -6431,6 +6484,7 @@ static bool UseFrameEdge(nsIFrame* aFrame) {
     return true;
   }
   return false;
+#endif
 }
 
 static FrameTarget LastResortFrameTargetForFrame(nsIFrame* aFrame,
@@ -7564,7 +7618,13 @@ bool nsIFrame::IsAbsolutelyPositionedWithDefiniteContainingBlock() const {
   // TODO(dshin, Bug 1927861): Even if an absolute container should have a
   // definite size, in a continuation context, the full extent of the containing
   // block is not known.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isAbs = MOZ_UNLIKELY(IsAbsolutelyPositioned());
+  return fb_gfx_ifrm2_abspos_definite_cb(
+             isAbs ? 1 : 0, isAbs ? (GetPrevInFlow() ? 1 : 0) : 0) != 0;
+#else
   return MOZ_UNLIKELY(IsAbsolutelyPositioned()) && !GetPrevInFlow();
+#endif
 }
 
 LogicalSize nsIFrame::ComputeAbsolutePosAutoSize(
@@ -7979,7 +8039,13 @@ void nsIFrame::Reflow(nsPresContext* aPresContext, ReflowOutput& aDesiredSize,
 
 bool nsIFrame::IsContentDisabled() const {
   auto* element = nsGenericHTMLElement::FromNodeOrNull(GetContent());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ifrm2_is_content_disabled(
+             element ? 1 : 0,
+             element ? (element->IsDisabled() ? 1 : 0) : 0) != 0;
+#else
   return element && element->IsDisabled();
+#endif
 }
 
 bool nsIFrame::IsContentRelevant() const {
@@ -8010,16 +8076,34 @@ bool nsIFrame::HidesContent(
 }
 
 bool nsIFrame::HidesContentForLayout() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hides = HidesContent();
+  return fb_gfx_ifrm2_hides_content_for_layout(
+             hides ? 1 : 0,
+             hides ? (PresShell()->IsForcingLayoutForHiddenContent(this) ? 1 : 0)
+                   : 0) != 0;
+#else
   return HidesContent() && !PresShell()->IsForcingLayoutForHiddenContent(this);
+#endif
 }
 
 bool nsIFrame::IsHiddenByContentVisibilityOfInFlowParentForLayout() const {
   const auto* parent = GetInFlowParent();
   // The anonymous children owned by parent are important for properly sizing
   // their parents.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool parentHides = parent && parent->HidesContentForLayout();
+  const bool ownsAnon =
+      parentHides && parent->HasAnyStateBits(NS_FRAME_OWNS_ANON_BOXES);
+  const bool isAnon = ownsAnon && Style()->IsAnonBox();
+  return fb_gfx_ifrm2_hidden_by_cv_parent(parent ? 1 : 0, parentHides ? 1 : 0,
+                                          ownsAnon ? 1 : 0, isAnon ? 1 : 0) !=
+         0;
+#else
   return parent && parent->HidesContentForLayout() &&
          !(parent->HasAnyStateBits(NS_FRAME_OWNS_ANON_BOXES) &&
            Style()->IsAnonBox());
+#endif
 }
 
 nsIFrame* nsIFrame::GetClosestContentVisibilityAncestor(
@@ -9139,6 +9223,20 @@ bool nsIFrame::ComputeCustomOverflow(OverflowAreas& aOverflowAreas) {
 }
 
 bool nsIFrame::DoesClipChildrenInBothAxes() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (IsScrollContainerOrSubclass()) {
+    return fb_gfx_ifrm2_clips_both_axes(1, 0, 0, 0, 0) != 0;
+  }
+  const nsStyleDisplay* display = StyleDisplay();
+  const bool containPaint = display->IsContainPaint();
+  const bool supportsContain =
+      containPaint && SupportsContainLayoutAndPaint();
+  const bool ovX = display->mOverflowX == StyleOverflow::Clip;
+  const bool ovY = ovX && (display->mOverflowY == StyleOverflow::Clip);
+  return fb_gfx_ifrm2_clips_both_axes(0, containPaint ? 1 : 0,
+                                      supportsContain ? 1 : 0, ovX ? 1 : 0,
+                                      ovY ? 1 : 0) != 0;
+#else
   if (IsScrollContainerOrSubclass()) {
     return true;
   }
@@ -9148,6 +9246,7 @@ bool nsIFrame::DoesClipChildrenInBothAxes() const {
   }
   return display->mOverflowX == StyleOverflow::Clip &&
          display->mOverflowY == StyleOverflow::Clip;
+#endif
 }
 
 /* virtual */
@@ -9231,19 +9330,34 @@ bool nsIFrame::IsPercentageResolvedAgainstZero(const LengthPercentage& aSize,
 
 bool nsIFrame::IsBlockWrapper() const {
   auto pseudoType = Style()->GetPseudoType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ifrm2_is_block_wrapper(
+             pseudoType == PseudoStyleType::MozBlockInsideInlineWrapper ? 1 : 0,
+             pseudoType == PseudoStyleType::MozCellContent ? 1 : 0,
+             pseudoType == PseudoStyleType::MozColumnSpanWrapper ? 1 : 0) != 0;
+#else
   return pseudoType == PseudoStyleType::MozBlockInsideInlineWrapper ||
          pseudoType == PseudoStyleType::MozCellContent ||
          pseudoType == PseudoStyleType::MozColumnSpanWrapper;
+#endif
 }
 
 bool nsIFrame::IsBlockFrameOrSubclass() const {
   const nsBlockFrame* thisAsBlock = do_QueryFrame(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ifrm2_is_block_frame_sub(thisAsBlock ? 1 : 0) != 0;
+#else
   return !!thisAsBlock;
+#endif
 }
 
 bool nsIFrame::IsInlineFrameOrSubclass() const {
   const nsInlineFrame* asInline = do_QueryFrame(this);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ifrm2_is_inline_frame_sub(asInline ? 1 : 0) != 0;
+#else
   return !!asInline;
+#endif
 }
 
 bool nsIFrame::IsImageFrameOrSubclass() const {
@@ -9254,15 +9368,32 @@ bool nsIFrame::IsImageFrameOrSubclass() const {
 // Unlike its neighbours this must not use do_QueryFrame(), because
 // IMPL_FAST_QUERYFRAME routes do_QueryFrame<ScrollContainerFrame> through here.
 bool nsIFrame::IsScrollContainerOrSubclass() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool result =
+      fb_gfx_ifrm2_is_scroll_container_sub(
+          IsScrollContainerFrame() ? 1 : 0, IsListControlFrame() ? 1 : 0,
+          IsTextInputFrame() ? 1 : 0) != 0;
+#else
   const bool result =
       IsScrollContainerFrame() || IsListControlFrame() || IsTextInputFrame();
+#endif
   MOZ_ASSERT(result == !!QueryFrame(ScrollContainerFrame::kFrameIID));
   return result;
 }
 
 bool nsIFrame::IsSubgrid() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isGrid = IsGridContainerFrame();
+  return fb_gfx_ifrm2_is_subgrid(
+             isGrid ? 1 : 0,
+             isGrid ? (static_cast<const nsGridContainerFrame*>(this)->IsSubgrid()
+                           ? 1
+                           : 0)
+                    : 0) != 0;
+#else
   return IsGridContainerFrame() &&
          static_cast<const nsGridContainerFrame*>(this)->IsSubgrid();
+#endif
 }
 
 static nsIFrame* GetNearestBlockContainer(nsIFrame* frame) {
@@ -9650,13 +9781,29 @@ void nsIFrame::DumpFrameTreeLimitedInCSSPixels() const {
 
 static bool IsFragmentedPageContent(const nsIFrame* aFrame) {
   MOZ_ASSERT(aFrame->IsPageContentFrame());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ifrm2_is_fragmented_page(aFrame->GetPrevInFlow() ? 1 : 0,
+                                         aFrame->GetNextInFlow() ? 1 : 0) != 0;
+#else
   return aFrame->GetPrevInFlow() || aFrame->GetNextInFlow();
+#endif
 }
 
 static bool IsReplicatedFixedPos(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isFixed =
+      aFrame->StyleDisplay()->mPosition == StylePositionProperty::Fixed;
+  const bool isReallyFixed =
+      isFixed && nsLayoutUtils::IsReallyFixedPos(aFrame);
+  const bool isFrag =
+      isReallyFixed && IsFragmentedPageContent(aFrame->GetParent());
+  return fb_gfx_ifrm2_is_replicated_fixed(
+             isFixed ? 1 : 0, isReallyFixed ? 1 : 0, isFrag ? 1 : 0) != 0;
+#else
   return aFrame->StyleDisplay()->mPosition == StylePositionProperty::Fixed &&
          nsLayoutUtils::IsReallyFixedPos(aFrame) &&
          IsFragmentedPageContent(aFrame->GetParent());
+#endif
 }
 
 // FIXME(emilio, bug 1633685): We should ideally figure out how to properly
@@ -9701,11 +9848,21 @@ bool nsIFrame::ContainsReplicatedFixedPosPlaceholders() const {
 }
 
 bool nsIFrame::IsVisibleForPainting() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ifrm2_is_visible_for_painting(
+             StyleVisibility()->IsVisible() ? 1 : 0) != 0;
+#else
   return StyleVisibility()->IsVisible();
+#endif
 }
 
 bool nsIFrame::IsVisibleOrCollapsedForPainting() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ifrm2_is_visible_or_collapsed(
+             StyleVisibility()->IsVisibleOrCollapsed() ? 1 : 0) != 0;
+#else
   return StyleVisibility()->IsVisibleOrCollapsed();
+#endif
 }
 
 /* virtual */
@@ -11716,8 +11873,14 @@ void nsIFrame::ComputePreserve3DChildrenOverflow(
 }
 
 bool nsIFrame::ZIndexApplies() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ifrm2_z_index_applies(
+             StyleDisplay()->IsPositionedStyle() ? 1 : 0,
+             IsFlexOrGridItem() ? 1 : 0, IsMenuPopupFrame() ? 1 : 0) != 0;
+#else
   return StyleDisplay()->IsPositionedStyle() || IsFlexOrGridItem() ||
          IsMenuPopupFrame();
+#endif
 }
 
 Maybe<int32_t> nsIFrame::ZIndex() const {

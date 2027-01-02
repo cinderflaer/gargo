@@ -139,6 +139,15 @@ static bool NeedsToMaskPassword(const nsTextFrame* aFrame) {
 namespace mozilla {
 
 bool TextAutospace::ShouldSuppressLetterNumeralSpacing(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool upright = aFrame->GetWritingMode().IsUpright();
+  const bool combined = !upright && aFrame->Style()->IsTextCombined();
+  const bool fullWidth =
+      (!upright && !combined) &&
+      bool(aFrame->StyleText()->mTextTransform & StyleTextTransform::FULL_WIDTH);
+  return fb_gfx_txtf2_suppress_letter_num_space(
+             upright ? 1 : 0, combined ? 1 : 0, fullWidth ? 1 : 0) != 0;
+#else
   const auto wm = aFrame->GetWritingMode();
   if (wm.IsUpright()) {
     // The characters are in vertical writing mode with forced upright glyph
@@ -155,10 +164,22 @@ bool TextAutospace::ShouldSuppressLetterNumeralSpacing(const nsIFrame* aFrame) {
     return true;
   }
   return false;
+#endif
 }
 
 bool TextAutospace::Enabled(const StyleTextAutospace& aStyleTextAutospace,
                             const nsTextFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isNo = aStyleTextAutospace == StyleTextAutospace::NO_AUTOSPACE;
+  const bool isAuto = !isNo && aStyleTextAutospace == StyleTextAutospace::AUTO;
+  const bool suppress =
+      (!isNo && !isAuto) && ShouldSuppressLetterNumeralSpacing(aFrame);
+  const bool maskPw =
+      (!isNo && !isAuto && !suppress) && NeedsToMaskPassword(aFrame);
+  return fb_gfx_txtf2_is_autospace_enabled(isNo ? 1 : 0, isAuto ? 1 : 0,
+                                           suppress ? 1 : 0, maskPw ? 1 : 0) !=
+         0;
+#else
   if (aStyleTextAutospace == StyleTextAutospace::NO_AUTOSPACE) {
     return false;
   }
@@ -183,6 +204,7 @@ bool TextAutospace::Enabled(const StyleTextAutospace& aStyleTextAutospace,
   }
 
   return true;
+#endif
 }
 
 TextAutospace::TextAutospace(const StyleTextAutospace& aStyleTextAutospace,
@@ -213,6 +235,17 @@ bool TextAutospace::ShouldApplySpacing(CharClass aPrevClass,
 }
 
 bool TextAutospace::IsIdeograph(char32_t aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool inHiraKata = 0x3041 <= aChar && aChar <= 0x30FF;
+  const bool inExt = 0x31C0 <= aChar && aChar <= 0x31FF;
+  const bool isPunct =
+      inHiraKata && intl::UnicodeProperties::IsPunctuation(aChar);
+  const bool isHan =
+      (!inHiraKata && !inExt) &&
+      intl::UnicodeProperties::GetScriptCode(aChar) == intl::Script::HAN;
+  return fb_gfx_txtf2_is_ideograph_range(static_cast<uint32_t>(aChar),
+                                         isPunct ? 1 : 0, isHan ? 1 : 0) != 0;
+#else
   // All characters in the range of U+3041 to U+30FF, except those that belong
   // to Unicode Punctuation [P*] general category.
   if (0x3041 <= aChar && aChar <= 0x30FF) {
@@ -231,6 +264,7 @@ bool TextAutospace::IsIdeograph(char32_t aChar) {
   }
 
   return false;
+#endif
 }
 
 TextAutospace::CharClass TextAutospace::GetCharClass(char32_t aChar) {
@@ -849,7 +883,12 @@ struct FlowLengthProperty {
 
 int32_t nsTextFrame::GetInFlowContentLength() {
   if (!HasAnyStateBits(NS_FRAME_IS_BIDI)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_txtf2_in_flow_len_non_bidi(mContent->TextLength(),
+                                             mContentOffset);
+#else
     return mContent->TextLength() - mContentOffset;
+#endif
   }
 
   FlowLengthProperty* flowLength =
@@ -2003,6 +2042,17 @@ static gfxFloat GetMinTabAdvanceAppUnits(const gfxTextRun* aTextRun) {
 }
 
 static float GetSVGFontSizeScaleFactor(nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool inSvg = aFrame->IsInSVGTextSubtree();
+  if (!inSvg) {
+    return fb_gfx_txtf2_svg_font_scale(0, 1.0f);
+  }
+  auto* container =
+      nsLayoutUtils::GetClosestFrameOfType(aFrame, LayoutFrameType::SVGText);
+  MOZ_ASSERT(container);
+  return fb_gfx_txtf2_svg_font_scale(
+      1, static_cast<SVGTextFrame*>(container)->GetFontSizeScaleFactor());
+#else
   if (!aFrame->IsInSVGTextSubtree()) {
     return 1.0f;
   }
@@ -2010,6 +2060,7 @@ static float GetSVGFontSizeScaleFactor(nsIFrame* aFrame) {
       nsLayoutUtils::GetClosestFrameOfType(aFrame, LayoutFrameType::SVGText);
   MOZ_ASSERT(container);
   return static_cast<SVGTextFrame*>(container)->GetFontSizeScaleFactor();
+#endif
 }
 
 static nscoord ResolveLetterSpacing(nsIFrame* aFrame,
@@ -2029,8 +2080,16 @@ static nscoord ResolveLetterSpacing(nsIFrame* aFrame,
 }
 
 static bool CanTrimLetterSpacingAtEnd(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool pref = StaticPrefs::layout_css_letter_spacing_trim_end();
+  const bool combined = pref && aFrame->Style()->IsTextCombined();
+  const bool inSvg = (pref && !combined) && aFrame->IsInSVGTextSubtree();
+  return fb_gfx_txtf2_can_trim_letter_space_end(
+             pref ? 1 : 0, combined ? 1 : 0, inSvg ? 1 : 0) != 0;
+#else
   return StaticPrefs::layout_css_letter_spacing_trim_end() &&
          !aFrame->Style()->IsTextCombined() && !aFrame->IsInSVGTextSubtree();
+#endif
 }
 
 // Divides letter-spacing between the sides of a character according to the
@@ -2102,6 +2161,19 @@ gfx::ShapedTextFlags nsTextFrame::GetSpacingFlags() const {
 // Returns true if the frame has alignment-baseline and baseline-shift
 // set to their initial values.
 static bool HasDefaultVerticalAlignment(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isBase =
+      aFrame->StyleDisplay()->mAlignmentBaseline ==
+      StyleAlignmentBaseline::Baseline;
+  if (!isBase) {
+    return fb_gfx_txtf2_has_default_vert_align(0, 0, 0) != 0;
+  }
+  const auto& baselineShift = aFrame->StyleDisplay()->mBaselineShift;
+  const bool isKw = baselineShift.IsKeyword();
+  const bool isZero = !isKw && baselineShift.AsLength().IsDefinitelyZero();
+  return fb_gfx_txtf2_has_default_vert_align(1, isKw ? 1 : 0,
+                                             isZero ? 1 : 0) != 0;
+#else
   const auto& alignmentBaseline = aFrame->StyleDisplay()->mAlignmentBaseline;
   if (alignmentBaseline != StyleAlignmentBaseline::Baseline) {
     return false;
@@ -2114,6 +2186,7 @@ static bool HasDefaultVerticalAlignment(const nsIFrame* aFrame) {
   }
 
   return true;
+#endif
 }
 
 bool BuildTextRunsScanner::ContinueTextRunAcrossFrames(nsTextFrame* aFrame1,
@@ -2899,9 +2972,15 @@ already_AddRefed<gfxTextRun> BuildTextRunsScanner::BuildTextRunForFrames(
 bool BuildTextRunsScanner::SetupLineBreakerContext(gfxTextRun* aTextRun) {
   AutoTArray<uint8_t, BIG_TEXT_NODE_SIZE> buffer;
   uint32_t bufferSize = mMaxTextLength * (mDoubleByteText ? 2 : 1);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_txtf2_buffer_size_valid(mMaxTextLength, bufferSize)) {
+    return false;
+  }
+#else
   if (bufferSize < mMaxTextLength || bufferSize == UINT32_MAX) {
     return false;
   }
+#endif
   void* textPtr = buffer.AppendElements(bufferSize, fallible);
   if (!textPtr) {
     return false;
@@ -3701,7 +3780,11 @@ static void FindClusterEnd(const gfxTextRun* aTextRun, int32_t aOriginalEnd,
 // known (returning -1 if we don't find it).
 static int32_t GetFrameLineNum(nsIFrame* aFrame, nsILineIterator* aLineIter) {
   if (!aLineIter) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_txtf2_frame_line_num_gate(0, -1);
+#else
     return -1;
+#endif
   }
   // If we don't find the frame directly, but its parent is an inline or other
   // "line participant" (e.g. nsFirstLineFrame), we want the line that the
@@ -5420,7 +5503,12 @@ NS_DECLARE_FRAME_PROPERTY_DELETABLE(TextCombineDataProperty, TextCombineData)
 
 float nsTextFrame::GetTextCombineScale() const {
   const auto* data = GetProperty(TextCombineDataProperty());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txtf2_text_combine_scale(data ? 1 : 0,
+                                         data ? data->mScale : 1.0f);
+#else
   return data ? data->mScale : 1.0f;
+#endif
 }
 
 std::pair<nscoord, float> nsTextFrame::GetTextCombineOffsetAndScale() const {
@@ -5526,6 +5614,21 @@ static bool IsUnderlineRight(const ComputedStyle& aStyle) {
   // Check for 'left' or 'right' explicitly specified in the property;
   // if neither is there, we use auto positioning based on lang.
   const auto position = aStyle.StyleText()->mTextUnderlinePosition;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (position.IsLeft()) {
+    return fb_gfx_txtf2_is_underline_right(1, 0, 0, 0) != 0;
+  }
+  if (position.IsRight()) {
+    return fb_gfx_txtf2_is_underline_right(0, 1, 0, 0) != 0;
+  }
+  nsAtom* langAtom = aStyle.StyleFont()->GetLangAtom();
+  const bool langMatch =
+      langAtom && (nsStyleUtil::MatchesLanguagePrefix(langAtom, u"ja") ||
+                   nsStyleUtil::MatchesLanguagePrefix(langAtom, u"ko") ||
+                   nsStyleUtil::MatchesLanguagePrefix(langAtom, u"mn"));
+  return fb_gfx_txtf2_is_underline_right(0, 0, langAtom ? 1 : 0,
+                                         langMatch ? 1 : 0) != 0;
+#else
   if (position.IsLeft()) {
     return false;
   }
@@ -5540,6 +5643,7 @@ static bool IsUnderlineRight(const ComputedStyle& aStyle) {
   return nsStyleUtil::MatchesLanguagePrefix(langAtom, u"ja") ||
          nsStyleUtil::MatchesLanguagePrefix(langAtom, u"ko") ||
          nsStyleUtil::MatchesLanguagePrefix(langAtom, u"mn");
+#endif
 }
 
 static bool FrameStopsLineDecorationPropagation(nsIFrame* aFrame,
@@ -8531,6 +8635,13 @@ int16_t nsTextFrame::GetSelectionStatus(int16_t* aSelectionFlags) {
 }
 
 bool nsTextFrame::CanPaintWithOpacity() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool sel = IsSelected();
+  const bool shadow = !sel && StyleText()->HasTextShadow();
+  const bool deco = (!sel && !shadow) && HasDecorationLines();
+  return fb_gfx_txtf2_can_paint_with_opacity(sel ? 1 : 0, shadow ? 1 : 0,
+                                             deco ? 1 : 0) != 0;
+#else
   if (IsSelected()) {
     return false;
   }
@@ -8541,6 +8652,7 @@ bool nsTextFrame::CanPaintWithOpacity() {
   }
 
   return !HasDecorationLines();
+#endif
 }
 
 bool nsTextFrame::HasDecorationLines() {
@@ -8553,9 +8665,15 @@ bool nsTextFrame::IsEntirelyWhitespace() const {
   const auto& characterDataBuffer = mContent->AsText()->DataBuffer();
   for (uint32_t index = 0; index < characterDataBuffer.GetLength(); ++index) {
     const char16_t ch = characterDataBuffer.CharAt(index);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_txtf2_is_whitespace_char(static_cast<uint32_t>(ch)) != 0) {
+      continue;
+    }
+#else
     if (ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n' || ch == 0xa0) {
       continue;
     }
+#endif
     return false;
   }
   return true;
@@ -9515,11 +9633,18 @@ static inline bool IsKorean(intl::Script aScript) {
 }
 
 int32_t ClusterIterator::GetAfterInternal() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isPair =
+      mCharacterDataBuffer->IsHighSurrogateFollowedByLowSurrogateAt(
+          AssertedCast<uint32_t>(mCharIndex));
+  return fb_gfx_txtf2_cluster_after_offset(mCharIndex, isPair ? 1 : 0);
+#else
   if (mCharacterDataBuffer->IsHighSurrogateFollowedByLowSurrogateAt(
           AssertedCast<uint32_t>(mCharIndex))) {
     return mCharIndex + 2;
   }
   return mCharIndex + 1;
+#endif
 }
 
 bool ClusterIterator::NextCluster() {
