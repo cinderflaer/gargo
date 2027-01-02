@@ -186,8 +186,8 @@ ComputeRadialGradientLine(const StyleGradient& aGradient,
 #ifdef MOZ_FIREBLOOD_GECKO
         fb_gfx_radial_closest_side(leftDistance, rightDistance, topDistance,
                                    bottomDistance,
-                                   endingShape.IsCircle() ? 1 : 0, &radiusX,
-                                   &radiusY);
+                                   endingShape.IsCircle() ? 1 : 0,
+                                   &radiusX.value, &radiusY.value);
 #else
         radiusX = std::min(leftDistance, rightDistance);
         radiusY = std::min(topDistance, bottomDistance);
@@ -200,8 +200,8 @@ ComputeRadialGradientLine(const StyleGradient& aGradient,
 #ifdef MOZ_FIREBLOOD_GECKO
         fb_gfx_radial_closest_corner(leftDistance, rightDistance, topDistance,
                                      bottomDistance,
-                                     endingShape.IsCircle() ? 1 : 0, &radiusX,
-                                     &radiusY);
+                                     endingShape.IsCircle() ? 1 : 0,
+                                     &radiusX.value, &radiusY.value);
 #else
         // Compute x and y distances to nearest corner
         CSSCoord offsetX = std::min(leftDistance, rightDistance);
@@ -220,8 +220,8 @@ ComputeRadialGradientLine(const StyleGradient& aGradient,
 #ifdef MOZ_FIREBLOOD_GECKO
         fb_gfx_radial_farthest_side(leftDistance, rightDistance, topDistance,
                                     bottomDistance,
-                                    endingShape.IsCircle() ? 1 : 0, &radiusX,
-                                    &radiusY);
+                                    endingShape.IsCircle() ? 1 : 0,
+                                    &radiusX.value, &radiusY.value);
 #else
         radiusX = std::max(leftDistance, rightDistance);
         radiusY = std::max(topDistance, bottomDistance);
@@ -234,8 +234,8 @@ ComputeRadialGradientLine(const StyleGradient& aGradient,
 #ifdef MOZ_FIREBLOOD_GECKO
         fb_gfx_radial_farthest_corner(leftDistance, rightDistance, topDistance,
                                       bottomDistance,
-                                      endingShape.IsCircle() ? 1 : 0, &radiusX,
-                                      &radiusY);
+                                      endingShape.IsCircle() ? 1 : 0,
+                                      &radiusX.value, &radiusY.value);
 #else
         // Compute x and y distances to nearest corner
         CSSCoord offsetX = std::max(leftDistance, rightDistance);

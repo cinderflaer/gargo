@@ -16165,6 +16165,47 @@ int32_t fb_gfx_lt_is_remote_id_free(uint64_t id, uint64_t remote_bit);
 int32_t fb_gfx_lt_can_get_fence_id(int32_t is_gpu, int32_t is_parent);
 int32_t fb_gfx_pst_is_empty_req(int32_t is_null, int32_t is_empty);
 int32_t fb_gfx_pst_anon_ok(int32_t ignore_en, int32_t is_pe);
+/* Wave 36 gfx/image/layout zero-alloc O(1) Pure-Blood exports (822..861 -> 861 total) */
+int32_t fb_gfx_fsu_has_flag(int32_t succeeded, int32_t val);
+int32_t fb_gfx_fsu_need_spec_init(int32_t has_simple);
+int32_t fb_gfx_fsu_eq_path(int32_t this_simple, int32_t other_simple);
+int32_t fb_gfx_shs_dmabuf_ok(int32_t is_egl, int32_t dmabuf_en);
+int32_t fb_gfx_shs_ahb_ok(int32_t is_gpu);
+int32_t fb_gfx_shs_egl_img_ok(int32_t is_parent, int32_t gpu_en, int32_t is_gpu);
+int32_t fb_gfx_cmr_is_cc_leaf(int32_t base_leaf, int32_t has_list);
+int32_t fb_gfx_cmr_has_list(int32_t has_list);
+double fb_gfx_cssv_scale_factor(int32_t unit_kind);
+float fb_gfx_cssv_px_length(float val, int32_t unit_kind);
+int32_t fb_gfx_cssv_is_self_neq(int32_t is_self);
+int32_t fb_gfx_cssv_eq_unit(int32_t u1, int32_t u2);
+double fb_gfx_ft2_fixed_to_double(int64_t v);
+int32_t fb_gfx_ft2_is_old_internals_ver(int32_t major, int32_t minor, int32_t patch);
+int32_t fb_gfx_ft2_need_unicode_cmap(int32_t has_cmap, int32_t is_unicode, int32_t is_symbol);
+int32_t fb_gfx_ft2_is_symbol_fallback(uint32_t gid, int32_t has_cmap, int32_t is_symbol);
+int32_t fb_gfx_it_magic_ok(uint32_t magic, uint32_t expected);
+int32_t fb_gfx_it_major_ok(uint16_t major, uint16_t expected);
+int32_t fb_gfx_it_minor_ok(uint16_t minor, uint16_t max_minor);
+int32_t fb_gfx_it_has_ext_surfs(int32_t has_map);
+uint64_t fb_gfx_nl_read_bytes(int32_t w, int32_t h);
+int32_t fb_gfx_nl_src_stride(int32_t w);
+int32_t fb_gfx_nl_can_map_gl(int32_t has_gl, int32_t is_cur);
+int32_t fb_gfx_ps_at_surface_limit(uint32_t live_count, uint32_t limit);
+int32_t fb_gfx_ps_has_url(uint64_t len);
+int32_t fb_gfx_ps_has_win_id(uint32_t id);
+int32_t fb_gfx_ccmr_is_cc_leaf(int32_t base_leaf, int32_t has_list);
+int32_t fb_gfx_ccmr_use_cached_list(int32_t has_list);
+int32_t fb_gfx_cmdr_len_diff(uint32_t host_len, uint32_t pat_len);
+int32_t fb_gfx_cmdr_is_exact_domain(int32_t len_diff);
+int32_t fb_gfx_cmdr_is_subdomain_dot(int32_t len_diff, int32_t ends_with, uint32_t ch);
+int32_t fb_gfx_cmdr_match_plain_text(int32_t is_html, int32_t is_plain);
+int32_t fb_gfx_cwp_matrix_eq_2x2(float a11, float a12, float a21, float a22, float b11, float b12, float b21, float b22);
+float fb_gfx_cwp_grid_delta(float cur, float base);
+int32_t fb_gfx_cwp_stroke_width_valid(float w, int32_t is_finite);
+float fb_gfx_cwp_stroke_reach(int32_t is_miter, float miter_lim, int32_t is_square);
+float fb_gfx_wpr_total_outset(float outset, float aa_outset);
+float fb_gfx_wpr_outset_valid(float rounded, int32_t is_finite);
+int32_t fb_gfx_wpr_all_finite(int32_t prev, int32_t fx, int32_t fy);
+int32_t fb_gfx_wpr_empty_line_to_move(int32_t is_empty);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

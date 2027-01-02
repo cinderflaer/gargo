@@ -22,6 +22,9 @@
 #include "mozilla/layers/TextureForwarder.h"
 #include "mozilla/layers/TextureHost.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef XP_WIN
 #  include "SharedSurfaceANGLE.h"
@@ -117,19 +120,33 @@ UniquePtr<SurfaceFactory> SurfaceFactory::Create(
 
     case layers::TextureType::DMABUF:
 #ifdef MOZ_WIDGET_GTK
+#  ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_shs_dmabuf_ok(
+              gl.GetContextType() == GLContextType::EGL ? 1 : 0,
+              widget::DMABufDevice::IsDMABufWebGLEnabled() ? 1 : 0) != 0) {
+        return SurfaceFactory_DMABUF::Create(gl);
+      }
+#  else
       if (gl.GetContextType() == GLContextType::EGL &&
           widget::DMABufDevice::IsDMABufWebGLEnabled()) {
         return SurfaceFactory_DMABUF::Create(gl);
       }
+#  endif
 #endif
       break;
 
     case layers::TextureType::AndroidHardwareBuffer:
 #ifdef MOZ_WIDGET_ANDROID
+#  ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_shs_ahb_ok(XRE_IsGPUProcess() ? 1 : 0) != 0) {
+        return SurfaceFactory_AndroidHardwareBuffer::Create(gl);
+      }
+#  else
       if (XRE_IsGPUProcess()) {
         // Enable SharedSurface of AndroidHardwareBuffer only in GPU process.
         return SurfaceFactory_AndroidHardwareBuffer::Create(gl);
       }
+#  endif
 #endif
       break;
 
@@ -137,11 +154,21 @@ UniquePtr<SurfaceFactory> SurfaceFactory::Create(
 #ifdef MOZ_WIDGET_ANDROID
       // EGLImages cannot be shared cross-process, so only create them if we are
       // in the process that will consume them.
+#  ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_gfx_shs_egl_img_ok(
+              XRE_IsParentProcess() ? 1 : 0,
+              gfx::gfxVars::GPUProcessEnabled() ? 1 : 0,
+              XRE_IsGPUProcess() ? 1 : 0) != 0) {
+        MOZ_ASSERT(!gfx::gfxVars::UseWebRenderANGLE());
+        return SurfaceFactory_EGLImage::Create(gl);
+      }
+#  else
       if ((XRE_IsParentProcess() && !gfx::gfxVars::GPUProcessEnabled()) ||
           XRE_IsGPUProcess()) {
         MOZ_ASSERT(!gfx::gfxVars::UseWebRenderANGLE());
         return SurfaceFactory_EGLImage::Create(gl);
       }
+#  endif
 #endif
       break;
 

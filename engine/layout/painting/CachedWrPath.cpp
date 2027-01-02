@@ -13,6 +13,9 @@
 #include "WrPathRecorder.h"
 #include "mozilla/AppUnits.h"
 #include "mozilla/webrender/WebRenderAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -52,16 +55,31 @@ bool CachedWrPath::Matches(const gfx::Matrix& aTransform,
 }
 
 bool CachedWrPath::MatchesTransform(const gfx::Matrix& aTransform) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cwp_matrix_eq_2x2(aTransform._11, aTransform._12,
+                                  aTransform._21, aTransform._22,
+                                  mTransform._11, mTransform._12,
+                                  mTransform._21, mTransform._22) != 0 &&
+         OffGridTranslation(aTransform) == OffGridTranslation(mTransform);
+#else
   return aTransform._11 == mTransform._11 && aTransform._12 == mTransform._12 &&
          aTransform._21 == mTransform._21 && aTransform._22 == mTransform._22 &&
          OffGridTranslation(aTransform) == OffGridTranslation(mTransform);
+#endif
 }
 
 wr::LayoutVector2D CachedWrPath::TranslationTo(
     const gfx::Matrix& aTransform) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const gfx::Point cur = GridTranslation(aTransform);
+  const gfx::Point base = GridTranslation(mTransform);
+  return wr::LayoutVector2D{fb_gfx_cwp_grid_delta(cur.x, base.x),
+                            fb_gfx_cwp_grid_delta(cur.y, base.y)};
+#else
   const gfx::Point delta =
       GridTranslation(aTransform) - GridTranslation(mTransform);
   return wr::LayoutVector2D{delta.x, delta.y};
+#endif
 }
 
 wr::LayoutRect CachedWrPath::ClipRect(const gfx::Matrix& aTransform) const {
@@ -86,6 +104,22 @@ Maybe<CachedWrPath::StrokeClip> CachedWrPath::DefineStrokeClip(
     wr::DisplayListBuilder& aBuilder, const wr::StrokeStyle& aStyle,
     const gfx::Matrix& aTransform) const {
   MOZ_ASSERT(MatchesTransform(aTransform));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!mPath || !MatchesTransform(aTransform) ||
+      fb_gfx_cwp_stroke_width_valid(
+          aStyle.width, std::isfinite(aStyle.width) ? 1 : 0) == 0) {
+    return Nothing();
+  }
+
+  // How far the stroke can reach past the points: half of the width, scaled
+  // by the miter limit for miter joins, and by sqrt(2) for the corners of
+  // square caps.
+  const bool isMiter = aStyle.line_join == wr::LineJoin::Miter ||
+                       aStyle.line_join == wr::LineJoin::MiterClip;
+  const bool isSquare = aStyle.line_cap == wr::LineCap::Square;
+  float reach = fb_gfx_cwp_stroke_reach(isMiter ? 1 : 0, aStyle.miter_limit,
+                                        isSquare ? 1 : 0);
+#else
   if (!mPath || !MatchesTransform(aTransform) || !(aStyle.width > 0.0f) ||
       !std::isfinite(aStyle.width)) {
     return Nothing();
@@ -102,6 +136,7 @@ Maybe<CachedWrPath::StrokeClip> CachedWrPath::DefineStrokeClip(
   if (aStyle.line_cap == wr::LineCap::Square) {
     reach = std::max(reach, std::numbers::sqrt2_v<float>);
   }
+#endif
 
   const wr::LayoutVector2D delta = TranslationTo(aTransform);
   const wr::LayoutRect rect = WrPathRecorder::InflatedClipRect(

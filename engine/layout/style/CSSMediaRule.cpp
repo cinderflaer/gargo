@@ -7,6 +7,9 @@
 #include "mozilla/ServoBindings.h"
 #include "mozilla/dom/CSSMediaRuleBinding.h"
 #include "mozilla/dom/MediaList.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -40,7 +43,12 @@ NS_IMPL_CYCLE_COLLECTION_TRAVERSE_BEGIN_INHERITED(CSSMediaRule,
 NS_IMPL_CYCLE_COLLECTION_TRAVERSE_END
 
 bool CSSMediaRule::IsCCLeaf() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cmr_is_cc_leaf(ConditionRule::IsCCLeaf() ? 1 : 0,
+                               mMediaList ? 1 : 0) != 0;
+#else
   return ConditionRule::IsCCLeaf() && !mMediaList;
+#endif
 }
 
 /* virtual */
@@ -89,10 +97,17 @@ void CSSMediaRule::GetCssText(nsACString& aCssText) const {
 }
 
 /* virtual */ dom::MediaList* CSSMediaRule::Media() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_cmr_has_list(mMediaList ? 1 : 0) == 0) {
+    mMediaList = new MediaList(Servo_MediaRule_GetMedia(mRawRule).Consume());
+    mMediaList->SetStyleSheet(GetStyleSheet());
+  }
+#else
   if (!mMediaList) {
     mMediaList = new MediaList(Servo_MediaRule_GetMedia(mRawRule).Consume());
     mMediaList->SetStyleSheet(GetStyleSheet());
   }
+#endif
   return mMediaList;
 }
 

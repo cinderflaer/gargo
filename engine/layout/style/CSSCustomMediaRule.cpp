@@ -9,6 +9,9 @@
 #include "mozilla/dom/CSSCustomMediaRuleBinding.h"
 #include "mozilla/dom/CSSCustomMediaRuleBindingFwd.h"
 #include "mozilla/dom/MediaList.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -45,7 +48,12 @@ NS_IMPL_CYCLE_COLLECTION_TRAVERSE_BEGIN_INHERITED(CSSCustomMediaRule, css::Rule)
 NS_IMPL_CYCLE_COLLECTION_TRAVERSE_END
 
 bool CSSCustomMediaRule::IsCCLeaf() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ccmr_is_cc_leaf(Rule::IsCCLeaf() ? 1 : 0,
+                                mMediaList ? 1 : 0) != 0;
+#else
   return Rule::IsCCLeaf() && !mMediaList;
+#endif
 }
 
 /* virtual */
@@ -83,10 +91,17 @@ void CSSCustomMediaRule::GetName(nsACString& aName) const {
 }
 
 void CSSCustomMediaRule::GetQuery(OwningCustomMediaQuery& aQuery) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ccmr_use_cached_list(mMediaList ? 1 : 0) != 0) {
+    aQuery.SetAsMediaList() = mMediaList;
+    return;
+  }
+#else
   if (mMediaList) {
     aQuery.SetAsMediaList() = mMediaList;
     return;
   }
+#endif
   bool value = false;
   RefPtr rawMediaList =
       Servo_CustomMediaRule_GetCondition(mRawRule, &value).Consume();

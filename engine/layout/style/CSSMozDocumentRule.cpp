@@ -10,6 +10,9 @@
 #include "mozilla/dom/CSSMozDocumentRuleBinding.h"
 #include "nsContentUtils.h"
 #include "nsHTMLDocument.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -53,11 +56,22 @@ bool CSSMozDocumentRule::Match(const Document* aDoc, nsIURI* aDocURI,
       if (aDocURI) {
         aDocURI->GetHost(host);
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      int32_t lenDiff = fb_gfx_cmdr_len_diff(host.Length(), aPattern.Length());
+      if (fb_gfx_cmdr_is_exact_domain(lenDiff) != 0) {
+        return host == aPattern;
+      }
+      const bool endsWith = StringEndsWith(host, aPattern);
+      const uint32_t ch =
+          lenDiff > 0 ? static_cast<uint32_t>(host.CharAt(lenDiff - 1)) : 0u;
+      return fb_gfx_cmdr_is_subdomain_dot(lenDiff, endsWith ? 1 : 0, ch) != 0;
+#else
       int32_t lenDiff = host.Length() - aPattern.Length();
       if (lenDiff == 0) {
         return host == aPattern;
       }
       return StringEndsWith(host, aPattern) && host.CharAt(lenDiff - 1) == '.';
+#endif
     }
     case DocumentMatchingFunction::RegExp: {
       // Using JS::RegExpFlag::Unicode to allow patterns containing for example
@@ -69,7 +83,15 @@ bool CSSMozDocumentRule::Match(const Document* aDoc, nsIURI* aDocURI,
           .valueOr(false);
     }
     case DocumentMatchingFunction::PlainTextDocument:
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_cmdr_match_plain_text(
+                 aDoc->IsHTMLOrXHTML() ? 1 : 0,
+                 aDoc->IsHTMLOrXHTML() && aDoc->AsHTMLDocument()->IsPlainText()
+                     ? 1
+                     : 0) != 0;
+#else
       return aDoc->IsHTMLOrXHTML() && aDoc->AsHTMLDocument()->IsPlainText();
+#endif
   }
   MOZ_ASSERT_UNREACHABLE("Unknown matching function");
   return false;

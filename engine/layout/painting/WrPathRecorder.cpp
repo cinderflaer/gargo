@@ -13,6 +13,9 @@
 #include "mozilla/CachedWrPath.h"
 #include "mozilla/gfx/PathHelpers.h"
 #include "mozilla/webrender/WebRenderAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -24,10 +27,17 @@ void WrPathRecorder::MoveTo(const gfx::Point& aPoint) {
 void WrPathRecorder::LineTo(const gfx::Point& aPoint) {
   // Like in PathBuilderSkia, a line on an empty path only moves to its end.
   // ArcToBezier relies on this to start arcs without a MoveTo.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_wpr_empty_line_to_move(mCommands.IsEmpty() ? 1 : 0) != 0) {
+    MoveTo(aPoint);
+    return;
+  }
+#else
   if (mCommands.IsEmpty()) {
     MoveTo(aPoint);
     return;
   }
+#endif
   EnsureSubPath();
   mCommands.AppendElement(wr::PathCommand::LineTo);
   PushPoint(aPoint);
@@ -103,8 +113,14 @@ wr::LayoutRect WrPathRecorder::InflatedClipRect(
     const float auPerPx = float(AppUnitsPerCSSPixel());
     return std::floor(aValue * auPerPx) / auPerPx;
   };
+#ifdef MOZ_FIREBLOOD_GECKO
+  const float outsetX = fb_gfx_wpr_total_outset(aOutset, aAntialiasOutset.width);
+  const float outsetY =
+      fb_gfx_wpr_total_outset(aOutset, aAntialiasOutset.height);
+#else
   const float outsetX = aOutset + aAntialiasOutset.width;
   const float outsetY = aOutset + aAntialiasOutset.height;
+#endif
   return wr::LayoutRect{
       wr::LayoutPoint{alignDown(aBounds.min.x - outsetX),
                       alignDown(aBounds.min.y - outsetY)},
@@ -122,7 +138,11 @@ gfx::Size WrPathRecorder::AntialiasOutset(const gfx::Matrix& aToDevice) {
   // is at most the length of the matching column.
   auto roundedOr1 = [](float aValue) {
     const float rounded = std::exp2(std::ceil(std::log2(aValue)));
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_wpr_outset_valid(rounded, std::isfinite(rounded) ? 1 : 0);
+#else
     return std::isfinite(rounded) && rounded > 0.0f ? rounded : 1.0f;
+#endif
   };
   return gfx::Size(roundedOr1(std::hypot(toLocal._11, toLocal._21)),
                    roundedOr1(std::hypot(toLocal._12, toLocal._22)));
@@ -185,7 +205,13 @@ void WrPathRecorder::AccumulateBounds(const gfx::Point& aPoint) {
   mMin.y = std::min(mMin.y, aPoint.y);
   mMax.x = std::max(mMax.x, aPoint.x);
   mMax.y = std::max(mMax.y, aPoint.y);
+#ifdef MOZ_FIREBLOOD_GECKO
+  mAllFinite = fb_gfx_wpr_all_finite(mAllFinite ? 1 : 0,
+                                     std::isfinite(aPoint.x) ? 1 : 0,
+                                     std::isfinite(aPoint.y) ? 1 : 0) != 0;
+#else
   mAllFinite &= std::isfinite(aPoint.x) && std::isfinite(aPoint.y);
+#endif
 }
 
 void WrPathRecorder::ResetBounds() {

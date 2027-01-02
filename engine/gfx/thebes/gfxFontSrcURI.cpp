@@ -11,12 +11,19 @@
 #include "nsQueryObject.h"
 #include "nsSimpleURI.h"
 #include "nsURIHashKey.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 static bool HasFlag(nsIURI* aURI, uint32_t aFlag) {
   nsresult rv;
   bool value = false;
   rv = NS_URIChainHasFlags(aURI, aFlag, &value);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_fsu_has_flag(NS_SUCCEEDED(rv) ? 1 : 0, value ? 1 : 0) != 0;
+#else
   return NS_SUCCEEDED(rv) && value;
+#endif
 }
 
 gfxFontSrcURI::gfxFontSrcURI(nsIURI* aURI) : mURI(aURI) {
@@ -41,9 +48,15 @@ gfxFontSrcURI::gfxFontSrcURI(nsIURI* aURI) : mURI(aURI) {
     mSimpleURI = nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_fsu_need_spec_init(mSimpleURI ? 1 : 0) != 0) {
+    mURI->GetSpec(mSpec);
+  }
+#else
   if (!mSimpleURI) {
     mURI->GetSpec(mSpec);
   }
+#endif
 
   mHash = nsURIHashKey::HashKey(mURI);
 }
@@ -64,6 +77,29 @@ void gfxFontSrcURI::EnsureInitialized() {
 }
 
 bool gfxFontSrcURI::Equals(gfxFontSrcURI* aOther) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t path =
+      fb_gfx_fsu_eq_path(mSimpleURI ? 1 : 0, aOther->mSimpleURI ? 1 : 0);
+  if (path == 0) {
+    return mSimpleURI->Equals(aOther->mSimpleURI);
+  }
+  if (path == 1) {
+    {
+      nsCString thisScheme;
+      mSimpleURI->GetScheme(thisScheme);
+      if (!StringBeginsWith(aOther->mSpec, thisScheme)) {
+        return false;
+      }
+    }
+    nsCString thisSpec;
+    mSimpleURI->GetSpec(thisSpec);
+    return thisSpec == aOther->mSpec;
+  }
+  if (path == 2) {
+    return aOther->Equals(this);
+  }
+  return mSpec == aOther->mSpec;
+#else
   if (mSimpleURI) {
     if (aOther->mSimpleURI) {
       return mSimpleURI->Equals(aOther->mSimpleURI);
@@ -92,6 +128,7 @@ bool gfxFontSrcURI::Equals(gfxFontSrcURI* aOther) {
   }
 
   return mSpec == aOther->mSpec;
+#endif
 }
 
 nsresult gfxFontSrcURI::GetSpec(nsACString& aResult) {

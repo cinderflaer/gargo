@@ -9,6 +9,9 @@
 #include "MozFramebuffer.h"
 #include "ScopedGLHelpers.h"
 #include "mozilla/gfx/Swizzle.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::layers {
 
@@ -67,9 +70,16 @@ bool AsyncReadbackBufferNLRS::MapAndCopyInto(gfx::DataSourceSurface* aSurface,
                                              const gfx::IntSize& aReadSize) {
   MOZ_RELEASE_ASSERT(aReadSize <= aSurface->GetSize());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_nl_can_map_gl(mGL ? 1 : 0, mGL && mGL->MakeCurrent() ? 1 : 0) ==
+      0) {
+    return false;
+  }
+#else
   if (!mGL || !mGL->MakeCurrent()) {
     return false;
   }
+#endif
 
   gl::ScopedPackState scopedPackState(mGL);
   mGL->fBindBuffer(LOCAL_GL_PIXEL_PACK_BUFFER, mBufferHandle);
@@ -77,9 +87,17 @@ bool AsyncReadbackBufferNLRS::MapAndCopyInto(gfx::DataSourceSurface* aSurface,
 
   const uint8_t* srcData = nullptr;
   if (mGL->IsSupported(gl::GLFeature::map_buffer_range)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    srcData = static_cast<uint8_t*>(mGL->fMapBufferRange(
+        LOCAL_GL_PIXEL_PACK_BUFFER, 0,
+        static_cast<GLsizeiptr>(
+            fb_gfx_nl_read_bytes(aReadSize.width, aReadSize.height)),
+        LOCAL_GL_MAP_READ_BIT));
+#else
     srcData = static_cast<uint8_t*>(mGL->fMapBufferRange(
         LOCAL_GL_PIXEL_PACK_BUFFER, 0, aReadSize.height * aReadSize.width * 4,
         LOCAL_GL_MAP_READ_BIT));
+#endif
   } else {
     srcData = static_cast<uint8_t*>(
         mGL->fMapBuffer(LOCAL_GL_PIXEL_PACK_BUFFER, LOCAL_GL_READ_ONLY));
@@ -89,7 +107,12 @@ bool AsyncReadbackBufferNLRS::MapAndCopyInto(gfx::DataSourceSurface* aSurface,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t srcStride =
+      fb_gfx_nl_src_stride(mSize.width);  // Bind() sets an alignment of 1
+#else
   int32_t srcStride = mSize.width * 4;  // Bind() sets an alignment of 1
+#endif
   gfx::DataSourceSurface::ScopedMap map(aSurface,
                                         gfx::DataSourceSurface::WRITE);
   uint8_t* destData = map.GetData();

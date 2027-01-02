@@ -16,6 +16,9 @@
 #include FT_MULTIPLE_MASTERS_H
 
 #include "prlink.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 uint32_t gfxFT2LockedFace::GetGlyph(uint32_t aCharCode) {
   if (MOZ_UNLIKELY(!mFace)) return 0;
@@ -29,8 +32,18 @@ uint32_t gfxFT2LockedFace::GetGlyph(uint32_t aCharCode) {
   // (FcFreeTypeCharIndex usually does the appropriate Unicode conversion,
   // but some fonts have non-Roman glyphs for FT_ENCODING_APPLE_ROMAN
   // characters.)
+#  ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ft2_need_unicode_cmap(
+          mFace->charmap ? 1 : 0,
+          mFace->charmap && mFace->charmap->encoding == FT_ENCODING_UNICODE ? 1
+                                                                            : 0,
+          mFace->charmap && mFace->charmap->encoding == FT_ENCODING_MS_SYMBOL
+              ? 1
+              : 0) != 0) {
+#  else
   if (!mFace->charmap || (mFace->charmap->encoding != FT_ENCODING_UNICODE &&
                           mFace->charmap->encoding != FT_ENCODING_MS_SYMBOL)) {
+#  endif
     if (FT_Err_Ok != FT_Select_Charmap(mFace, FT_ENCODING_UNICODE) &&
         FT_Err_Ok != FT_Select_Charmap(mFace, FT_ENCODING_MS_SYMBOL)) {
       NS_WARNING("failed to select Unicode or symbol charmap");
@@ -41,8 +54,16 @@ uint32_t gfxFT2LockedFace::GetGlyph(uint32_t aCharCode) {
 #else
   uint32_t gid = FT_Get_Char_Index(mFace, aCharCode);
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ft2_is_symbol_fallback(
+          gid, mFace->charmap ? 1 : 0,
+          mFace->charmap && mFace->charmap->encoding == FT_ENCODING_MS_SYMBOL
+              ? 1
+              : 0) != 0) {
+#else
   if (!gid && mFace->charmap &&
       mFace->charmap->encoding == FT_ENCODING_MS_SYMBOL) {
+#endif
     if (auto pua = gfxFontUtils::MapLegacySymbolFontCharToPUA(aCharCode)) {
       gid = FT_Get_Char_Index(mFace, pua);
     }
@@ -92,10 +113,17 @@ gfxFT2LockedFace::FindCharVariantFunction() {
   // Versions 2.4.0 to 2.4.3 crash if configured with
   // FT_CONFIG_OPTION_OLD_INTERNALS.  Presence of the symbol FT_Alloc
   // indicates FT_CONFIG_OPTION_OLD_INTERNALS.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ft2_is_old_internals_ver(major, minor, patch) != 0 &&
+      PR_FindFunctionSymbol(lib, "FT_Alloc")) {
+    function = nullptr;
+  }
+#else
   if (major == 2 && minor == 4 && patch < 4 &&
       PR_FindFunctionSymbol(lib, "FT_Alloc")) {
     function = nullptr;
   }
+#endif
 
   // Decrement the reference count incremented in
   // PR_FindFunctionSymbolAndLibrary.
@@ -115,9 +143,15 @@ void gfxFT2Utils::GetVariationAxes(const FT_MM_Var* aMMVar,
   for (unsigned i = 0; i < aMMVar->num_axis; i++) {
     const auto& a = aMMVar->axis[i];
     gfxFontVariationAxis axis;
+#ifdef MOZ_FIREBLOOD_GECKO
+    axis.mMinValue = fb_gfx_ft2_fixed_to_double(a.minimum);
+    axis.mMaxValue = fb_gfx_ft2_fixed_to_double(a.maximum);
+    axis.mDefaultValue = fb_gfx_ft2_fixed_to_double(a.def);
+#else
     axis.mMinValue = a.minimum / 65536.0;
     axis.mMaxValue = a.maximum / 65536.0;
     axis.mDefaultValue = a.def / 65536.0;
+#endif
     axis.mTag = a.tag;
     axis.mName = a.name;
     aAxes.AppendElement(axis);

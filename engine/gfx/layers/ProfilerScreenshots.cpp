@@ -8,6 +8,9 @@
 #include "gfxUtils.h"
 #include "mozilla/TimeStamp.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::gfx;
@@ -25,7 +28,11 @@ struct ScreenshotMarker : public mozilla::BaseMarkerType<ScreenshotMarker> {
       mozilla::baseprofiler::SpliceableJSONWriter& aWriter,
       const mozilla::ProfilerString8View& aScreenshotDataURL,
       const mozilla::gfx::IntSize& aWindowSize, uint32_t aWindowIdentifier) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_gfx_ps_has_url(aScreenshotDataURL.Length()) != 0) {
+#else
     if (aScreenshotDataURL.Length() != 0) {
+#endif
       aWriter.UniqueStringProperty("url", aScreenshotDataURL);
     }
 
@@ -46,7 +53,11 @@ ProfilerScreenshots::ProfilerScreenshots()
       mWindowIdentifier(++sWindowCounter) {}
 
 ProfilerScreenshots::~ProfilerScreenshots() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ps_has_win_id(mWindowIdentifier) != 0) {
+#else
   if (mWindowIdentifier) {
+#endif
     profiler_add_marker("CompositorScreenshotWindowDestroyed",
                         geckoprofiler::category::GRAPHICS,
                         MarkerThreadId::MainThread(), ScreenshotMarker{},
@@ -122,7 +133,11 @@ already_AddRefed<DataSourceSurface> ProfilerScreenshots::TakeNextSurface() {
     mAvailableSurfaces.RemoveElementAt(0);
     return surf.forget();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_ps_at_surface_limit(mLiveSurfaceCount, 8) != 0) {
+#else
   if (mLiveSurfaceCount >= 8) {
+#endif
     NS_WARNING(
         "already 8 surfaces in flight, skipping capture for this composite");
     return nullptr;

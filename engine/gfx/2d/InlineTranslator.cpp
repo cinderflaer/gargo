@@ -6,6 +6,9 @@
 
 #include "RecordedEventImpl.h"
 #include "mozilla/gfx/RecordingTypes.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::gfx;
 
@@ -21,21 +24,33 @@ bool InlineTranslator::TranslateRecording(char* aData, size_t aLen) {
 
   uint32_t magicInt;
   ReadElement(reader, magicInt);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_it_magic_ok(magicInt, mozilla::gfx::kMagicInt) == 0) {
+#else
   if (magicInt != mozilla::gfx::kMagicInt) {
+#endif
     mError = "Magic";
     return false;
   }
 
   uint16_t majorRevision;
   ReadElement(reader, majorRevision);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_it_major_ok(majorRevision, kMajorRevision) == 0) {
+#else
   if (majorRevision != kMajorRevision) {
+#endif
     mError = "Major";
     return false;
   }
 
   uint16_t minorRevision;
   ReadElement(reader, minorRevision);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_it_minor_ok(minorRevision, kMinorRevision) == 0) {
+#else
   if (minorRevision > kMinorRevision) {
+#endif
     mError = "Minor";
     return false;
   }
@@ -117,9 +132,15 @@ void InlineTranslator::RestoreState(const State& aState) {
 
 already_AddRefed<SourceSurface> InlineTranslator::LookupExternalSurface(
     uint64_t aKey) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_it_has_ext_surfs(mExternalSurfaces ? 1 : 0) == 0) {
+    return nullptr;
+  }
+#else
   if (!mExternalSurfaces) {
     return nullptr;
   }
+#endif
   RefPtr<SourceSurface> surface = mExternalSurfaces->Get(aKey);
   return surface.forget();
 }
