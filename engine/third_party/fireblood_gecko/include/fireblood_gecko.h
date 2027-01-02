@@ -21141,6 +21141,38 @@ int32_t fb_media_addon_is_normal_file(int32_t succeeded, int32_t is_file);
 int32_t fb_media_proxy_is_host_entry(int32_t match_mask, int32_t match_wildcard);
 int32_t fb_media_uc_be_u32_eq(uint32_t a, uint32_t b);
 
+/* GARGO Wave 24 (xpcom/io, xpcom/base, intl/lwbrk): */
+uint32_t fb_xpcom_pipe_max_adv_segs(uint32_t seg_count, uint32_t seg_size);
+uint32_t fb_xpcom_pipe_abs_seg_idx(int32_t read_seg, uint32_t idx);
+uint8_t fb_xpcom_pipe_seg_in_bounds(uint32_t abs_idx, uint32_t num_segs);
+uint32_t fb_xpcom_pipe_auto_read_len(uint32_t len, uint32_t max_len);
+uint32_t fb_xpcom_pipe_rem_len(uint32_t len, uint32_t off);
+uint32_t fb_xpcom_pipe_adv_off(uint32_t off, uint32_t count);
+uint8_t fb_xpcom_segbuf_already_init(uint32_t count);
+uint32_t fb_xpcom_segbuf_init_bytes(uint32_t count, uint32_t ptr_size);
+uint8_t fb_xpcom_segbuf_is_wrapped(int32_t first, int32_t last);
+uint8_t fb_xpcom_segbuf_free_sync(uint32_t count, uint32_t threshold);
+uint8_t fb_xpcom_segbuf_is_single_elem(int32_t first, int32_t last_minus_1);
+uint8_t fb_xpcom_esc_unhex_nibble(uint8_t ch);
+uint8_t fb_xpcom_esc_is_hex(uint8_t ch);
+uint8_t fb_xpcom_esc_dst_size_ok(uint64_t dst_size, uint64_t orig_len);
+uint8_t fb_xpcom_esc_is_space_u8(uint8_t ch);
+uint8_t fb_xpcom_esc_is_pct_u8(uint8_t ch);
+uint8_t fb_xpcom_lb_has_second_char(uint8_t ch1);
+uint8_t fb_xpcom_lb_is_same_char_u16(uint16_t a, uint16_t b);
+uint8_t fb_xpcom_lb_valid_break_ptr(uint8_t has_ptr, uint8_t ch0, int32_t in_len);
+uint8_t fb_xpcom_lb_is_pair_match_u16(uint16_t ch0, uint16_t ch1, uint8_t b0, uint8_t b1);
+uint8_t fb_xpcom_console_id_matches(uint8_t failed, uint64_t got_id, uint64_t target_id);
+uint8_t fb_xpcom_console_is_valid_win_id(uint64_t win_id);
+uint32_t fb_xpcom_console_max_size_default(void);
+uint8_t fb_xpcom_console_is_dec_valid(uint32_t cur_size, uint32_t max_size);
+uint8_t fb_xpcom_wordbrk_is_neg_pos(int32_t next_pos);
+uint8_t fb_xpcom_wordbrk_is_past_pos(int32_t next_pos, uint32_t a_pos);
+uint8_t fb_xpcom_wordbrk_punct_action(uint32_t i, uint32_t a_pos);
+uint32_t fb_xpcom_dbg_addref_val(void);
+uint32_t fb_xpcom_dbg_release_val(void);
+uint8_t fb_xpcom_dbg_is_debug_build(uint8_t is_dbg);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

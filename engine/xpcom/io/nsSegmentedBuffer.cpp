@@ -14,7 +14,11 @@
 static constexpr uint32_t kSegmentedBufferFreeOMTThreshold = 128;
 
 nsresult nsSegmentedBuffer::Init(uint32_t aSegmentSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_segbuf_already_init(mSegmentArrayCount) != 0u) {
+#else
   if (mSegmentArrayCount != 0) {
+#endif
     return NS_ERROR_FAILURE;  // initialized more than once
   }
   mSegmentSize = aSegmentSize;
@@ -25,7 +29,11 @@ nsresult nsSegmentedBuffer::Init(uint32_t aSegmentSize) {
 char* nsSegmentedBuffer::AppendNewSegment(
     mozilla::UniqueFreePtr<char> aSegment) {
   if (!mSegmentArray) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t bytes = fb_xpcom_segbuf_init_bytes(mSegmentArrayCount, sizeof(char*));
+#else
     uint32_t bytes = mSegmentArrayCount * sizeof(char*);
+#endif
     mSegmentArray = (char**)moz_xmalloc(bytes);
     memset(mSegmentArray, 0, bytes);
   }
@@ -50,7 +58,11 @@ char* nsSegmentedBuffer::AppendNewSegment(
 
     mSegmentArray = (char**)moz_xrealloc(mSegmentArray, bytes.value());
     // copy wrapped content to new extension
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_segbuf_is_wrapped(mFirstSegmentIndex, mLastSegmentIndex) != 0u) {
+#else
     if (mFirstSegmentIndex > mLastSegmentIndex) {
+#endif
       // deal with wrap around case
       std::copy(mSegmentArray, mSegmentArray + mLastSegmentIndex,
                 mSegmentArray + mSegmentArrayCount);
@@ -77,7 +89,11 @@ mozilla::UniqueFreePtr<char> nsSegmentedBuffer::PopFirstSegment() {
   mozilla::UniqueFreePtr<char> segment(mSegmentArray[mFirstSegmentIndex]);
   mSegmentArray[mFirstSegmentIndex] = nullptr;
   int32_t last = ModSegArraySize(mLastSegmentIndex - 1);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_segbuf_is_single_elem(mFirstSegmentIndex, last) != 0u) {
+#else
   if (mFirstSegmentIndex == last) {
+#endif
     mLastSegmentIndex = last;
   } else {
     mFirstSegmentIndex = ModSegArraySize(mFirstSegmentIndex + 1);
@@ -125,7 +141,11 @@ void nsSegmentedBuffer::Clear() {
     // If we have a small number of entries, free them synchronously. In some
     // rare cases, `nsSegmentedBuffer` may be gigantic, in which case it should
     // be freed async in a background task to avoid janking this thread.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_segbuf_free_sync(arrayCount, kSegmentedBufferFreeOMTThreshold) != 0u ||
+#else
     if (arrayCount < kSegmentedBufferFreeOMTThreshold ||
+#endif
         NS_FAILED(NS_DispatchBackgroundTask(NS_NewRunnableFunction(
             "nsSegmentedBuffer::Clear", freeSegmentArray)))) {
       freeSegmentArray();

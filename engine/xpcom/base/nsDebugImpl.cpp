@@ -101,10 +101,22 @@ static Atomic<int32_t> gAssertionCount;
 NS_IMPL_QUERY_INTERFACE(nsDebugImpl, nsIDebug2)
 
 NS_IMETHODIMP_(MozExternalRefCountType)
-nsDebugImpl::AddRef() { return 2; }
+nsDebugImpl::AddRef() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_dbg_addref_val();
+#else
+  return 2;
+#endif
+}
 
 NS_IMETHODIMP_(MozExternalRefCountType)
-nsDebugImpl::Release() { return 1; }
+nsDebugImpl::Release() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_dbg_release_val();
+#else
+  return 1;
+#endif
+}
 
 NS_IMETHODIMP
 nsDebugImpl::Assertion(const char* aStr, const char* aExpr, const char* aFile,
@@ -157,10 +169,18 @@ nsDebugImpl::RustLog(const char* aTarget, const char* aMessage) {
 
 NS_IMETHODIMP
 nsDebugImpl::GetIsDebugBuild(bool* aResult) {
-#ifdef DEBUG
-  *aResult = true;
+#ifdef MOZ_FIREBLOOD_GECKO
+#  ifdef DEBUG
+  *aResult = fb_xpcom_dbg_is_debug_build(1u) != 0u;
+#  else
+  *aResult = fb_xpcom_dbg_is_debug_build(0u) != 0u;
+#  endif
 #else
+#  ifdef DEBUG
+  *aResult = true;
+#  else
   *aResult = false;
+#  endif
 #endif
   return NS_OK;
 }

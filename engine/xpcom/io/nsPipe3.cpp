@@ -512,7 +512,11 @@ class MOZ_STACK_CLASS AutoReadSegment final {
     if (NS_SUCCEEDED(mStatus)) {
       MOZ_DIAGNOSTIC_ASSERT(mReadState.mActiveRead);
       MOZ_DIAGNOSTIC_ASSERT(mSegment);
+#ifdef MOZ_FIREBLOOD_GECKO
+      mLength = fb_xpcom_pipe_auto_read_len(mLength, aMaxLength);
+#else
       mLength = std::min(mLength, aMaxLength);
+#endif
       MOZ_DIAGNOSTIC_ASSERT(mLength);
     }
   }
@@ -540,13 +544,21 @@ class MOZ_STACK_CLASS AutoReadSegment final {
   uint32_t Length() const {
     MOZ_DIAGNOSTIC_ASSERT(NS_SUCCEEDED(mStatus));
     MOZ_DIAGNOSTIC_ASSERT(mLength >= mOffset);
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_xpcom_pipe_rem_len(mLength, mOffset);
+#else
     return mLength - mOffset;
+#endif
   }
 
   void Advance(uint32_t aCount) {
     MOZ_DIAGNOSTIC_ASSERT(NS_SUCCEEDED(mStatus));
     MOZ_DIAGNOSTIC_ASSERT(aCount <= (mLength - mOffset));
+#ifdef MOZ_FIREBLOOD_GECKO
+    mOffset = fb_xpcom_pipe_adv_off(mOffset, aCount);
+#else
     mOffset += aCount;
+#endif
   }
 
   nsPipeReadState& ReadState() const { return mReadState; }
@@ -620,8 +632,13 @@ nsPipe::nsPipe(uint32_t aSegmentSize, uint32_t aSegmentCount)
     : mOutput(this),
       mReentrantMonitor("nsPipe.mReentrantMonitor"),
       // protect against overflow
+#ifdef MOZ_FIREBLOOD_GECKO
+      mMaxAdvanceBufferSegmentCount(
+          fb_xpcom_pipe_max_adv_segs(aSegmentCount, aSegmentSize)),
+#else
       mMaxAdvanceBufferSegmentCount(
           std::min(aSegmentCount, UINT32_MAX / aSegmentSize)),
+#endif
       mWriteSegment(-1),
       mWriteCursor(nullptr),
       mWriteLimit(nullptr),
@@ -642,9 +659,15 @@ void nsPipe::PeekSegment(const nsPipeReadState& aReadState, uint32_t aIndex,
     aCursor = aReadState.mReadCursor;
     aLimit = aReadState.mReadLimit;
   } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t absoluteIndex = fb_xpcom_pipe_abs_seg_idx(aReadState.mSegment, aIndex);
+    uint32_t numSegments = mBuffer.GetSegmentCount();
+    if (fb_xpcom_pipe_seg_in_bounds(absoluteIndex, numSegments) == 0u) {
+#else
     uint32_t absoluteIndex = aReadState.mSegment + aIndex;
     uint32_t numSegments = mBuffer.GetSegmentCount();
     if (absoluteIndex >= numSegments) {
+#endif
       aCursor = aLimit = nullptr;
     } else {
       aCursor = mBuffer.GetSegment(absoluteIndex);

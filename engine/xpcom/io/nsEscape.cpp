@@ -149,7 +149,11 @@ char* nsEscape(const char* aStr, size_t aLength, size_t* aOutputLength,
   }
 
   // fail if we need more than 4GB
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_esc_dst_size_ok(dstSize, aLength) == 0u) {
+#else
   if (dstSize > UINT32_MAX) {
+#endif
     return nullptr;
   }
 
@@ -161,7 +165,11 @@ char* nsEscape(const char* aStr, size_t aLength, size_t* aOutputLength,
       unsigned char c = *src++;
       if (IS_OK(c)) {
         *dst++ = c;
+#ifdef MOZ_FIREBLOOD_GECKO
+      } else if (fb_xpcom_esc_is_space_u8(c) != 0u) {
+#else
       } else if (c == ' ') {
+#endif
         *dst++ = '+'; /* convert spaces to pluses */
       } else {
         *dst++ = HEX_ESCAPE;
@@ -237,6 +245,20 @@ int32_t nsUnescapeCount(char* aStr)
       c2[0] = *(src + 2);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_esc_is_pct_u8(static_cast<uint8_t>(*src)) == 0u ||
+        fb_xpcom_esc_is_hex(static_cast<uint8_t>(pc1[0])) == 0u ||
+        fb_xpcom_esc_is_hex(static_cast<uint8_t>(pc2[0])) == 0u) {
+      *dst++ = *src++;
+    } else {
+      src++; /* walk over escape */
+      if (*src) {
+        *dst = fb_xpcom_esc_unhex_nibble(static_cast<uint8_t>(*src)) << 4;
+        src++;
+      }
+      if (*src) {
+        *dst = (*dst + fb_xpcom_esc_unhex_nibble(static_cast<uint8_t>(*src)));
+#else
     if (*src != HEX_ESCAPE || strpbrk(pc1, hexCharsUpperLower) == nullptr ||
         strpbrk(pc2, hexCharsUpperLower) == nullptr) {
       *dst++ = *src++;
@@ -248,6 +270,7 @@ int32_t nsUnescapeCount(char* aStr)
       }
       if (*src) {
         *dst = (*dst + UNHEX(*src));
+#endif
         src++;
       }
       dst++;

@@ -39,7 +39,11 @@ template <class T>
 void AppendLinebreak(T*& aIoDest, const char* aLineBreakStr) {
   *aIoDest++ = *aLineBreakStr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lb_has_second_char(static_cast<uint8_t>(aLineBreakStr[1])) != 0u) {
+#else
   if (aLineBreakStr[1]) {
+#endif
     *aIoDest++ = aLineBreakStr[1];
   }
 }
@@ -52,7 +56,9 @@ void AppendLinebreak(T*& aIoDest, const char* aLineBreakStr) {
 template <class T>
 int32_t CountLinebreaks(const T* aSrc, int32_t aInLen, const char* aBreakStr) {
 #ifdef MOZ_FIREBLOOD_GECKO
-  if (aBreakStr && aBreakStr[0] != '\0' && aInLen >= 0) {
+  if (fb_xpcom_lb_valid_break_ptr(aBreakStr ? 1u : 0u,
+                                  aBreakStr ? static_cast<uint8_t>(aBreakStr[0]) : 0u,
+                                  aInLen) != 0u) {
     uint64_t fbCount = 0;
     int32_t fbRc = -1;
     if constexpr (std::is_same_v<T, char>) {
@@ -75,6 +81,29 @@ int32_t CountLinebreaks(const T* aSrc, int32_t aInLen, const char* aBreakStr) {
   const T* srcEnd = aSrc + aInLen;
   int32_t theCount = 0;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (src < srcEnd) {
+    if (fb_xpcom_lb_is_same_char_u16(static_cast<uint16_t>(*src),
+                                     static_cast<uint16_t>(*aBreakStr)) != 0u) {
+      src++;
+
+      if (aBreakStr[1]) {
+        if (src < srcEnd &&
+            fb_xpcom_lb_is_pair_match_u16(static_cast<uint16_t>(aBreakStr[0]),
+                                          static_cast<uint16_t>(*src),
+                                          static_cast<uint8_t>(aBreakStr[0]),
+                                          static_cast<uint8_t>(aBreakStr[1])) != 0u) {
+          src++;
+          theCount++;
+        }
+      } else {
+        theCount++;
+      }
+    } else {
+      src++;
+    }
+  }
+#else
   while (src < srcEnd) {
     if (*src == *aBreakStr) {
       src++;
@@ -91,6 +120,7 @@ int32_t CountLinebreaks(const T* aSrc, int32_t aInLen, const char* aBreakStr) {
       src++;
     }
   }
+#endif
 
   return theCount;
 }

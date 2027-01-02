@@ -67,7 +67,11 @@ nsConsoleService::nsConsoleService()
       // XXX grab this from a pref!
       // hm, but worry about circularity, bc we want to be able to report
       // prefs errs...
+#ifdef MOZ_FIREBLOOD_GECKO
+      mMaximumSize(fb_xpcom_console_max_size_default()),
+#else
       mMaximumSize(250),
+#endif
       mDeliveringMessage(false),
       mLock("nsConsoleService.mLock") {
 #ifdef XP_WIN
@@ -99,7 +103,12 @@ void nsConsoleService::ClearMessagesForWindowID(const uint64_t innerID) {
     }
     uint64_t innerWindowID;
     nsresult rv = scriptError->GetInnerWindowID(&innerWindowID);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_console_id_matches(NS_FAILED(rv) ? 1u : 0u, innerWindowID,
+                                    innerID) == 0u) {
+#else
     if (NS_FAILED(rv) || innerWindowID != innerID) {
+#endif
       e = e->getNext();
       continue;
     }
@@ -108,7 +117,11 @@ void nsConsoleService::ClearMessagesForWindowID(const uint64_t innerID) {
     e->remove();
     delete e;
     mCurrentSize--;
+#ifdef MOZ_FIREBLOOD_GECKO
+    MOZ_ASSERT(fb_xpcom_console_is_dec_valid(mCurrentSize, mMaximumSize) != 0u);
+#else
     MOZ_ASSERT(mCurrentSize < mMaximumSize);
+#endif
 
     e = next;
   }
@@ -171,7 +184,11 @@ nsresult nsConsoleService::MaybeForwardScriptError(nsIConsoleMessage* aMessage,
   nsresult rv;
   rv = scriptError->GetInnerWindowID(&windowID);
   NS_ENSURE_SUCCESS(rv, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_console_is_valid_win_id(windowID) == 0u) {
+#else
   if (!windowID) {
+#endif
     // Does not set window id
     return NS_OK;
   }
