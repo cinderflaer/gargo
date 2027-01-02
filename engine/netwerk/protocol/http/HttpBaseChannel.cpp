@@ -4269,6 +4269,22 @@ void HttpBaseChannel::SetChannelBlockedByOpaqueResponse() {
 
 nsresult HttpBaseChannel::SetCookieHeaders(
     const nsTArray<nsCString>& aCookieHeaders) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isAnonCookie = (mLoadFlags & LOAD_ANONYMOUS) != 0;
+  const bool skipBcPref =
+      !isAnonCookie
+          ? StaticPrefs::
+                network_cookie_skip_browsing_context_check_in_parent_for_testing()
+          : false;
+  const bool bcDiscarded =
+      (!isAnonCookie && !skipBcPref) ? IsBrowsingContextDiscarded() : false;
+  if (fb_net_hbc6_skip_cookie_hdrs(isAnonCookie ? 1u : 0u,
+                                   skipBcPref ? 1u : 0u,
+                                   bcDiscarded ? 1u : 0u,
+                                   aCookieHeaders.IsEmpty() ? 1u : 0u) != 0) {
+    return NS_OK;
+  }
+#else
   if (mLoadFlags & LOAD_ANONYMOUS) return NS_OK;
 
   // The loadGroup of the channel in the parent process could be null in the
@@ -4286,6 +4302,7 @@ nsresult HttpBaseChannel::SetCookieHeaders(
   if (aCookieHeaders.IsEmpty()) {
     return NS_OK;
   }
+#endif
 
   nsICookieService* cs = gHttpHandler->GetCookieService();
   NS_ENSURE_TRUE(cs, NS_ERROR_FAILURE);
@@ -4314,8 +4331,14 @@ HttpBaseChannel::SetThirdPartyFlags(uint32_t aFlags) {
 
 NS_IMETHODIMP
 HttpBaseChannel::GetForceAllowThirdPartyCookie(bool* aForce) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aForce = fb_net_hbc6_has_flag(
+                LoadThirdPartyFlags(),
+                nsIHttpChannelInternal::THIRD_PARTY_FORCE_ALLOW) != 0;
+#else
   *aForce = !!(LoadThirdPartyFlags() &
                nsIHttpChannelInternal::THIRD_PARTY_FORCE_ALLOW);
+#endif
   return NS_OK;
 }
 
@@ -4323,6 +4346,11 @@ NS_IMETHODIMP
 HttpBaseChannel::SetForceAllowThirdPartyCookie(bool aForce) {
   ENSURE_CALLED_BEFORE_ASYNC_OPEN();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  StoreThirdPartyFlags(fb_net_hbc6_toggle_flag(
+      LoadThirdPartyFlags(), nsIHttpChannelInternal::THIRD_PARTY_FORCE_ALLOW,
+      aForce ? 1u : 0u));
+#else
   if (aForce) {
     StoreThirdPartyFlags(LoadThirdPartyFlags() |
                          nsIHttpChannelInternal::THIRD_PARTY_FORCE_ALLOW);
@@ -4330,6 +4358,7 @@ HttpBaseChannel::SetForceAllowThirdPartyCookie(bool aForce) {
     StoreThirdPartyFlags(LoadThirdPartyFlags() &
                          ~nsIHttpChannelInternal::THIRD_PARTY_FORCE_ALLOW);
   }
+#endif
 
   return NS_OK;
 }
@@ -4362,7 +4391,13 @@ HttpBaseChannel::SetCacheKeysRedirectChain(nsTArray<nsCString>* cacheKeys) {
 
 NS_IMETHODIMP
 HttpBaseChannel::GetLocalAddress(nsACString& addr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc6_addr_unspec(static_cast<uint32_t>(mSelfAddr.raw.family),
+                              static_cast<uint32_t>(PR_AF_UNSPEC)) != 0)
+    return NS_ERROR_NOT_AVAILABLE;
+#else
   if (mSelfAddr.raw.family == PR_AF_UNSPEC) return NS_ERROR_NOT_AVAILABLE;
+#endif
 
   mSelfAddr.ToString(addr);
 
@@ -4443,6 +4478,18 @@ NS_IMETHODIMP
 HttpBaseChannel::GetLocalPort(int32_t* port) {
   NS_ENSURE_ARG_POINTER(port);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t selfPortKind = fb_net_hbc6_addr_port_kind(
+      static_cast<uint32_t>(mSelfAddr.raw.family),
+      static_cast<uint32_t>(PR_AF_INET), static_cast<uint32_t>(PR_AF_INET6));
+  if (selfPortKind == 1) {
+    *port = static_cast<int32_t>(ntohs(mSelfAddr.inet.port));
+  } else if (selfPortKind == 2) {
+    *port = static_cast<int32_t>(ntohs(mSelfAddr.inet6.port));
+  } else {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+#else
   if (mSelfAddr.raw.family == PR_AF_INET) {
     *port = (int32_t)ntohs(mSelfAddr.inet.port);
   } else if (mSelfAddr.raw.family == PR_AF_INET6) {
@@ -4450,13 +4497,20 @@ HttpBaseChannel::GetLocalPort(int32_t* port) {
   } else {
     return NS_ERROR_NOT_AVAILABLE;
   }
+#endif
 
   return NS_OK;
 }
 
 NS_IMETHODIMP
 HttpBaseChannel::GetRemoteAddress(nsACString& addr) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_hbc6_addr_unspec(static_cast<uint32_t>(mPeerAddr.raw.family),
+                              static_cast<uint32_t>(PR_AF_UNSPEC)) != 0)
+    return NS_ERROR_NOT_AVAILABLE;
+#else
   if (mPeerAddr.raw.family == PR_AF_UNSPEC) return NS_ERROR_NOT_AVAILABLE;
+#endif
 
   mPeerAddr.ToString(addr);
 
@@ -4467,6 +4521,18 @@ NS_IMETHODIMP
 HttpBaseChannel::GetRemotePort(int32_t* port) {
   NS_ENSURE_ARG_POINTER(port);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t peerPortKind = fb_net_hbc6_addr_port_kind(
+      static_cast<uint32_t>(mPeerAddr.raw.family),
+      static_cast<uint32_t>(PR_AF_INET), static_cast<uint32_t>(PR_AF_INET6));
+  if (peerPortKind == 1) {
+    *port = static_cast<int32_t>(ntohs(mPeerAddr.inet.port));
+  } else if (peerPortKind == 2) {
+    *port = static_cast<int32_t>(ntohs(mPeerAddr.inet6.port));
+  } else {
+    return NS_ERROR_NOT_AVAILABLE;
+  }
+#else
   if (mPeerAddr.raw.family == PR_AF_INET) {
     *port = (int32_t)ntohs(mPeerAddr.inet.port);
   } else if (mPeerAddr.raw.family == PR_AF_INET6) {
@@ -4474,6 +4540,7 @@ HttpBaseChannel::GetRemotePort(int32_t* port) {
   } else {
     return NS_ERROR_NOT_AVAILABLE;
   }
+#endif
 
   return NS_OK;
 }
@@ -4580,7 +4647,14 @@ HttpBaseChannel::SetBeConservative(bool aBeConservative) {
 }
 
 bool HttpBaseChannel::BypassProxy() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool allowBypass = StaticPrefs::network_proxy_allow_bypass();
+  const bool bypassFlag = allowBypass ? LoadBypassProxy() : false;
+  return fb_net_hbc6_bypass_proxy(allowBypass ? 1u : 0u,
+                                  bypassFlag ? 1u : 0u) != 0;
+#else
   return StaticPrefs::network_proxy_allow_bypass() && LoadBypassProxy();
+#endif
 }
 
 NS_IMETHODIMP
@@ -4743,7 +4817,11 @@ HttpBaseChannel::SetRedirectMode(uint32_t aMode) {
 namespace {
 
 bool ContainsAllFlags(uint32_t aLoadFlags, uint32_t aMask) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_hbc6_contains_all_flags(aLoadFlags, aMask) != 0;
+#else
   return (aLoadFlags & aMask) == aMask;
+#endif
 }
 
 }  // anonymous namespace
@@ -4753,6 +4831,32 @@ HttpBaseChannel::GetFetchCacheMode(uint32_t* aFetchCacheMode) {
   NS_ENSURE_ARG_POINTER(aFetchCacheMode);
 
   // Otherwise try to guess an appropriate cache mode from the load flags.
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_net_hbc6_fetch_cache_mode(
+      mLoadFlags, LoadForceValidateCacheContent() ? 1u : 0u, INHIBIT_CACHING,
+      LOAD_BYPASS_CACHE, VALIDATE_ALWAYS, VALIDATE_NEVER,
+      nsICachingChannel::LOAD_ONLY_FROM_CACHE)) {
+    case 1:
+      *aFetchCacheMode = nsIHttpChannelInternal::FETCH_CACHE_MODE_NO_STORE;
+      break;
+    case 2:
+      *aFetchCacheMode = nsIHttpChannelInternal::FETCH_CACHE_MODE_RELOAD;
+      break;
+    case 3:
+      *aFetchCacheMode = nsIHttpChannelInternal::FETCH_CACHE_MODE_NO_CACHE;
+      break;
+    case 4:
+      *aFetchCacheMode = nsIHttpChannelInternal::FETCH_CACHE_MODE_FORCE_CACHE;
+      break;
+    case 5:
+      *aFetchCacheMode =
+          nsIHttpChannelInternal::FETCH_CACHE_MODE_ONLY_IF_CACHED;
+      break;
+    default:
+      *aFetchCacheMode = nsIHttpChannelInternal::FETCH_CACHE_MODE_DEFAULT;
+      break;
+  }
+#else
   if (ContainsAllFlags(mLoadFlags, INHIBIT_CACHING | LOAD_BYPASS_CACHE)) {
     *aFetchCacheMode = nsIHttpChannelInternal::FETCH_CACHE_MODE_NO_STORE;
   } else if (ContainsAllFlags(mLoadFlags, LOAD_BYPASS_CACHE)) {
@@ -4769,6 +4873,7 @@ HttpBaseChannel::GetFetchCacheMode(uint32_t* aFetchCacheMode) {
   } else {
     *aFetchCacheMode = nsIHttpChannelInternal::FETCH_CACHE_MODE_DEFAULT;
   }
+#endif
 
   return NS_OK;
 }
@@ -4781,10 +4886,14 @@ void SetCacheFlags(Atomic<uint32_t, Relaxed>& aLoadFlags, uint32_t aFlags) {
       nsIRequest::INHIBIT_CACHING | nsIRequest::LOAD_BYPASS_CACHE |
       nsIRequest::VALIDATE_ALWAYS | nsIRequest::LOAD_FROM_CACHE |
       nsICachingChannel::LOAD_ONLY_FROM_CACHE;
+#ifdef MOZ_FIREBLOOD_GECKO
+  aLoadFlags = fb_net_hbc6_clear_and_set_flags(aLoadFlags, allPossibleFlags, aFlags);
+#else
   aLoadFlags &= ~allPossibleFlags;
 
   // Then set the new flags
   aLoadFlags |= aFlags;
+#endif
 }
 
 }  // anonymous namespace
@@ -4876,9 +4985,19 @@ HttpBaseChannel::GetEntityID(nsACString& aEntityID) {
     // sending range requests.
     nsAutoCString acceptRanges;
     (void)mResponseHead->GetHeader(nsHttp::Accept_Ranges, acceptRanges);
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool arEmpty = acceptRanges.IsEmpty();
+    const bool arHasBytes =
+        !arEmpty ? (nsHttp::FindToken(acceptRanges.get(), "bytes",
+                                      HTTP_HEADER_VALUE_SEPS) != nullptr)
+                 : false;
+    if (fb_net_hbc6_accept_ranges_reject(arEmpty ? 1u : 0u,
+                                         arHasBytes ? 1u : 0u) != 0) {
+#else
     if (!acceptRanges.IsEmpty() &&
         !nsHttp::FindToken(acceptRanges.get(), "bytes",
                            HTTP_HEADER_VALUE_SEPS)) {
+#endif
       return NS_ERROR_NOT_RESUMABLE;
     }
 

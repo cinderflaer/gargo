@@ -31396,6 +31396,58 @@ int32_t fb_net_sts3_keepalive_clamp(int32_t val, int32_t max_val);
 int32_t fb_net_sts3_keepalive_pref_changed(uint32_t succeeded, uint32_t new_val, uint32_t cur_val);
 int32_t fb_net_sts3_poll_flag_idle(uint32_t in_flags);
 
+/* ---------- Wave 120: HttpBaseChannel / nsStandardURL / nsNetUtil / nsSocketTransportService2 / CacheStorageService ---------- */
+int32_t fb_net_hbc6_addr_unspec(uint32_t family, uint32_t unspec);
+int32_t fb_net_hbc6_addr_port_kind(uint32_t family, uint32_t af_inet, uint32_t af_inet6);
+int32_t fb_net_hbc6_bypass_proxy(uint32_t pref_on, uint32_t flag_on);
+int32_t fb_net_hbc6_contains_all_flags(uint32_t load_flags, uint32_t mask);
+uint32_t fb_net_hbc6_fetch_cache_mode(uint32_t load_flags, uint32_t force_validate, uint32_t inhibit, uint32_t bypass, uint32_t val_always, uint32_t val_never, uint32_t only_cached);
+uint32_t fb_net_hbc6_clear_and_set_flags(uint32_t load_flags, uint32_t clear_mask, uint32_t set_mask);
+int32_t fb_net_hbc6_skip_cookie_hdrs(uint32_t is_anon, uint32_t skip_bc_pref, uint32_t bc_discarded, uint32_t is_empty);
+uint32_t fb_net_hbc6_toggle_flag(uint32_t cur_flags, uint32_t mask, uint32_t enable);
+int32_t fb_net_hbc6_has_flag(uint32_t cur_flags, uint32_t mask);
+int32_t fb_net_hbc6_accept_ranges_reject(uint32_t is_empty, uint32_t has_bytes_token);
+int32_t fb_net_surl3_init_too_big(uint64_t spec_len, uint64_t max_len, int32_t default_port, int32_t max_port);
+int32_t fb_net_surl3_url_type_map(uint32_t url_type, uint32_t std_t, uint32_t auth_t, uint32_t no_auth_t);
+int32_t fb_net_surl3_default_port_invalid(int32_t port, int32_t max_port);
+int32_t fb_net_surl3_default_port_matches(int32_t cur_port, int32_t new_default);
+int32_t fb_net_surl3_ipc_seg_invalid(int32_t seg_len);
+int32_t fb_net_surl3_ipc_seg_empty(int32_t seg_len);
+int32_t fb_net_surl3_sub_seg_ok(int32_t in_pos, int32_t in_len, int32_t out_pos, int32_t out_len);
+int32_t fb_net_surl3_scheme_hdr_bad(int32_t pos, int32_t len, int32_t max_len);
+int32_t fb_net_surl3_path_after_auth_ok(int32_t path_pos, int32_t auth_pos, int32_t auth_len, uint32_t is_no_auth);
+uint32_t fb_net_surl3_filename_old_len(uint32_t base_len, int32_t ext_len);
+int32_t fb_net_nu2_read_str_too_big(int64_t count, int64_t max_i32);
+int32_t fb_net_nu2_read_str_truncate(uint64_t count, uint64_t written);
+int32_t fb_net_nu2_url_too_long(uint64_t max_len, uint64_t spec_len);
+int32_t fb_net_nu2_url_is_hash_ref(uint32_t is_empty, uint32_t first_ch);
+int32_t fb_net_nu2_force_utf8_charset(uint32_t has_charset, uint32_t scheme_empty, uint32_t is_ws, uint32_t is_wss, uint32_t is_special);
+int32_t fb_net_nu2_recursion_exceeded(uint32_t val, uint32_t max_val);
+int32_t fb_net_nu2_scheme_std_http_ws(uint32_t is_http, uint32_t is_ws);
+int32_t fb_net_nu2_scheme_std_https_wss(uint32_t is_https, uint32_t is_wss);
+int32_t fb_net_nu2_data_inherits_mode(uint32_t mode, uint32_t m1, uint32_t m2, uint32_t m3);
+int32_t fb_net_nu2_tainted_cross_origin(uint32_t tainting, uint32_t basic);
+int32_t fb_net_sts4_pref_nonneg_ok(uint32_t succeeded, int32_t val);
+int32_t fb_net_sts4_pref_pos_ok(uint32_t succeeded, int32_t val);
+int32_t fb_net_sts4_sock_ctx_invalid(uint32_t has_sock, uint32_t has_handler);
+int32_t fb_net_sts4_rlimit_cur_at_target(uint64_t cur, uint64_t target);
+int32_t fb_net_sts4_rlimit_max_too_small(uint32_t max_val, uint32_t min_val);
+int32_t fb_net_sts4_rlimit_clamp_target(int32_t max_allowed, uint32_t target);
+int32_t fb_net_sts4_rlimit_updated(int32_t rc, uint64_t cur, uint64_t min_val);
+int32_t fb_net_sts4_is_telemetry_active(uint32_t can_record, uint32_t sleep_phase);
+int32_t fb_net_sts4_poll_watchdog_start(uint32_t tearing_down, uint32_t polling, uint32_t has_timer);
+int32_t fb_net_sts4_poll_repair_signal(uint32_t polling, uint32_t has_event);
+int32_t fb_net_css6_telem_skip_prune(uint32_t now_lt_until);
+int32_t fb_net_css6_telem_expired_ms(double elapsed_ms, double limit_ms);
+int32_t fb_net_css6_telem_rm_is_doomed(uint32_t is_doomed);
+uint32_t fb_net_css6_queue_size_safe(uint32_t has_thread, uint32_t qsize);
+int32_t fb_net_css6_report_disk_or_mem(uint32_t is_mem_table, uint32_t using_disk);
+int32_t fb_net_css6_report_type_is_mem(uint32_t table_type, uint32_t mem_type);
+uint64_t fb_net_css6_size_of_global_tables(uint32_t has_tables, uint64_t table_sz);
+int32_t fb_net_css6_has_service(uint32_t has_ptr);
+int32_t fb_net_css6_telem_has_storage_id(uint32_t is_empty);
+int32_t fb_net_css6_corrupt_oa_invalid(uint32_t init_ok);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

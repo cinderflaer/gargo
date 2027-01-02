@@ -1779,8 +1779,14 @@ nsresult NS_ReadInputStreamToString(nsIInputStream* aInputStream,
 
   // If we have the size, we can pre-allocate the buffer.
   if (aCount > 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_net_nu2_read_str_too_big(
+                       aCount, static_cast<int64_t>(INT32_MAX)) != 0) ||
+        NS_WARN_IF(!aDest.SetLength(aCount, mozilla::fallible))) {
+#else
     if (NS_WARN_IF(aCount >= INT32_MAX) ||
         NS_WARN_IF(!aDest.SetLength(aCount, mozilla::fallible))) {
+#endif
       return NS_ERROR_OUT_OF_MEMORY;
     }
 
@@ -1789,7 +1795,12 @@ nsresult NS_ReadInputStreamToString(nsIInputStream* aInputStream,
         NS_ReadInputStreamToBuffer(aInputStream, &dest, aCount, aWritten);
     NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_nu2_read_str_truncate(static_cast<uint64_t>(aCount),
+                                     *aWritten) != 0) {
+#else
     if ((uint64_t)aCount > *aWritten) {
+#endif
       aDest.Truncate(*aWritten);
     }
 
@@ -1916,7 +1927,11 @@ nsresult NS_NewURI(nsIURI** aURI, const nsACString& aSpec,
   // to be able to create a URL
   MOZ_ASSERT(XRE_IsContentProcess() || XRE_IsParentProcess());
   TlsAutoIncrement<decltype(gTlsURLRecursionCount)> inc(gTlsURLRecursionCount);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nu2_recursion_exceeded(inc.value(), MAX_RECURSION_COUNT) != 0) {
+#else
   if (inc.value() >= MAX_RECURSION_COUNT) {
+#endif
     return NS_ERROR_MALFORMED_URI;
   }
 
@@ -1927,8 +1942,14 @@ nsresult NS_NewURI(nsIURI** aURI, const nsACString& aSpec,
     return NS_ERROR_NOT_AVAILABLE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nu2_url_too_long(
+          static_cast<uint64_t>(StaticPrefs::network_url_max_length()),
+          static_cast<uint64_t>(aSpec.Length())) != 0) {
+#else
   if (StaticPrefs::network_url_max_length() &&
       aSpec.Length() > StaticPrefs::network_url_max_length()) {
+#endif
     return NS_ERROR_MALFORMED_URI;
   }
 
@@ -1940,7 +1961,14 @@ nsresult NS_NewURI(nsIURI** aURI, const nsACString& aSpec,
       return NS_ERROR_MALFORMED_URI;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const bool specEmpty = aSpec.IsEmpty();
+    const uint32_t specFirst =
+        !specEmpty ? static_cast<uint32_t>(static_cast<uint8_t>(aSpec[0])) : 0u;
+    if (fb_net_nu2_url_is_hash_ref(specEmpty ? 1u : 0u, specFirst) != 0) {
+#else
     if (!aSpec.IsEmpty() && aSpec[0] == '#') {
+#endif
       // Looks like a reference instead of a fully-specified URI.
       // --> initialize |uri| as a clone of |aBaseURI|, with ref appended.
       return NS_GetURIWithNewRef(aBaseURI, aSpec, aURI);
@@ -1952,6 +1980,31 @@ nsresult NS_NewURI(nsIURI** aURI, const nsACString& aSpec,
 
   // If encoding is not UTF-8 and url is not special or url’s scheme is "ws" or
   // "wss" then set encoding to UTF-8.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasCs = (aCharset != nullptr);
+  const bool schemeEmpty = hasCs ? scheme.IsEmpty() : true;
+  const bool isWs = (hasCs && !schemeEmpty) ? scheme.EqualsLiteral("ws") : false;
+  const bool isWss =
+      (hasCs && !schemeEmpty && !isWs) ? scheme.EqualsLiteral("wss") : false;
+  const bool isSpecial =
+      (hasCs && !schemeEmpty && !isWs && !isWss) ? SchemeIsSpecial(scheme)
+                                                 : false;
+  if (fb_net_nu2_force_utf8_charset(hasCs ? 1u : 0u, schemeEmpty ? 1u : 0u,
+                                    isWs ? 1u : 0u, isWss ? 1u : 0u,
+                                    isSpecial ? 1u : 0u) != 0) {
+    aCharset = "UTF-8";
+  }
+
+  if (fb_net_nu2_scheme_std_http_ws(scheme.EqualsLiteral("http") ? 1u : 0u,
+                                    scheme.EqualsLiteral("ws") ? 1u : 0u) !=
+      0) {
+    return NewStandardURI(aSpec, aCharset, aBaseURI, NS_HTTP_DEFAULT_PORT,
+                          aURI);
+  }
+  if (fb_net_nu2_scheme_std_https_wss(scheme.EqualsLiteral("https") ? 1u : 0u,
+                                      scheme.EqualsLiteral("wss") ? 1u : 0u) !=
+      0) {
+#else
   if (aCharset && !scheme.IsEmpty() &&
       (scheme.EqualsLiteral("ws") || scheme.EqualsLiteral("wss") ||
        !SchemeIsSpecial(scheme))) {
@@ -1963,6 +2016,7 @@ nsresult NS_NewURI(nsIURI** aURI, const nsACString& aSpec,
                           aURI);
   }
   if (scheme.EqualsLiteral("https") || scheme.EqualsLiteral("wss")) {
+#endif
     return NewStandardURI(aSpec, aCharset, aBaseURI, NS_HTTPS_DEFAULT_PORT,
                           aURI);
   }
@@ -2272,16 +2326,30 @@ bool NS_HasBeenCrossOrigin(nsIChannel* aChannel, bool aReport) {
   }
 
   // Always treat tainted channels as cross-origin.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_nu2_tainted_cross_origin(
+          static_cast<uint32_t>(loadInfo->GetTainting()),
+          static_cast<uint32_t>(LoadTainting::Basic)) != 0) {
+#else
   if (loadInfo->GetTainting() != LoadTainting::Basic) {
+#endif
     return true;
   }
 
   nsCOMPtr<nsIPrincipal> loadingPrincipal = loadInfo->GetLoadingPrincipal();
   uint32_t mode = loadInfo->GetSecurityMode();
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool dataInherits =
+      fb_net_nu2_data_inherits_mode(
+          mode, nsILoadInfo::SEC_REQUIRE_SAME_ORIGIN_INHERITS_SEC_CONTEXT,
+          nsILoadInfo::SEC_ALLOW_CROSS_ORIGIN_INHERITS_SEC_CONTEXT,
+          nsILoadInfo::SEC_REQUIRE_CORS_INHERITS_SEC_CONTEXT) != 0;
+#else
   bool dataInherits =
       mode == nsILoadInfo::SEC_REQUIRE_SAME_ORIGIN_INHERITS_SEC_CONTEXT ||
       mode == nsILoadInfo::SEC_ALLOW_CROSS_ORIGIN_INHERITS_SEC_CONTEXT ||
       mode == nsILoadInfo::SEC_REQUIRE_CORS_INHERITS_SEC_CONTEXT;
+#endif
 
   bool aboutBlankInherits = dataInherits && loadInfo->GetAboutBlankInherits();
 

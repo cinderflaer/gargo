@@ -2666,10 +2666,15 @@ void CacheStorageService::GetCacheEntryInfo(CacheEntry* aEntry,
 uint32_t CacheStorageService::CacheQueueSize(bool highPriority) {
   RefPtr<CacheIOThread> thread = CacheFileIOManager::IOThread();
   // The thread will be null at shutdown.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_css6_queue_size_safe(
+      thread ? 1u : 0u, thread ? thread->QueueSize(highPriority) : 0u);
+#else
   if (!thread) {
     return 0;
   }
   return thread->QueueSize(highPriority);
+#endif
 }
 
 // Telemetry collection
@@ -2681,7 +2686,13 @@ bool TelemetryEntryKey(CacheEntry const* entry, nsAutoCString& key) {
   nsresult rv = entry->HashingKey(entryKey);
   if (NS_FAILED(rv)) return false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_css6_telem_has_storage_id(entry->GetStorageID().IsEmpty() ? 1u
+                                                                       : 0u) !=
+      0) {
+#else
   if (entry->GetStorageID().IsEmpty()) {
+#endif
     // Hopefully this will be const-copied, saves some memory
     key = std::move(entryKey);
   } else {
@@ -2698,11 +2709,20 @@ bool TelemetryEntryKey(CacheEntry const* entry, nsAutoCString& key) {
 void CacheStorageService::TelemetryPrune(TimeStamp& now) {
   static TimeDuration const oneMinute = TimeDuration::FromSeconds(60);
   static TimeStamp dontPruneUntil = now + oneMinute;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_css6_telem_skip_prune(now < dontPruneUntil ? 1u : 0u) != 0) return;
+#else
   if (now < dontPruneUntil) return;
+#endif
 
   static TimeDuration const fifteenMinutes = TimeDuration::FromSeconds(900);
   for (auto iter = mPurgeTimeStamps.Iter(); !iter.Done(); iter.Next()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_css6_telem_expired_ms((now - iter.Data()).ToMilliseconds(),
+                                     fifteenMinutes.ToMilliseconds()) != 0) {
+#else
     if (now - iter.Data() > fifteenMinutes) {
+#endif
       // We are not interested in resurrection of entries after 15 minutes
       // of time.  This is also the limit for the telemetry.
       iter.Remove();
@@ -2740,7 +2760,11 @@ void CacheStorageService::TelemetryRecordEntryRemoval(CacheEntry* entry) {
   // Doomed entries must not be considered, we are only interested in purged
   // entries.  Note that the mIsDoomed flag is always set before deregistration
   // happens.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_css6_telem_rm_is_doomed(entry->IsDoomed() ? 1u : 0u) != 0) return;
+#else
   if (entry->IsDoomed()) return;
+#endif
 
   nsAutoCString key;
   if (!TelemetryEntryKey(entry, key)) return;
@@ -2773,9 +2797,18 @@ size_t CacheStorageService::SizeOfExcludingThis(
   // there.
 
   // Entries reported manually in CacheStorageService::CollectReports callback
+#ifdef MOZ_FIREBLOOD_GECKO
+  n += static_cast<size_t>(fb_net_css6_size_of_global_tables(
+      sGlobalEntryTables ? 1u : 0u,
+      sGlobalEntryTables
+          ? static_cast<uint64_t>(
+                sGlobalEntryTables->ShallowSizeOfIncludingThis(mallocSizeOf))
+          : 0ULL));
+#else
   if (sGlobalEntryTables) {
     n += sGlobalEntryTables->ShallowSizeOfIncludingThis(mallocSizeOf);
   }
+#endif
   n += mPurgeTimeStamps.SizeOfExcludingThis(mallocSizeOf);
 
   return n;
@@ -2850,8 +2883,18 @@ CacheStorageService::CollectReports(nsIHandleReportCallback* aHandleReport,
         // memory only table. Memory-only entries are stored in both ALL_ENTRIES
         // and MEMORY_ONLY hashtables.
         RefPtr<mozilla::net::CacheEntry> const& entry = tableEntry.GetData();
+#ifdef MOZ_FIREBLOOD_GECKO
+        const bool isMemTable =
+            fb_net_css6_report_type_is_mem(
+                static_cast<uint32_t>(table->Type()),
+                static_cast<uint32_t>(CacheEntryTable::MEMORY_ONLY)) != 0;
+        const bool entDisk = !isMemTable ? entry->IsUsingDisk() : false;
+        if (fb_net_css6_report_disk_or_mem(isMemTable ? 1u : 0u,
+                                           entDisk ? 1u : 0u) != 0) {
+#else
         if (table->Type() == CacheEntryTable::MEMORY_ONLY ||
             entry->IsUsingDisk()) {
+#endif
           size += entry->SizeOfIncludingThis(mallocSizeOf);
         }
       }
@@ -2891,7 +2934,11 @@ void CacheStorageService::IOThreadSuspender::Notify() {
 NS_IMETHODIMP
 CacheStorageService::SuspendCacheIOThread(uint32_t aLevel) {
   RefPtr<CacheIOThread> thread = CacheFileIOManager::IOThread();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_css6_has_service(thread ? 1u : 0u) == 0) {
+#else
   if (!thread) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
@@ -2913,7 +2960,11 @@ CacheStorageService::ResumeCacheIOThread() {
 NS_IMETHODIMP
 CacheStorageService::Flush(nsIObserver* aObserver) {
   RefPtr<CacheIOThread> thread = CacheFileIOManager::IOThread();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_css6_has_service(thread ? 1u : 0u) == 0) {
+#else
   if (!thread) {
+#endif
     return NS_ERROR_NOT_AVAILABLE;
   }
 
@@ -2991,7 +3042,13 @@ CacheStorageService::CorruptDictionaryHash(
   LOG(("CacheStorageService::CorruptDictionaryHash [uri=%s]",
        PromiseFlatCString(aURI).get()));
   OriginAttributes attrs;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_css6_corrupt_oa_invalid(attrs.Init(aCx, aOriginAttributes) ? 1u
+                                                                        : 0u) !=
+      0) {
+#else
   if (!attrs.Init(aCx, aOriginAttributes)) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
   RefPtr<DictionaryCache> cache = DictionaryCache::GetInstance();

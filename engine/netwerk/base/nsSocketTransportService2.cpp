@@ -1670,20 +1670,35 @@ nsresult nsSocketTransportService::UpdatePrefs() {
 
   int32_t maxTimePref;
   rv = Preferences::GetInt(MAX_TIME_BETWEEN_TWO_POLLS, &maxTimePref);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_sts4_pref_nonneg_ok(NS_SUCCEEDED(rv) ? 1u : 0u, maxTimePref) !=
+      0) {
+#else
   if (NS_SUCCEEDED(rv) && maxTimePref >= 0) {
+#endif
     mMaxTimePerPollIter = maxTimePref;
   }
 
   int32_t pollBusyWaitPeriod;
   rv = Preferences::GetInt(POLL_BUSY_WAIT_PERIOD, &pollBusyWaitPeriod);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_sts4_pref_pos_ok(NS_SUCCEEDED(rv) ? 1u : 0u,
+                              pollBusyWaitPeriod) != 0) {
+#else
   if (NS_SUCCEEDED(rv) && pollBusyWaitPeriod > 0) {
+#endif
     mNetworkLinkChangeBusyWaitPeriod = PR_SecondsToInterval(pollBusyWaitPeriod);
   }
 
   int32_t pollBusyWaitPeriodTimeout;
   rv = Preferences::GetInt(POLL_BUSY_WAIT_PERIOD_TIMEOUT,
                            &pollBusyWaitPeriodTimeout);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_sts4_pref_pos_ok(NS_SUCCEEDED(rv) ? 1u : 0u,
+                              pollBusyWaitPeriodTimeout) != 0) {
+#else
   if (NS_SUCCEEDED(rv) && pollBusyWaitPeriodTimeout > 0) {
+#endif
     mNetworkLinkChangeBusyWaitTimeout =
         PR_SecondsToInterval(pollBusyWaitPeriodTimeout);
   }
@@ -1691,13 +1706,23 @@ nsresult nsSocketTransportService::UpdatePrefs() {
   int32_t maxTimeForPrClosePref;
   rv = Preferences::GetInt(MAX_TIME_FOR_PR_CLOSE_DURING_SHUTDOWN,
                            &maxTimeForPrClosePref);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_sts4_pref_nonneg_ok(NS_SUCCEEDED(rv) ? 1u : 0u,
+                                 maxTimeForPrClosePref) != 0) {
+#else
   if (NS_SUCCEEDED(rv) && maxTimeForPrClosePref >= 0) {
+#endif
     mMaxTimeForPrClosePref = PR_MillisecondsToInterval(maxTimeForPrClosePref);
   }
 
   int32_t pollableEventTimeout;
   rv = Preferences::GetInt(POLLABLE_EVENT_TIMEOUT, &pollableEventTimeout);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_sts4_pref_nonneg_ok(NS_SUCCEEDED(rv) ? 1u : 0u,
+                                 pollableEventTimeout) != 0) {
+#else
   if (NS_SUCCEEDED(rv) && pollableEventTimeout >= 0) {
+#endif
     MutexAutoLock lock(mLock);
     mPollableEventTimeout = TimeDuration::FromSeconds(pollableEventTimeout);
   }
@@ -1744,7 +1769,14 @@ void nsSocketTransportService::NotifyKeepaliveEnabledPrefChange(
   MOZ_ASSERT(sock, "SocketContext cannot be null!");
   MOZ_ASSERT(sock->mHandler, "SocketContext does not have a handler!");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasSockPtr = (sock != nullptr);
+  const bool hasSockHandler = hasSockPtr ? (sock->mHandler != nullptr) : false;
+  if (fb_net_sts4_sock_ctx_invalid(hasSockPtr ? 1u : 0u,
+                                   hasSockHandler ? 1u : 0u) != 0) {
+#else
   if (!sock || !sock->mHandler) {
+#endif
     return;
   }
 
@@ -1846,25 +1878,48 @@ PRStatus nsSocketTransportService::DiscoverMaxCount() {
     return PR_SUCCESS;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_sts4_rlimit_cur_at_target(
+          static_cast<uint64_t>(rlimitData.rlim_cur),
+          static_cast<uint64_t>(SOCKET_LIMIT_TARGET)) != 0) {
+#else
   if (rlimitData.rlim_cur >= SOCKET_LIMIT_TARGET) {  // larger than target!
+#endif
     gMaxCount = SOCKET_LIMIT_TARGET;
     return PR_SUCCESS;
   }
 
   int32_t maxallowed = rlimitData.rlim_max;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_sts4_rlimit_max_too_small(static_cast<uint32_t>(maxallowed),
+                                       SOCKET_LIMIT_MIN) != 0) {
+#else
   if ((uint32_t)maxallowed <= SOCKET_LIMIT_MIN) {
+#endif
     return PR_SUCCESS;  // so small treat as if rlimit is broken
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  maxallowed = fb_net_sts4_rlimit_clamp_target(maxallowed, SOCKET_LIMIT_TARGET);
+#else
   if ((maxallowed == -1) ||  // no hard cap - ok to set target
       ((uint32_t)maxallowed >= SOCKET_LIMIT_TARGET)) {
     maxallowed = SOCKET_LIMIT_TARGET;
   }
+#endif
 
   rlimitData.rlim_cur = maxallowed;
   setrlimit(RLIMIT_NOFILE, &rlimitData);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int grlRc = getrlimit(RLIMIT_NOFILE, &rlimitData);
+  if (fb_net_sts4_rlimit_updated(grlRc,
+                                 static_cast<uint64_t>(rlimitData.rlim_cur),
+                                 static_cast<uint64_t>(SOCKET_LIMIT_MIN)) !=
+      0) {
+#else
   if ((getrlimit(RLIMIT_NOFILE, &rlimitData) != -1) &&
       (rlimitData.rlim_cur > SOCKET_LIMIT_MIN)) {
+#endif
     gMaxCount = rlimitData.rlim_cur;
   }
 
@@ -1961,7 +2016,13 @@ void nsSocketTransportService::GetSocketConnections(
 }
 
 bool nsSocketTransportService::IsTelemetryEnabledAndNotSleepPhase() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_net_sts4_is_telemetry_active(
+             Telemetry::CanRecordPrereleaseData() ? 1u : 0u,
+             mSleepPhase ? 1u : 0u) != 0;
+#else
   return Telemetry::CanRecordPrereleaseData() && !mSleepPhase;
+#endif
 }
 
 #if defined(XP_WIN)
@@ -1976,8 +2037,15 @@ void nsSocketTransportService::StartPollWatchdog() {
         // Poll can hang sometimes. If we are in shutdown, we are going to start
         // a watchdog. If we do not exit poll within REPAIR_POLLABLE_EVENT_TIME
         // signal a pollable event again.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_sts4_poll_watchdog_start(
+                gIOService->IsNetTearingDown() ? 1u : 0u,
+                self->mPolling ? 1u : 0u,
+                self->mPollRepairTimer ? 1u : 0u) != 0) {
+#else
         if (gIOService->IsNetTearingDown() && self->mPolling &&
             !self->mPollRepairTimer) {
+#endif
           NS_NewTimerWithObserver(getter_AddRefs(self->mPollRepairTimer), self,
                                   REPAIR_POLLABLE_EVENT_TIME,
                                   nsITimer::TYPE_REPEATING_SLACK);
@@ -1987,7 +2055,12 @@ void nsSocketTransportService::StartPollWatchdog() {
 
 void nsSocketTransportService::DoPollRepair() {
   MutexAutoLock lock(mLock);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_sts4_poll_repair_signal(mPolling ? 1u : 0u,
+                                     mPollableEvent ? 1u : 0u) != 0) {
+#else
   if (mPolling && mPollableEvent) {
+#endif
     mPollableEvent->Signal(/* aForce = */ true);
   } else if (mPollRepairTimer) {
     mPollRepairTimer->Cancel();

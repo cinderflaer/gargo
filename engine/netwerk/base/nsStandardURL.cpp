@@ -3347,10 +3347,15 @@ nsresult nsStandardURL::SetFileNameInternal(const nsACString& input) {
         shift = newFilename.Length();
       } else {
         // replace existing filename
+#ifdef MOZ_FIREBLOOD_GECKO
+        uint32_t oldLen = fb_net_surl3_filename_old_len(
+            static_cast<uint32_t>(mBasename.mLen), mExtension.mLen);
+#else
         uint32_t oldLen = uint32_t(mBasename.mLen);
         if (mExtension.mLen >= 0) {
           oldLen += (mExtension.mLen + 1);
         }
+#endif
         if (ExceedsMaxLength(oldLen, newFilename.Length())) {
           return NS_ERROR_MALFORMED_URI;
         }
@@ -3489,13 +3494,35 @@ nsresult nsStandardURL::SetFile(nsIFile* file) {
 nsresult nsStandardURL::Init(uint32_t urlType, int32_t defaultPort,
                              const nsACString& spec, const char* charset,
                              nsIURI* baseURI) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_surl3_init_too_big(
+          static_cast<uint64_t>(spec.Length()),
+          static_cast<uint64_t>(StaticPrefs::network_standard_url_max_length()),
+          defaultPort,
+          static_cast<int32_t>(std::numeric_limits<uint16_t>::max())) != 0) {
+#else
   if (spec.Length() > StaticPrefs::network_standard_url_max_length() ||
       defaultPort > std::numeric_limits<uint16_t>::max()) {
+#endif
     return NS_ERROR_MALFORMED_URI;
   }
 
   InvalidateCache();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t mappedType = fb_net_surl3_url_type_map(
+      urlType, URLTYPE_STANDARD, URLTYPE_AUTHORITY, URLTYPE_NO_AUTHORITY);
+  if (mappedType == 1) {
+    mParser = net_GetStdURLParser();
+  } else if (mappedType == 2) {
+    mParser = net_GetAuthURLParser();
+  } else if (mappedType == 3) {
+    mParser = net_GetNoAuthURLParser();
+  } else {
+    MOZ_ASSERT_UNREACHABLE("bad urlType");
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   switch (urlType) {
     case URLTYPE_STANDARD:
       mParser = net_GetStdURLParser();
@@ -3510,6 +3537,7 @@ nsresult nsStandardURL::Init(uint32_t urlType, int32_t defaultPort,
       MOZ_ASSERT_UNREACHABLE("bad urlType");
       return NS_ERROR_INVALID_ARG;
   }
+#endif
   mDefaultPort = defaultPort;
   mURLType = urlType;
 
@@ -3544,14 +3572,24 @@ nsresult nsStandardURL::SetDefaultPort(int32_t aNewDefaultPort) {
   InvalidateCache();
 
   // should never be more than 16 bit
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_surl3_default_port_invalid(
+          aNewDefaultPort,
+          static_cast<int32_t>(std::numeric_limits<uint16_t>::max())) != 0) {
+#else
   if (aNewDefaultPort >= std::numeric_limits<uint16_t>::max()) {
+#endif
     return NS_ERROR_MALFORMED_URI;
   }
 
   // If we're already using the new default-port as a custom port, then clear
   // it off of our mSpec & set mPort to -1, to indicate that we'll be using
   // the default from now on (which happens to match what we already had).
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_surl3_default_port_matches(mPort, aNewDefaultPort) != 0) {
+#else
   if (mPort == aNewDefaultPort) {
+#endif
     ReplacePortInSpec(-1);
     mPort = -1;
   }
@@ -3885,13 +3923,21 @@ inline ipc::StandardURLSegment ToIPCSegment(
     const nsACString& aSpec, const ipc::StandardURLSegment& aSegment,
     nsStandardURL::URLSegment& aTarget) {
   // This seems to be just an empty segment.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_surl3_ipc_seg_empty(aSegment.length()) != 0) {
+#else
   if (aSegment.length() == -1) {
+#endif
     aTarget = nsStandardURL::URLSegment();
     return true;
   }
 
   // A value of -1 means an empty segment, but < -1 is undefined.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_net_surl3_ipc_seg_invalid(aSegment.length()) != 0)) {
+#else
   if (NS_WARN_IF(aSegment.length() < -1)) {
+#endif
     return false;
   }
 
@@ -3953,10 +3999,16 @@ bool nsStandardURL::CheckSegmentInvariants() const {
   // mDirectory, mBasename, mExtension must be sub-ranges of mFilepath,
   // which must be a sub-range of mPath.
   auto isSubSegment = [](const URLSegment& inner, const URLSegment& outer) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_net_surl3_sub_seg_ok(static_cast<int32_t>(inner.mPos), inner.mLen,
+                                   static_cast<int32_t>(outer.mPos),
+                                   outer.mLen) != 0;
+#else
     if (inner.mLen == -1) return true;
     if (outer.mLen == -1) return false;
     return inner.mPos >= outer.mPos &&
            inner.mPos + inner.mLen <= outer.mPos + outer.mLen;
+#endif
   };
   NS_ENSURE_TRUE(isSubSegment(mFilepath, mPath), false);
   NS_ENSURE_TRUE(isSubSegment(mDirectory, mFilepath), false);
@@ -3973,11 +4025,20 @@ bool nsStandardURL::CheckSegmentInvariants() const {
   // authority component); for all other URL types a missing authority while
   // mPath is present indicates a malformed or crafted URL.
   if (mPath.mLen >= 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    NS_ENSURE_TRUE(
+        fb_net_surl3_path_after_auth_ok(
+            static_cast<int32_t>(mPath.mPos),
+            static_cast<int32_t>(mAuthority.mPos), mAuthority.mLen,
+            mURLType == URLTYPE_NO_AUTHORITY ? 1u : 0u) != 0,
+        false);
+#else
     if (mAuthority.mLen >= 0) {
       NS_ENSURE_TRUE(mPath.mPos == mAuthority.mPos + mAuthority.mLen, false);
     } else {
       NS_ENSURE_TRUE(mURLType == URLTYPE_NO_AUTHORITY, false);
     }
+#endif
   }
 
   NS_ENSURE_TRUE(mAuthority.mLen >= 0 || mPort == -1, false);
@@ -4037,10 +4098,17 @@ bool nsStandardURL::Deserialize(const URIParams& aParams) {
   mSupportsFileURL = params.supportsFileURL();
 
   // Some sanity checks
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_TRUE(
+      fb_net_surl3_scheme_hdr_bad(static_cast<int32_t>(mScheme.mPos),
+                                  mScheme.mLen, INT32_MAX - 3) == 0,
+      false);
+#else
   NS_ENSURE_TRUE(mScheme.mPos == 0, false);
   NS_ENSURE_TRUE(mScheme.mLen > 0, false);
   // Make sure scheme is followed by :// (3 characters)
   NS_ENSURE_TRUE(mScheme.mLen < INT32_MAX - 3, false);  // avoid overflow
+#endif
   NS_ENSURE_TRUE(mSpec.Length() >= (uint32_t)mScheme.mLen + 3, false);
   NS_ENSURE_TRUE(
       nsDependentCSubstring(mSpec, mScheme.mLen, 3).EqualsLiteral("://"),
