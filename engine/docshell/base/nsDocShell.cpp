@@ -856,7 +856,12 @@ NS_IMETHODIMP
 nsDocShell::SetCancelContentJSEpoch(int32_t aEpoch) {
   // Note: this gets called fairly early (before a pageload actually starts).
   // We could probably defer this even longer.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (nsCOMPtr<nsIBrowserChild> browserChild = GetBrowserChild();
+      fb_media_dsh2_has_browser_child(browserChild != nullptr)) {
+#else
   if (nsCOMPtr<nsIBrowserChild> browserChild = GetBrowserChild()) {
+#endif
     static_cast<BrowserChild*>(browserChild.get())
         ->SetCancelContentJSEpoch(aEpoch);
   }
@@ -865,6 +870,21 @@ nsDocShell::SetCancelContentJSEpoch(int32_t aEpoch) {
 
 nsresult nsDocShell::CheckDisallowedJavascriptLoad(
     nsDocShellLoadState* aLoadState) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh2_not_js_scheme(aLoadState->URI()->SchemeIs("javascript"))) {
+    return NS_OK;
+  }
+
+  if (nsCOMPtr<nsIPrincipal> targetPrincipal =
+          GetInheritedPrincipal(/* aConsiderCurrentDocument */ true);
+      fb_media_dsh2_has_target_prin(targetPrincipal != nullptr)) {
+    if (fb_media_dsh2_not_subsumes(
+            aLoadState->TriggeringPrincipal()->Subsumes(targetPrincipal))) {
+      return NS_ERROR_DOM_BAD_CROSS_ORIGIN_URI;
+    }
+    return NS_OK;
+  }
+#else
   if (!aLoadState->URI()->SchemeIs("javascript")) {
     return NS_OK;
   }
@@ -876,6 +896,7 @@ nsresult nsDocShell::CheckDisallowedJavascriptLoad(
     }
     return NS_OK;
   }
+#endif
   return NS_ERROR_DOM_BAD_CROSS_ORIGIN_URI;
 }
 
@@ -898,7 +919,11 @@ nsresult nsDocShell::LoadURI(nsDocShellLoadState* aLoadState,
   MOZ_ASSERT(aLoadState->TargetBrowsingContext().IsNull(),
              "Targeting doesn't occur until InternalLoad");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh2_no_trig_prin(aLoadState->TriggeringPrincipal() != nullptr)) {
+#else
   if (!aLoadState->TriggeringPrincipal()) {
+#endif
     MOZ_ASSERT(false, "LoadURI must have a triggering principal");
     return NS_ERROR_FAILURE;
   }
@@ -908,11 +933,34 @@ nsresult nsDocShell::LoadURI(nsDocShellLoadState* aLoadState,
   bool oldIsNavigating = mIsNavigating;
   auto cleanupIsNavigating =
       MakeScopeExit([&]() { mIsNavigating = oldIsNavigating; });
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh2_set_nav(aSetNavigating)) {
+#else
   if (aSetNavigating) {
+#endif
     mIsNavigating = true;
   }
 
   PopupBlocker::PopupControlState popupState = PopupBlocker::openOverridden;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh2_allow_popups(
+          aLoadState->HasLoadFlags(LOAD_FLAGS_ALLOW_POPUPS))) {
+    popupState = PopupBlocker::openAllowed;
+    // If we allow popups as part of the navigation, ensure we fake a user
+    // interaction, so that popups can, in fact, be allowed to open.
+    if (WindowContext* wc = mBrowsingContext->GetCurrentWindowContext();
+        fb_media_dsh2_has_wc(wc != nullptr)) {
+      wc->NotifyUserGestureActivation();
+    }
+  }
+
+  AutoPopupStatePusher statePusher(popupState);
+
+  if (fb_media_dsh2_has_cancel_epoch(
+          aLoadState->GetCancelContentJSEpoch().isSome())) {
+    SetCancelContentJSEpoch(*aLoadState->GetCancelContentJSEpoch());
+  }
+#else
   if (aLoadState->HasLoadFlags(LOAD_FLAGS_ALLOW_POPUPS)) {
     popupState = PopupBlocker::openAllowed;
     // If we allow popups as part of the navigation, ensure we fake a user
@@ -927,6 +975,7 @@ nsresult nsDocShell::LoadURI(nsDocShellLoadState* aLoadState,
   if (aLoadState->GetCancelContentJSEpoch().isSome()) {
     SetCancelContentJSEpoch(*aLoadState->GetCancelContentJSEpoch());
   }
+#endif
 
   // Note: we allow loads to get through here even if mFiredUnloadEvent is
   // true; that case will get handled in LoadInternal or LoadHistoryEntry,
@@ -934,21 +983,38 @@ nsresult nsDocShell::LoadURI(nsDocShellLoadState* aLoadState,
   // However, we don't allow the page to change location *in the middle of*
   // firing beforeunload, so we do need to check if *beforeunload* is currently
   // firing, so we call IsNavigationAllowed rather than just IsPrintingOrPP.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh2_nav_not_allowed(IsNavigationAllowed(true, false))) {
+#else
   if (!IsNavigationAllowed(true, false)) {
+#endif
     return NS_OK;  // JS may not handle returning of an error code
   }
 
   nsLoadFlags defaultLoadFlags = mBrowsingContext->GetDefaultLoadFlags();
+#ifdef MOZ_FIREBLOOD_GECKO
+  defaultLoadFlags = fb_media_dsh2_pick_trr_flag(
+      aLoadState->HasLoadFlags(LOAD_FLAGS_FORCE_TRR),
+      aLoadState->HasLoadFlags(LOAD_FLAGS_DISABLE_TRR), defaultLoadFlags,
+      nsIRequest::LOAD_TRR_ONLY_MODE, nsIRequest::LOAD_TRR_DISABLED_MODE);
+#else
   if (aLoadState->HasLoadFlags(LOAD_FLAGS_FORCE_TRR)) {
     defaultLoadFlags |= nsIRequest::LOAD_TRR_ONLY_MODE;
   } else if (aLoadState->HasLoadFlags(LOAD_FLAGS_DISABLE_TRR)) {
     defaultLoadFlags |= nsIRequest::LOAD_TRR_DISABLED_MODE;
   }
+#endif
 
   MOZ_ALWAYS_SUCCEEDS(mBrowsingContext->SetDefaultLoadFlags(defaultLoadFlags));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh2_record_first_load(
+          StartupTimeline::HasRecord(StartupTimeline::FIRST_LOAD_URI),
+          mItemType == typeContent, NS_IsAboutBlank(aLoadState->URI()))) {
+#else
   if (!StartupTimeline::HasRecord(StartupTimeline::FIRST_LOAD_URI) &&
       mItemType == typeContent && !NS_IsAboutBlank(aLoadState->URI())) {
+#endif
     StartupTimeline::RecordOnce(StartupTimeline::FIRST_LOAD_URI);
   }
 
@@ -962,6 +1028,26 @@ nsresult nsDocShell::LoadURI(nsDocShellLoadState* aLoadState,
       ("nsDocShell[%p]: loading %s with flags 0x%08x", this,
        aLoadState->URI()->GetSpecOrDefault().get(), aLoadState->LoadFlags()));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh2_check_subframe_hist(
+          aLoadState->LoadIsFromSessionHistory(),
+          LOAD_TYPE_HAS_FLAGS(aLoadState->LoadType(),
+                              LOAD_FLAGS_REPLACE_HISTORY),
+          aContinueHandlingSubframeHistory)) {
+    // This is possibly a subframe, so handle it accordingly.
+    //
+    // If history exists, it will be loaded into the aLoadState object, and the
+    // LoadType will be changed.
+    if (fb_media_dsh2_subframe_handled(MaybeHandleSubframeHistory(
+            aLoadState, aContinueHandlingSubframeHistory))) {
+      // MaybeHandleSubframeHistory returns true if we need to continue loading
+      // asynchronously.
+      return NS_OK;
+    }
+  }
+
+  if (fb_media_dsh2_from_sh(aLoadState->LoadIsFromSessionHistory())) {
+#else
   if ((!aLoadState->LoadIsFromSessionHistory() &&
        !LOAD_TYPE_HAS_FLAGS(aLoadState->LoadType(),
                             LOAD_FLAGS_REPLACE_HISTORY)) ||
@@ -979,6 +1065,7 @@ nsresult nsDocShell::LoadURI(nsDocShellLoadState* aLoadState,
   }
 
   if (aLoadState->LoadIsFromSessionHistory()) {
+#endif
     MOZ_LOG(gSHLog, LogLevel::Debug,
             ("nsDocShell[%p]: loading from session history", this));
 
@@ -997,9 +1084,18 @@ nsresult nsDocShell::LoadURI(nsDocShellLoadState* aLoadState,
   //
   // LOAD_NORMAL:        window.open(...) etc.
   // LOAD_STOP_CONTENT:  location.href = ..., location.assign(...)
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh2_block_back_btn(
+          aLoadState->LoadType(), LOAD_NORMAL, LOAD_STOP_CONTENT,
+          (aLoadState->LoadType() == LOAD_NORMAL ||
+           aLoadState->LoadType() == LOAD_STOP_CONTENT)
+              ? ShouldBlockLoadingForBackButton()
+              : false)) {
+#else
   if ((aLoadState->LoadType() == LOAD_NORMAL ||
        aLoadState->LoadType() == LOAD_STOP_CONTENT) &&
       ShouldBlockLoadingForBackButton()) {
+#endif
     return NS_OK;
   }
 
@@ -1031,6 +1127,28 @@ nsresult nsDocShell::LoadURI(nsDocShellLoadState* aLoadState,
   // entry that is going to be added as part of this load.
   nsCOMPtr<nsIPrincipal> triggeringPrincipal =
       aLoadState->TriggeringPrincipal();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh2_is_sys_prin(
+          triggeringPrincipal != nullptr,
+          triggeringPrincipal ? triggeringPrincipal->IsSystemPrincipal()
+                              : false)) {
+    WindowContext* topWc = mBrowsingContext->GetTopWindowContext();
+    // Already set by BrowsingContext::LoadURI for a parent initiated load;
+    // notifying again could flag the entry this load is about to add.
+    if (fb_media_dsh2_mark_sh_ui(
+            topWc != nullptr, topWc ? topWc->IsDiscarded() : true,
+            (topWc && !topWc->IsDiscarded())
+                ? topWc->GetSHEntryHasUserInteraction()
+                : true)) {
+      MOZ_ALWAYS_SUCCEEDS(topWc->SetSHEntryHasUserInteraction(true));
+    }
+  }
+
+  rv = InternalLoad(aLoadState);
+  NS_ENSURE_SUCCESS(rv, rv);
+
+  if (fb_media_dsh2_has_orig_uri(aLoadState->GetOriginalURIString().isSome())) {
+#else
   if (triggeringPrincipal && triggeringPrincipal->IsSystemPrincipal()) {
     WindowContext* topWc = mBrowsingContext->GetTopWindowContext();
     // Already set by BrowsingContext::LoadURI for a parent initiated load;
@@ -1045,6 +1163,7 @@ nsresult nsDocShell::LoadURI(nsDocShellLoadState* aLoadState,
   NS_ENSURE_SUCCESS(rv, rv);
 
   if (aLoadState->GetOriginalURIString().isSome()) {
+#endif
     // Save URI string in case it's needed later when
     // sending to search engine service in EndPageLoad()
     mOriginalUriString = *aLoadState->GetOriginalURIString();
@@ -1156,6 +1275,38 @@ bool nsDocShell::MaybeHandleSubframeHistory(
   GetInProcessSameTypeParent(getter_AddRefs(parentAsItem));
   nsCOMPtr<nsIDocShell> parentDS(do_QueryInterface(parentAsItem));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh2_no_parent_ds(
+          parentDS != nullptr,
+          parentDS == static_cast<nsIDocShell*>(this))) {
+    if (fb_media_dsh2_is_root_no_hist(
+            mBrowsingContext != nullptr,
+            mBrowsingContext ? mBrowsingContext->IsTop() : false,
+            aLoadState->HistoryBehavior())) {
+      // This is the root docshell. If we got here while
+      // executing an onLoad Handler,this load will not go
+      // into session history.
+      // XXX Why is this code in a method which deals with iframes!
+      if (fb_media_dsh2_is_form_sub(aLoadState->IsFormSubmission())) {
+#ifdef DEBUG
+        if (!mEODForCurrentDocument) {
+          const MaybeDiscarded<BrowsingContext>& targetBC =
+              aLoadState->TargetBrowsingContext();
+          MOZ_ASSERT_IF(GetBrowsingContext() == targetBC.get(),
+                        aLoadState->LoadType() == LOAD_NORMAL_REPLACE);
+        }
+#endif
+      } else {
+        bool inOnLoadHandler = false;
+        GetIsExecutingOnLoadHandler(&inOnLoadHandler);
+        if (fb_media_dsh2_in_onload(inOnLoadHandler)) {
+          aLoadState->SetLoadType(LOAD_NORMAL_REPLACE);
+        }
+      }
+    }
+    return false;
+  }
+#else
   if (!parentDS || parentDS == static_cast<nsIDocShell*>(this)) {
     if (mBrowsingContext && mBrowsingContext->IsTop() &&
         !aLoadState->HistoryBehavior()) {
@@ -1182,6 +1333,7 @@ bool nsDocShell::MaybeHandleSubframeHistory(
     }
     return false;
   }
+#endif
 
   /* OK. It is a subframe. Checkout the parent's loadtype. If the parent was
    * loaded through a history mechanism, then get the SH entry for the child
@@ -1197,6 +1349,20 @@ bool nsDocShell::MaybeHandleSubframeHistory(
 
   // If parent is loading from history and we're loading the original src for a
   // parser-inserted iframe, instead restore it from SH.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh2_is_subframe_sh(
+          aContinueHandlingSubframeHistory,
+          nsDocShell::Cast(parentDS.get())->IsLoadingFromSessionHistory(),
+          GetCreatedDynamically(), aLoadState->OriginalFrameSrc() != nullptr)) {
+    if (fb_media_dsh2_is_content_proc(XRE_IsContentProcess())) {
+      dom::ContentChild* contentChild = dom::ContentChild::GetSingleton();
+      nsCOMPtr<nsILoadGroup> loadGroup;
+      GetLoadGroup(getter_AddRefs(loadGroup));
+      if (fb_media_dsh2_can_adopt_child(
+              contentChild != nullptr, loadGroup != nullptr,
+              (contentChild && loadGroup) ? GetIsAttemptingToNavigate()
+                                          : true)) {
+#else
   if (!aContinueHandlingSubframeHistory &&
       nsDocShell::Cast(parentDS.get())->IsLoadingFromSessionHistory() &&
       !GetCreatedDynamically() && aLoadState->OriginalFrameSrc()) {
@@ -1205,6 +1371,7 @@ bool nsDocShell::MaybeHandleSubframeHistory(
       nsCOMPtr<nsILoadGroup> loadGroup;
       GetLoadGroup(getter_AddRefs(loadGroup));
       if (contentChild && loadGroup && !GetIsAttemptingToNavigate()) {
+#endif
         RefPtr<Document> parentDoc = parentDS->GetDocument();
         parentDoc->BlockOnload();
         RefPtr<BrowsingContext> browsingContext = mBrowsingContext;
@@ -1234,6 +1401,18 @@ bool nsDocShell::MaybeHandleSubframeHistory(
                         parentDoc->UnblockOnload(false);
                       });
 
+#ifdef MOZ_FIREBLOOD_GECKO
+                  if (fb_media_dsh2_no_ds_or_not_checking(
+                          docShell != nullptr,
+                          docShell ? docShell->mCheckingSessionHistory
+                                   : false)) {
+                    return;
+                  }
+
+                  if (fb_media_dsh2_stop_canceled(stopDetector->Canceled())) {
+                    return;
+                  }
+#else
                   if (!docShell || !docShell->mCheckingSessionHistory) {
                     return;
                   }
@@ -1241,6 +1420,7 @@ bool nsDocShell::MaybeHandleSubframeHistory(
                   if (stopDetector->Canceled()) {
                     return;
                   }
+#endif
                   if (currentLoadIdentifier ==
                           browsingContext->GetCurrentLoadIdentifier() &&
                       aResult.isSome()) {

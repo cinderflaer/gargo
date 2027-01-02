@@ -130,7 +130,11 @@ nsresult FetchInfo(const RefPtr<mozilla::places::Database>& aDB,
   bool hasResult;
   rv = statement->ExecuteStep(&hasResult);
   NS_ENSURE_SUCCESS(rv, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_nvh_has_result(hasResult)) {
+#else
   if (!hasResult) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -140,7 +144,11 @@ nsresult FetchInfo(const RefPtr<mozilla::places::Database>& aDB,
   bool isNull;
   rv = statement->GetIsNull(2, &isNull);
   NS_ENSURE_SUCCESS(rv, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvh_is_null_title(isNull)) {
+#else
   if (isNull) {
+#endif
     aTitle.SetIsVoid(true);
   } else {
     rv = statement->GetUTF8String(2, aTitle);
@@ -182,7 +190,11 @@ nsNavHistory::~nsNavHistory() {
   NS_ASSERTION(gHistoryService == this,
                "Deleting a non-singleton instance of the service");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvh_is_singleton(gHistoryService == this)) gHistoryService = nullptr;
+#else
   if (gHistoryService == this) gHistoryService = nullptr;
+#endif
 }
 
 nsresult nsNavHistory::Init() {
@@ -203,7 +215,11 @@ nsresult nsNavHistory::Init() {
   Preferences::AddWeakObservers(this, kObservedPrefs);
 
   nsCOMPtr<nsIObserverService> obsSvc = services::GetObserverService();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvh_has_obs_svc(obsSvc != nullptr)) {
+#else
   if (obsSvc) {
+#endif
     (void)obsSvc->AddObserver(this, TOPIC_PLACES_CONNECTION_CLOSED, true);
     (void)obsSvc->AddObserver(this, TOPIC_IDLE_DAILY, true);
   }
@@ -227,11 +243,22 @@ uint32_t nsNavHistory::GetRecentFlags(nsIURI* aURI) {
   nsresult rv = aURI->GetSpec(spec);
   NS_WARNING_ASSERTION(NS_SUCCEEDED(rv), "Unable to get aURI's spec");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvh_rv_succeeded(static_cast<uint32_t>(rv))) {
+    result = fb_media_nvh_or_recent_flag(
+        result, CheckIsRecentEvent(&mRecentTyped, spec), RECENT_TYPED);
+    result = fb_media_nvh_or_recent_flag(
+        result, CheckIsRecentEvent(&mRecentLink, spec), RECENT_ACTIVATED);
+    result = fb_media_nvh_or_recent_flag(
+        result, CheckIsRecentEvent(&mRecentBookmark, spec), RECENT_BOOKMARKED);
+  }
+#else
   if (NS_SUCCEEDED(rv)) {
     if (CheckIsRecentEvent(&mRecentTyped, spec)) result |= RECENT_TYPED;
     if (CheckIsRecentEvent(&mRecentLink, spec)) result |= RECENT_ACTIVATED;
     if (CheckIsRecentEvent(&mRecentBookmark, spec)) result |= RECENT_BOOKMARKED;
   }
+#endif
 
   return result;
 }
@@ -254,7 +281,11 @@ nsresult nsNavHistory::GetIdForPage(nsIURI* aURI, int64_t* _pageId,
   rv = stmt->ExecuteStep(&hasEntry);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvh_has_entry(hasEntry)) {
+#else
   if (hasEntry) {
+#endif
     rv = stmt->GetInt64(0, _pageId);
     NS_ENSURE_SUCCESS(rv, rv);
     rv = stmt->GetUTF8String(5, _GUID);
@@ -269,7 +300,11 @@ nsresult nsNavHistory::GetOrCreateIdForPage(nsIURI* aURI, int64_t* _pageId,
   nsresult rv = GetIdForPage(aURI, _pageId, _GUID);
   NS_ENSURE_SUCCESS(rv, rv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvh_page_id_exists(*_pageId)) {
+#else
   if (*_pageId != 0) {
+#endif
     return NS_OK;
   }
 
@@ -289,7 +324,11 @@ nsresult nsNavHistory::GetOrCreateIdForPage(nsIURI* aURI, int64_t* _pageId,
     nsAutoString revHost;
     rv = GetReversedHostname(aURI, revHost);
     // Not all URI types have hostnames, so this is optional.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_nvh_rev_host_ok(static_cast<uint32_t>(rv))) {
+#else
     if (NS_SUCCEEDED(rv)) {
+#endif
       rv = stmt->BindStringByName("rev_host"_ns, revHost);
     } else {
       rv = stmt->BindNullByName("rev_host"_ns);
@@ -300,7 +339,12 @@ nsresult nsNavHistory::GetOrCreateIdForPage(nsIURI* aURI, int64_t* _pageId,
     nsAutoCString spec;
     rv = aURI->GetSpec(spec);
     NS_ENSURE_SUCCESS(rv, rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+    rv = stmt->BindInt32ByName("frecency"_ns,
+                               fb_media_nvh_frecency_init(IsQueryURI(spec)));
+#else
     rv = stmt->BindInt32ByName("frecency"_ns, IsQueryURI(spec) ? 0 : -1);
+#endif
     NS_ENSURE_SUCCESS(rv, rv);
     rv = GenerateGUID(_GUID);
     NS_ENSURE_SUCCESS(rv, rv);
@@ -323,6 +367,16 @@ void nsNavHistory::LoadPrefs() {
 }
 
 void nsNavHistory::UpdateDaysOfHistory(PRTime visitTime) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvh_days_zero(sDaysOfHistory)) {
+    sDaysOfHistory = 1;
+  }
+
+  if (fb_media_nvh_days_oob(visitTime, mLastCachedStartOfDay,
+                            mLastCachedEndOfDay)) {
+    InvalidateDaysOfHistory();
+  }
+#else
   if (sDaysOfHistory == 0) {
     sDaysOfHistory = 1;
   }
@@ -330,13 +384,20 @@ void nsNavHistory::UpdateDaysOfHistory(PRTime visitTime) {
   if (visitTime > mLastCachedEndOfDay || visitTime < mLastCachedStartOfDay) {
     InvalidateDaysOfHistory();
   }
+#endif
 }
 
 /** static */
 nsLiteralCString nsNavHistory::GetTagsSqlFragment(const uint16_t aQueryType,
                                                   bool aExcludeItems) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvh_tags_sql_empty(
+          aQueryType, nsINavHistoryQueryOptions::QUERY_TYPE_BOOKMARKS,
+          aExcludeItems)) {
+#else
   if (aQueryType != nsINavHistoryQueryOptions::QUERY_TYPE_BOOKMARKS ||
       aExcludeItems) {
+#endif
     return "WITH tagged(place_id, tags) AS (VALUES(NULL, NULL)) "_ns;
   }
   return "WITH tagged(place_id, tags) AS ( "
@@ -354,6 +415,22 @@ mozilla::Maybe<nsCString> nsNavHistory::GetTargetFolderGuid(
     const nsACString& aQueryURI) {
   nsCOMPtr<nsINavHistoryQuery> query;
   nsCOMPtr<nsINavHistoryQueryOptions> options;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvh_target_guid_skip(
+          IsQueryURI(aQueryURI),
+          IsQueryURI(aQueryURI)
+              ? static_cast<uint32_t>(nsNavHistoryQuery::QueryStringToQuery(
+                    aQueryURI, getter_AddRefs(query), getter_AddRefs(options)))
+              : static_cast<uint32_t>(NS_ERROR_FAILURE))) {
+    return Nothing();
+  }
+
+  RefPtr<nsNavHistoryQuery> queryObj = do_QueryObject(query);
+  RefPtr<nsNavHistoryQueryOptions> optionsObj = do_QueryObject(options);
+  if (fb_media_nvh_query_null(queryObj != nullptr, optionsObj != nullptr)) {
+    return Nothing();
+  }
+#else
   if (!IsQueryURI(aQueryURI) ||
       NS_FAILED(nsNavHistoryQuery::QueryStringToQuery(
           aQueryURI, getter_AddRefs(query), getter_AddRefs(options)))) {
@@ -365,6 +442,7 @@ mozilla::Maybe<nsCString> nsNavHistory::GetTargetFolderGuid(
   if (!queryObj || !optionsObj) {
     return Nothing();
   }
+#endif
 
   return GetSimpleBookmarksQueryParent(queryObj, optionsObj);
 }
@@ -430,7 +508,12 @@ int32_t nsNavHistory::GetDaysOfHistory() {
   mozStorageStatementScoper scoper(stmt);
 
   bool hasResult;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvh_step_ok(static_cast<uint32_t>(stmt->ExecuteStep(&hasResult)),
+                           hasResult)) {
+#else
   if (NS_SUCCEEDED(stmt->ExecuteStep(&hasResult)) && hasResult) {
+#endif
     // If we get NULL, then there are no visits, otherwise there must always be
     // at least 1 day of history.
     bool hasNoVisits;
@@ -456,6 +539,17 @@ int32_t nsNavHistory::GetDaysOfHistory() {
 }
 
 PRTime nsNavHistory::GetNow() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvh_no_cached_now(mCachedNow)) {
+    mCachedNow = PR_Now();
+    if (fb_media_nvh_no_expire_timer(mExpireNowTimer != nullptr))
+      mExpireNowTimer = NS_NewTimer();
+    if (fb_media_nvh_has_expire_timer(mExpireNowTimer != nullptr))
+      mExpireNowTimer->InitWithNamedFuncCallback(
+          expireNowTimerCallback, this, RENEW_CACHED_NOW_TIMEOUT,
+          nsITimer::TYPE_ONE_SHOT, "nsNavHistory::GetNow"_ns);
+  }
+#else
   if (!mCachedNow) {
     mCachedNow = PR_Now();
     if (!mExpireNowTimer) mExpireNowTimer = NS_NewTimer();
@@ -464,12 +558,17 @@ PRTime nsNavHistory::GetNow() {
           expireNowTimerCallback, this, RENEW_CACHED_NOW_TIMEOUT,
           nsITimer::TYPE_ONE_SHOT, "nsNavHistory::GetNow"_ns);
   }
+#endif
   return mCachedNow;
 }
 
 void nsNavHistory::expireNowTimerCallback(nsITimer* aTimer, void* aClosure) {
   nsNavHistory* history = static_cast<nsNavHistory*>(aClosure);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvh_has_history(history != nullptr)) {
+#else
   if (history) {
+#endif
     history->mCachedNow = 0;
     history->mExpireNowTimer = nullptr;
   }
@@ -531,6 +630,17 @@ nsNavHistory::NormalizeTime(uint32_t aRelative, PRTime aOffset) {
 //    foo.theregister.co.uk -> theregister.co.uk conversion
 void nsNavHistory::DomainNameFromURI(nsIURI* aURI, nsACString& aDomainName) {
   // lazily get the effective tld service
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvh_no_tld_svc(mTLDService != nullptr))
+    mTLDService = do_GetService(NS_EFFECTIVETLDSERVICE_CONTRACTID);
+
+  if (fb_media_nvh_has_tld_svc(mTLDService != nullptr)) {
+    // get the base domain for a given hostname.
+    // e.g. for "images.bbc.co.uk", this would be "bbc.co.uk".
+    nsresult rv = mTLDService->GetBaseDomain(aURI, 0, aDomainName);
+    if (fb_media_nvh_tld_succeeded(static_cast<uint32_t>(rv))) return;
+  }
+#else
   if (!mTLDService)
     mTLDService = do_GetService(NS_EFFECTIVETLDSERVICE_CONTRACTID);
 
@@ -540,6 +650,7 @@ void nsNavHistory::DomainNameFromURI(nsIURI* aURI, nsACString& aDomainName) {
     nsresult rv = mTLDService->GetBaseDomain(aURI, 0, aDomainName);
     if (NS_SUCCEEDED(rv)) return;
   }
+#endif
 
   // just return the original hostname
   // (it's also possible the host is an IP address)
