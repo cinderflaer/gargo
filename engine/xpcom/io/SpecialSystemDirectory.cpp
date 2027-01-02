@@ -9,6 +9,9 @@
 #include "nsDependentString.h"
 #include "nsIXULAppInfo.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #if defined(XP_WIN)
 
@@ -269,16 +272,31 @@ static char* xdg_user_dir_lookup(const char* aType) {
   while (fgets(buffer, sizeof(buffer), file)) {
     /* Remove newline at end */
     len = strlen(buffer);
+#    ifdef MOZ_FIREBLOOD_GECKO
+    len = static_cast<int>(fb_xpcom_xdg_trim_nl_len(
+        reinterpret_cast<const uint8_t*>(buffer), static_cast<uint64_t>(len)));
+    buffer[len] = 0;
+#    else
     if (len > 0 && buffer[len - 1] == '\n') {
       buffer[len - 1] = 0;
     }
+#    endif
 
     p = buffer;
+#    ifdef MOZ_FIREBLOOD_GECKO
+    while (fb_xpcom_xdg_is_ws(static_cast<uint8_t>(*p)) != 0u) {
+#    else
     while (*p == ' ' || *p == '\t') {
+#    endif
       p++;
     }
 
+#    ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_xdg_has_prefix(reinterpret_cast<const uint8_t*>(p),
+                                static_cast<uint64_t>(strlen(p))) == 0u) {
+#    else
     if (strncmp(p, "XDG_", 4) != 0) {
+#    endif
       continue;
     }
     p += 4;
@@ -310,7 +328,12 @@ static char* xdg_user_dir_lookup(const char* aType) {
     p++;
 
     relative = 0;
+#    ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_xdg_is_home_rel(reinterpret_cast<const uint8_t*>(p),
+                                 static_cast<uint64_t>(strlen(p))) != 0u) {
+#    else
     if (strncmp(p, "$HOME/", 6) == 0) {
+#    endif
       p += 6;
       relative = 1;
     } else if (*p != '/') {

@@ -431,7 +431,12 @@ void nsStringInputStream::SerializedComplexity(uint32_t aMaxSize,
                                                uint32_t* aTransferables) {
   ReentrantMonitorAutoEnter lock(mMon);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_strstream_is_pipe_size(static_cast<uint64_t>(Length()),
+                                      aMaxSize) != 0u) {
+#else
   if (Length() >= aMaxSize) {
+#endif
     *aPipes = 1;
   } else {
     *aSizeUsed = Length();
@@ -523,6 +528,12 @@ nsresult NS_NewByteInputStream(nsIInputStream** aStreamResult,
 
   RefPtr stream = MakeRefPtr<nsStringInputStream>();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_strstream_valid_assign(static_cast<int32_t>(aAssignment)) == 0u) {
+    NS_ERROR("invalid assignment type");
+    return NS_ERROR_INVALID_ARG;
+  }
+#endif
   nsresult rv;
   switch (aAssignment) {
     case NS_ASSIGNMENT_COPY:

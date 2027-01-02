@@ -185,6 +185,7 @@ LOCAL_INCLUDES += [
     "!../components",
     "../build",
     "../components",
+    "/third_party/fireblood_gecko/include",
     "/toolkit/xre",
 ]
 

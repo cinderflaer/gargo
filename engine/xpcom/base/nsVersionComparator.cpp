@@ -93,7 +93,12 @@ static char* ParseVP(char* aPart, VersionPart& aResult) {
     *dot = '\0';
   }
 
+#if defined(MOZ_FIREBLOOD_GECKO) && defined(IMPL_LIBXUL)
+  if (fb_xpcom_ver_is_wild_star(reinterpret_cast<const uint8_t*>(aPart),
+                                static_cast<uint64_t>(strlen(aPart))) != 0u) {
+#else
   if (aPart[0] == '*' && aPart[1] == '\0') {
+#endif
     aResult.numA = INT32_MAX;
     aResult.strB = "";
   } else {
@@ -111,7 +116,17 @@ static char* ParseVP(char* aPart, VersionPart& aResult) {
       aResult.strB = kPre;
       aResult.strBlen = sizeof(kPre) - 1;
     } else {
-      const char* numstart = strpbrk(aResult.strB, "0123456789+-");
+      const char* numstart = nullptr;
+#if defined(MOZ_FIREBLOOD_GECKO) && defined(IMPL_LIBXUL)
+      for (const char* p = aResult.strB; *p != '\0'; ++p) {
+        if (fb_xpcom_ver_is_digit_or_sign(static_cast<uint8_t>(*p)) != 0u) {
+          numstart = p;
+          break;
+        }
+      }
+#else
+      numstart = strpbrk(aResult.strB, "0123456789+-");
+#endif
       if (!numstart) {
         aResult.strBlen = strlen(aResult.strB);
       } else {
@@ -178,7 +193,12 @@ static wchar_t* ParseVP(wchar_t* aPart, VersionPartW& aResult) {
     *dot = '\0';
   }
 
+#if defined(MOZ_FIREBLOOD_GECKO) && defined(IMPL_LIBXUL)
+  if (fb_xpcom_ver_is_wild_star(reinterpret_cast<const uint8_t*>(aPart),
+                                static_cast<uint64_t>(strlen(aPart))) != 0u) {
+#else
   if (aPart[0] == '*' && aPart[1] == '\0') {
+#endif
     static wchar_t kEmpty[] = L"";
 
     aResult.numA = INT32_MAX;

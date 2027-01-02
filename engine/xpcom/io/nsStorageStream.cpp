@@ -369,7 +369,12 @@ nsresult nsStorageStream::Seek(int32_t aPosition) {
   // because SegNum may reference the next-to-be-allocated segment, in which
   // case we need to be pointing at the end of the last segment.
   int32_t segmentOffset = SegOffset(aPosition);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_storage_write_seg_end(SegNum(aPosition), mLastSegmentNum,
+                                     segmentOffset) != 0u) {
+#else
   if (segmentOffset == 0 && (SegNum(aPosition) > (uint32_t)mLastSegmentNum)) {
+#endif
     mWriteCursor = mSegmentEnd;
   } else {
     mWriteCursor += segmentOffset;
@@ -451,7 +456,11 @@ nsStorageInputStream::Available(uint64_t* aAvailable) {
     return mStatus;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aAvailable = fb_xpcom_storage_avail(mStorageStream->mLogicalLength, mLogicalCursor);
+#else
   *aAvailable = mStorageStream->mLogicalLength - mLogicalCursor;
+#endif
   return NS_OK;
 }
 
@@ -498,8 +507,14 @@ nsStorageInputStream::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
       uint32_t offset = mStorageStream->SegOffset(mLogicalCursor);
 
       cur = mStorageStream->mSegmentedBuffer->GetSegment(segmentNum) + offset;
+#ifdef MOZ_FIREBLOOD_GECKO
+      curLen = fb_xpcom_storage_chunk_len(mStorageStream->mSegmentSize, offset,
+                                          mStorageStream->mLogicalLength,
+                                          mLogicalCursor);
+#else
       curLen = XPCOM_MIN(mStorageStream->mSegmentSize - offset,
                          mStorageStream->mLogicalLength - mLogicalCursor);
+#endif
 
       mStorageStream->mActiveSegmentBorrows++;
     }
@@ -526,7 +541,12 @@ nsStorageInputStream::ReadSegments(nsWriteSegmentFun aWriter, void* aClosure,
     isWriteInProgress = false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_storage_read_would_block(*aNumRead,
+                                        isWriteInProgress ? 1u : 0u) != 0u) {
+#else
   if (*aNumRead == 0 && isWriteInProgress) {
+#endif
     return NS_BASE_STREAM_WOULD_BLOCK;
   }
 
@@ -564,7 +584,11 @@ nsStorageInputStream::Seek(int32_t aWhence, int64_t aOffset) {
       MOZ_ASSERT_UNREACHABLE("unexpected whence value");
       return NS_ERROR_UNEXPECTED;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_storage_seek_noop(pos, mLogicalCursor) != 0u) {
+#else
   if (pos == int64_t(mLogicalCursor)) {
+#endif
     return NS_OK;
   }
 
@@ -590,7 +614,11 @@ nsStorageInputStream::SetEOF() {
 
 nsresult nsStorageInputStream::Seek(uint32_t aPosition) {
   uint32_t length = mStorageStream->mLogicalLength;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_storage_seek_valid(aPosition, length) == 0u) {
+#else
   if (aPosition > length) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 

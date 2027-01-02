@@ -65,6 +65,7 @@ FINAL_LIBRARY = "xul"
 
 LOCAL_INCLUDES += [
     "/intl/uconv",
+    "/third_party/fireblood_gecko/include",
 ]
 
 TEST_DIRS += ["tests/gtest"]

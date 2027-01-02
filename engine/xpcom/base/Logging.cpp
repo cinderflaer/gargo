@@ -74,6 +74,23 @@ void log_print(const LogModule* aModule, LogLevel aLevel, TimeStamp* aStart,
 }  // namespace detail
 
 static const char* ToLogStr(LogLevel aLevel) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_xpcom_log_level_byte(static_cast<int32_t>(aLevel))) {
+    case 'E':
+      return "E";
+    case 'W':
+      return "W";
+    case 'I':
+      return "I";
+    case 'D':
+      return "D";
+    case 'V':
+      return "V";
+    default:
+      MOZ_CRASH("Invalid log level.");
+      return "";
+  }
+#else
   switch (aLevel) {
     case LogLevel::Error:
       return "E";
@@ -90,6 +107,7 @@ static const char* ToLogStr(LogLevel aLevel) {
       MOZ_CRASH("Invalid log level.");
       return "";
   }
+#endif
 }
 
 namespace detail {
@@ -179,11 +197,19 @@ bool LimitFileToLessThanSize(const char* aFilename, uint32_t aSize,
     // `ftell` returns a positive `long`, which might be more than 32 bits.
     uint64_t fileSize = static_cast<uint64_t>(ftell(file.get()));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_log_should_limit(fileSize, aSize) == 0u) {
+      return true;
+    }
+
+    uint64_t minBytesToDrop = fb_xpcom_log_min_bytes_drop(fileSize, aSize);
+#else
     if (fileSize <= aSize) {
       return true;
     }
 
     uint64_t minBytesToDrop = fileSize - aSize;
+#endif
     uint64_t numBytesDropped = 0;
 
     if (fseek(file.get(), 0, SEEK_SET)) {
@@ -524,7 +550,11 @@ class LogModuleManager {
         });
 
     // Rotate implies timestamp to make the files readable
+#ifdef MOZ_FIREBLOOD_GECKO
+    mAddTimestamp = fb_xpcom_log_need_timestamp(addTimestamp ? 1u : 0u, rotate) != 0u;
+#else
     mAddTimestamp = addTimestamp || rotate > 0;
+#endif
     mIsSync = isSync;
     mIsRaw = isRaw;
     mRotate = rotate;
@@ -539,21 +569,34 @@ class LogModuleManager {
       NS_WARNING(
           "MOZ_LOG: when you rotate the log, you cannot use maxsize! (ignoring "
           "maxsize)");
+#ifndef MOZ_FIREBLOOD_GECKO
       maxSize = 0;
+#endif
     }
 
     if (maxSize > 0 && !shouldAppend) {
       NS_WARNING(
           "MOZ_LOG: when you limit the log to maxsize, you must use append! "
           "(ignoring maxsize)");
+#ifndef MOZ_FIREBLOOD_GECKO
       maxSize = 0;
+#endif
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    maxSize = fb_xpcom_log_effective_maxsize(rotate, shouldAppend ? 1u : 0u, maxSize);
+#endif
 
     if (rotate > 0 && prependHeader) {
       NS_WARNING(
           "MOZ_LOG: when you rotate the log, you cannot use prependheader!");
+    }
+#ifdef MOZ_FIREBLOOD_GECKO
+    prependHeader = fb_xpcom_log_effective_prepend(rotate, prependHeader ? 1u : 0u) != 0u;
+#else
+    if (rotate > 0 && prependHeader) {
       prependHeader = false;
     }
+#endif
 
     const char* logFile = PR_GetEnv("MOZ_LOG_FILE");
     if (!logFile || !logFile[0]) {
@@ -630,9 +673,15 @@ class LogModuleManager {
 
   uint32_t GetLogFile(char* aBuffer, size_t aLength) {
     uint32_t len = strlen(mOutFilePath.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_log_file_copy_len(len, static_cast<uint64_t>(aLength)) == 0u) {
+      return 0;
+    }
+#else
     if (len + 1 > aLength) {
       return 0;
     }
+#endif
     snprintf(aBuffer, aLength, "%s", mOutFilePath.get());
     return len;
   }

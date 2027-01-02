@@ -64,7 +64,11 @@ mozilla::StaticRefPtr<LocaleService> LocaleService::sInstance;
  */
 static void SplitLocaleListStringIntoArray(nsACString& str,
                                            nsTArray<nsCString>& aRetVal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_locale_list_nonempty(static_cast<uint64_t>(str.Length())) != 0u) {
+#else
   if (str.Length() > 0) {
+#endif
     for (const nsACString& part : str.Split(',')) {
       nsAutoCString locale(part);
       if (LocaleService::CanonicalizeLanguageId(locale)) {

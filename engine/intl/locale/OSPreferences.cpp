@@ -116,6 +116,12 @@ bool OSPreferences::GetDateTimePatternForStyle(DateTimeFormatStyle aDateStyle,
                                                nsACString& aRetVal) {
   DateTimeFormat::StyleBag style;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ospref_valid_style(static_cast<int32_t>(aTimeStyle)) != 0u) {
+    style.time = Some(static_cast<DateTimeFormat::Style>(
+        static_cast<int32_t>(aTimeStyle) - 1));
+  }
+#else
   switch (aTimeStyle) {
     case DateTimeFormatStyle::Short:
       style.time = Some(DateTimeFormat::Style::Short);
@@ -134,6 +140,7 @@ bool OSPreferences::GetDateTimePatternForStyle(DateTimeFormatStyle aDateStyle,
       // Do nothing.
       break;
   }
+#endif
 
   switch (aDateStyle) {
     case DateTimeFormatStyle::Short:

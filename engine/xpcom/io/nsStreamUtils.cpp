@@ -665,7 +665,11 @@ nsresult DoConsumeStream(nsIInputStream* aStream, uint32_t aMaxCount,
       }
       break;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_stream_consume_done(avail64, 1u) != 0u) {
+#else
     if (avail64 == 0) {
+#endif
       break;
     }
 
@@ -746,7 +750,13 @@ bool NS_InputStreamIsBuffered(nsIInputStream* aStream) {
   bool result = false;
   uint32_t n;
   nsresult rv = aStream->ReadSegments(TestInputStream, &result, 1, &n);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_stream_is_buffered_rv(result ? 1u : 0u,
+                                        static_cast<uint32_t>(rv),
+                                        static_cast<uint32_t>(NS_ERROR_NOT_IMPLEMENTED)) != 0u;
+#else
   return result || rv != NS_ERROR_NOT_IMPLEMENTED;
+#endif
 }
 
 static nsresult TestOutputStream(nsIOutputStream* aOutStr, void* aClosure,
@@ -838,20 +848,37 @@ nsresult NS_FillArray(FallibleTArray<char>& aDest, nsIInputStream* aInput,
   MOZ_ASSERT(aKeep <= aDest.Length(), "illegal keep count");
 
   char* aBuffer = aDest.Elements();
+#ifdef MOZ_FIREBLOOD_GECKO
+  int64_t keepOffset = fb_xpcom_stream_keep_offset(
+      static_cast<uint64_t>(aDest.Length()), aKeep);
+#else
   int64_t keepOffset = int64_t(aDest.Length()) - aKeep;
+#endif
   if (aKeep != 0 && keepOffset > 0) {
     memmove(aBuffer, aBuffer + keepOffset, aKeep);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  nsresult rv = aInput->Read(
+      aBuffer + aKeep,
+      static_cast<uint32_t>(fb_xpcom_stream_read_cap(
+          static_cast<uint64_t>(aDest.Capacity()), aKeep)),
+      aNewBytes);
+#else
   nsresult rv =
       aInput->Read(aBuffer + aKeep, aDest.Capacity() - aKeep, aNewBytes);
+#endif
   if (NS_FAILED(rv)) {
     *aNewBytes = 0;
   }
   // NOTE: we rely on the fact that the new slots are NOT initialized by
   // SetLengthAndRetainStorage here, see nsTArrayElementTraits::Construct()
   // in nsTArray.h:
+#ifdef MOZ_FIREBLOOD_GECKO
+  aDest.SetLengthAndRetainStorage(fb_xpcom_stream_new_len(aKeep, *aNewBytes));
+#else
   aDest.SetLengthAndRetainStorage(aKeep + *aNewBytes);
+#endif
 
   MOZ_ASSERT(aDest.Length() <= aDest.Capacity(), "buffer overflow");
   return rv;

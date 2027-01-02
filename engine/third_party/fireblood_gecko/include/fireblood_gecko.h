@@ -19717,6 +19717,36 @@ int32_t fb_media_places_is_containers_query(
     uint16_t r_roots,
     uint16_t r_left_pane);
 
+/* GARGO Wave 21 (xpcom/base, xpcom/io, intl/locale): */
+uint8_t fb_xpcom_log_level_byte(int32_t level);
+uint8_t fb_xpcom_log_need_timestamp(uint8_t add_ts, int32_t rotate);
+int32_t fb_xpcom_log_effective_maxsize(int32_t rotate, uint8_t should_append, int32_t max_size);
+uint8_t fb_xpcom_log_effective_prepend(int32_t rotate, uint8_t prepend);
+uint32_t fb_xpcom_log_file_copy_len(uint32_t len, uint64_t cap);
+uint8_t fb_xpcom_log_should_limit(uint64_t file_size, uint32_t limit);
+uint64_t fb_xpcom_log_min_bytes_drop(uint64_t file_size, uint32_t limit);
+uint8_t fb_xpcom_stream_is_buffered_rv(uint8_t result, uint32_t rv, uint32_t not_impl_rv);
+int64_t fb_xpcom_stream_keep_offset(uint64_t len, uint32_t keep);
+uint64_t fb_xpcom_stream_read_cap(uint64_t cap, uint32_t keep);
+uint32_t fb_xpcom_stream_new_len(uint32_t keep, uint32_t new_bytes);
+uint8_t fb_xpcom_stream_consume_done(uint64_t avail, uint32_t n);
+uint8_t fb_xpcom_storage_write_seg_end(uint32_t seg_num, int32_t last_seg, int32_t seg_off);
+uint64_t fb_xpcom_storage_avail(uint32_t logical_len, uint32_t cursor);
+uint32_t fb_xpcom_storage_chunk_len(uint32_t seg_size, uint32_t off, uint32_t logical_len, uint32_t cursor);
+uint8_t fb_xpcom_storage_read_would_block(uint32_t num_read, uint8_t write_in_prog);
+uint8_t fb_xpcom_storage_seek_valid(uint32_t pos, uint32_t len);
+uint8_t fb_xpcom_storage_seek_noop(int64_t pos, uint32_t cursor);
+uint8_t fb_xpcom_strstream_is_pipe_size(uint64_t len, uint32_t max_size);
+uint8_t fb_xpcom_strstream_valid_assign(int32_t assign);
+uint8_t fb_xpcom_xdg_is_ws(uint8_t ch);
+uint64_t fb_xpcom_xdg_trim_nl_len(const uint8_t* buf, uint64_t len);
+uint8_t fb_xpcom_xdg_has_prefix(const uint8_t* buf, uint64_t len);
+uint8_t fb_xpcom_xdg_is_home_rel(const uint8_t* buf, uint64_t len);
+uint8_t fb_xpcom_ver_is_wild_star(const uint8_t* s, uint64_t len);
+uint8_t fb_xpcom_ver_is_digit_or_sign(uint8_t ch);
+uint8_t fb_xpcom_ospref_valid_style(int32_t style);
+uint8_t fb_xpcom_locale_list_nonempty(uint64_t len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");
