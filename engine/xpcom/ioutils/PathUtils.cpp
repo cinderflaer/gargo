@@ -164,7 +164,11 @@ void PathUtils::Parent(const GlobalObject&, const nsAString& aPath,
     return;
   }
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pathu_depth_nonpos(static_cast<int32_t>(aDepth)) != 0) {
+  #else
   if (aDepth <= 0) {
+  #endif
     aErr.ThrowNotSupportedError("A depth of at least 1 is required");
     return;
   }
@@ -197,7 +201,11 @@ void PathUtils::Join(const GlobalObject&, const Sequence<nsString>& aComponents,
 
 already_AddRefed<nsIFile> PathUtils::Join(
     const Span<const nsString>& aComponents, ErrorResult& aErr) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_pathu_empty_or_first_empty(aComponents.IsEmpty() ? 1 : (aComponents[0].IsEmpty() ? 2 : 0)) != 0) {
+  #else
   if (aComponents.IsEmpty() || aComponents[0].IsEmpty()) {
+  #endif
     aErr.ThrowNotAllowedError(ERROR_EMPTY_PATH);
     return nullptr;
   }
@@ -370,21 +378,33 @@ void PathUtils::SplitRelative(const GlobalObject& aGlobal,
        nsCharSeparatedTokenizerTemplate<NS_TokenizerIgnoreNothing>{aPath,
                                                                    SEPARATOR}
            .ToRange()) {
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pathu_disallow_empty(aOptions.mAllowEmpty ? 1 : 0, pathComponent.IsEmpty() ? 1 : 0) != 0) {
+    #else
     if (!aOptions.mAllowEmpty && pathComponent.IsEmpty()) {
+    #endif
       aErr.ThrowNotAllowedError(
           "PathUtils.splitRelative: Empty directory components (\"\") not "
           "allowed by options");
       return;
     }
 
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pathu_disallow_parent(aOptions.mAllowParentDir ? 1 : 0, pathComponent == PARENT ? 1 : 0) != 0) {
+    #else
     if (!aOptions.mAllowParentDir && pathComponent == PARENT) {
+    #endif
       aErr.ThrowNotAllowedError(
           "PathUtils.splitRelative: Parent directory components (\"..\") not "
           "allowed by options");
       return;
     }
 
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_pathu_disallow_current(aOptions.mAllowCurrentDir ? 1 : 0, pathComponent == CURRENT ? 1 : 0) != 0) {
+    #else
     if (!aOptions.mAllowCurrentDir && pathComponent == CURRENT) {
+    #endif
       aErr.ThrowNotAllowedError(
           "PathUtils.splitRelative: Current directory components (\".\") not "
           "allowed by options");

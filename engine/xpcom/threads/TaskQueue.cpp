@@ -146,7 +146,11 @@ nsresult TaskQueue::RegisterShutdownTask(nsITargetShutdownTask* aTask) {
   if (mIsShutdown) {
     return NS_ERROR_UNEXPECTED;
   }
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tqu_unreg_and_empty(mIsTargetShutdownTaskRegistered ? 1 : 0, mShutdownTasks.IsEmpty() ? 1 : 0) != 0) {
+  #else
   if (!mIsTargetShutdownTaskRegistered && mShutdownTasks.IsEmpty()) {
+  #endif
     FeatureFlags f = mTarget->GetFeatures();
     if ((f & SUPPORTS_SHUTDOWN_TASKS) &&
         (f & SUPPORTS_SHUTDOWN_TASK_DISPATCH)) {
@@ -257,7 +261,11 @@ RefPtr<ShutdownPromise> TaskQueue::BeginShutdown() {
 
 void TaskQueue::MaybeResolveShutdown() {
   mQueueMonitor.AssertCurrentThreadOwns();
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tqu_shutdown_not_running(mIsShutdown ? 1 : 0, mIsRunning ? 1 : 0) != 0) {
+  #else
   if (mIsShutdown && !mIsRunning) {
+  #endif
     LOG_TQ(LogLevel::Debug, "TaskQueue::MaybeResolveShutdown '%s' resolve",
            mName);
     MOZ_ASSERT(!mIsTargetShutdownTaskRegistered);

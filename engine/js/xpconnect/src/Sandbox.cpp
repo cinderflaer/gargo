@@ -1375,7 +1375,11 @@ bool xpc::GlobalProperties::Define(JSContext* cx, JS::HandleObject obj) {
   }
 
 #ifdef MOZ_WEBRTC
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox5_rtc_create_fail(rtcIdentityProvider ? (!SandboxCreateRTCIdentityProvider(cx, obj) ? 1 : 2) : 0) != 0) {
+  #else
   if (rtcIdentityProvider && !SandboxCreateRTCIdentityProvider(cx, obj)) {
+  #endif
     return false;
   }
 #endif
@@ -2347,7 +2351,11 @@ nsresult nsXPCComponents_utils_Sandbox::CallOrConstruct(
                              calledWithOptions ? &args[1].toObject() : nullptr);
 
   SandboxOptions options(cx, optionsObject);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox5_opts_parse_fail(calledWithOptions ? (!options.Parse() ? 1 : 2) : 0) != 0) {
+  #else
   if (calledWithOptions && !options.Parse()) {
+  #endif
     return ThrowAndFail(NS_ERROR_INVALID_ARG, cx, _retval);
   }
 
@@ -2451,7 +2459,11 @@ nsresult xpc::EvalInSandbox(JSContext* cx, HandleObject sandboxArg,
   // CheckedUnwrapStatic is fine here, since we're checking for "is it a
   // sandbox".
   RootedObject sandbox(cx, js::CheckedUnwrapStatic(sandboxArg));
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox5_not_sandbox(sandbox ? (IsSandbox(sandbox) ? 2 : 1) : 0) != 0) {
+  #else
   if (!sandbox || !IsSandbox(sandbox)) {
+  #endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -2462,7 +2474,11 @@ nsresult xpc::EvalInSandbox(JSContext* cx, HandleObject sandboxArg,
   NS_ENSURE_TRUE(prin, NS_ERROR_FAILURE);
 
   nsAutoCString filenameBuf;
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbox5_has_filename(filename.IsVoid() ? 1 : 0, static_cast<uint64_t>(filename.Length())) != 0) {
+  #else
   if (!filename.IsVoid() && filename.Length() != 0) {
+  #endif
     filenameBuf.Assign(filename);
   } else {
     // Default to the spec of the principal.
@@ -2510,7 +2526,11 @@ nsresult xpc::EvalInSandbox(JSContext* cx, HandleObject sandboxArg,
   if (!ok) {
     // If we end up without an exception, it was probably due to OOM along
     // the way, in which case we thow. Otherwise, wrap it.
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_sbox5_exn_undef_or_wrap_fail(!exn.isUndefined() ? (JS_WrapValue(cx, &exn) ? 2 : 1) : 0) != 0) {
+    #else
     if (exn.isUndefined() || !JS_WrapValue(cx, &exn)) {
+    #endif
       return NS_ERROR_OUT_OF_MEMORY;
     }
 

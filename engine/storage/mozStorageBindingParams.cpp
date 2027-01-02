@@ -72,7 +72,11 @@ int sqlite3_T_array(BindingColumnData aData, void* aArray, int aSize,
           ::strstr(::sqlite3_sql(aData.stmt), "CARRAY("),
       "Binding arrays to SQL statements requires using the carray() function.");
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_sbp_is_carray_text(static_cast<int32_t>(aType), static_cast<int32_t>(CARRAY_TEXT)) != 0) {
+  #else
   if (aType == CARRAY_TEXT) {
+  #endif
     // We don't manage the string buffers lifecycle, thus let SQLite make its
     // own copy.
     int srv = ::sqlite3_carray_bind(aData.stmt, aData.column + 1, aArray, aSize,
@@ -146,12 +150,20 @@ already_AddRefed<mozIStorageError> BindingParams::bind(
   // Iterate through all of our stored data, and bind it.
   for (size_t i = 0; i < mParameters.Length(); i++) {
     int rc = variantToSQLiteT(BindingColumnData(aStatement, i), mParameters[i]);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_sbp_rc_not_ok(static_cast<int32_t>(rc), static_cast<int32_t>(SQLITE_OK)) != 0) {
+    #else
     if (rc != SQLITE_OK) {
+    #endif
       // We had an error while trying to bind.  Now we need to create an error
       // object with the right message.  Note that we special case
       // SQLITE_MISMATCH, but otherwise get the message from SQLite.
       const char* msg = "Could not covert nsIVariant to SQLite type.";
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_sbp_rc_not_mismatch(static_cast<int32_t>(rc), static_cast<int32_t>(SQLITE_MISMATCH)) != 0) {
+      #else
       if (rc != SQLITE_MISMATCH) {
+      #endif
         msg = ::sqlite3_errmsg(::sqlite3_db_handle(aStatement));
       }
 
@@ -176,7 +188,11 @@ already_AddRefed<mozIStorageError> AsyncBindingParams::bind(
     name.Append(key);
     int oneIdx = ::sqlite3_bind_parameter_index(aStatement, name.get());
 
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_sbp_idx_zero(static_cast<int32_t>(oneIdx)) != 0) {
+    #else
     if (oneIdx == 0) {
+    #endif
       nsAutoCString errMsg(key);
       errMsg.AppendLiteral(" is not a valid named parameter.");
       err = new Error(SQLITE_RANGE, errMsg.get());

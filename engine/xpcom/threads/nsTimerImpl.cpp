@@ -346,10 +346,18 @@ static void myNS_MeanAndStdDev(double n, double sumOfValues,
                                double sumOfSquaredValues, double* meanResult,
                                double* stdDevResult) {
   double mean = 0.0, var = 0.0, stdDev = 0.0;
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_timi_stats_valid(n, sumOfValues) != 0) {
+  #else
   if (n > 0.0 && sumOfValues >= 0) {
+  #endif
     mean = sumOfValues / n;
     double temp = (n * sumOfSquaredValues) - (sumOfValues * sumOfValues);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_timi_var_zero(temp, n) != 0) {
+    #else
     if (temp < 0.0 || n <= 1) {
+    #endif
       var = 0.0;
     } else {
       var = temp / (n * (n - 1));
@@ -695,7 +703,11 @@ void nsTimerImpl::Fire(uint64_t aTimerSeq) {
     // Don't fire callbacks or release references while the mutex is locked.
     // If some other thread Cancels/Inits after this, they're just too late.
     MutexAutoLock lock(mMutex);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_timi_seq_mismatch(static_cast<uint32_t>(aTimerSeq), static_cast<uint32_t>(mTimerSeq)) != 0) {
+    #else
     if (aTimerSeq != mTimerSeq) {
+    #endif
       // This timer got rescheduled or cancelled before we fired, so ignore this
       // firing
       return;
@@ -763,7 +775,11 @@ void nsTimerImpl::Fire(uint64_t aTimerSeq) {
 
   MutexAutoLock lock(mMutex);
   // Someone else could have re-initialized us while the callback ran.
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_timi_seq_match(static_cast<uint32_t>(aTimerSeq), static_cast<uint32_t>(mTimerSeq)) != 0) {
+  #else
   if (aTimerSeq == mTimerSeq) {
+  #endif
     if (IsRepeating()) {
       const TimeStamp now = TimeStamp::Now();
 

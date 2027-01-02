@@ -246,9 +246,17 @@ static void* obfsEncode(ObfsFile* p, /* File containing page to be obfuscated */
   static_assert((kIvBytes & (kIvBytes - 1)) == 0);
   sqlite3_randomness(kIvBytes, aIv);
   pOut = (u8*)p->pTemp;
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_obfs3_pout_null_a(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(pOut))) != 0) {
+  #else
   if (pOut == nullptr) {
+  #endif
     pOut = static_cast<u8*>(sqlite3_malloc64(nByte));
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_obfs3_pout_null_b(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(pOut))) != 0) {
+    #else
     if (pOut == nullptr) {
+    #endif
       NS_WARNING(nsPrintfCString("unable to allocate a buffer in which to"
                                  " write obfuscated database content for %s",
                                  p->zFName)
@@ -473,7 +481,11 @@ static int obfsWrite(sqlite3_file* pFile, const void* zBuf, int iAmt,
   if (iAmt == OBFS_PGSZ && !p->inCkpt) {
 #endif
     zBuf = obfsEncode(p, (u8*)zBuf, iAmt);
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_obfs3_zbuf_null(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(zBuf))) != 0) {
+    #else
     if (zBuf == nullptr) {
+    #endif
       return SQLITE_IOERR;
     }
   }
@@ -1131,11 +1143,19 @@ const char* GetVFSName() { return "obfsvfs"; }
 UniquePtr<sqlite3_vfs> ConstructVFS(const char* aBaseVFSName) {
   MOZ_ASSERT(aBaseVFSName);
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_obfs3_vfs_exists(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(sqlite3_vfs_find(GetVFSName())))) != 0) {
+  #else
   if (sqlite3_vfs_find(GetVFSName()) != nullptr) {
+  #endif
     return nullptr;
   }
   sqlite3_vfs* const pOrig = sqlite3_vfs_find(aBaseVFSName);
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_obfs3_porig_null(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(pOrig))) != 0) {
+  #else
   if (pOrig == nullptr) {
+  #endif
     return nullptr;
   }
 

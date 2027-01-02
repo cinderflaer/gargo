@@ -86,13 +86,21 @@ void XPCThrower::Throw(nsresult rv, XPCCallContext& ccx) {
   sz = (char*)format;
   NS_ENSURE_TRUE_VOID(sz);
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpct2_sz_verbose_a(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(sz)), sVerbose ? 1 : 0) != 0) {
+  #else
   if (sz && sVerbose) {
+  #endif
     Verbosify(ccx, &sz, false);
   }
 
   dom::Throw(ccx, rv, nsDependentCString(sz));
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpct2_sz_ne_fmt(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(sz)), static_cast<uint64_t>(reinterpret_cast<uintptr_t>(format))) != 0) {
+  #else
   if (sz && sz != format) {
+  #endif
     js_free(sz);
   }
 }
@@ -133,7 +141,11 @@ void XPCThrower::ThrowBadResult(nsresult rv, nsresult result,
   }
   NS_ENSURE_TRUE_VOID(sz);
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpct2_sz_verbose_b(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(sz)), sVerbose ? 1 : 0) != 0) {
+  #else
   if (sz && sVerbose) {
+  #endif
     Verbosify(ccx, &sz, true);
   }
 
@@ -157,7 +169,11 @@ void XPCThrower::ThrowBadParam(nsresult rv, unsigned paramNum,
   sz = JS_smprintf("%s arg %d", format, paramNum).release();
   NS_ENSURE_TRUE_VOID(sz);
 
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_xpct2_sz_verbose_c(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(sz)), sVerbose ? 1 : 0) != 0) {
+  #else
   if (sz && sVerbose) {
+  #endif
     Verbosify(ccx, &sz, true);
   }
 

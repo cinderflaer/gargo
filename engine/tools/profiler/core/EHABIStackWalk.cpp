@@ -231,8 +231,16 @@ class EHInterp {
   };
 
   uint8_t next() {
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ehab2_bytes_left_zero(static_cast<uint32_t>(mBytesLeft)) != 0) {
+    #else
     if (mBytesLeft == 0) {
+    #endif
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_ehab2_words_left_zero(static_cast<uint32_t>(mWordsLeft)) != 0) {
+      #else
       if (mWordsLeft == 0) {
+      #endif
         return I_FINISH;
       }
       mWordsLeft--;
@@ -268,7 +276,11 @@ class EHInterp {
     if (mask == 0) mFailed = true;
     for (uint8_t r = first; r <= last; ++r) {
       if (mask & 1) {
+        #ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_mod_ehab2_reg_is_sp(static_cast<uint32_t>(r), static_cast<uint32_t>(R_SP)) != 0) {
+        #else
         if (r == R_SP) {
+        #endif
           hasSP = true;
           tmpSP = *ptrSP();
         } else
@@ -306,7 +318,11 @@ bool EHInterp::unwind() {
 
     // 00xxxxxx: vsp = vsp + (xxxxxx << 2) + 4
     // 01xxxxxx: vsp = vsp - (xxxxxx << 2) - 4
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ehab2_is_addsp(static_cast<uint32_t>(insn), static_cast<uint32_t>(M_ADDSP), static_cast<uint32_t>(I_ADDSP)) != 0) {
+    #else
     if ((insn & M_ADDSP) == I_ADDSP) {
+    #endif
       uint32_t offset = ((insn & 0x3f) << 2) + 4;
       if (insn & 0x40) {
         vSP() -= offset;
@@ -320,7 +336,11 @@ bool EHInterp::unwind() {
 
     // 10100nnn: Pop r4-r[4+nnn]
     // 10101nnn: Pop r4-r[4+nnn], r14
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ehab2_is_popn(static_cast<uint32_t>(insn), static_cast<uint32_t>(M_POPN), static_cast<uint32_t>(I_POPN)) != 0) {
+    #else
     if ((insn & M_POPN) == I_POPN) {
+    #endif
       uint8_t n = (insn & 0x07) + 1;
       bool lr = insn & 0x08;
       uint32_t* ptr = ptrSP();
@@ -332,8 +352,16 @@ bool EHInterp::unwind() {
     }
 
     // 1011000: Finish
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ehab2_is_finish(static_cast<uint32_t>(insn), static_cast<uint32_t>(I_FINISH)) != 0) {
+    #else
     if (insn == I_FINISH) {
+    #endif
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_ehab2_pc_is_zero(static_cast<uint32_t>(mState[R_PC])) != 0) {
+      #else
       if (mState[R_PC] == 0) {
+      #endif
         mState[R_PC] = mState[R_LR];
         // Non-standard change (bug 916106): Prevent the caller from
         // re-using LR.  Since the caller is by definition not a leaf
@@ -350,7 +378,11 @@ bool EHInterp::unwind() {
     }
 
     // 1001nnnn: Set vsp = r[nnnn]
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ehab2_is_movsp(static_cast<uint32_t>(insn), static_cast<uint32_t>(M_MOVSP), static_cast<uint32_t>(I_MOVSP)) != 0) {
+    #else
     if ((insn & M_MOVSP) == I_MOVSP) {
+    #endif
       vSP() = mState[insn & 0x0f];
       checkStack();
       continue;
@@ -358,7 +390,11 @@ bool EHInterp::unwind() {
 
     // 11001000 sssscccc: Pop VFP regs D[16+ssss]-D[16+ssss+cccc] (as FLDMFDD)
     // 11001001 sssscccc: Pop VFP regs D[ssss]-D[ssss+cccc] (as FLDMFDD)
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ehab2_is_popfdd(static_cast<uint32_t>(insn), static_cast<uint32_t>(M_POPFDD), static_cast<uint32_t>(I_POPFDD)) != 0) {
+    #else
     if ((insn & M_POPFDD) == I_POPFDD) {
+    #endif
       uint8_t n = (next() & 0x0f) + 1;
       // Note: if the 16+ssss+cccc > 31, the encoding is reserved.
       // As the space is currently unused, we don't try to check.
@@ -368,7 +404,11 @@ bool EHInterp::unwind() {
     }
 
     // 11010nnn: Pop VFP regs D[8]-D[8+nnn] (as FLDMFDD)
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ehab2_is_popfdd8(static_cast<uint32_t>(insn), static_cast<uint32_t>(M_POPFDD8), static_cast<uint32_t>(I_POPFDD8)) != 0) {
+    #else
     if ((insn & M_POPFDD8) == I_POPFDD8) {
+    #endif
       uint8_t n = (insn & 0x07) + 1;
       vSP() += 8 * n;
       checkStackBase();
@@ -376,7 +416,11 @@ bool EHInterp::unwind() {
     }
 
     // 10110010 uleb128: vsp = vsp + 0x204 + (uleb128 << 2)
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ehab2_is_addspbig(static_cast<uint32_t>(insn), static_cast<uint32_t>(I_ADDSPBIG)) != 0) {
+    #else
     if (insn == I_ADDSPBIG) {
+    #endif
       uint32_t acc = 0;
       uint8_t shift = 0;
       uint8_t byte;
@@ -397,19 +441,31 @@ bool EHInterp::unwind() {
     }
 
     // 1000iiii iiiiiiii (i not all 0): Pop under masks {r15-r12}, {r11-r4}
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ehab2_is_popmask(static_cast<uint32_t>(insn), static_cast<uint32_t>(M_POPMASK), static_cast<uint32_t>(I_POPMASK)) != 0) {
+    #else
     if ((insn & M_POPMASK) == I_POPMASK) {
+    #endif
       popRange(4, 15, ((insn & 0x0f) << 8) | next());
       continue;
     }
 
     // 1011001 0000iiii (i not all 0): Pop under mask {r3-r0}
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ehab2_is_poplo(static_cast<uint32_t>(insn), static_cast<uint32_t>(I_POPLO)) != 0) {
+    #else
     if (insn == I_POPLO) {
+    #endif
       popRange(0, 3, next() & 0x0f);
       continue;
     }
 
     // 10110011 sssscccc: Pop VFP regs D[ssss]-D[ssss+cccc] (as FLDMFDX)
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ehab2_is_popfdx(static_cast<uint32_t>(insn), static_cast<uint32_t>(I_POPFDX)) != 0) {
+    #else
     if (insn == I_POPFDX) {
+    #endif
       uint8_t n = (next() & 0x0f) + 1;
       vSP() += 8 * n + 4;
       checkStackBase();
@@ -417,7 +473,11 @@ bool EHInterp::unwind() {
     }
 
     // 10111nnn: Pop VFP regs D[8]-D[8+nnn] (as FLDMFDX)
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ehab2_is_popfdx8(static_cast<uint32_t>(insn), static_cast<uint32_t>(M_POPFDX8), static_cast<uint32_t>(I_POPFDX8)) != 0) {
+    #else
     if ((insn & M_POPFDX8) == I_POPFDX8) {
+    #endif
       uint8_t n = (insn & 0x07) + 1;
       vSP() += 8 * n + 4;
       checkStackBase();
@@ -523,10 +583,18 @@ EHTable::EHTable(const void* aELF, size_t aSize, const std::string& aName)
   for (unsigned i = 0; i < file.e_phnum; ++i) {
     const Elf32_Phdr& phdr = *(reinterpret_cast<Elf32_Phdr*>(
         fileHeaderAddr + file.e_phoff + i * file.e_phentsize));
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ehab2_phdr_is_exidx(static_cast<uint32_t>(phdr.p_type), static_cast<uint32_t>(PT_ARM_EXIDX)) != 0) {
+    #else
     if (phdr.p_type == PT_ARM_EXIDX) {
+    #endif
       exidxHdr = &phdr;
     } else if (phdr.p_type == PT_LOAD) {
+      #ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_ehab2_phdr_offset_zero(static_cast<uint64_t>(phdr.p_offset)) != 0) {
+      #else
       if (phdr.p_offset == 0) {
+      #endif
         zeroHdr = &phdr;
       }
       if (phdr.p_flags & PF_X) {

@@ -91,7 +91,11 @@ bool Vacuumer::execute() {
   mDBConn->GetDatabaseFile(getter_AddRefs(databaseFile));
   if (!databaseFile) {
     NS_WARNING("Trying to vacuum a in-memory database!");
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_vacm_auto_os_a(inAutomation ? 1 : 0, os ? 1 : 0) != 0) {
+    #else
     if (inAutomation && os) {
+    #endif
       (void)os->NotifyObservers(nullptr, OBSERVER_TOPIC_VACUUM_SKIP,
                                 u":memory:");
     }
@@ -117,7 +121,11 @@ bool Vacuumer::execute() {
   if (NS_SUCCEEDED(rv) && (now - lastVacuum) < VACUUM_INTERVAL_SECONDS) {
 #endif
     // This database was vacuumed recently, skip it.
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_vacm_auto_os_b(inAutomation ? 1 : 0, os ? 1 : 0) != 0) {
+    #else
     if (inAutomation && os) {
+    #endif
       (void)os->NotifyObservers(nullptr, OBSERVER_TOPIC_VACUUM_SKIP,
                                 NS_ConvertUTF8toUTF16(mDBFilename).get());
     }
@@ -131,7 +139,11 @@ bool Vacuumer::execute() {
   rv = mParticipant->OnBeginVacuum(&vacuumGranted);
   NS_ENSURE_SUCCESS(rv, false);
   if (!vacuumGranted) {
+    #ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_vacm_auto_os_c(inAutomation ? 1 : 0, os ? 1 : 0) != 0) {
+    #else
     if (inAutomation && os) {
+    #endif
       (void)os->NotifyObservers(nullptr, OBSERVER_TOPIC_VACUUM_SKIP,
                                 NS_ConvertUTF8toUTF16(mDBFilename).get());
     }
@@ -247,7 +259,11 @@ VacuumManager::~VacuumManager() {
   // in case somebody creates an extra instance of the service.
   MOZ_ASSERT(gVacuumManager == this,
              "Deleting a non-singleton instance of the service");
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_vacm_is_singleton(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(gVacuumManager)), static_cast<uint64_t>(reinterpret_cast<uintptr_t>(this))) != 0) {
+  #else
   if (gVacuumManager == this) {
+  #endif
     gVacuumManager = nullptr;
   }
 }
