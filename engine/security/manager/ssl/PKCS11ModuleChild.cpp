@@ -17,6 +17,9 @@
 #include "mozilla/ipc/Endpoint.h"
 #include "nsDebugImpl.h"
 #include "nss.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::psm {
 
@@ -302,6 +305,21 @@ char* PKCS11ModuleChild::InitiateProtectedAuth(PK11SlotInfo* slot) {
           [self = RefPtr{this},
            slot = UniquePK11SlotInfo(PK11_ReferenceSlot(slot)), id = id]() {
             SECStatus rv = PK11_CheckUserPassword(slot.get(), nullptr);
+#ifdef MOZ_FIREBLOOD_GECKO
+            ProtectedAuthState newState = ProtectedAuthState::Cancelled;
+            switch (fb_sec_p11mc_prot_auth_next(
+                static_cast<int32_t>(rv), static_cast<int32_t>(SECSuccess),
+                static_cast<int32_t>(SECWouldBlock))) {
+              case 1:
+                newState = ProtectedAuthState::Succeeded;
+                break;
+              case 2:
+                newState = ProtectedAuthState::DoRetry;
+                break;
+              default:
+                break;
+            }
+#else
             ProtectedAuthState newState = ProtectedAuthState::Cancelled;
             switch (rv) {
               case SECSuccess:
@@ -313,11 +331,21 @@ char* PKCS11ModuleChild::InitiateProtectedAuth(PK11SlotInfo* slot) {
               default:
                 break;
             }
+#endif
             // Notify the thread waiting on this authentication that it has
             // completed.
             MonitorAutoLock authPromptMonitorLock(self->mAuthPromptMonitor);
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_sec_p11mc_match_prompt_id(
+                    self->mMaybeProtectedAuthPrompt.isSome() ? 1 : 0,
+                    self->mMaybeProtectedAuthPrompt.isSome()
+                        ? std::get<1>(*self->mMaybeProtectedAuthPrompt)
+                        : 0,
+                    id) != 0) {
+#else
             if (self->mMaybeProtectedAuthPrompt.isSome() &&
                 std::get<1>(*self->mMaybeProtectedAuthPrompt) == id) {
+#endif
               self->mMaybeProtectedAuthPrompt =
                   Some(std::make_pair(newState, id));
               authPromptMonitorLock.Notify();
@@ -375,8 +403,17 @@ ipc::IPCResult PKCS11ModuleChild::RecvCancelProtectedAuth(uint64_t id) {
   MonitorAutoLock authPromptMonitorLock(mAuthPromptMonitor);
   // If the current in-progress protected auth prompt matches the ID, indicate
   // that it should be cancelled.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_p11mc_match_prompt_id(
+          mMaybeProtectedAuthPrompt.isSome() ? 1 : 0,
+          mMaybeProtectedAuthPrompt.isSome()
+              ? std::get<1>(*mMaybeProtectedAuthPrompt)
+              : 0,
+          id) != 0) {
+#else
   if (mMaybeProtectedAuthPrompt.isSome() &&
       std::get<1>(*mMaybeProtectedAuthPrompt) == id) {
+#endif
     mMaybeProtectedAuthPrompt =
         Some(std::make_pair(ProtectedAuthState::Cancelled, id));
     authPromptMonitorLock.Notify();
@@ -398,6 +435,17 @@ Trust GetTrustForCert(CERTCertificate* cert) {
     return Trust::Unknown;
   }
   uint32_t flags = SEC_GET_TRUST_FLAGS(&trust, trustSSL);
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_sec_p11mc_cert_trust(flags, CERTDB_TRUSTED_CA,
+                                  CERTDB_TERMINAL_RECORD)) {
+    case 2:
+      return Trust::Distrusted;
+    case 1:
+      return Trust::Anchor;
+    default:
+      return Trust::Unknown;
+  }
+#else
   // If the terminal bit is set and the trust bit is not set, this certificate
   // is actively distrusted.
   if ((flags & (CERTDB_TRUSTED_CA | CERTDB_TERMINAL_RECORD)) ==
@@ -410,6 +458,7 @@ Trust GetTrustForCert(CERTCertificate* cert) {
   }
   // Otherwise, trust is unknown.
   return Trust::Unknown;
+#endif
 }
 
 ipc::IPCResult PKCS11ModuleChild::RecvFindObjects(
@@ -530,6 +579,18 @@ static void SignDataGivenCertificate(const nsTArray<uint8_t>& certificate,
       mechanism = CKM_ECDSA;
       break;
     case rsaKey:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (params.Length() > 0) {
+        mechanism = static_cast<CK_MECHANISM_TYPE>(
+            fb_sec_p11mc_rsa_mech(1, 0, data.Length(), CKM_RSA_PKCS_PSS,
+                                  CKM_RSA_PKCS, CKM_RSA_X_509));
+      } else {
+        UniqueSGNDigestInfo digestInfo(SGN_DecodeDigestInfo(&hashItem));
+        mechanism = static_cast<CK_MECHANISM_TYPE>(fb_sec_p11mc_rsa_mech(
+            0, digestInfo ? 1 : 0, data.Length(), CKM_RSA_PKCS_PSS,
+            CKM_RSA_PKCS, CKM_RSA_X_509));
+      }
+#else
       // If we have params, this is RSA-PSS.
       if (params.Length() > 0) {
         mechanism = CKM_RSA_PKCS_PSS;
@@ -544,6 +605,7 @@ static void SignDataGivenCertificate(const nsTArray<uint8_t>& certificate,
           mechanism = CKM_RSA_X_509;
         }
       }
+#endif
       break;
     default:
       return;

@@ -19,6 +19,9 @@
 #include "nsHttpHandler.h"
 #include "nsProxyRelease.h"
 #include "nsQueryObject.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -359,7 +362,13 @@ nsresult OutputStreamTunnel::OnSocketReady(nsresult condition) {
   // is going away.
   RefPtr<Http2StreamTunnel> tunnel = mWeakStream.get();
   RefPtr<Http2Session> session = tunnel ? tunnel->Session() : nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool canSend =
+      fb_http_h2tun_can_send(NS_SUCCEEDED(mCondition) ? 1 : 0,
+                             session ? 1 : 0) != 0;
+#else
   const bool canSend = NS_SUCCEEDED(mCondition) && session;
+#endif
   nsresult rv = NS_OK;
   mInReadWindow = canSend;
   if (!canSend) {
@@ -578,7 +587,12 @@ nsresult InputStreamTunnel::OnSocketReady(nsresult condition) {
   // A consumer that reads after the callback returns (anything copying through
   // NS_AsyncCopy) would find the segment writer gone and never progress, so
   // take a chunk off the network now and serve its Read() from that.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2tun_should_fill_held(canRecv ? 1 : 0, mReadInWindow ? 1 : 0,
+                                     mHeldOver.IsEmpty() ? 1 : 0) != 0) {
+#else
   if (canRecv && !mReadInWindow && mHeldOver.IsEmpty()) {
+#endif
     FillHeldOver();
   }
   mInWriteWindow = false;
@@ -643,7 +657,12 @@ InputStreamTunnel::Read(char* buf, uint32_t count, uint32_t* countRead) {
   }
 
   if (!mHeldOver.IsEmpty()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    *countRead = fb_http_h2tun_held_read_len(
+        count, static_cast<uint32_t>(mHeldOver.Length()));
+#else
     *countRead = std::min<uint32_t>(count, mHeldOver.Length());
+#endif
     memcpy(buf, mHeldOver.Elements(), *countRead);
     mHeldOver.RemoveElementsAt(0, *countRead);
     return NS_OK;

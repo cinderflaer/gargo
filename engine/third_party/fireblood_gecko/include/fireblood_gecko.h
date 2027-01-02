@@ -20686,6 +20686,161 @@ uint32_t fb_sec_nsscert_fallback_type(
     uint8_t is_ca,
     uint8_t has_email);
 
+/* ---------- GARGO Wave 76: H3/H2 WebTransport / NTLM / NetworkMarker / PCL / PKCS11Child / DNSUnix / H3/H2 Tunnel / CapsuleEncoder ---------- */
+
+int32_t fb_http_h3wt_is_wt_err(
+    uint32_t rv,
+    uint32_t base,
+    uint32_t end);
+
+int32_t fb_http_h3wt_is_done(
+    int32_t send_state,
+    int32_t send_done,
+    int32_t recv_state,
+    int32_t recv_done);
+
+int32_t fb_http_h3wt_can_send_fin(
+    uint8_t send_fin,
+    uint8_t has_session,
+    uint8_t has_reset);
+
+int32_t fb_http_h3wt_can_reset(
+    uint8_t has_reset,
+    uint8_t has_session,
+    uint8_t send_fin);
+
+int32_t fb_http_h2wt_can_reset(
+    uint8_t sent_reset,
+    uint8_t has_session,
+    int32_t send_state,
+    int32_t send_done);
+
+uint32_t fb_http_h2wt_clamp_write(
+    uint32_t available,
+    uint64_t rel_size,
+    uint64_t total_recv);
+
+uint64_t fb_http_h2wt_fc_limit(
+    uint64_t sess_avail,
+    uint64_t stream_avail);
+
+int32_t fb_http_h2wt_reset_invalid(
+    uint8_t has_rel,
+    uint64_t size,
+    uint64_t total_recv);
+
+int32_t fb_http_ntlm_empty_creds(
+    uint8_t user_empty,
+    uint8_t pass_empty);
+
+int32_t fb_http_ntlm_block_default_creds(
+    uint8_t use_native,
+    uint8_t empty_creds,
+    uint8_t allow_default);
+
+uint32_t fb_http_ntlm_b64_creds_len(
+    uint32_t out_len);
+
+int32_t fb_http_netmkr_redirect_kind(
+    uint32_t flags,
+    uint32_t flag_temp,
+    uint32_t flag_perm,
+    uint32_t flag_internal);
+
+int32_t fb_http_netmkr_is_sts_upgrade(
+    uint32_t flags,
+    uint32_t flag_sts);
+
+uint64_t fb_http_netmkr_trunc_cos_len(
+    uint64_t len);
+
+uint32_t fb_http_netmkr_chan_low32(
+    uint64_t channel_id);
+
+int32_t fb_http_pcl_should_drop_listener(
+    uint8_t is_multipart);
+
+int32_t fb_http_pcl_has_listener(
+    uint8_t has_listener);
+
+int32_t fb_sec_p11mc_cert_trust(
+    uint32_t flags,
+    uint32_t trusted_ca,
+    uint32_t terminal);
+
+int32_t fb_sec_p11mc_prot_auth_next(
+    int32_t srv,
+    int32_t sec_ok,
+    int32_t sec_wb);
+
+uint64_t fb_sec_p11mc_rsa_mech(
+    uint8_t has_params,
+    uint8_t has_digest_info,
+    uint64_t data_len,
+    uint64_t mech_pss,
+    uint64_t mech_pkcs,
+    uint64_t mech_raw);
+
+int32_t fb_sec_p11mc_match_prompt_id(
+    uint8_t has_prompt,
+    uint64_t cur_id,
+    uint64_t target_id);
+
+int32_t fb_dns_unix_is_ipv4_loopback(
+    uint32_t ip_host);
+
+int32_t fb_dns_unix_res_state_valid(
+    uint8_t has_res,
+    uint32_t cached_gen,
+    uint32_t cur_gen);
+
+int32_t fb_dns_unix_skip_automation(
+    uint8_t in_auto,
+    uint8_t pref_enabled);
+
+int32_t fb_http_h3tun_is_alive(
+    uint8_t cond_ok,
+    uint8_t has_stream,
+    uint8_t closed);
+
+uint32_t fb_http_h3tun_close_reason(
+    uint32_t reason,
+    uint8_t succeeded,
+    uint32_t closed_err);
+
+int32_t fb_http_h3tun_force_read(
+    int32_t send_state,
+    int32_t wait_act,
+    uint8_t rv_ok,
+    uint32_t rv,
+    uint32_t would_block);
+
+int32_t fb_http_h2tun_can_send(
+    uint8_t cond_ok,
+    uint8_t has_session);
+
+int32_t fb_http_h2tun_should_fill_held(
+    uint8_t can_recv,
+    uint8_t read_in_win,
+    uint8_t held_empty);
+
+uint32_t fb_http_h2tun_held_read_len(
+    uint32_t req_count,
+    uint32_t held_len);
+
+uint64_t fb_http_capenc_close_len(
+    uint64_t reason_len);
+
+uint64_t fb_http_capenc_stream_meta_len(
+    uint64_t type_vlen,
+    uint64_t len_vlen,
+    uint64_t id_vlen);
+
+uint64_t fb_http_capenc_reset_len(
+    uint64_t id_vlen,
+    uint64_t err_vlen,
+    uint64_t rel_vlen);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

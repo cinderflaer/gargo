@@ -10,6 +10,9 @@
 #include "nsHttpConnectionMgr.h"
 #include "nsHttpHandler.h"
 #include "nsQueryObject.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -395,9 +398,15 @@ Http3TransportLayer::Close(nsresult aReason) {
   LOG(("Http3TransportLayer::Close [this=%p reason=%" PRIx32 "]\n", this,
        static_cast<uint32_t>(aReason)));
   if (NS_SUCCEEDED(mCondition)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    aReason = static_cast<nsresult>(fb_http_h3tun_close_reason(
+        static_cast<uint32_t>(aReason), NS_SUCCEEDED(aReason) ? 1 : 0,
+        static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)));
+#else
     if (NS_SUCCEEDED(aReason)) {
       aReason = NS_BASE_STREAM_CLOSED;
     }
+#endif
     mOutput.CloseWithStatus(aReason);
     mInput.CloseWithStatus(aReason);
     // Let the session pickup that the stream has been closed.
@@ -409,9 +418,15 @@ Http3TransportLayer::Close(nsresult aReason) {
 void Http3TransportLayer::OnStreamClosed(nsresult aReason) {
   LOG(("Http3TransportLayer::OnStreamClosed this=%p", this));
   if (NS_SUCCEEDED(mCondition)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    aReason = static_cast<nsresult>(fb_http_h3tun_close_reason(
+        static_cast<uint32_t>(aReason), NS_SUCCEEDED(aReason) ? 1 : 0,
+        static_cast<uint32_t>(NS_BASE_STREAM_CLOSED)));
+#else
     if (NS_SUCCEEDED(aReason)) {
       aReason = NS_BASE_STREAM_CLOSED;
     }
+#endif
     mOutput.OnSocketReady(aReason);
     mInput.OnSocketReady(aReason);
     mCondition = aReason;
@@ -484,7 +499,13 @@ FWD_H3ST(SetRecvBufferSize, uint32_t);
 FWD_H3ST_PTR(GetResetIPFamilyPreference, bool);
 
 nsresult Http3TransportLayer::IsAlive(bool* aAlive) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aAlive = fb_http_h3tun_is_alive(
+                NS_SUCCEEDED(mCondition) ? 1 : 0, mStream ? 1 : 0,
+                (mStream && mStream->Closed()) ? 1 : 0) != 0;
+#else
   *aAlive = NS_SUCCEEDED(mCondition) && mStream && !mStream->Closed();
+#endif
   return NS_OK;
 }
 
@@ -637,8 +658,16 @@ nsresult Http3StreamTunnel::ReadSegments() {
 
   nsresult rv = mTransport->CallToReadData();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h3tun_force_read(
+          static_cast<int32_t>(mSendState),
+          static_cast<int32_t>(WAITING_TO_ACTIVATE), NS_SUCCEEDED(rv) ? 1 : 0,
+          static_cast<uint32_t>(rv),
+          static_cast<uint32_t>(NS_BASE_STREAM_WOULD_BLOCK)) != 0) {
+#else
   if (mSendState == WAITING_TO_ACTIVATE &&
       (NS_SUCCEEDED(rv) || rv == NS_BASE_STREAM_WOULD_BLOCK)) {
+#endif
     LOG3(("Http3StreamTunnel %p ReadSegments forcing OnReadSegment call\n",
           this));
     uint32_t wasted = 0;

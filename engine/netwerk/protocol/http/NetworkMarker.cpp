@@ -10,6 +10,9 @@
 #include "nsHttpHandler.h"
 #include "nsIChannelEventSink.h"
 #include "nsIClassOfService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 struct NetworkMarker : public BaseMarkerType<NetworkMarker> {
@@ -79,7 +82,12 @@ struct NetworkMarker : public BaseMarkerType<NetworkMarker> {
       aWriter.StringProperty("redirectType", getRedirectType(aRedirectFlags));
       aWriter.BoolProperty(
           "isHttpToHttpsRedirect",
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_http_netmkr_is_sts_upgrade(
+              aRedirectFlags, nsIChannelEventSink::REDIRECT_STS_UPGRADE) != 0);
+#else
           aRedirectFlags & nsIChannelEventSink::REDIRECT_STS_UPGRADE);
+#endif
 
       if (aRedirectChannelId != 0) {
         aWriter.IntProperty("redirectId", aRedirectChannelId);
@@ -186,6 +194,23 @@ struct NetworkMarker : public BaseMarkerType<NetworkMarker> {
 
   static Span<const char> getRedirectType(uint32_t aRedirectFlags) {
     MOZ_ASSERT(aRedirectFlags != 0, "aRedirectFlags should be non-zero");
+#ifdef MOZ_FIREBLOOD_GECKO
+    switch (fb_http_netmkr_redirect_kind(
+        aRedirectFlags, nsIChannelEventSink::REDIRECT_TEMPORARY,
+        nsIChannelEventSink::REDIRECT_PERMANENT,
+        nsIChannelEventSink::REDIRECT_INTERNAL)) {
+      case 1:
+        return MakeStringSpan("Temporary");
+      case 2:
+        return MakeStringSpan("Permanent");
+      case 3:
+        return MakeStringSpan("Internal");
+      default:
+        break;
+    }
+    MOZ_ASSERT(false, "Couldn't find a redirect type from aRedirectFlags");
+    return MakeStringSpan("");
+#else
     if (aRedirectFlags & nsIChannelEventSink::REDIRECT_TEMPORARY) {
       return MakeStringSpan("Temporary");
     }
@@ -197,6 +222,7 @@ struct NetworkMarker : public BaseMarkerType<NetworkMarker> {
     }
     MOZ_ASSERT(false, "Couldn't find a redirect type from aRedirectFlags");
     return MakeStringSpan("");
+#endif
   }
 
   // Update an empty string aClassOfServiceStr based on aClassOfServiceFlag
@@ -249,7 +275,12 @@ struct NetworkMarker : public BaseMarkerType<NetworkMarker> {
                "aClassOfServiceStr must be at least 4 characters long to "
                "include two blank spaces and a '|' character.");
     // Remove the trailing '|'
+#ifdef MOZ_FIREBLOOD_GECKO
+    aClassOfServiceStr.Truncate(fb_http_netmkr_trunc_cos_len(
+        static_cast<uint64_t>(aClassOfServiceStr.Length())));
+#else
     aClassOfServiceStr.Truncate(aClassOfServiceStr.Length() - 3);
+#endif
   }
 };
 }  // namespace mozilla::net
@@ -442,7 +473,11 @@ void profiler_add_network_marker(
   nsAutoCStringN<2048> name;
   name.AppendASCII("Load ");
   // top 32 bits are process id of the load
+#ifdef MOZ_FIREBLOOD_GECKO
+  name.AppendInt(fb_http_netmkr_chan_low32(aChannelId));
+#else
   name.AppendInt(aChannelId & 0xFFFFFFFFu);
+#endif
 
   // These can do allocations/frees/etc; avoid if not active
   nsAutoCStringN<2048> spec;

@@ -7,6 +7,9 @@
 #include "Capsule.h"
 #include "nsString.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -27,7 +30,12 @@ void CapsuleEncoder::EncodeCapsule(Capsule& aCapsule) {
   if (aCapsule.mCapsule.is<CloseWebTransportSessionCapsule>()) {
     const auto& value = aCapsule.mCapsule.as<CloseWebTransportSessionCapsule>();
     EncodeVarint(value.Type())
+#ifdef MOZ_FIREBLOOD_GECKO
+        .EncodeVarint(
+            fb_http_capenc_close_len(static_cast<uint64_t>(value.mReason.Length())))
+#else
         .EncodeVarint(4 + value.mReason.Length())
+#endif
         .EncodeUint(4, value.mStatus)
         .EncodeString(value.mReason);
     return;
@@ -51,9 +59,16 @@ void CapsuleEncoder::EncodeCapsule(Capsule& aCapsule) {
         .EncodeBuffer(value.mData);
     mStreamMetadata = Some(StreamMetadata{
         value.mID, value.mData.Length(),
+#ifdef MOZ_FIREBLOOD_GECKO
+        fb_http_capenc_stream_meta_len(
+            CapsuleEncoder::VarintLength(static_cast<uint64_t>(value.Type())),
+            CapsuleEncoder::VarintLength(length),
+            CapsuleEncoder::VarintLength(value.mID))});
+#else
         CapsuleEncoder::VarintLength(static_cast<uint64_t>(value.Type())) +
             CapsuleEncoder::VarintLength(length) +
             CapsuleEncoder::VarintLength(value.mID)});
+#endif
     return;
   }
 
@@ -114,9 +129,16 @@ void CapsuleEncoder::EncodeCapsule(Capsule& aCapsule) {
   if (aCapsule.mCapsule.is<WebTransportResetStreamCapsule>()) {
     auto& value = aCapsule.mCapsule.as<WebTransportResetStreamCapsule>();
     EncodeVarint(value.Type())
+#ifdef MOZ_FIREBLOOD_GECKO
+        .EncodeVarint(fb_http_capenc_reset_len(
+            CapsuleEncoder::VarintLength(value.mID),
+            CapsuleEncoder::VarintLength(value.mErrorCode),
+            CapsuleEncoder::VarintLength(value.mReliableSize)))
+#else
         .EncodeVarint(CapsuleEncoder::VarintLength(value.mID) +
                       CapsuleEncoder::VarintLength(value.mErrorCode) +
                       CapsuleEncoder::VarintLength(value.mReliableSize))
+#endif
         .EncodeVarint(value.mID)
         .EncodeVarint(value.mErrorCode)
         .EncodeVarint(value.mReliableSize);

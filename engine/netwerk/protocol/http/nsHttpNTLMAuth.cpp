@@ -40,6 +40,9 @@
 #include "nsQueryObject.h"
 #include "nsThreadUtils.h"
 #include "nsUnicharUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -502,7 +505,14 @@ nsHttpNTLMAuth::GenerateCredentials(
   // identityInvalid = false, that means we are using default user
   // credentials; see  nsAuthSSPI::Init method for explanation of this
   // condition
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool emptyCreds =
+      fb_http_ntlm_empty_creds(user.IsEmpty() ? 1 : 0, pass.IsEmpty() ? 1 : 0) !=
+      0;
+  if (emptyCreds) *aFlags = USING_INTERNAL_IDENTITY;
+#else
   if (user.IsEmpty() || pass.IsEmpty()) *aFlags = USING_INTERNAL_IDENTITY;
+#endif
 
   nsresult rv;
   RefPtr<nsNTLMContinuationState> state = do_QueryObject(*continuationState);
@@ -521,8 +531,14 @@ nsHttpNTLMAuth::GenerateCredentials(
   if (aChallenge.Equals("NTLM"_ns, nsCaseInsensitiveCStringComparator)) {
     // An empty user or password makes nsAuthSSPI::Init authenticate as the
     // logged-in user, which only CanUseDefaultCredentials() hosts may do.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_ntlm_block_default_creds(useNative ? 1 : 0, emptyCreds ? 1 : 0,
+                                         allowDefaultCredentials ? 1 : 0) !=
+        0) {
+#else
     if (useNative && (user.IsEmpty() || pass.IsEmpty()) &&
         !allowDefaultCredentials) {
+#endif
       LOG(("Not using default credentials for an untrusted host\n"));
       return NS_ERROR_ABORT;
     }
@@ -611,6 +627,11 @@ nsHttpNTLMAuth::GenerateCredentials(
   rv = module->GetNextToken(inBuf, inBufLen, &outBuf, &outBufLen);
   if (NS_SUCCEEDED(rv)) {
     // base64 encode data in output buffer and prepend "NTLM "
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_ntlm_b64_creds_len(outBufLen) == 0) {
+      rv = NS_ERROR_FAILURE;
+    } else {
+#else
     CheckedUint32 credsLen = ((CheckedUint32(outBufLen) + 2) / 3) * 4;
     credsLen += 5;  // "NTLM "
     credsLen += 1;  // null terminate
@@ -618,6 +639,7 @@ nsHttpNTLMAuth::GenerateCredentials(
     if (!credsLen.isValid()) {
       rv = NS_ERROR_FAILURE;
     } else {
+#endif
       nsAutoCString encoded;
       (void)Base64Encode(nsDependentCSubstring((char*)outBuf, outBufLen),
                          encoded);

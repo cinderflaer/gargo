@@ -18,6 +18,9 @@
 #include "mozilla/net/DNSPacket.h"
 #include "nsIDNSService.h"
 #include "nsReadableUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -46,7 +49,12 @@ struct __res_state* GetThreadResState() {
   // is being initialized causes another reinitialization on the next call.
   uint32_t generation = DNSNetworkGeneration();
   struct __res_state* res = sThreadRes.get();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dns_unix_res_state_valid(res ? 1 : 0, sThreadResGeneration.get(),
+                                  generation) != 0) {
+#else
   if (res && sThreadResGeneration.get() == generation) {
+#endif
     return res;
   }
 
@@ -75,7 +83,12 @@ struct __res_state* GetThreadResState() {
 // or the IPv6 loopback.
 static bool IsLocalStubResolver(const NetAddr& aAddr) {
   if (aAddr.raw.family == AF_INET) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_dns_unix_is_ipv4_loopback(
+               static_cast<uint32_t>(ntohl(aAddr.inet.ip))) != 0;
+#else
     return (ntohl(aAddr.inet.ip) & 0xFF000000) == 0x7F000000;
+#endif
   }
   return aAddr.IsLoopbackAddr();
 }
@@ -170,8 +183,16 @@ nsresult ResolveHTTPSRecordImpl(const nsACString& aHost,
   nsAutoCString cname;
   nsresult rv;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dns_unix_skip_automation(
+          xpc::IsInAutomation() ? 1 : 0,
+          StaticPrefs::network_dns_native_https_query_in_automation() ? 1
+                                                                      : 0) !=
+      0) {
+#else
   if (xpc::IsInAutomation() &&
       !StaticPrefs::network_dns_native_https_query_in_automation()) {
+#endif
     return NS_ERROR_UNKNOWN_HOST;
   }
 

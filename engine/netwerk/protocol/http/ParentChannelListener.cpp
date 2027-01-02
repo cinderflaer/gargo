@@ -28,6 +28,9 @@
 #include "nsIWebNavigation.h"
 #include "nsIWindowWatcher.h"
 #include "nsQueryObject.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using mozilla::dom::ServiceWorkerInterceptController;
 
@@ -72,7 +75,13 @@ NS_INTERFACE_MAP_END
 
 NS_IMETHODIMP
 ParentChannelListener::OnStartRequest(nsIRequest* aRequest) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_pcl_has_listener(mNextListener ? 1 : 0) == 0) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   if (!mNextListener) return NS_ERROR_UNEXPECTED;
+#endif
 
   // If we're not a multi-part channel, then we can drop mListener and break the
   // reference cycle. If we are, then this might be called again, so wait for
@@ -90,14 +99,24 @@ ParentChannelListener::OnStartRequest(nsIRequest* aRequest) {
 NS_IMETHODIMP
 ParentChannelListener::OnStopRequest(nsIRequest* aRequest,
                                      nsresult aStatusCode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_pcl_has_listener(mNextListener ? 1 : 0) == 0) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   if (!mNextListener) return NS_ERROR_UNEXPECTED;
+#endif
 
   LOG(("ParentChannelListener::OnStopRequest: [this=%p status=%" PRIu32 "]\n",
        this, static_cast<uint32_t>(aStatusCode)));
   nsCOMPtr<nsIStreamListener> nextListener = mNextListener;
   nsresult rv = nextListener->OnStopRequest(aRequest, aStatusCode);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_pcl_should_drop_listener(mIsMultiPart ? 1 : 0) != 0) {
+#else
   if (!mIsMultiPart) {
+#endif
     mNextListener = nullptr;
   }
   return rv;
@@ -111,7 +130,13 @@ NS_IMETHODIMP
 ParentChannelListener::OnDataAvailable(nsIRequest* aRequest,
                                        nsIInputStream* aInputStream,
                                        uint64_t aOffset, uint32_t aCount) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_pcl_has_listener(mNextListener ? 1 : 0) == 0) {
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   if (!mNextListener) return NS_ERROR_UNEXPECTED;
+#endif
 
   LOG(("ParentChannelListener::OnDataAvailable [this=%p]\n", this));
   nsCOMPtr<nsIStreamListener> nextListener = mNextListener;

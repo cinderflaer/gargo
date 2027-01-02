@@ -15,6 +15,9 @@
 #include "nsIPipe.h"
 #include "nsIWebTransportStream.h"
 #include "nsSocketTransportService2.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -378,8 +381,15 @@ nsresult Http3WebTransportStream::ReadSegments() {
       again = false;
 
       // Got a  WebTransport specific error
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_http_h3wt_is_wt_err(
+              static_cast<uint32_t>(rv),
+              static_cast<uint32_t>(NS_ERROR_WEBTRANSPORT_CODE_BASE),
+              static_cast<uint32_t>(NS_ERROR_WEBTRANSPORT_CODE_END)) != 0) {
+#else
       if (rv >= NS_ERROR_WEBTRANSPORT_CODE_BASE &&
           rv <= NS_ERROR_WEBTRANSPORT_CODE_END) {
+#endif
         uint8_t errorCode = GetWebTransportErrorFromNSResult(rv);
         mSendState = SEND_DONE;
         Reset(WebTransportErrorToHttp3Error(errorCode));
@@ -529,7 +539,14 @@ nsresult Http3WebTransportStream::WriteSegments() {
 }
 
 bool Http3WebTransportStream::Done() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_h3wt_is_done(
+             static_cast<int32_t>(mSendState), static_cast<int32_t>(SEND_DONE),
+             static_cast<int32_t>(mRecvState),
+             static_cast<int32_t>(RECV_DONE)) != 0;
+#else
   return mSendState == SEND_DONE && mRecvState == RECV_DONE;
+#endif
 }
 
 void Http3WebTransportStream::Close(nsresult aResult) {
@@ -578,7 +595,12 @@ void Http3WebTransportStream::SendFin() {
   LOG(("Http3WebTransportStream::SendFin [this=%p mSendState=%d]", this,
        mSendState));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h3wt_can_send_fin(mSendFin ? 1 : 0, mSession ? 1 : 0,
+                                mResetError ? 1 : 0) == 0) {
+#else
   if (mSendFin || !mSession || mResetError) {
+#endif
     // Already closed.
     return;
   }
@@ -610,7 +632,12 @@ void Http3WebTransportStream::Reset(uint64_t aErrorCode) {
   LOG(("Http3WebTransportStream::Reset [this=%p, mSendState=%d]", this,
        mSendState));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h3wt_can_reset(mResetError ? 1 : 0, mSession ? 1 : 0,
+                             mSendFin ? 1 : 0) == 0) {
+#else
   if (mResetError || !mSession || mSendFin) {
+#endif
     // The stream is already reset.
     return;
   }

@@ -13,6 +13,9 @@
 #include "HttpLog.h"
 #include "nsHttp.h"
 #include "nsIOService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -130,7 +133,13 @@ void Http2WebTransportStream::SendStopSending(uint64_t aErrorCode) {
 void Http2WebTransportStream::SendFin() {}
 
 void Http2WebTransportStream::Reset(uint64_t aErrorCode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2wt_can_reset(mSentReset ? 1 : 0, mWebTransportSession ? 1 : 0,
+                             static_cast<int32_t>(mSendState),
+                             static_cast<int32_t>(SEND_DONE)) == 0) {
+#else
   if (mSentReset || !mWebTransportSession || mSendState == SEND_DONE) {
+#endif
     // https://www.ietf.org/archive/id/draft-ietf-webtrans-http2-11.html#section-6.2
     // A WT_RESET_STREAM capsule MUST NOT be sent after a stream is closed or
     // reset.
@@ -174,8 +183,15 @@ Http2WebTransportStream::OnInputStreamReady(nsIAsyncInputStream* aIn) {
   nsresult rv = mSendStreamPipeIn->ReadSegments(
       ReadRequestSegment, this, nsIOService::gDefaultSegmentSize, &sendBytes);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h3wt_is_wt_err(
+          static_cast<uint32_t>(rv),
+          static_cast<uint32_t>(NS_ERROR_WEBTRANSPORT_CODE_BASE),
+          static_cast<uint32_t>(NS_ERROR_WEBTRANSPORT_CODE_END)) != 0) {
+#else
   if (rv >= NS_ERROR_WEBTRANSPORT_CODE_BASE &&
       rv <= NS_ERROR_WEBTRANSPORT_CODE_END) {
+#endif
     // The DOM side closed the outgoing pipe with a WebTransport error code
     // (see WebTransportSendStreamAlgorithms::AbortCallbackImpl) to request a
     // WT_RESET_STREAM capsule; decode and send it. Mirrors
@@ -205,6 +221,14 @@ Http2WebTransportStream::OnOutputStreamReady(nsIAsyncOutputStream* aOut) {
                         mWriteOffset;
     uint32_t toWrite = available;
     if (mReliableSize) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      toWrite =
+          fb_http_h2wt_clamp_write(available, *mReliableSize, mTotalReceived);
+      if (toWrite == 0) {
+        mRecvState = RECV_DONE;
+        break;
+      }
+#else
       if (*mReliableSize <= mTotalReceived) {
         mRecvState = RECV_DONE;
         break;
@@ -213,6 +237,7 @@ Http2WebTransportStream::OnOutputStreamReady(nsIAsyncOutputStream* aOut) {
       if (remaining < toWrite) {
         toWrite = static_cast<uint32_t>(remaining);
       }
+#endif
     }
 
     uint32_t wrote = 0;
@@ -275,9 +300,15 @@ nsresult Http2WebTransportStream::ReadRequestSegment(
     return NS_ERROR_UNEXPECTED;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t limit = fb_http_h2wt_fc_limit(
+      wtStream->mWebTransportSession->SessionDataFc().Available(),
+      wtStream->mFc.Available());
+#else
   uint64_t limit =
       std::min(wtStream->mWebTransportSession->SessionDataFc().Available(),
                wtStream->mFc.Available());
+#endif
   if (limit < count) {
     if (wtStream->mWebTransportSession->SessionDataFc().Available() < count) {
       LOG(("blocked by session level flow control"));
@@ -388,7 +419,12 @@ nsresult Http2WebTransportStream::OnReset(uint64_t aSize) {
        " mTotalReceived=%" PRIu64,
        this, aSize, mTotalReceived));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_h2wt_reset_invalid(mReliableSize ? 1 : 0, aSize,
+                                 mTotalReceived) != 0) {
+#else
   if (aSize < mTotalReceived) {
+#endif
     // A receiver MUST treat the receipt of a WT_RESET_STREAM with a Reliable
     // Size smaller than the number of bytes it has received on the stream as a
     // session error.
