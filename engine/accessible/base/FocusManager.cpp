@@ -16,6 +16,9 @@
 #include "nsEventShell.h"
 #include "nsFocusManager.h"
 #include "nsLayoutUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace a11y {
@@ -136,10 +139,18 @@ bool FocusManager::IsFocusWithin(const Accessible* aContainer) const {
 FocusManager::FocusDisposition FocusManager::IsInOrContainsFocus(
     const LocalAccessible* aAccessible) const {
   LocalAccessible* focus = FocusedLocalAccessible();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_a11y_focus_has_doc_match(focus ? 1 : 0,
+                                         focus == aAccessible ? 1 : 0)) {
+    return eFocused;
+  }
+  if (!focus) return eNone;
+#else
   if (!focus) return eNone;
 
   // If focused.
   if (focus == aAccessible) return eFocused;
+#endif
 
   // If contains the focus.
   LocalAccessible* child = focus->LocalParent();
@@ -284,7 +295,12 @@ void FocusManager::DispatchFocusEvent(DocAccessible* aDocument,
                              eAutoDetect, AccEvent::eCoalesceOfSameType);
     aDocument->FireDelayedEvent(event);
     mLastFocus = aTarget;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_a11y_focus_can_override(mActiveItem ? 1 : 0,
+                                          mActiveItem == aTarget ? 1 : 0)) {
+#else
     if (mActiveItem != aTarget) {
+#endif
       // This new focus overrides the stored active item, so clear the active
       // item. Among other things, the old active item might die.
       mActiveItem = nullptr;
@@ -360,6 +376,19 @@ void FocusManager::ProcessFocusEvent(AccEvent* aEvent) {
     LocalAccessible* ARIAMenubar = nullptr;
     for (LocalAccessible* parent = target->LocalParent(); parent;
          parent = parent->LocalParent()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      const uint8_t step = fb_widget_a11y_focus_menu_step(
+          parent->IsARIARole(nsGkAtoms::menubar) ? 1 : 0,
+          parent->IsARIARole(nsGkAtoms::menuitem) ? 1 : 0,
+          parent->IsARIARole(nsGkAtoms::menu) ? 1 : 0);
+      if (step == 1) {
+        ARIAMenubar = parent;
+        break;
+      }
+      if (step == 0) {
+        break;
+      }
+#else
       if (parent->IsARIARole(nsGkAtoms::menubar)) {
         ARIAMenubar = parent;
         break;
@@ -370,8 +399,29 @@ void FocusManager::ProcessFocusEvent(AccEvent* aEvent) {
           !parent->IsARIARole(nsGkAtoms::menu)) {
         break;
       }
+#endif
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint8_t mbAct = fb_widget_a11y_focus_menubar_changed(
+        ARIAMenubar == mActiveARIAMenubar ? 1 : 0, mActiveARIAMenubar ? 1 : 0,
+        ARIAMenubar ? 1 : 0);
+    if (mbAct != 0) {
+      if (mbAct & 1) {
+        auto menuEndEvent =
+            MakeRefPtr<AccEvent>(nsIAccessibleEvent::EVENT_MENU_END,
+                                 mActiveARIAMenubar, aEvent->FromUserInput());
+        nsEventShell::FireEvent(menuEndEvent);
+      }
+      mActiveARIAMenubar = ARIAMenubar;
+      if (mbAct & 2) {
+        auto menuStartEvent =
+            MakeRefPtr<AccEvent>(nsIAccessibleEvent::EVENT_MENU_START,
+                                 mActiveARIAMenubar, aEvent->FromUserInput());
+        nsEventShell::FireEvent(menuStartEvent);
+      }
+    }
+#else
     if (ARIAMenubar != mActiveARIAMenubar) {
       // Leaving ARIA menu. Fire menu_end event on current menubar.
       if (mActiveARIAMenubar) {
@@ -391,6 +441,7 @@ void FocusManager::ProcessFocusEvent(AccEvent* aEvent) {
         nsEventShell::FireEvent(menuStartEvent);
       }
     }
+#endif
   } else if (mActiveARIAMenubar) {
     // Focus left a menu. Fire menu_end event.
     auto menuEndEvent =
@@ -440,6 +491,22 @@ nsINode* FocusManager::FocusedDOMNode() const {
   // DOM elements retain their focused state when they get styled as display:
   // none/content or visibility: hidden. We should treat those cases as if those
   // elements were removed, and focus on doc.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_a11y_focus_frame_visible(
+          focusedFrame ? 1 : 0,
+          (focusedFrame && focusedFrame->StyleVisibility()->IsVisible()) ? 1
+                                                                         : 0)) {
+    const bool isTopRemote = EventStateManager::IsTopLevelRemoteTarget(focusedElm);
+    const bool hasPrintPrev =
+        isTopRemote && focusedElm->AsElement()->HasAttribute(u"printpreview"_ns);
+    if (fb_widget_a11y_focus_remote_action(
+            isTopRemote ? 1 : 0, hasPrintPrev ? 1 : 0,
+            EventStateManager::IsRemoteTarget(focusedElm) ? 1 : 0) == 1) {
+      return nullptr;
+    }
+    return focusedElm;
+  }
+#else
   if (focusedFrame && focusedFrame->StyleVisibility()->IsVisible()) {
     // Print preview documents don't get DocAccessibles, but we still want a11y
     // focus to go somewhere useful. Therefore, we allow a11y focus to land on
@@ -458,6 +525,7 @@ nsINode* FocusManager::FocusedDOMNode() const {
     }
     return focusedElm;
   }
+#endif
 
   // Otherwise the focus can be on DOM document.
   dom::BrowsingContext* context = DOMFocusManager->GetFocusedBrowsingContext();

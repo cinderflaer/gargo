@@ -23,6 +23,9 @@
 #include "mozilla/ipc/IOThread.h"
 #include "mozilla/ipc/ProcessUtils.h"
 #include "mozilla/GeckoArgs.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace ipc {
@@ -59,7 +62,12 @@ bool ProcessChild::InitPrefs(int aArgc, char* aArgv[]) {
   Maybe<ReadOnlySharedMemoryHandle> prefMapHandle =
       geckoargs::sPrefMapHandle.Get(aArgc, aArgv);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_ipc_procchild_has_prefs(prefsHandle.isSome() ? 1 : 0,
+                                         prefMapHandle.isSome() ? 1 : 0)) {
+#else
   if (prefsHandle.isNothing() || prefMapHandle.isNothing()) {
+#endif
     return false;
   }
 

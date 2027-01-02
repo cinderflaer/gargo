@@ -18,6 +18,9 @@
 #include "nsString.h"
 #include "nscore.h"
 #include "prlink.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 static PRLibrary* libcanberra = nullptr;
 
 /* used to play sounds with libcanberra. */
@@ -221,7 +224,12 @@ NS_IMETHODIMP nsSound::PlayEventSound(uint32_t aEventId) {
     gboolean enable_sounds = TRUE;
     g_object_get(settings, "gtk-enable-event-sounds", &enable_sounds, nullptr);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_widget_sound_should_play(libcanberra ? 1 : 0,
+                                     enable_sounds ? 1 : 0)) {
+#else
     if (!enable_sounds) {
+#endif
       return NS_OK;
     }
   }
@@ -231,6 +239,29 @@ NS_IMETHODIMP nsSound::PlayEventSound(uint32_t aEventId) {
     return NS_ERROR_OUT_OF_MEMORY;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_widget_sound_event_id(
+      aEventId, EVENT_ALERT_DIALOG_OPEN, EVENT_CONFIRM_DIALOG_OPEN,
+      EVENT_NEW_MAIL_RECEIVED, EVENT_MENU_EXECUTE, EVENT_MENU_POPUP)) {
+    case 1:
+      ca_context_play(ctx, 0, "event.id", "dialog-warning", nullptr);
+      break;
+    case 2:
+      ca_context_play(ctx, 0, "event.id", "dialog-question", nullptr);
+      break;
+    case 3:
+      ca_context_play(ctx, 0, "event.id", "message-new-email", nullptr);
+      break;
+    case 4:
+      ca_context_play(ctx, 0, "event.id", "menu-click", nullptr);
+      break;
+    case 5:
+      ca_context_play(ctx, 0, "event.id", "menu-popup", nullptr);
+      break;
+    default:
+      break;
+  }
+#else
   switch (aEventId) {
     case EVENT_ALERT_DIALOG_OPEN:
       ca_context_play(ctx, 0, "event.id", "dialog-warning", nullptr);
@@ -248,5 +279,6 @@ NS_IMETHODIMP nsSound::PlayEventSound(uint32_t aEventId) {
       ca_context_play(ctx, 0, "event.id", "menu-popup", nullptr);
       break;
   }
+#endif
   return NS_OK;
 }

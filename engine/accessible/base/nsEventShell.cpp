@@ -7,6 +7,9 @@
 #include "Logging.h"
 #include "mozilla/dom/DOMStringList.h"
 #include "nsAccessibilityService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::a11y;
@@ -16,7 +19,15 @@ using namespace mozilla::a11y;
 ////////////////////////////////////////////////////////////////////////////////
 
 void nsEventShell::FireEvent(AccEvent* aEvent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_a11y_evshell_should_fire(
+          aEvent ? 1 : 0,
+          (aEvent && aEvent->mEventRule == AccEvent::eDoNotEmit) ? 1 : 0)) {
+    return;
+  }
+#else
   if (!aEvent || aEvent->mEventRule == AccEvent::eDoNotEmit) return;
+#endif
 
   LocalAccessible* accessible = aEvent->GetAccessible();
   NS_ENSURE_TRUE_VOID(accessible);

@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/widget/nsAutoRollup.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace widget {
@@ -28,7 +31,12 @@ nsAutoRollup::nsAutoRollup(nsIContent* aRollup) {
 }
 
 nsAutoRollup::~nsAutoRollup() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_autorollup_should_clear(sLastRollup ? 1 : 0,
+                                        mWasClear ? 1 : 0)) {
+#else
   if (sLastRollup && mWasClear) {
+#endif
     sLastRollup = nullptr;
   }
   sCount--;

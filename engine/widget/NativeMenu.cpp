@@ -10,6 +10,9 @@
 #include "mozilla/dom/ResponsiveImageSelector.h"
 #include "nsComputedDOMStyle.h"
 #include "nsXULPopupManager.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::widget {
 
@@ -58,6 +61,26 @@ NativeMenuIcon NativeMenu::GetIcon(dom::Element& aElement) {
   // We need the style for context paint, even if we end up using the image
   // attribute.
   RefPtr<const ComputedStyle> style = nsComputedDOMStyle::GetComputedStyle(img);
+#ifdef MOZ_FIREBLOOD_GECKO
+  RefPtr uri = img->GetCurrentURI();
+  RefPtr<nsIURI> selectorUri;
+  if (!uri) {
+    if (auto* selector = img->GetResponsiveImageSelector()) {
+      selectorUri = selector->GetSelectedImageURL();
+    }
+  }
+  switch (fb_widget_natmenu_icon_state(1, uri ? 1 : 0, selectorUri ? 1 : 0,
+                                       style ? 1 : 0)) {
+    case 1:
+      return {std::move(uri), std::move(style)};
+    case 2:
+      return {std::move(selectorUri), std::move(style)};
+    case 3:
+      break;
+    default:
+      return {};
+  }
+#else
   if (RefPtr uri = img->GetCurrentURI()) {
     return {std::move(uri), std::move(style)};
   }
@@ -72,8 +95,15 @@ NativeMenuIcon NativeMenu::GetIcon(dom::Element& aElement) {
   if (!style) {
     return {};
   }
+#endif
   auto items = style->StyleContent()->NonAltContentItems();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_natmenu_single_img(
+          static_cast<uint64_t>(items.Length()),
+          (items.Length() == 1 && items[0].IsImage()) ? 1 : 0)) {
+#else
   if (items.Length() != 1 || !items[0].IsImage()) {
+#endif
     return {};
   }
   const auto* url = items[0].AsImage().GetImageRequestURLValue();
@@ -92,9 +122,19 @@ dom::Element* NativeMenu::GetIconOwner(const nsINode& aNode) {
     return nullptr;
   }
   dom::Element* parent = aNode.GetParentElement();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_natmenu_owner_ok(
+          parent ? 1 : 0,
+          (parent &&
+           parent->IsAnyOfXULElements(nsGkAtoms::menu, nsGkAtoms::menuitem))
+              ? 1
+              : 0,
+          (parent && parent->GetFirstElementChild() == &aNode) ? 1 : 0)) {
+#else
   if (!parent ||
       !parent->IsAnyOfXULElements(nsGkAtoms::menu, nsGkAtoms::menuitem) ||
       parent->GetFirstElementChild() != &aNode) {
+#endif
     return nullptr;
   }
   return parent;

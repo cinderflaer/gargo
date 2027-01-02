@@ -47,6 +47,9 @@
 #include "mozilla/glean/GleanTestsTestMetrics.h"
 
 #include "mozilla/Services.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace TelemetryScalar {
 void Set(mozilla::Telemetry::ScalarID aId, uint32_t aValue);
@@ -105,7 +108,15 @@ bool UtilityProcessChild::Init(mozilla::ipc::UntypedEndpoint&& aEndpoint,
   // errors due to parent and content processes having different
   // versions.
   MessageChannel* channel = GetIPCChannel();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_ipc_utilchild_check_build(
+          channel ? 1 : 0,
+          (channel && channel->SendBuildIDsMatchMessage(aParentBuildID.get()))
+              ? 1
+              : 0)) {
+#else
   if (channel && !channel->SendBuildIDsMatchMessage(aParentBuildID.get())) {
+#endif
     // We need to quit this process if the buildID doesn't match the parent's.
     // This can occur when an update occurred in the background.
     ipc::ProcessChild::QuickExit();
@@ -238,8 +249,18 @@ mozilla::ipc::IPCResult UtilityProcessChild::RecvRequestMemoryReport(
 IPCResult UtilityProcessChild::RecvStartPKCS11ModuleService(
     Endpoint<PPKCS11ModuleChild>&& aEndpoint, nsCString&& aProfilePath) {
   auto child = MakeRefPtr<psm::PKCS11ModuleChild>();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_ipc_utilchild_pkcs11_ok(
+          child ? 1 : 0,
+          (child &&
+           NS_SUCCEEDED(child->Start(std::move(aEndpoint),
+                                     std::move(aProfilePath))))
+              ? 1
+              : 0)) {
+#else
   if (!child ||
       NS_FAILED(child->Start(std::move(aEndpoint), std::move(aProfilePath)))) {
+#endif
     return IPC_FAIL(this, "Failed to create and start PKCS11ModuleChild");
   }
 

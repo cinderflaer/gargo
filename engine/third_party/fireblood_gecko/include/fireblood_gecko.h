@@ -16402,6 +16402,139 @@ uint8_t fb_widget_editor_utils_has_ws_target(
     uint8_t is_elem,
     uint8_t has_parent_elem);
 
+/* Wave 28: UtilityProcess, ProcessChild, IconLoader, NativeMenu, AutoRollup,
+   EmbeddedObjCollector, FocusManager, EventShell, AnonEditor & Sound */
+uint32_t fb_widget_ipc_util_timeout_ms(
+    uint32_t raw_ms,
+    uint8_t debug_proc,
+    uint8_t debug_pause);
+
+uint8_t fb_widget_ipc_util_should_init(
+    uint8_t shutdown_req,
+    uint8_t is_waiting);
+
+uint32_t fb_widget_ipc_util_kill_timeout_ms(
+    uint32_t timeout_secs);
+
+uint8_t fb_widget_ipc_util_unclean_notify(
+    uint8_t shutdown_req,
+    uint8_t has_listener);
+
+int64_t fb_widget_ipc_util_reason_code(
+    int64_t reason);
+
+uint8_t fb_widget_ipc_util_can_induce_err(
+    uint8_t has_parent,
+    uint8_t can_send);
+
+uint8_t fb_widget_ipc_utilchild_check_build(
+    uint8_t has_chan,
+    uint8_t ids_match);
+
+uint8_t fb_widget_ipc_utilchild_pkcs11_ok(
+    uint8_t has_child,
+    uint8_t start_ok);
+
+uint8_t fb_widget_ipc_procchild_has_prefs(
+    uint8_t has_prefs,
+    uint8_t has_map);
+
+uint8_t fb_widget_icon_status_ok(
+    uint8_t rv_ok,
+    uint32_t status,
+    uint32_t err_bit);
+
+uint8_t fb_widget_icon_should_cancel_decode(
+    uint8_t has_req,
+    uint8_t same_req);
+
+uint8_t fb_widget_natmenu_single_img(
+    uint64_t len,
+    uint8_t is_img);
+
+uint8_t fb_widget_natmenu_owner_ok(
+    uint8_t has_parent,
+    uint8_t is_menu_or_item,
+    uint8_t is_first_child);
+
+uint8_t fb_widget_natmenu_icon_state(
+    uint8_t has_img,
+    uint8_t has_uri,
+    uint8_t has_selector_uri,
+    uint8_t has_style);
+
+uint8_t fb_widget_autorollup_should_clear(
+    uint8_t has_last,
+    uint8_t was_clear);
+
+uint8_t fb_widget_a11y_emb_idx_valid(
+    int32_t cached_idx);
+
+uint8_t fb_widget_a11y_emb_obj_hit(
+    uint64_t obj_len,
+    uint32_t target_idx);
+
+uint8_t fb_widget_a11y_emb_fast_index(
+    uint8_t is_text,
+    uint8_t same_parent,
+    int32_t cached_idx);
+
+uint8_t fb_widget_a11y_focus_menu_step(
+    uint8_t is_menubar,
+    uint8_t is_menuitem,
+    uint8_t is_menu);
+
+uint8_t fb_widget_a11y_focus_menubar_changed(
+    uint8_t cur_same,
+    uint8_t has_old,
+    uint8_t has_new);
+
+uint8_t fb_widget_a11y_focus_frame_visible(
+    uint8_t has_frame,
+    uint8_t is_visible);
+
+uint8_t fb_widget_a11y_focus_remote_action(
+    uint8_t is_top_remote,
+    uint8_t has_printprev,
+    uint8_t is_remote);
+
+uint8_t fb_widget_a11y_focus_can_override(
+    uint8_t has_active,
+    uint8_t same_target);
+
+uint8_t fb_widget_a11y_focus_has_doc_match(
+    uint8_t has_focused,
+    uint8_t same_target);
+
+uint8_t fb_widget_a11y_evshell_should_fire(
+    uint8_t has_event,
+    uint8_t is_do_not_emit);
+
+int32_t fb_widget_editor_anon_css_val(
+    uint8_t rv_ok,
+    int32_t val);
+
+uint8_t fb_widget_editor_anon_parent_changed(
+    uint8_t same_obs,
+    uint8_t has_anon,
+    uint8_t same_parent);
+
+uint8_t fb_widget_editor_anon_no_gc_tag(
+    uint8_t is_span,
+    uint8_t is_img);
+
+uint8_t fb_widget_sound_event_id(
+    uint32_t event_id,
+    uint32_t alert_id,
+    uint32_t confirm_id,
+    uint32_t mail_id,
+    uint32_t menu_exec_id,
+    uint32_t menu_popup_id);
+
+uint8_t fb_widget_sound_should_play(
+    uint8_t has_lib,
+    uint8_t enabled);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,

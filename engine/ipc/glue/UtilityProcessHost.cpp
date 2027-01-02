@@ -16,6 +16,9 @@
 #include "mozilla/StaticPrefs_general.h"
 #include "nsXULAppAPI.h"
 #include "prenv.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #if defined(XP_MACOSX) && defined(MOZ_SANDBOX)
 #  include "mozilla/Sandbox.h"
@@ -119,8 +122,14 @@ bool UtilityProcessHost::Launch(geckoargs::ChildProcessArgs aExtraOpts) {
       GetMainThreadSerialEventTarget(), __func__,
       [self = RefPtr{this}](
           const ipc::ProcessHandlePromise::ResolveOrRejectValue& aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_ipc_util_should_init(
+                self->mShutdownRequested ? 1 : 0,
+                self->mLaunchPhase == LaunchPhase::Waiting ? 1 : 0)) {
+#else
         if (!self->mShutdownRequested &&
             self->mLaunchPhase == LaunchPhase::Waiting) {
+#endif
           // FIXME: It would be better if we could pass the reject through
           // InitAfterConnect.
           if (aResult.IsResolve()) {
@@ -132,10 +141,16 @@ bool UtilityProcessHost::Launch(geckoargs::ChildProcessArgs aExtraOpts) {
       });
 
   uint32_t timeoutMs = StaticPrefs::dom_ipc_utilityProcess_startup_timeout_ms();
+#ifdef MOZ_FIREBLOOD_GECKO
+  timeoutMs = fb_widget_ipc_util_timeout_ms(
+      timeoutMs, PR_GetEnv("MOZ_DEBUG_CHILD_PROCESS") ? 1 : 0,
+      PR_GetEnv("MOZ_DEBUG_CHILD_PAUSE") ? 1 : 0);
+#else
   if (PR_GetEnv("MOZ_DEBUG_CHILD_PROCESS") ||
       PR_GetEnv("MOZ_DEBUG_CHILD_PAUSE")) {
     timeoutMs = 0;
   }
+#endif
   if (timeoutMs) {
     NS_NewTimerWithCallback(
         getter_AddRefs(mLaunchTimeoutTimer),
@@ -285,7 +300,11 @@ void UtilityProcessHost::StartForceKillTimer() {
             "Utility process did not acknowledge shutdown in time, killing.");
         KillHard("ShutdownTimeout");
       },
-      timeoutSecs * 1000, nsITimer::TYPE_ONE_SHOT,
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_widget_ipc_util_kill_timeout_ms(timeoutSecs),
+#else
+      timeoutSecs * 1000,
+#endif nsITimer::TYPE_ONE_SHOT,
       "ipc::UtilityProcessHost::StartForceKillTimer"_ns);
 }
 
@@ -297,9 +316,20 @@ void UtilityProcessHost::OnChannelClosed(
   // `aReason` was not originally passed into this function; a value of 0 for
   // the `why` in telemetry means it's from an older build with no info
   RejectPromise(
-      LaunchError("UtilityProcessHost::OnChannelClosed", 1 + (long)aReason));
+      LaunchError("UtilityProcessHost::OnChannelClosed",
+#ifdef MOZ_FIREBLOOD_GECKO
+                  static_cast<long>(fb_widget_ipc_util_reason_code(
+                      static_cast<int64_t>(aReason)))));
+#else
+                  1 + (long)aReason));
+#endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_ipc_util_unclean_notify(mShutdownRequested ? 1 : 0,
+                                        mListener ? 1 : 0)) {
+#else
   if (!mShutdownRequested && mListener) {
+#endif
     // This is an unclean shutdown. Notify our listener that we're going away.
     mListener->OnProcessUnexpectedShutdown(this);
   }
@@ -339,7 +369,14 @@ void UtilityProcessHost::KillHard(const char* aReason) {
 
   // Stop all IPC on this channel immediately, so that the shutdown sequence
   // ends even if the kill above failed.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_ipc_util_can_induce_err(
+          mUtilityProcessParent ? 1 : 0,
+          (mUtilityProcessParent && mUtilityProcessParent->CanSend()) ? 1
+                                                                      : 0)) {
+#else
   if (mUtilityProcessParent && mUtilityProcessParent->CanSend()) {
+#endif
     mUtilityProcessParent->GetIPCChannel()->InduceConnectionError();
   }
 

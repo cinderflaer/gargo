@@ -42,6 +42,9 @@
 #include "nscore.h"
 #include "nsContentUtils.h"  // for nsAutoScriptBlocker
 #include "nsROCSSPrimitiveValue.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 class nsIDOMEventListener;
 
@@ -68,7 +71,11 @@ static int32_t GetCSSFloatValue(nsComputedDOMStyle* aComputedStyle,
   nsresult rv = NS_OK;
   int32_t val = value.ToInteger(&rv);
   NS_WARNING_ASSERTION(NS_SUCCEEDED(rv), "nsAString::ToInteger() failed");
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_editor_anon_css_val(NS_SUCCEEDED(rv) ? 1 : 0, val);
+#else
   return NS_SUCCEEDED(rv) ? val : 0;
+#endif
 }
 
 /******************************************************************************
@@ -114,8 +121,15 @@ void ElementDeletionObserver::ParentChainChanged(nsIContent* aContent)
     MOZ_CAN_RUN_SCRIPT_BOUNDARY {
   // If the native anonymous content has been unbound already in
   // DeleteRefToAnonymousNode, mNativeAnonNode's parentNode is null.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_editor_anon_parent_changed(
+          aContent == mObservedElement ? 1 : 0, mNativeAnonNode ? 1 : 0,
+          (mNativeAnonNode && mNativeAnonNode->GetParent() == aContent) ? 1
+                                                                        : 0)) {
+#else
   if (aContent != mObservedElement || !mNativeAnonNode ||
       mNativeAnonNode->GetParent() != aContent) {
+#endif
     return;
   }
 
@@ -188,7 +202,12 @@ ManualNACPtr HTMLEditor::CreateAnonymousElement(nsAtom* aTag,
   // Neither <a>, <img> nor <span> will create a UA shadow, so,
   // CreateAnonymousElement() shouldn't run script.
   Maybe<JS::AutoAssertNoGC> maybeAssertNoGC;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_editor_anon_no_gc_tag(aTag == nsGkAtoms::span ? 1 : 0,
+                                      aTag == nsGkAtoms::img ? 1 : 0)) {
+#else
   if (aTag == nsGkAtoms::span || aTag == nsGkAtoms::img) {
+#endif
     maybeAssertNoGC.emplace();
   }
 

@@ -13,6 +13,9 @@
 #include "nsContentUtils.h"
 #include "nsIContent.h"
 #include "nsIContentPolicy.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -92,8 +95,14 @@ void IconLoader::Notify(imgIRequest* aRequest, int32_t aType,
   if (aType == imgINotificationObserver::LOAD_COMPLETE) {
     // Make sure the image loaded successfully.
     uint32_t status = imgIRequest::STATUS_ERROR;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_widget_icon_status_ok(
+            NS_SUCCEEDED(aRequest->GetImageStatus(&status)) ? 1 : 0, status,
+            imgIRequest::STATUS_ERROR)) {
+#else
     if (NS_FAILED(aRequest->GetImageStatus(&status)) ||
         (status & imgIRequest::STATUS_ERROR)) {
+#endif
       mIconRequest->CancelWithReason(NS_BINDING_ABORTED,
                                      "GetImageStatus failed"_ns);
       mIconRequest = nullptr;
@@ -124,7 +133,12 @@ void IconLoader::Notify(imgIRequest* aRequest, int32_t aType,
   }
 
   if (aType == imgINotificationObserver::DECODE_COMPLETE) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_icon_should_cancel_decode(mIconRequest ? 1 : 0,
+                                            mIconRequest == aRequest ? 1 : 0)) {
+#else
     if (mIconRequest && mIconRequest == aRequest) {
+#endif
       mIconRequest->CancelWithReason(NS_BINDING_ABORTED, "DECODE_COMPLETE"_ns);
       mIconRequest = nullptr;
     }
