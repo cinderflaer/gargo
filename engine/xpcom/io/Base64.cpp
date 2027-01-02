@@ -126,7 +126,11 @@ nsresult EncodeInputStream_Encoder(nsIInputStream* aStream, void* aClosure,
 
     uint32_t consumed = 0;
     unsigned char firstSet[4];
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_b64_is_stack1(state->charsOnStack) != 0u) {
+#else
     if (state->charsOnStack == 1) {
+#endif
       firstSet[0] = state->c[0];
       firstSet[1] = src[0];
       firstSet[2] = src[1];
@@ -155,9 +159,21 @@ nsresult EncodeInputStream_Encoder(nsIInputStream* aStream, void* aClosure,
   // Encode as many full triplets as possible.
 #ifdef MOZ_FIREBLOOD_GECKO
   uint32_t encodeLength = fb_xpcom_b64_encode_triplet_len(countRemaining);
+  MOZ_ASSERT(encodeLength % 3 == 0, "Should have an exact number of triplets!");
+  Encode(src, encodeLength, state->buffer);
+  state->buffer += fb_xpcom_b64_triplet_out_len(encodeLength);
+  src += encodeLength;
+  countRemaining = fb_xpcom_b64_rem_after_enc(countRemaining, encodeLength);
+
+  if (fb_xpcom_b64_has_leftover(countRemaining) != 0u) {
+    // We should never have a full triplet left at this point.
+    MOZ_ASSERT(countRemaining < 3, "We should have encoded more!");
+    state->c[0] = src[0];
+    state->c[1] = fb_xpcom_b64_is_two_left(countRemaining) != 0u ? src[1] : '\0';
+    state->charsOnStack = countRemaining;
+  }
 #else
   uint32_t encodeLength = countRemaining - countRemaining % 3;
-#endif
   MOZ_ASSERT(encodeLength % 3 == 0, "Should have an exact number of triplets!");
   Encode(src, encodeLength, state->buffer);
   state->buffer += (encodeLength / 3) * 4;
@@ -171,6 +187,7 @@ nsresult EncodeInputStream_Encoder(nsIInputStream* aStream, void* aClosure,
     state->c[1] = (countRemaining == 2) ? src[1] : '\0';
     state->charsOnStack = countRemaining;
   }
+#endif
 
   return NS_OK;
 }
@@ -204,7 +221,11 @@ nsresult EncodeInputStream(nsIInputStream* aInputStream, T& aDest,
   nsresult rv;
   uint64_t count64 = aCount;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_b64_is_zero_count(aCount) != 0u) {
+#else
   if (!aCount) {
+#endif
     rv = aInputStream->Available(&count64);
     if (NS_WARN_IF(NS_FAILED(rv))) {
       return rv;
@@ -240,15 +261,39 @@ nsresult EncodeInputStream(nsIInputStream* aInputStream, T& aDest,
     rv = aInputStream->ReadSegments(&EncodeInputStream_Encoder<T>,
                                     (void*)&state, aCount, &read);
     if (NS_FAILED(rv)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_b64_is_would_block(
+              static_cast<uint32_t>(rv),
+              static_cast<uint32_t>(NS_BASE_STREAM_WOULD_BLOCK)) != 0u) {
+        MOZ_CRASH("Not implemented for async streams!");
+      }
+      if (fb_xpcom_b64_is_not_impl(
+              static_cast<uint32_t>(rv),
+              static_cast<uint32_t>(NS_ERROR_NOT_IMPLEMENTED)) != 0u) {
+        MOZ_CRASH("Requires a stream that implements ReadSegments!");
+      }
+#else
       if (rv == NS_BASE_STREAM_WOULD_BLOCK) {
         MOZ_CRASH("Not implemented for async streams!");
       }
       if (rv == NS_ERROR_NOT_IMPLEMENTED) {
         MOZ_CRASH("Requires a stream that implements ReadSegments!");
       }
+#endif
       return rv;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_b64_is_read_eof(read) != 0u) {
+      break;
+    }
+
+    aCount = fb_xpcom_b64_sub_count(aCount, read);
+  }
+
+  // Finish encoding if anything is left
+  if (fb_xpcom_b64_has_stack_chars(state.charsOnStack) != 0u) {
+#else
     if (!read) {
       break;
     }
@@ -258,6 +303,7 @@ nsresult EncodeInputStream(nsIInputStream* aInputStream, T& aDest,
 
   // Finish encoding if anything is left
   if (state.charsOnStack) {
+#endif
     Encode(state.c, state.charsOnStack, state.buffer);
     state.buffer += 4;
   }

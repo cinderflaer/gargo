@@ -243,6 +243,20 @@ PLDHashTable::~PLDHashTable() {
   AutoDestructorOp op(mChecker);
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_pld_is_allocated(mEntryStore.IsAllocated() ? 1u : 0u) == 0u) {
+    return;
+  }
+
+  // Clear any remaining live entries (if not trivially destructible).
+  if (fb_xpcom_pld_has_clear_entry(mOps->clearEntry ? 1u : 0u) != 0u) {
+    mEntryStore.ForEachSlot(Capacity(), mEntrySize, [&](const Slot& aSlot) {
+      if (fb_xpcom_pld_is_slot_live(aSlot.IsLive() ? 1u : 0u) != 0u) {
+        mOps->clearEntry(this, aSlot.ToEntry());
+      }
+    });
+  }
+#else
   if (!mEntryStore.IsAllocated()) {
     return;
   }
@@ -255,6 +269,7 @@ PLDHashTable::~PLDHashTable() {
       }
     });
   }
+#endif
 
   // Entry storage is freed last, by ~EntryStore().
 }
@@ -294,11 +309,21 @@ void PLDHashTable::ClearAndRetainStorage() {
   // Mark every slot free by zeroing the keyhash array. The store layout is
   // [hash0..hashN-1][entry0..entryN-1], so the hashes occupy the first
   // |capacity| PLDHashNumbers; a free slot is one whose keyhash is 0.
+#ifdef MOZ_FIREBLOOD_GECKO
+  memset(mEntryStore.Get(), 0,
+         static_cast<size_t>(
+             fb_xpcom_pld_zero_bytes(capacity, sizeof(PLDHashNumber))));
+
+  mEntryCount = 0;
+  mRemovedCount = 0;
+  mGeneration = fb_xpcom_pld_inc_gen(mGeneration);
+#else
   memset(mEntryStore.Get(), 0, capacity * sizeof(PLDHashNumber));
 
   mEntryCount = 0;
   mRemovedCount = 0;
   mGeneration++;
+#endif
 }
 
 // If |Reason| is |ForAdd|, the return value is always non-null and it may be
@@ -313,6 +338,60 @@ MOZ_ALWAYS_INLINE auto PLDHashTable::SearchTable(const void* aKey,
                                                  Success&& aSuccess,
                                                  Failure&& aFailure) const {
   MOZ_ASSERT(mEntryStore.IsAllocated());
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ASSERTION(fb_xpcom_pld_has_coll_flag(aKeyHash, kCollisionFlag) != 0u,
+               "!(aKeyHash & kCollisionFlag)");
+
+  // Compute the primary hash address.
+  PLDHashNumber hash1 = Hash1(aKeyHash);
+  Slot slot = SlotForIndex(hash1);
+
+  // Miss: return space for a new entry.
+  if (fb_xpcom_pld_is_slot_free(slot.IsFree() ? 1u : 0u) != 0u) {
+    return fb_xpcom_pld_is_for_add(Reason == ForAdd ? 1u : 0u) != 0u
+               ? aSuccess(slot)
+               : aFailure();
+  }
+
+  // Hit: return entry.
+  PLDHashMatchEntry matchEntry = mOps->matchEntry;
+  if (MatchSlotKeyhash(slot, aKeyHash)) {
+    PLDHashEntryHdr* e = slot.ToEntry();
+    if (fb_xpcom_pld_is_match_hit(matchEntry(e, aKey) ? 1u : 0u) != 0u) {
+      return aSuccess(slot);
+    }
+  }
+
+  // Collision: double hash.
+  PLDHashNumber hash2;
+  uint32_t sizeMask;
+  Hash2(aKeyHash, hash2, sizeMask);
+
+  // Save the first removed entry slot so Add() can recycle it. (Only used
+  // if Reason==ForAdd.)
+  Maybe<Slot> firstRemoved;
+
+  for (;;) {
+    if (fb_xpcom_pld_need_save_removed(Reason == ForAdd ? 1u : 0u,
+                                       firstRemoved ? 1u : 0u) != 0u) {
+      if (MOZ_UNLIKELY(
+              fb_xpcom_pld_is_removed(slot.IsRemoved() ? 1u : 0u) != 0u)) {
+        firstRemoved.emplace(slot);
+      } else {
+        slot.MarkColliding();
+      }
+    }
+
+    hash1 = fb_xpcom_pld_next_probe_idx(hash1, hash2, sizeMask);
+
+    slot = SlotForIndex(hash1);
+    if (fb_xpcom_pld_is_slot_free(slot.IsFree() ? 1u : 0u) != 0u) {
+      if (fb_xpcom_pld_is_miss_for_search(Reason == ForAdd ? 1u : 0u) != 0u) {
+        return aFailure();
+      }
+      return aSuccess(firstRemoved.refOr(slot));
+    }
+#else
   NS_ASSERTION(!(aKeyHash & kCollisionFlag), "!(aKeyHash & kCollisionFlag)");
 
   // Compute the primary hash address.
@@ -351,12 +430,8 @@ MOZ_ALWAYS_INLINE auto PLDHashTable::SearchTable(const void* aKey,
       }
     }
 
-#ifdef MOZ_FIREBLOOD_GECKO
-    hash1 = fb_xpcom_pld_next_probe_idx(hash1, hash2, sizeMask);
-#else
     hash1 -= hash2;
     hash1 &= sizeMask;
-#endif
 
     slot = SlotForIndex(hash1);
     if (slot.IsFree()) {
@@ -365,6 +440,7 @@ MOZ_ALWAYS_INLINE auto PLDHashTable::SearchTable(const void* aKey,
       }
       return aSuccess(firstRemoved.refOr(slot));
     }
+#endif
 
     if (MatchSlotKeyhash(slot, aKeyHash)) {
       PLDHashEntryHdr* e = slot.ToEntry();

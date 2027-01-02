@@ -122,7 +122,11 @@ static void ReadRequestedLocales(nsTArray<nsCString>& aRetVal) {
 #else
   if (aRetVal.IsEmpty()) {
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ls2_is_repack(isRepack ? 1u : 0u) != 0u) {
+#else
     if (isRepack) {
+#endif
       // Case 1
       nsAutoCString defaultLocale;
       LocaleService::GetInstance()->GetDefaultLocale(defaultLocale);
@@ -137,7 +141,12 @@ static void ReadRequestedLocales(nsTArray<nsCString>& aRetVal) {
 static void ReadWebExposedLocales(nsTArray<nsCString>& aRetVal) {
   nsAutoCString str;
   nsresult rv = Preferences::GetCString(WEB_EXPOSED_LOCALES_PREF, str);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ls2_pref_empty_or_fail(static_cast<uint32_t>(rv),
+                                      str.Length()) != 0u) {
+#else
   if (NS_WARN_IF(NS_FAILED(rv)) || str.Length() == 0) {
+#endif
     return;
   }
 
@@ -153,7 +162,11 @@ LocaleService::LocaleService(bool aIsServer) : mIsServer(aIsServer) {}
  * adds hardcoded default locale as a fallback.
  */
 void LocaleService::NegotiateAppLocales(nsTArray<nsCString>& aRetVal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ls2_is_server(mIsServer ? 1u : 0u) != 0u) {
+#else
   if (mIsServer) {
+#endif
     nsAutoCString defaultLocale;
     AutoTArray<nsCString, 100> availableLocales;
     AutoTArray<nsCString, 10> requestedLocales;
@@ -168,7 +181,12 @@ void LocaleService::NegotiateAppLocales(nsTArray<nsCString>& aRetVal) {
   nsAutoCString lastFallbackLocale;
   GetLastFallbackLocale(lastFallbackLocale);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ls2_need_fallback(
+          aRetVal.Contains(lastFallbackLocale) ? 1u : 0u) != 0u) {
+#else
   if (!aRetVal.Contains(lastFallbackLocale)) {
+#endif
     // This part is used in one of the two scenarios:
     //
     // a) We're in a client mode, and no locale has been set yet,
@@ -183,6 +201,25 @@ void LocaleService::NegotiateAppLocales(nsTArray<nsCString>& aRetVal) {
 }
 
 LocaleService* LocaleService::GetInstance() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ls2_need_create_inst(sInstance ? 1u : 0u) != 0u) {
+    sInstance = new LocaleService(XRE_IsParentProcess());
+
+    if (fb_xpcom_ls2_is_server_inst(sInstance->IsServer() ? 1u : 0u) != 0u) {
+      // We're going to observe for requested languages changes which come
+      // from prefs.
+      DebugOnly<nsresult> rv =
+          Preferences::AddWeakObservers(sInstance, kObservedPrefs);
+      MOZ_ASSERT(NS_SUCCEEDED(rv), "Adding observers failed.");
+
+      nsCOMPtr<nsIObserverService> obs =
+          mozilla::services::GetObserverService();
+      if (fb_xpcom_ls2_has_obs_srv(obs ? 1u : 0u) != 0u) {
+        obs->AddObserver(sInstance, INTL_SYSTEM_LOCALES_CHANGED, true);
+        obs->AddObserver(sInstance, NS_XPCOM_SHUTDOWN_OBSERVER_ID, true);
+      }
+    }
+#else
   if (!sInstance) {
     sInstance = new LocaleService(XRE_IsParentProcess());
 
@@ -200,6 +237,7 @@ LocaleService* LocaleService::GetInstance() {
         obs->AddObserver(sInstance, NS_XPCOM_SHUTDOWN_OBSERVER_ID, true);
       }
     }
+#endif
     // DOM might use ICUUtils and LocaleService during UnbindFromTree by
     // final cycle collection.
     ClearOnShutdown(&sInstance, ShutdownPhase::CCPostLastCycleCollection);
@@ -293,7 +331,11 @@ void LocaleService::LocalesChanged() {
   nsTArray<nsCString> newLocales;
   NegotiateAppLocales(newLocales);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ls2_locales_differ(mAppLocales == newLocales ? 1u : 0u) != 0u) {
+#else
   if (mAppLocales != newLocales) {
+#endif
     mAppLocales = std::move(newLocales);
     NotifyAppLocaleChanged();
   }
@@ -306,6 +348,20 @@ bool LocaleService::IsLocaleRTL(const nsACString& aLocale) {
 bool LocaleService::IsAppLocaleRTL() {
   // Next, check if there is a pseudo locale `bidi` set.
   nsAutoCString pseudoLocale;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ls2_pref_ok(
+          static_cast<uint32_t>(
+              Preferences::GetCString("intl.l10n.pseudo", pseudoLocale))) != 0u) {
+    if (fb_xpcom_ls2_is_pseudo_bidi(
+            pseudoLocale.EqualsLiteral("bidi") ? 1u : 0u) != 0u) {
+      return true;
+    }
+    if (fb_xpcom_ls2_is_pseudo_accented(
+            pseudoLocale.EqualsLiteral("accented") ? 1u : 0u) != 0u) {
+      return false;
+    }
+  }
+#else
   if (NS_SUCCEEDED(Preferences::GetCString("intl.l10n.pseudo", pseudoLocale))) {
     if (pseudoLocale.EqualsLiteral("bidi")) {
       return true;
@@ -314,6 +370,7 @@ bool LocaleService::IsAppLocaleRTL() {
       return false;
     }
   }
+#endif
 
   nsAutoCString locale;
   GetAppLocale(locale);
