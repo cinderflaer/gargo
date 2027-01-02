@@ -211,6 +211,10 @@ static nscoord SynthesizeBaselineFromBorderBox(BaselineSharingGroup aGroup,
       (aAxis == LogicalAxis::Inline) ? true : aWM.IsAlphabeticalBaseline();
 
   if (aGroup == BaselineSharingGroup::First) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_grid7_first_baseline(useAlphabeticBaseline ? 1 : 0,
+                                       aBorderBoxSize);
+#endif
     return useAlphabeticBaseline ? aBorderBoxSize : aBorderBoxSize / 2;
   }
   MOZ_ASSERT(aGroup == BaselineSharingGroup::Last);
@@ -517,6 +521,12 @@ struct nsGridContainerFrame::TrackSize {
 #endif
 
   static bool IsDefiniteMaxSizing(StateBits aStateBits) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_grid7_definite_max_sizing(
+               static_cast<uint32_t>(aStateBits),
+               static_cast<uint32_t>(eIntrinsicMaxSizing | eFlexMaxSizing)) !=
+           0;
+#endif
     return (aStateBits & (eIntrinsicMaxSizing | eFlexMaxSizing)) == 0;
   }
 
@@ -1093,6 +1103,11 @@ struct nsGridContainerFrame::GridItemInfo {
   GridItemInfo& operator=(const GridItemInfo&) = delete;
 
   static bool BaselineAlignmentAffectsEndSide(StateBits state) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_grid7_end_side_baseline(
+               static_cast<uint32_t>(state),
+               static_cast<uint32_t>(StateBits::eEndSideBaseline)) != 0;
+#endif
     return state & StateBits::eEndSideBaseline;
   }
 
@@ -3021,6 +3036,9 @@ struct nsGridContainerFrame::Tracks {
         return nscoord(0);
       }
       const TrackSize& sz = mSizes[aLine - 1];
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_grid7_track_end_pos(sz.mPosition, sz.mBase);
+#endif
       return sz.mPosition + sz.mBase;
     }
     if (aLine == mSizes.Length()) {
@@ -3043,6 +3061,9 @@ struct nsGridContainerFrame::Tracks {
 
   nscoord SumOfGridGaps() const {
     auto len = mSizes.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_grid7_sum_grid_gaps(uint64_t(len), mGridGap);
+#endif
     return MOZ_LIKELY(len > 1) ? (len - 1) * mGridGap : 0;
   }
 
@@ -4805,6 +4826,9 @@ nsGridContainerFrame::Grid::ResolveLineRangeHelper(
   if (aEnd.is_span) {
     if (MOZ_UNLIKELY(start < 0)) {
       if (aEnd.LineName()->IsEmpty()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        return LinePair(start, fb_gfx_grid7_span_line_end(start, nth));
+#endif
         return LinePair(start, start + nth);
       }
       from = 0;
@@ -4812,7 +4836,12 @@ nsGridContainerFrame::Grid::ResolveLineRangeHelper(
       if (start >= int32_t(aExplicitGridEnd)) {
         // The start is at or after the last explicit line, thus all lines
         // after it match <custom-ident> since they're implicit.
+#ifdef MOZ_FIREBLOOD_GECKO
+        return LinePair(start, fb_gfx_grid7_clamped_span_end(
+                                   start, nth, aNameMap.mClampMaxLine));
+#else
         return LinePair(start, std::min(start + nth, aNameMap.mClampMaxLine));
+#endif
       }
       from = start;
     }

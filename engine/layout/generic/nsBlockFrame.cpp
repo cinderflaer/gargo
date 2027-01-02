@@ -847,6 +847,10 @@ bool nsBlockFrame::TextIndentAppliesTo(const LineIterator& aLine) const {
   }();
 
   // The 'hanging' option inverts which lines are/aren't indented.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_blkf7_should_indent(isFirstLineOrAfterHardBreak ? 1 : 0,
+                                    textIndent.hanging ? 1 : 0) != 0;
+#endif
   return isFirstLineOrAfterHardBreak != textIndent.hanging;
 }
 
@@ -1097,6 +1101,9 @@ static bool AvailableSpaceShrunk(WritingMode aWM,
                                  bool aCanGrow /* debug-only */) {
   if (aNewAvailableSpace.ISize(aWM) == 0) {
     // Positions are not significant if the inline size is zero.
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_blkf7_nonzero_isize(aOldAvailableSpace.ISize(aWM)) != 0;
+#endif
     return aOldAvailableSpace.ISize(aWM) != 0;
   }
   if (aCanGrow) {

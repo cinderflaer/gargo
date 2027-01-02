@@ -4568,6 +4568,9 @@ static gfxFloat AdvanceToNextTab(gfxFloat aX, gfxFloat aTabWidth,
   // Advance aX to the next multiple of aTabWidth. We must advance
   // by at least aMinAdvance.
   gfxFloat nextPos = aX + aMinAdvance;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txtf7_tab_stop(nextPos, aTabWidth);
+#endif
   return aTabWidth > 0.0 ? ceil(nextPos / aTabWidth) * aTabWidth : nextPos;
 }
 
@@ -4664,6 +4667,9 @@ gfxFloat nsTextFrame::PropertyProvider::GetHyphenWidth() const {
       mHyphenWidth = hyphRun ? hyphRun->GetAdvanceWidth() : 0;
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txtf7_hyphen_advance(mHyphenWidth, mLetterSpacing);
+#endif
   return mHyphenWidth + mLetterSpacing;
 }
 
@@ -6190,6 +6196,9 @@ static gfxFloat ComputeDecorationLineOffset(
 
     // Direction of the decoration line's offset from the central baseline.
     gfxFloat dir = aLineType == StyleTextDecorationLine::OVERLINE ? 1.0 : -1.0;
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_txtf7_decor_offset(dir, zeroPos, offset);
+#endif
     return dir * (zeroPos + offset);
   }
 
@@ -6699,6 +6708,10 @@ gfxFloat nsTextFrame::ComputeDescentLimitForSelectionUnderline(
   if (lineHeight <= aFontMetrics.maxHeight) {
     return aFontMetrics.maxDescent;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txtf7_baseline_pos(aFontMetrics.maxDescent, lineHeight,
+                                   aFontMetrics.maxHeight);
+#endif
   return aFontMetrics.maxDescent + (lineHeight - aFontMetrics.maxHeight) / 2;
 }
 
@@ -6779,6 +6792,9 @@ gfxFloat nsTextFrame::ComputeSelectionUnderlineHeight(
       gfxFloat fontSize =
           std::min(gfxFloat(zoomedFontSize), aFontMetrics.emHeight);
       fontSize = std::max(fontSize, 1.0);
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_txtf7_underline_thick(fontSize);
+#endif
       return ceil(fontSize / 20);
     }
     default:

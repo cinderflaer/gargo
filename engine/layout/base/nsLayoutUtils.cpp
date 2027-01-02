@@ -2071,6 +2071,9 @@ static bool CheckCorner(nscoord aXOffset, nscoord aYOffset, nscoord aXRadius,
   // curvature, and see if we're inside the circle or outside.
   float scaledX = float(aXRadius - aXOffset) / float(aXRadius);
   float scaledY = float(aYRadius - aYOffset) / float(aYRadius);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_lytu7_in_ellipse(scaledX, scaledY) != 0;
+#endif
   return scaledX * scaledX + scaledY * scaledY < 1.0f;
 }
 
@@ -6332,6 +6335,9 @@ static nsRect TileNearRect(const nsRect& aAnyTile, const nsRect& aTargetRect) {
 static gfxFloat StableRound(gfxFloat aValue) {
   // Values slightly less than 0.5 should round up like 0.5 would; we're
   // assuming they were meant to be 0.5.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_lytu7_stable_round(aValue);
+#endif
   return floor(aValue + 0.5001);
 }
 
@@ -7020,6 +7026,10 @@ static bool IsCornerAdjacentToSide(uint8_t aCorner, Side aSide) {
   static_assert((int)eSideLeft == ((eCornerTopLeft - 1) & 3),
                 "Check for Full Corner");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_lytu7_side_on_corner(static_cast<int32_t>(aSide),
+                                     static_cast<int32_t>(aCorner)) != 0;
+#endif
   return aSide == aCorner || aSide == ((aCorner - 1) & 3);
 }
 

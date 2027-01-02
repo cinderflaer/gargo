@@ -590,6 +590,10 @@ class nsFlexContainerFrame::FlexItem final {
   float GetFlexFactor(bool aIsUsingFlexGrow) {
     MOZ_ASSERT(!IsFrozen(), "shouldn't need flex factor after item is frozen");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_flex7_select_factor(aIsUsingFlexGrow ? 1 : 0, mFlexGrow,
+                                      mFlexShrink);
+#endif
     return aIsUsingFlexGrow ? mFlexGrow : mFlexShrink;
   }
 
@@ -620,6 +624,9 @@ class nsFlexContainerFrame::FlexItem final {
       // avoid performing mFlexShrink * mFlexBaseSize = inf * 0 = undefined.)
       return 0.0f;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_flex7_scaled_shrink(mFlexShrink, mFlexBaseSize);
+#endif
     return mFlexShrink * mFlexBaseSize;
   }
 
@@ -1395,6 +1402,11 @@ StyleAlignFlags nsFlexContainerFrame::CSSAlignmentForAbsPosChild(
              "AbsoluteContainingBlock doesn't know how to handle "
              "flex-relative axis for flex containers!");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<StyleAlignFlags>(fb_gfx_flex7_align_or(
+      static_cast<uint32_t>(alignment),
+      static_cast<uint32_t>(alignmentFlags)));
+#endif
   return (alignment | alignmentFlags);
 }
 
@@ -5402,6 +5414,11 @@ bool nsFlexContainerFrame::IsItemInlineAxisMainAxis(nsIFrame* aFrame) {
 
   // aFrame's inline axis is its flex container's main axis IFF the above
   // questions have the same answer.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_flex7_inline_is_main(
+             flexContainerIsRowOriented ? 1 : 0,
+             itemInlineAxisIsParallelToParent ? 1 : 0) != 0;
+#endif
   return flexContainerIsRowOriented == itemInlineAxisIsParallelToParent;
 }
 

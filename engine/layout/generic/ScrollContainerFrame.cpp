@@ -1093,6 +1093,11 @@ bool ScrollContainerFrame::GuessVScrollbarNeeded(
     // guess if we need a scrollbar, so we ignore scrollbars only created to
     // scroll the visual viewport inside the layout viewport because they take
     // up no layout space.
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_scrl7_vscrollbar_takes_space(
+               mHasVerticalScrollbar ? 1 : 0,
+               mOnlyNeedVScrollbarToScrollVVInsideLV ? 1 : 0) != 0;
+#endif
     return mHasVerticalScrollbar && !mOnlyNeedVScrollbarToScrollVVInsideLV;
   }
 
@@ -5405,9 +5410,15 @@ struct TopAndBottom {
 };
 struct TopComparator {
   bool Equals(const TopAndBottom& A, const TopAndBottom& B) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_scrl7_top_eq(A.top, B.top) != 0;
+#endif
     return A.top == B.top;
   }
   bool LessThan(const TopAndBottom& A, const TopAndBottom& B) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_scrl7_top_lt(A.top, B.top) != 0;
+#endif
     return A.top < B.top;
   }
 };
@@ -5416,6 +5427,9 @@ struct ReverseBottomComparator {
     return A.bottom == B.bottom;
   }
   bool LessThan(const TopAndBottom& A, const TopAndBottom& B) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_scrl7_bottom_gt(A.bottom, B.bottom) != 0;
+#endif
     return A.bottom > B.bottom;
   }
 };

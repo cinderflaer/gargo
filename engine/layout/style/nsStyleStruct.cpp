@@ -940,6 +940,12 @@ nsChangeHint nsStyleSVG::CalcDifference(const nsStyleSVG& aNewData) const {
       mStrokeLinecap != aNewData.mStrokeLinecap ||
       mStrokeLinejoin != aNewData.mStrokeLinejoin ||
       mTextAnchor != aNewData.mTextAnchor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<nsChangeHint>(fb_gfx_stys7_svg_change_hint(
+        static_cast<uint32_t>(hint),
+        static_cast<uint32_t>(nsChangeHint_NeedReflow |
+                              nsChangeHint_RepaintFrame)));
+#endif
     return hint | nsChangeHint_NeedReflow | nsChangeHint_RepaintFrame;
   }
 
@@ -1250,6 +1256,12 @@ nsChangeHint nsStylePosition::CalcDifference(
     // since that's determined by styling on our parent) -- there, "order" can
     // affect which flex line we end up on, & hence can affect our sizing by
     // changing the group of flex items we're competing with for space.)
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<nsChangeHint>(fb_gfx_stys7_flex_change_hint(
+        static_cast<uint32_t>(hint),
+        static_cast<uint32_t>(nsChangeHint_RepaintFrame |
+                              nsChangeHint_AllReflowHints)));
+#endif
     return hint | nsChangeHint_RepaintFrame | nsChangeHint_AllReflowHints;
   }
 
@@ -1421,6 +1433,12 @@ StyleSelfAlignment nsStylePosition::UsedJustifySelf(
   if (MOZ_LIKELY(aParent)) {
     const auto& inheritedJustifyItems =
         aParent->StylePosition()->mJustifyItems.computed._0;
+#ifdef MOZ_FIREBLOOD_GECKO
+    return {static_cast<decltype(inheritedJustifyItems._0)>(
+        fb_gfx_stys7_clear_legacy_align(
+            static_cast<uint32_t>(inheritedJustifyItems._0),
+            static_cast<uint32_t>(StyleAlignFlags::LEGACY)))};
+#endif
     return {inheritedJustifyItems._0 & ~StyleAlignFlags::LEGACY};
   }
   return {StyleAlignFlags::NORMAL};
@@ -3249,6 +3267,11 @@ nsChangeHint nsStyleText::CalcDifference(const nsStyleText& aNewData) const {
       (HasEffectiveTextEmphasis() &&
        mTextEmphasisPosition != aNewData.mTextEmphasisPosition)) {
     // Text emphasis position change could affect line height calculation.
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<nsChangeHint>(fb_gfx_stys7_emphasis_hint(
+        static_cast<uint32_t>(nsChangeHint_AllReflowHints),
+        static_cast<uint32_t>(nsChangeHint_RepaintFrame)));
+#endif
     return nsChangeHint_AllReflowHints | nsChangeHint_RepaintFrame;
   }
 

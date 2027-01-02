@@ -312,6 +312,9 @@ static nscoord GetBaselinePosition(nsTextFrame* aFrame,
 
   switch (aDominantBaseline) {
     case StyleDominantBaseline::Hanging:
+#ifdef MOZ_FIREBLOOD_GECKO
+      return convertIfVerticalRL(fb_gfx_svgt7_hanging_baseline(ascent));
+#endif
       return convertIfVerticalRL(ascent * 0.2);
     case StyleDominantBaseline::TextTop:
       return convertIfVerticalRL(0);
@@ -332,11 +335,21 @@ static nscoord GetBaselinePosition(nsTextFrame* aFrame,
 
     case StyleDominantBaseline::TextBottom:
     case StyleDominantBaseline::Ideographic:
+#ifdef MOZ_FIREBLOOD_GECKO
+      return convertIfVerticalRL(
+          fb_gfx_svgt7_ideo_baseline(ascent, descent));
+#endif
       return convertIfVerticalRL(ascent + descent);
 
     case StyleDominantBaseline::Central:
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_svgt7_central_baseline(ascent, descent);
+#endif
       return (ascent + descent) / 2.0;
     case StyleDominantBaseline::Mathematical:
+#ifdef MOZ_FIREBLOOD_GECKO
+      return convertIfVerticalRL(fb_gfx_svgt7_math_baseline(ascent));
+#endif
       return convertIfVerticalRL(ascent / 2.0);
   }
 

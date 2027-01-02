@@ -1238,6 +1238,9 @@ gfxHarfBuzzShaper* gfxFont::GetHarfBuzzShaper() {
 
 gfxFloat gfxFont::GetGlyphAdvance(uint16_t aGID, bool aVertical) {
   if (!aVertical && ProvidesGlyphWidths()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_gfnt7_glyph_advance_f64(GetGlyphWidth(aGID));
+#endif
     return GetGlyphWidth(aGID) / 65536.0;
   }
   if (mFUnitsConvFactor < 0.0f) {
@@ -1258,6 +1261,9 @@ gfxFloat gfxFont::GetGlyphAdvance(uint16_t aGID, bool aVertical) {
       if (advance < 0) {
         return GetMetrics(nsFontMetrics::eVertical).aveCharWidth;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_gfnt7_vert_advance_f64(advance);
+#endif
       return advance / 65536.0;
     }
     return shaper->GetGlyphHAdvance(aGID) / 65536.0;
@@ -1858,6 +1864,9 @@ bool gfxFont::SupportsSubSuperscript(StyleFontVariantPosition aSubSuperscript,
   uint32_t intersectionSize = hb_set_get_population(defaultGlyphsInRun);
   hb_set_destroy(defaultGlyphsInRun);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gfnt7_pop_eq(origSize, intersectionSize) != 0;
+#endif
   return origSize == intersectionSize;
 }
 
@@ -2056,6 +2065,12 @@ class GlyphBufferAzure {
 
  private:
   static DrawMode GetStrokeMode(DrawMode aMode) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return static_cast<DrawMode>(fb_gfx_gfnt7_stroke_mask(
+        static_cast<uint32_t>(aMode),
+        static_cast<uint32_t>(DrawMode::GLYPH_STROKE |
+                              DrawMode::GLYPH_STROKE_UNDERNEATH)));
+#endif
     return aMode & (DrawMode::GLYPH_STROKE | DrawMode::GLYPH_STROKE_UNDERNEATH);
   }
 

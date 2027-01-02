@@ -2524,6 +2524,9 @@ struct FramesWithDepth {
     // effectively to <<3).
     double lDepth = round(mDepth * 8.);
     double rDepth = round(aOther.mDepth * 8.);
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_dspl7_depth_gt(lDepth, rDepth) != 0;
+#endif
     return lDepth > rDepth;
   }
   bool operator==(const FramesWithDepth& aOther) const {
@@ -2730,6 +2733,9 @@ struct ZSortItem {
 
 struct ZOrderComparator {
   bool LessThan(const ZSortItem& aLeft, const ZSortItem& aRight) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_dspl7_zorder_lt(aLeft.zIndex, aRight.zIndex) != 0;
+#endif
     return aLeft.zIndex < aRight.zIndex;
   }
 };

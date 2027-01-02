@@ -3219,6 +3219,9 @@ Maybe<nscoord> nsTableFrame::GetNaturalBaselineBOffset(
         aRow->GetLogicalNormalRect(aWM, aRowGroup->GetSize()).BStart(aWM);
     return aRow->GetRowBaseline(aWM).map(
         [rgBStart, rowBStart](nscoord aBaseline) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          return fb_gfx_tblf7_row_baseline(rgBStart, rowBStart, aBaseline);
+#endif
           return rgBStart + rowBStart + aBaseline;
         });
   };
@@ -5808,6 +5811,10 @@ class BCPaintBorderIterator {
 
   TableArea mDamageArea;  // damageArea in cellmap coordinates
   bool IsAfterRepeatedHeader() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_tblf7_after_repeated_hdr(mPrevRgIsRepeatedHeader ? 1 : 0,
+                                           mRowIndex, mRgFirstRowIndex) != 0;
+#endif
     return mPrevRgIsRepeatedHeader && mRowIndex == mRgFirstRowIndex;
   }
   bool StartRepeatedFooter() const {

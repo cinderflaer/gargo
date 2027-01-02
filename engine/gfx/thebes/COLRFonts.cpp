@@ -172,6 +172,9 @@ struct PaintState {
   // Convert from FUnits (either integer or Fixed 16.16) to device pixels.
   template <typename T>
   float F2P(T aPixels) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_colr7_f2p(mFontUnitsToPixels, float(aPixels));
+#endif
     return mFontUnitsToPixels * float(aPixels);
   }
 };
@@ -219,6 +222,9 @@ static Matrix DispatchGetMatrix(const PaintState& aState, uint32_t aOffset,
 struct Fixed {
   enum { kFractionBits = 16 };
   operator float() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_colr7_fixed_to_f32(int32_t(value));
+#endif
     return float(int32_t(value)) / float(1 << kFractionBits);
   }
   int32_t intRepr() const { return int32_t(value); }
@@ -230,6 +236,9 @@ struct Fixed {
 struct F2DOT14 {
   enum { kFractionBits = 14 };
   operator float() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_colr7_f2dot14_to_f32(int32_t(int16_t(value)));
+#endif
     return float(int16_t(value)) / float(1 << kFractionBits);
   }
   int32_t intRepr() const { return int16_t(value); }
@@ -271,6 +280,10 @@ struct VariationRegionList {
     return reinterpret_cast<const char*>(this + 1);
   }
   size_t regionSize() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_colr7_region_size(uint32_t(uint16_t(axisCount)),
+                                     uint32_t(sizeof(RegionAxisCoordinates)));
+#endif
     return uint16_t(axisCount) * sizeof(RegionAxisCoordinates);
   }
   const VariationRegion* getRegion(uint16_t i) const {
@@ -316,6 +329,9 @@ struct DeltaSetIndexMap {
     } v1;
   };
   uint32_t entrySize() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_colr7_entry_size(uint32_t(entryFormat), MAP_ENTRY_SIZE_MASK);
+#endif
     return (((entryFormat & MAP_ENTRY_SIZE_MASK) >> 4) + 1);
   }
   uint32_t map(uint32_t aIndex) const {
@@ -351,11 +367,20 @@ struct DeltaSetIndexMap {
     for (uint32_t i = 0; i < entrySize(); ++i) {
       entry = (entry << 8) + entryData[i];
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint16_t outerIndex = uint16_t(fb_gfx_colr7_outer_index(
+        entry, uint32_t(entryFormat), INNER_INDEX_BIT_COUNT_MASK));
+    uint16_t innerIndex = uint16_t(fb_gfx_colr7_inner_index(
+        entry, uint32_t(entryFormat), INNER_INDEX_BIT_COUNT_MASK));
+    return fb_gfx_colr7_pack_var_idx(uint32_t(outerIndex),
+                                      uint32_t(innerIndex));
+#else
     uint16_t outerIndex =
         entry >> ((entryFormat & INNER_INDEX_BIT_COUNT_MASK) + 1);
     uint16_t innerIndex =
         entry & ((1 << ((entryFormat & INNER_INDEX_BIT_COUNT_MASK) + 1)) - 1);
     return (uint32_t(outerIndex) << 16) + innerIndex;
+#endif
   }
   bool Validate(const COLRv1Header* aHeader, uint64_t aLength) const;
 };
@@ -584,6 +609,9 @@ struct ClipList {
       if (start <= glyphId && end >= glyphId) {
         return 0;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_gfx_colr7_range_cmp(start, glyphId);
+#endif
       return start > glyphId ? -1 : 1;
     };
     return reinterpret_cast<const Clip*>(bsearch((void*)(uintptr_t)aGlyphId,
