@@ -341,6 +341,16 @@ bool InternalHeaders::IsNoCorsSafelistedRequestHeaderName(
 // static
 bool InternalHeaders::IsPrivilegedNoCorsRequestHeaderName(
     const nsCString& aName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_dom_fetch_is_priv_nocors_header_u8(
+        reinterpret_cast<const uint8_t*>(aName.BeginReading()),
+        static_cast<uint64_t>(aName.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return aName.EqualsIgnoreCase("range");
 }
 

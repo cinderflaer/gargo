@@ -14424,6 +14424,67 @@ int32_t fb_xpcom_lang_script_group_id(
     const uint8_t *ptr,
     uint64_t len);
 
+/* Wave 9: dom/html/HTMLInputElement, dom/html/input/DateTimeInputTypes,
+ *         dom/fetch/InternalHeaders, dom/svg/SVGDataParser, dom/media/TimeUnits */
+int32_t fb_dom_html_months_since_1970(
+    uint32_t year,
+    uint32_t month);
+
+int32_t fb_dom_html_is_leap_year(
+    uint32_t year);
+
+uint32_t fb_dom_html_day_of_week(
+    uint32_t year,
+    uint32_t month,
+    uint32_t day,
+    uint32_t iso_week);
+
+uint32_t fb_dom_html_max_week_in_year(
+    uint32_t year);
+
+uint32_t fb_dom_html_days_in_month(
+    uint32_t month,
+    uint32_t year);
+
+int64_t fb_dom_html_days_since_epoch_from_week(
+    uint32_t year,
+    uint32_t week);
+
+int32_t fb_dom_html_digit_substr_to_u32(
+    const uint16_t *src_ptr,
+    uint64_t src_len,
+    uint32_t start,
+    uint32_t sub_len,
+    uint32_t *out_val);
+
+int32_t fb_dom_datetime_get_time_from_ms(
+    double value,
+    uint16_t *out_h,
+    uint16_t *out_m,
+    uint16_t *out_s,
+    uint16_t *out_ms);
+
+int32_t fb_dom_fetch_is_priv_nocors_header_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_svg_skip_wsp_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len,
+    uint64_t *out_consumed);
+
+int32_t fb_dom_media_mult_s64_u32(
+    int64_t a,
+    int64_t b,
+    int64_t *out_high,
+    uint32_t *out_low);
+
+int32_t fb_dom_media_timeunit_cmp(
+    int64_t a_ticks,
+    int64_t a_base,
+    int64_t b_ticks,
+    int64_t b_base);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

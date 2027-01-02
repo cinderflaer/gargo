@@ -49,6 +49,24 @@ bool SVGDataParser::SkipCommaWsp() {
 }
 
 bool SVGDataParser::SkipWsp() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const char16_t* fbBegin = mIter.get();
+    const char16_t* fbEnd = mEnd.get();
+    if (fbBegin <= fbEnd) {
+      uint64_t fbConsumed = 0;
+      const int32_t fbRc = fb_dom_svg_skip_wsp_u16(
+          reinterpret_cast<const uint16_t*>(fbBegin),
+          static_cast<uint64_t>(fbEnd - fbBegin), &fbConsumed);
+      if (fbRc == 0 || fbRc == 1) {
+        if (fbConsumed > 0) {
+          mIter.advance(static_cast<ptrdiff_t>(fbConsumed));
+        }
+        return fbRc == 1;
+      }
+    }
+  }
+#endif
   while (mIter != mEnd) {
     if (!nsContentUtils::IsHTMLWhitespace(*mIter)) {
       return true;

@@ -115,6 +115,23 @@ static bool FindCRLF(nsACString::const_iterator& aStart,
 // Reads over a CRLF and positions start after it.
 static bool PushOverLine(nsACString::const_iterator& aStart,
                          const nsACString::const_iterator& aEnd) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (aStart != aEnd) {
+    const int32_t fbRc = fb_dom_body_push_over_crlf_u8(
+        reinterpret_cast<const uint8_t*>(aStart.get()),
+        static_cast<uint64_t>(aEnd.get() - aStart.get()));
+    if (fbRc == 1) {
+      aStart.advance(2);
+      return true;
+    }
+    if (fbRc == 0) {
+      if (*aStart == nsCRT::CR && (aEnd - aStart > 1)) {
+        ++aStart;
+      }
+      return false;
+    }
+  }
+#endif
   if (*aStart == nsCRT::CR && (aEnd - aStart > 1) && *(++aStart) == nsCRT::LF) {
     ++aStart;  // advance to after CRLF
     return true;

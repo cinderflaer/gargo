@@ -1832,7 +1832,11 @@ void HTMLInputElement::ClearFiles(bool aSetValueChanged) {
 
 int32_t HTMLInputElement::MonthsSinceJan1970(uint32_t aYear,
                                              uint32_t aMonth) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_html_months_since_1970(aYear, aMonth);
+#else
   return (aYear - 1970) * 12 + aMonth - 1;
+#endif
 }
 
 /* static */
@@ -5264,17 +5268,23 @@ Maybe<nscolor> HTMLInputElement::ParseSimpleColor(const nsAString& aColor) {
 }
 
 bool HTMLInputElement::IsLeapYear(uint32_t aYear) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_html_is_leap_year(aYear) == 1;
+#else
   if ((aYear % 4 == 0 && aYear % 100 != 0) || (aYear % 400 == 0)) {
     return true;
   }
   return false;
+#endif
 }
 
 uint32_t HTMLInputElement::DayOfWeek(uint32_t aYear, uint32_t aMonth,
                                      uint32_t aDay, bool isoWeek) const {
   MOZ_ASSERT(1 <= aMonth && aMonth <= 12, "month is in 1..12");
   MOZ_ASSERT(1 <= aDay && aDay <= 31, "day is in 1..31");
-
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_html_day_of_week(aYear, aMonth, aDay, isoWeek ? 1u : 0u);
+#else
   // Tomohiko Sakamoto algorithm.
   int monthTable[] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
   aYear -= aMonth < 3;
@@ -5288,14 +5298,19 @@ uint32_t HTMLInputElement::DayOfWeek(uint32_t aYear, uint32_t aMonth,
   }
 
   return day;
+#endif
 }
 
 uint32_t HTMLInputElement::MaximumWeekInYear(uint32_t aYear) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_html_max_week_in_year(aYear);
+#else
   int day = DayOfWeek(aYear, 1, 1, true);  // January 1.
   // A year starting on Thursday or a leap year starting on Wednesday has 53
   // weeks. All other years have 52 weeks.
   return day == 4 || (day == 3 && IsLeapYear(aYear)) ? kMaximumWeekInYear
                                                      : kMaximumWeekInYear - 1;
+#endif
 }
 
 bool HTMLInputElement::IsValidWeek(const nsAString& aValue) const {
@@ -5548,6 +5563,10 @@ void HTMLInputElement::NormalizeDateTimeLocal(nsAString& aValue) const {
 
 double HTMLInputElement::DaysSinceEpochFromWeek(uint32_t aYear,
                                                 uint32_t aWeek) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return static_cast<double>(
+      fb_dom_html_days_since_epoch_from_week(aYear, aWeek));
+#else
   double days = JS::DayFromYear(aYear) + (aWeek - 1) * 7;
   uint32_t dayOneIsoWeekday = DayOfWeek(aYear, 1, 1, true);
 
@@ -5562,10 +5581,15 @@ double HTMLInputElement::DaysSinceEpochFromWeek(uint32_t aYear,
   }
 
   return days;
+#endif
 }
 
 uint32_t HTMLInputElement::NumberOfDaysInMonth(uint32_t aMonth,
                                                uint32_t aYear) const {
+  MOZ_ASSERT(aMonth <= 12 && aMonth > 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_html_days_in_month(aMonth, aYear);
+#else
   /*
    * Returns the number of days in a month.
    * Months that are |longMonths| always have 31 days.
@@ -5587,6 +5611,7 @@ uint32_t HTMLInputElement::NumberOfDaysInMonth(uint32_t aMonth,
   }
 
   return IsLeapYear(aYear) ? 29 : 28;
+#endif
 }
 
 /* static */
@@ -5594,6 +5619,16 @@ bool HTMLInputElement::DigitSubStringToNumber(const nsAString& aStr,
                                               uint32_t aStart, uint32_t aLen,
                                               uint32_t* aRetVal) {
   MOZ_ASSERT(aStr.Length() > (aStart + aLen - 1));
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_dom_html_digit_substr_to_u32(
+        reinterpret_cast<const uint16_t*>(aStr.BeginReading()),
+        static_cast<uint64_t>(aStr.Length()), aStart, aLen, aRetVal);
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
 
   for (uint32_t offset = 0; offset < aLen; ++offset) {
     if (!IsAsciiDigit(aStr[aStart + offset])) {

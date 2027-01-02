@@ -29,6 +29,7 @@ LOCAL_INCLUDES += [
     "/dom/base",
     "/dom/html",
     "/layout/forms",
+    "/third_party/fireblood_gecko/include",
 ]
 
 FINAL_LIBRARY = "xul"

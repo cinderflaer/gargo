@@ -4,6 +4,10 @@
 
 #include "TimeUnits.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <inttypes.h>
 
 #include <cmath>
@@ -37,6 +41,15 @@ struct Int96 {
 static Int96 MultS64xU32(const CheckedInt64& a, int64_t b) {
   MOZ_ASSERT(b >= 0);
   MOZ_ASSERT(b <= UINT32_MAX);
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    int64_t fbHigh = 0;
+    uint32_t fbLow = 0;
+    if (fb_dom_media_mult_s64_u32(a.value(), b, &fbHigh, &fbLow) == 1) {
+      return Int96{fbHigh, fbLow};
+    }
+  }
+#endif
   // Right shift of negative signed integers is implementation-defined until
   // C++20, but the C++20 two's complement behavior, used by all compilers
   // even prior to C++20, is assumed here.
@@ -187,6 +200,14 @@ bool TimeUnit::operator==(const TimeUnit& aOther) const {
       (IsNegInf() && !aOther.IsNegInf())) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbCmp = fb_dom_media_timeunit_cmp(mTicks.value(), mBase,
+                                                  aOther.mTicks.value(),
+                                                  aOther.mBase);
+  if (fbCmp >= -1) {
+    return fbCmp == 0;
+  }
+#endif
   Int96 lhs = MultS64xU32(mTicks, aOther.mBase);
   Int96 rhs = MultS64xU32(aOther.mTicks, mBase);
   return lhs == rhs;
@@ -208,6 +229,14 @@ bool TimeUnit::operator>=(const TimeUnit& aOther) const {
       (!IsNegInf() && aOther.IsNegInf())) {
     return true;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbCmp = fb_dom_media_timeunit_cmp(mTicks.value(), mBase,
+                                                  aOther.mTicks.value(),
+                                                  aOther.mBase);
+  if (fbCmp >= -1) {
+    return fbCmp >= 0;
+  }
+#endif
   Int96 lhs = MultS64xU32(mTicks, aOther.mBase);
   Int96 rhs = MultS64xU32(aOther.mTicks, mBase);
   return lhs >= rhs;
@@ -228,6 +257,14 @@ bool TimeUnit::operator<=(const TimeUnit& aOther) const {
       (!IsNegInf() && aOther.IsNegInf())) {
     return false;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t fbCmp = fb_dom_media_timeunit_cmp(mTicks.value(), mBase,
+                                                  aOther.mTicks.value(),
+                                                  aOther.mBase);
+  if (fbCmp >= -1) {
+    return fbCmp <= 0;
+  }
+#endif
   Int96 lhs = MultS64xU32(mTicks, aOther.mBase);
   Int96 rhs = MultS64xU32(aOther.mTicks, mBase);
   return lhs <= rhs;

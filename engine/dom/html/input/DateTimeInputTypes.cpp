@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/DateTimeInputTypes.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "js/Date.h"
 #include "mozilla/AsyncEventDispatcher.h"
 #include "mozilla/StaticPrefs_dom.h"
@@ -178,6 +182,12 @@ bool DateTimeInputTypeBase::GetTimeFromMs(double aValue, uint16_t* aHours,
                                           uint16_t* aMilliseconds) const {
   MOZ_ASSERT(aValue >= 0 && aValue < kMsPerDay,
              "aValue must be milliseconds within a day!");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_datetime_get_time_from_ms(aValue, aHours, aMinutes, aSeconds,
+                                       aMilliseconds) == 1) {
+    return true;
+  }
+#endif
 
   uint32_t value = floor(aValue);
 
