@@ -10,6 +10,9 @@
 #include "nsPaper.h"
 #include "nsReadableUtils.h"
 #include "prenv.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -48,8 +51,13 @@ void nsPrintSettings::InitWithInitializer(
 
   // Set the paper sizes to match the unit.
   SetPaperSizeUnit(aSettings.mPaperSizeUnit);
+#ifdef MOZ_FIREBLOOD_GECKO
+  double sizeUnitsPerPoint = fb_widget_print_units_per_point(
+      aSettings.mPaperSizeUnit == kPaperSizeInches ? 1 : 0);
+#else
   double sizeUnitsPerPoint =
       aSettings.mPaperSizeUnit == kPaperSizeInches ? 1.0 / 72.0 : 25.4 / 72.0;
+#endif
   SetPaperWidth(aSettings.mPaperInfo.mSize.width * sizeUnitsPerPoint);
   SetPaperHeight(aSettings.mPaperInfo.mSize.height * sizeUnitsPerPoint);
 
@@ -59,8 +67,15 @@ void nsPrintSettings::InitWithInitializer(
   // reversed.
   const bool areSheetsOfPaperPortraitMode =
       (aSettings.mSheetOrientation == kPortraitOrientation);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool arePagesPortraitMode =
+      fb_widget_print_pages_portrait(
+          areSheetsOfPaperPortraitMode ? 1 : 0,
+          HasOrthogonalPagesPerSheet() ? 1 : 0) != 0;
+#else
   const bool arePagesPortraitMode =
       (areSheetsOfPaperPortraitMode != HasOrthogonalPagesPerSheet());
+#endif
   SetOrientation(arePagesPortraitMode ? kPortraitOrientation
                                       : kLandscapeOrientation);
 
@@ -125,10 +140,17 @@ NS_IMETHODIMP nsPrintSettings::GetPrinterName(nsAString& aPrinter) {
 }
 
 NS_IMETHODIMP nsPrintSettings::SetPrinterName(const nsAString& aPrinter) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_print_printer_name_changed(mPrinter.Equals(aPrinter) ? 1 : 0)) {
+    mIsInitedFromPrinter = false;
+    mIsInitedFromPrefs = false;
+  }
+#else
   if (!mPrinter.Equals(aPrinter)) {
     mIsInitedFromPrinter = false;
     mIsInitedFromPrefs = false;
   }
+#endif
 
   mPrinter.Assign(aPrinter);
   return NS_OK;
@@ -316,7 +338,11 @@ NS_IMETHODIMP nsPrintSettings::GetUnwriteableMarginTop(
 }
 NS_IMETHODIMP nsPrintSettings::SetUnwriteableMarginTop(
     double aUnwriteableMarginTop) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_print_margin_non_neg(aUnwriteableMarginTop)) {
+#else
   if (aUnwriteableMarginTop >= 0.0) {
+#endif
     mUnwriteableMargin.top = NS_INCHES_TO_INT_TWIPS(aUnwriteableMarginTop);
   }
   return NS_OK;

@@ -18,6 +18,9 @@
 #include "nsError.h"     // for NS_ERROR_NULL_POINTER, etc.
 #include "nsIContent.h"  // for nsIContent
 #include "nsString.h"    // for nsString
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -67,6 +70,20 @@ template <typename PT, typename CT>
 already_AddRefed<MoveNodeTransaction> MoveNodeTransaction::MaybeCreate(
     HTMLEditor& aHTMLEditor, nsIContent& aContentToMove,
     const EditorDOMPointBase<PT, CT>& aPointToInsert) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t hasParent = aContentToMove.GetParentNode() ? 1 : 0;
+  const uint8_t ptSet = aPointToInsert.IsSet() ? 1 : 0;
+  const uint8_t inDocSrc = (hasParent && ptSet && aContentToMove.IsInComposedDoc()) ? 1 : 0;
+  const uint8_t removable = (inDocSrc && HTMLEditUtils::IsRemovableNode(aContentToMove)) ? 1 : 0;
+  const uint8_t inDocDst =
+      (hasParent && ptSet && (!inDocSrc || removable) && aPointToInsert.IsInComposedDoc()) ? 1 : 0;
+  const uint8_t dstEditable =
+      (inDocDst && HTMLEditUtils::IsSimplyEditableNode(*aPointToInsert.GetContainer())) ? 1 : 0;
+  if (!fb_widget_editor_movenode_can_create(hasParent, ptSet, inDocSrc,
+                                            removable, inDocDst, dstEditable)) {
+    return nullptr;
+  }
+#else
   if (NS_WARN_IF(!aContentToMove.GetParentNode()) ||
       NS_WARN_IF(!aPointToInsert.IsSet())) {
     return nullptr;
@@ -86,6 +103,7 @@ already_AddRefed<MoveNodeTransaction> MoveNodeTransaction::MaybeCreate(
                      *aPointToInsert.GetContainer()))) {
     return nullptr;
   }
+#endif
   RefPtr<MoveNodeTransaction> transaction =
       new MoveNodeTransaction(aHTMLEditor, aContentToMove, aPointToInsert);
   return transaction.forget();

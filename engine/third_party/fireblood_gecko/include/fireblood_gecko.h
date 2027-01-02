@@ -15554,6 +15554,79 @@ uint8_t fb_widget_ipc_dest_is_web_content(
 int32_t fb_widget_gtk_buf_poll_fd(
     int32_t fd);
 
+/* Wave 24: Editor txns/HTMLEditHelpers, ipc MessageLink/MiniTransceiver/IdleScheduler, PrintSettings */
+uint8_t fb_widget_editor_chgattr_was_set(
+    uint8_t got_attr,
+    uint8_t val_empty);
+
+uint8_t fb_widget_editor_insnode_fallback_mode(
+    uint8_t is_valid,
+    uint8_t has_child);
+
+uint8_t fb_widget_editor_movenode_can_create(
+    uint8_t has_parent,
+    uint8_t pt_set,
+    uint8_t in_doc_src,
+    uint8_t removable,
+    uint8_t in_doc_dst,
+    uint8_t dst_editable);
+
+uint8_t fb_widget_editor_inline_is_rep_match(
+    uint8_t is_html,
+    uint8_t same_or_similar,
+    uint8_t is_a_tag,
+    uint8_t has_attr_ptr,
+    uint8_t elem_has_attr);
+
+uint8_t fb_widget_editor_inline_css_removable(
+    uint8_t css_settable,
+    uint8_t is_inline,
+    uint8_t is_font_size);
+
+uint8_t fb_widget_editor_inline_css_specified(
+    uint8_t css_settable,
+    uint8_t css_removable,
+    uint8_t css_enabled,
+    uint8_t is_text_dec,
+    uint8_t is_dec_elem);
+
+uint8_t fb_widget_ipc_port_is_closed(
+    uint8_t has_status,
+    uint8_t has_messages,
+    uint8_t receiving_messages);
+
+uint8_t fb_widget_ipc_port_remote_changed(
+    uint8_t has_status,
+    uint8_t peer_remote,
+    uint8_t cur_cross_proc);
+
+uint64_t fb_widget_ipc_mini_next_iov_len(
+    uint32_t msgsz,
+    uint64_t buf_size,
+    uint64_t total_read);
+
+uint8_t fb_widget_ipc_idle_can_set_active(
+    uint32_t child_id,
+    uint8_t can_send,
+    uint8_t has_counter);
+
+uint8_t fb_widget_ipc_idle_can_req_gc(
+    uint8_t is_requesting,
+    uint8_t is_doing);
+
+double fb_widget_print_units_per_point(
+    uint8_t is_inches);
+
+uint8_t fb_widget_print_pages_portrait(
+    uint8_t sheet_portrait,
+    uint8_t orthogonal_pps);
+
+uint8_t fb_widget_print_margin_non_neg(
+    double margin);
+
+uint8_t fb_widget_print_printer_name_changed(
+    uint8_t names_equal);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,

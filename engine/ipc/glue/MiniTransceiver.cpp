@@ -15,6 +15,9 @@
 #include <sys/socket.h>
 #include <string.h>
 #include <errno.h>
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::ipc {
 
@@ -183,7 +186,13 @@ bool MiniTransceiver::RecvData(char* aDataBuf, size_t aBufSize,
   while (msgsz == 0 || total_readed < msgsz) {
     // Set IO vector with the begin of the unused buffer.
     hdr.msg_iov->iov_base = aDataBuf + total_readed;
+#ifdef MOZ_FIREBLOOD_GECKO
+    hdr.msg_iov->iov_len = static_cast<size_t>(fb_widget_ipc_mini_next_iov_len(
+        msgsz, static_cast<uint64_t>(aBufSize),
+        static_cast<uint64_t>(total_readed)));
+#else
     hdr.msg_iov->iov_len = (msgsz == 0 ? aBufSize : msgsz) - total_readed;
+#endif
 
     // Read the socket
     ssize_t bytes_readed = HANDLE_EINTR(recvmsg(mFd, &hdr, 0));

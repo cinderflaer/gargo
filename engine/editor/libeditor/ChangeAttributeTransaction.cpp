@@ -12,6 +12,9 @@
 
 #include "nsAString.h"
 #include "nsError.h"  // for NS_ERROR_NOT_INITIALIZED, etc.
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -83,11 +86,17 @@ NS_IMETHODIMP ChangeAttributeTransaction::DoTransaction() {
   // mAttributeWasSet
   mAttributeWasSet = mElement->GetAttr(mAttribute, mUndoValue);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mAttributeWasSet = fb_widget_editor_chgattr_was_set(
+                         mAttributeWasSet ? 1 : 0,
+                         mUndoValue.IsEmpty() ? 1 : 0) != 0;
+#else
   // XXX: hack until attribute-was-set code is implemented
   if (!mUndoValue.IsEmpty()) {
     mAttributeWasSet = true;
   }
   // XXX: end hack
+#endif
 
   MOZ_LOG(GetLogModule(), LogLevel::Info,
           ("%p ChangeAttributeTransaction::%s this=%s", this, __FUNCTION__,

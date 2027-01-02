@@ -17,6 +17,9 @@
 #include "nsISupportsImpl.h"
 #include "nsPrintfCString.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -171,10 +174,19 @@ void PortLink::OnPortStatusChanged() {
 
   // Check if the port's remoteness status has updated, and tell our channel if
   // it has.
+#ifdef MOZ_FIREBLOOD_GECKO
+  Maybe<PortStatus> status = mNode->GetStatus(mPort);
+  if (fb_widget_ipc_port_remote_changed(
+          status ? 1 : 0, (status && status->peer_remote) ? 1 : 0,
+          mChan->IsCrossProcess() ? 1 : 0)) {
+    mChan->SetIsCrossProcess(status->peer_remote);
+  }
+#else
   if (Maybe<PortStatus> status = mNode->GetStatus(mPort);
       status && status->peer_remote != mChan->IsCrossProcess()) {
     mChan->SetIsCrossProcess(status->peer_remote);
   }
+#endif
 
   while (mObserver) {
     UniquePtr<IPC::Message> message;
@@ -192,10 +204,17 @@ void PortLink::OnPortStatusChanged() {
 }
 
 bool PortLink::IsClosed() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  Maybe<PortStatus> status = mNode->GetStatus(mPort);
+  return fb_widget_ipc_port_is_closed(
+             status ? 1 : 0, (status && status->has_messages) ? 1 : 0,
+             (status && status->receiving_messages) ? 1 : 0) != 0;
+#else
   if (Maybe<PortStatus> status = mNode->GetStatus(mPort)) {
     return !(status->has_messages || status->receiving_messages);
   }
   return true;
+#endif
 }
 
 }  // namespace ipc

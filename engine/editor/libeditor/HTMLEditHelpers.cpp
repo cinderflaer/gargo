@@ -14,6 +14,9 @@
 #include "mozilla/dom/Range.h"
 #include "nsIContent.h"
 #include "nsINode.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 // from vs/Windows Kits/10/.../rpcndr.h
 #ifdef small
@@ -101,15 +104,33 @@ bool EditorElementStyle::IsCSSSettable(const Element& aElement) const {
 bool EditorElementStyle::IsCSSRemovable(const nsStaticAtom& aTagName) const {
   // <font size> cannot be applied with CSS font-size for now, but it should be
   // removable.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t settable = EditorElementStyle::IsCSSSettable(aTagName) ? 1 : 0;
+  const uint8_t isInline = (!settable && IsInlineStyle()) ? 1 : 0;
+  const uint8_t isFontSize =
+      (isInline && AsInlineStyle().IsStyleOfFontSize()) ? 1 : 0;
+  return fb_widget_editor_inline_css_removable(settable, isInline,
+                                               isFontSize) != 0;
+#else
   return EditorElementStyle::IsCSSSettable(aTagName) ||
          (IsInlineStyle() && AsInlineStyle().IsStyleOfFontSize());
+#endif
 }
 
 bool EditorElementStyle::IsCSSRemovable(const Element& aElement) const {
   // <font size> cannot be applied with CSS font-size for now, but it should be
   // removable.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t settable = EditorElementStyle::IsCSSSettable(aElement) ? 1 : 0;
+  const uint8_t isInline = (!settable && IsInlineStyle()) ? 1 : 0;
+  const uint8_t isFontSize =
+      (isInline && AsInlineStyle().IsStyleOfFontSize()) ? 1 : 0;
+  return fb_widget_editor_inline_css_removable(settable, isInline,
+                                               isFontSize) != 0;
+#else
   return EditorElementStyle::IsCSSSettable(aElement) ||
          (IsInlineStyle() && AsInlineStyle().IsStyleOfFontSize());
+#endif
 }
 
 /******************************************************************************
@@ -126,6 +147,27 @@ PendingStyleCache EditorInlineStyle::ToPendingStyleCache(
 bool EditorInlineStyle::IsRepresentedBy(const nsIContent& aContent) const {
   MOZ_ASSERT(!IsStyleToClearAllInlineStyles());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t isHtml = aContent.IsHTMLElement() ? 1 : 0;
+  if (!isHtml) {
+    return fb_widget_editor_inline_is_rep_match(0, 0, 0, 0, 0) != 0;
+  }
+  const Element& element = *aContent.AsElement();
+  const uint8_t sameOrSim =
+      (mHTMLProperty == element.NodeInfo()->NameAtom() ||
+       mHTMLProperty == GetSimilarElementNameAtom())
+          ? 1
+          : 0;
+  const uint8_t isATag = (sameOrSim && mHTMLProperty == nsGkAtoms::a) ? 1 : 0;
+  const uint8_t hasAttrPtr = (sameOrSim && !isATag && mAttribute) ? 1 : 0;
+  const uint8_t elemHasAttr =
+      (hasAttrPtr && element.HasAttr(mAttribute)) ? 1 : 0;
+  const uint8_t rep = fb_widget_editor_inline_is_rep_match(
+      1, sameOrSim, isATag, hasAttrPtr, elemHasAttr);
+  if (rep != 2) {
+    return rep != 0;
+  }
+#else
   if (!aContent.IsHTMLElement()) {
     return false;
   }
@@ -139,6 +181,7 @@ bool EditorInlineStyle::IsRepresentedBy(const nsIContent& aContent) const {
     }
     return !mAttribute || element.HasAttr(mAttribute);
   }
+#endif
   // Special case for linking or naming an <a> element.
   if ((mHTMLProperty == nsGkAtoms::href &&
        HTMLEditUtils::IsHyperlinkElement(element)) ||
@@ -157,6 +200,24 @@ bool EditorInlineStyle::IsRepresentedBy(const nsIContent& aContent) const {
 Result<bool, nsresult> EditorInlineStyle::IsSpecifiedBy(
     const HTMLEditor& aHTMLEditor, Element& aElement) const {
   MOZ_ASSERT(!IsStyleToClearAllInlineStyles());
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t cssSet = IsCSSSettable(aElement) ? 1 : 0;
+  const uint8_t cssRem = (!cssSet && IsCSSRemovable(aElement)) ? 1 : 0;
+  const uint8_t cssEn = (cssSet || cssRem) && aHTMLEditor.IsCSSEnabled() ? 1 : 0;
+  const uint8_t isTd =
+      (cssEn && IsStyleOfTextDecoration(IgnoreSElement::No)) ? 1 : 0;
+  const uint8_t isDecEl =
+      (isTd && aElement.IsAnyOfHTMLElements(nsGkAtoms::u, nsGkAtoms::s,
+                                            nsGkAtoms::strike, nsGkAtoms::ins,
+                                            nsGkAtoms::del))
+          ? 1
+          : 0;
+  const uint8_t spec = fb_widget_editor_inline_css_specified(
+      cssSet, cssRem, cssEn, isTd, isDecEl);
+  if (spec != 2) {
+    return spec != 0;
+  }
+#else
   if (!IsCSSSettable(aElement) && !IsCSSRemovable(aElement)) {
     return false;
   }
@@ -169,6 +230,7 @@ Result<bool, nsresult> EditorInlineStyle::IsSpecifiedBy(
                                    nsGkAtoms::del)) {
     return true;
   }
+#endif
   return CSSEditUtils::HaveSpecifiedCSSEquivalentStyles(aHTMLEditor, aElement,
                                                         *this);
 }

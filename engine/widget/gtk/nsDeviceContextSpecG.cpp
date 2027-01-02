@@ -34,6 +34,9 @@
 
 // To check if we need to use flatpak portal for printing
 #include "nsIGIOService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -126,6 +129,14 @@ static GUniquePtr<GtkPaperSize> GtkPaperSizeFromIpp(const gchar* aIppName,
 static bool PaperSizeAlmostEquals(GtkPaperSize* aSize,
                                   GtkPaperSize* aOtherSize) {
   const double kEpsilon = 1.0;  // millimetres
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_paper_size_matches(
+             gtk_paper_size_get_width(aSize, GTK_UNIT_MM),
+             gtk_paper_size_get_height(aSize, GTK_UNIT_MM),
+             gtk_paper_size_get_width(aOtherSize, GTK_UNIT_MM),
+             gtk_paper_size_get_height(aOtherSize, GTK_UNIT_MM),
+             kEpsilon) != 0;
+#else
   // GTK stores sizes internally in millimetres so just use that.
   if (fabs(gtk_paper_size_get_height(aSize, GTK_UNIT_MM) -
            gtk_paper_size_get_height(aOtherSize, GTK_UNIT_MM)) > kEpsilon) {
@@ -136,6 +147,7 @@ static bool PaperSizeAlmostEquals(GtkPaperSize* aSize,
     return false;
   }
   return true;
+#endif
 }
 
 // Prefer the ppd name because some printers don't deal well even with standard

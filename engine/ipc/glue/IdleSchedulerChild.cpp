@@ -8,6 +8,9 @@
 #include "mozilla/Atomics.h"
 #include "mozilla/IdlePeriodState.h"
 #include "BackgroundChild.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::ipc {
 
@@ -49,7 +52,12 @@ IPCResult IdleSchedulerChild::RecvIdleTime(uint64_t aId, TimeDuration aBudget) {
 }
 
 void IdleSchedulerChild::SetActive() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_ipc_idle_can_set_active(mChildId, CanSend() ? 1 : 0,
+                                        mActiveCounter ? 1 : 0)) {
+#else
   if (mChildId && CanSend() && mActiveCounter) {
+#endif
     auto counters = mActiveCounter.DataAsSpan<Atomic<int32_t>>();
     ++counters[NS_IDLE_SCHEDULER_INDEX_OF_ACTIVITY_COUNTER];
     ++counters[mChildId];
@@ -57,7 +65,12 @@ void IdleSchedulerChild::SetActive() {
 }
 
 bool IdleSchedulerChild::SetPaused() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_ipc_idle_can_set_active(mChildId, CanSend() ? 1 : 0,
+                                        mActiveCounter ? 1 : 0)) {
+#else
   if (mChildId && CanSend() && mActiveCounter) {
+#endif
     auto counters = mActiveCounter.DataAsSpan<Atomic<int32_t>>();
     --counters[mChildId];
     // The following expression reduces the global activity count and checks if
@@ -70,9 +83,16 @@ bool IdleSchedulerChild::SetPaused() {
 }
 
 RefPtr<IdleSchedulerChild::MayGCPromise> IdleSchedulerChild::MayGCNow() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_ipc_idle_can_req_gc(mIsRequestingGC ? 1 : 0,
+                                     mIsDoingGC ? 1 : 0)) {
+    return MayGCPromise::CreateAndResolve(false, __func__);
+  }
+#else
   if (mIsRequestingGC || mIsDoingGC) {
     return MayGCPromise::CreateAndResolve(false, __func__);
   }
+#endif
 
   mIsRequestingGC = true;
   return SendRequestGC()->Then(

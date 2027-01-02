@@ -19,6 +19,9 @@
 #include "nsIContent.h"       // for nsIContent
 #include "nsReadableUtils.h"  // for ToNewCString
 #include "nsString.h"         // for nsString
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -91,6 +94,26 @@ NS_IMETHODIMP InsertNodeTransaction::DoTransaction() {
 
   MOZ_ASSERT_IF(mEditorBase->IsTextEditor(), !mContentToInsert->IsText());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t fbMode = fb_widget_editor_insnode_fallback_mode(
+      mPointToInsert.IsSetAndValid() ? 1 : 0,
+      mPointToInsert.GetChild() ? 1 : 0);
+  if (fbMode == 1) {
+    EditorDOMPoint newPointToInsert(mPointToInsert.GetChild());
+    if (!newPointToInsert.IsSet()) {
+      newPointToInsert.SetToEndOf(mPointToInsert.GetContainer());
+      if (NS_WARN_IF(!newPointToInsert.IsSet())) {
+        return NS_ERROR_FAILURE;
+      }
+    }
+    mPointToInsert = newPointToInsert;
+  } else if (fbMode == 2) {
+    mPointToInsert.SetToEndOf(mPointToInsert.GetContainer());
+    if (NS_WARN_IF(!mPointToInsert.IsSet())) {
+      return NS_ERROR_FAILURE;
+    }
+  }
+#else
   if (!mPointToInsert.IsSetAndValid()) {
     // It seems that DOM tree has been changed after first DoTransaction()
     // and current RedoTranaction() call.
@@ -112,6 +135,7 @@ NS_IMETHODIMP InsertNodeTransaction::DoTransaction() {
       }
     }
   }
+#endif
 
   const OwningNonNull<EditorBase> editorBase = *mEditorBase;
   const OwningNonNull<nsIContent> contentToInsert = *mContentToInsert;
