@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "nsXPLookAndFeel.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <bitset>
 
@@ -435,7 +438,13 @@ static void IntPrefChanged(const nsACString& aPref) {
   // Most Int prefs can't change our system colors or fonts, but
   // ui.systemUsesDarkTheme can, since it affects the effective color-scheme
   // (affecting system colors).
+#ifdef MOZ_FIREBLOOD_GECKO
+  auto changeKind = fb_widget_lnf_is_dark_theme_pref(
+                        reinterpret_cast<const uint8_t*>(aPref.BeginReading()),
+                        aPref.Length())
+#else
   auto changeKind = aPref.EqualsLiteral("ui.systemUsesDarkTheme")
+#endif
                         ? widget::ThemeChangeKind::Style
                         : widget::ThemeChangeKind::MediaQueriesOnly;
   LookAndFeel::NotifyChangedAllWindows(changeKind);
@@ -444,7 +453,13 @@ static void IntPrefChanged(const nsACString& aPref) {
 static void FloatPrefChanged(const nsACString& aPref) {
   // Most float prefs can't change our system colors or fonts, but
   // textScaleFactor affects layout.
+#ifdef MOZ_FIREBLOOD_GECKO
+  auto changeKind = fb_widget_lnf_is_text_scale_pref(
+                        reinterpret_cast<const uint8_t*>(aPref.BeginReading()),
+                        aPref.Length())
+#else
   auto changeKind = aPref.EqualsLiteral("ui.textScaleFactor")
+#endif
                         ? widget::ThemeChangeKind::StyleAndLayout
                         : widget::ThemeChangeKind::MediaQueriesOnly;
   LookAndFeel::NotifyChangedAllWindows(changeKind);

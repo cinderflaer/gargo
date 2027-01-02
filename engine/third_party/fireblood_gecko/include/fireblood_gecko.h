@@ -13625,6 +13625,68 @@ uint8_t fb_widget_editor_is_auto_u16(
     const uint16_t *s_ptr,
     uint64_t len);
 
+/* Wave 14: TextRange LCA, InlineTableUI, XPLookAndFeel, EditorCommands/State/DT, PrimHelpers (Pure Blood) */
+uint32_t fb_widget_a11y_ancestor_diff_u64(
+    const uint64_t *p1_ptr,
+    uint32_t len1,
+    const uint64_t *p2_ptr,
+    uint32_t len2,
+    uint32_t *out_pos1,
+    uint32_t *out_pos2,
+    uint8_t *out_found_diff);
+
+uint8_t fb_widget_table_ui_action_u16(
+    const uint16_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_lnf_is_dark_theme_pref(
+    const uint8_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_lnf_is_text_scale_pref(
+    const uint8_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_editor_is_empty_or_normal_u16(
+    const uint16_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_editor_is_font_size_default_u16(
+    const uint16_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_prim_is_cstring_flavor(
+    const uint8_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_prim_is_custom_flavor(
+    const uint8_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_editor_css_align_kind_u16(
+    const uint16_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_editor_text_align_kind_u16(
+    const uint16_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_dt_is_file_mime(
+    const uint8_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_dt_is_image_mime(
+    const uint8_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_dt_is_native_html_mime(
+    const uint8_t *s_ptr,
+    uint64_t len);
+
+uint8_t fb_widget_dt_is_text_insert_mime(
+    const uint8_t *s_ptr,
+    uint64_t len);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,

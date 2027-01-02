@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "HTMLEditor.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "AutoClonedRangeArray.h"
 #include "CSSEditUtils.h"
@@ -352,6 +355,24 @@ AlignStateAtSelection::AlignStateAtSelection(HTMLEditor& aHTMLEditor,
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rvIgnored),
                          "CSSEditUtils::GetComputedCSSEquivalentTo("
                          "EditorElementStyle::Align()) failed, but ignored");
+#ifdef MOZ_FIREBLOOD_GECKO
+    switch (fb_widget_editor_css_align_kind_u16(
+        reinterpret_cast<const uint16_t*>(value.BeginReading()),
+        value.Length())) {
+      case 1:
+        mFirstAlign = nsIHTMLEditor::eCenter;
+        return;
+      case 2:
+        mFirstAlign = nsIHTMLEditor::eRight;
+        return;
+      case 3:
+        mFirstAlign = nsIHTMLEditor::eJustify;
+        return;
+      default:
+        mFirstAlign = nsIHTMLEditor::eLeft;
+        return;
+    }
+#else
     if (value.EqualsLiteral(u"center") || value.EqualsLiteral(u"-moz-center") ||
         value.EqualsLiteral(u"auto auto")) {
       mFirstAlign = nsIHTMLEditor::eCenter;
@@ -369,6 +390,7 @@ AlignStateAtSelection::AlignStateAtSelection(HTMLEditor& aHTMLEditor,
     // XXX In RTL document, is this expected?
     mFirstAlign = nsIHTMLEditor::eLeft;
     return;
+#endif
   }
 
   for (Element* const containerElement :
@@ -389,6 +411,26 @@ AlignStateAtSelection::AlignStateAtSelection(HTMLEditor& aHTMLEditor,
                            "CSSEditUtils::GetSpecifiedProperty(nsGkAtoms::"
                            "textAlign) failed, but ignored");
       if (!value.IsEmpty()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        switch (fb_widget_editor_text_align_kind_u16(
+            reinterpret_cast<const uint16_t*>(value.BeginReading()),
+            value.Length())) {
+          case 1:
+            mFirstAlign = nsIHTMLEditor::eCenter;
+            return;
+          case 2:
+            mFirstAlign = nsIHTMLEditor::eRight;
+            return;
+          case 3:
+            mFirstAlign = nsIHTMLEditor::eJustify;
+            return;
+          case 4:
+            mFirstAlign = nsIHTMLEditor::eLeft;
+            return;
+          default:
+            break;
+        }
+#else
         if (value.EqualsLiteral("center")) {
           mFirstAlign = nsIHTMLEditor::eCenter;
           return;
@@ -405,6 +447,7 @@ AlignStateAtSelection::AlignStateAtSelection(HTMLEditor& aHTMLEditor,
           mFirstAlign = nsIHTMLEditor::eLeft;
           return;
         }
+#endif
         // XXX
         // text-align: start and end aren't supported yet
       }

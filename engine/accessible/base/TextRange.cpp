@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "HyperTextAccessible-inl.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "LocalAccessible-inl.h"
 #include "TextRange-inl.h"
 #include "mozilla/IntegerRange.h"
@@ -61,6 +64,27 @@ bool TextPoint::operator<(const TextPoint& aPoint) const {
 
   // Find where the parent chain differs
   uint32_t pos1 = parents1.Length(), pos2 = parents2.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if constexpr (sizeof(Accessible*) == sizeof(uint64_t)) {
+    uint8_t foundDiff = 0;
+    fb_widget_a11y_ancestor_diff_u64(
+        reinterpret_cast<const uint64_t*>(parents1.Elements()), pos1,
+        reinterpret_cast<const uint64_t*>(parents2.Elements()), pos2, &pos1,
+        &pos2, &foundDiff);
+    if (foundDiff) {
+      return parents1.ElementAt(pos1)->IndexInParent() <
+             parents2.ElementAt(pos2)->IndexInParent();
+    }
+  } else {
+    for (uint32_t len = std::min(pos1, pos2); len > 0; --len) {
+      Accessible* child1 = parents1.ElementAt(--pos1);
+      Accessible* child2 = parents2.ElementAt(--pos2);
+      if (child1 != child2) {
+        return child1->IndexInParent() < child2->IndexInParent();
+      }
+    }
+  }
+#else
   for (uint32_t len = std::min(pos1, pos2); len > 0; --len) {
     Accessible* child1 = parents1.ElementAt(--pos1);
     Accessible* child2 = parents2.ElementAt(--pos2);
@@ -68,6 +92,7 @@ bool TextPoint::operator<(const TextPoint& aPoint) const {
       return child1->IndexInParent() < child2->IndexInParent();
     }
   }
+#endif
 
   if (pos1 != 0) {
     // If parents1 is a superset of parents2 then mContainer is a
@@ -373,6 +398,28 @@ Accessible* TextRange::CommonParent(Accessible* aAcc1, Accessible* aAcc2,
   *aPos1 = aParents1->Length();
   *aPos2 = aParents2->Length();
   Accessible* parent = nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if constexpr (sizeof(Accessible*) == sizeof(uint64_t)) {
+    uint8_t foundDiff = 0;
+    uint32_t matched = fb_widget_a11y_ancestor_diff_u64(
+        reinterpret_cast<const uint64_t*>(aParents1->Elements()), *aPos1,
+        reinterpret_cast<const uint64_t*>(aParents2->Elements()), *aPos2, aPos1,
+        aPos2, &foundDiff);
+    if (matched > 0) {
+      uint32_t commonIdx = foundDiff ? (*aPos1 + 1) : *aPos1;
+      parent = aParents1->ElementAt(commonIdx);
+    }
+  } else {
+    uint32_t len = 0;
+    for (len = std::min(*aPos1, *aPos2); len > 0; --len) {
+      Accessible* child1 = aParents1->ElementAt(--(*aPos1));
+      Accessible* child2 = aParents2->ElementAt(--(*aPos2));
+      if (child1 != child2) break;
+
+      parent = child1;
+    }
+  }
+#else
   uint32_t len = 0;
   for (len = std::min(*aPos1, *aPos2); len > 0; --len) {
     Accessible* child1 = aParents1->ElementAt(--(*aPos1));
@@ -381,6 +428,7 @@ Accessible* TextRange::CommonParent(Accessible* aAcc1, Accessible* aAcc2,
 
     parent = child1;
   }
+#endif
 
   return parent;
 }

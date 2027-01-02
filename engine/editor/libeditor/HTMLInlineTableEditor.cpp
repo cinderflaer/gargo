@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "HTMLEditor.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "EditorEventListener.h"
 #include "HTMLEditUtils.h"
@@ -250,7 +253,14 @@ nsresult HTMLEditor::DoInlineTableEditingAction(const Element& aElement) {
   bool hideUI = false;
   bool hideResizersWithInlineTableUI = (mResizedObject == tableElement);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint8_t tableUIAction = fb_widget_table_ui_action_u16(
+      reinterpret_cast<const uint16_t*>(classList.BeginReading()),
+      classList.Length());
+  if (tableUIAction == 1) {
+#else
   if (classList.EqualsLiteral("mozTableAddColumnBefore")) {
+#endif
     AutoEditActionDataSetter editActionData(*this,
                                             EditAction::eInsertTableColumn);
     nsresult rv = editActionData.CanHandleAndMaybeDispatchBeforeInputEvent();
@@ -267,7 +277,11 @@ nsresult HTMLEditor::DoInlineTableEditingAction(const Element& aElement) {
         NS_SUCCEEDED(rvIgnored),
         "HTMLEditor::InsertTableColumnsWithTransaction("
         "EditorDOMPoint(mInlineEditedCell), 1) failed, but ignored");
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (tableUIAction == 2) {
+#else
   } else if (classList.EqualsLiteral("mozTableAddColumnAfter")) {
+#endif
     AutoEditActionDataSetter editActionData(*this,
                                             EditAction::eInsertTableColumn);
     nsresult rv = editActionData.CanHandleAndMaybeDispatchBeforeInputEvent();
@@ -295,7 +309,11 @@ nsresult HTMLEditor::DoInlineTableEditingAction(const Element& aElement) {
         NS_SUCCEEDED(rvIgnored),
         "HTMLEditor::InsertTableColumnsWithTransaction("
         "EditorDOMPoint(nextCellElement), 1) failed, but ignored");
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (tableUIAction == 3) {
+#else
   } else if (classList.EqualsLiteral("mozTableAddRowBefore")) {
+#endif
     AutoEditActionDataSetter editActionData(*this,
                                             EditAction::eInsertTableRowElement);
     nsresult rv = editActionData.CanHandleAndMaybeDispatchBeforeInputEvent();
@@ -312,7 +330,11 @@ nsresult HTMLEditor::DoInlineTableEditingAction(const Element& aElement) {
         NS_SUCCEEDED(rvIgnored),
         "HTMLEditor::InsertTableRowsWithTransaction(targetCellElement, 1, "
         "InsertPosition::eBeforeSelectedCell) failed, but ignored");
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (tableUIAction == 4) {
+#else
   } else if (classList.EqualsLiteral("mozTableAddRowAfter")) {
+#endif
     AutoEditActionDataSetter editActionData(*this,
                                             EditAction::eInsertTableRowElement);
     nsresult rv = editActionData.CanHandleAndMaybeDispatchBeforeInputEvent();
@@ -329,7 +351,11 @@ nsresult HTMLEditor::DoInlineTableEditingAction(const Element& aElement) {
         NS_SUCCEEDED(rvIgnored),
         "HTMLEditor::InsertTableRowsWithTransaction(targetCellElement, 1, "
         "InsertPosition::eAfterSelectedCell) failed, but ignored");
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (tableUIAction == 5) {
+#else
   } else if (classList.EqualsLiteral("mozTableRemoveColumn")) {
+#endif
     AutoEditActionDataSetter editActionData(*this,
                                             EditAction::eRemoveTableColumn);
     nsresult rv = editActionData.CanHandleAndMaybeDispatchBeforeInputEvent();
@@ -346,7 +372,11 @@ nsresult HTMLEditor::DoInlineTableEditingAction(const Element& aElement) {
         "HTMLEditor::DeleteSelectedTableColumnsWithTransaction(1) failed, but "
         "ignored");
     hideUI = (colCount == 1);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (tableUIAction == 6) {
+#else
   } else if (classList.EqualsLiteral("mozTableRemoveRow")) {
+#endif
     AutoEditActionDataSetter editActionData(*this,
                                             EditAction::eRemoveTableRowElement);
     nsresult rv = editActionData.CanHandleAndMaybeDispatchBeforeInputEvent();

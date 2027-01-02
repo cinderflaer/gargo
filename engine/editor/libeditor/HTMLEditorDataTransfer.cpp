@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "HTMLEditor.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <string.h>
 
@@ -2029,7 +2032,13 @@ nsresult HTMLEditor::InsertObject(const nsACString& aType, nsISupports* aObject,
 
   // Check to see if we the file is actually an image.
   nsAutoCString type(aType);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dt_is_file_mime(
+          reinterpret_cast<const uint8_t*>(type.BeginReading()),
+          type.Length())) {
+#else
   if (type.EqualsLiteral(kFileMime)) {
+#endif
     if (nsCOMPtr<nsIFile> file = do_QueryInterface(aObject)) {
       nsCOMPtr<nsIMIMEService> mime = do_GetService("@mozilla.org/mime;1");
       if (NS_WARN_IF(!mime)) {
@@ -2045,8 +2054,14 @@ nsresult HTMLEditor::InsertObject(const nsACString& aType, nsISupports* aObject,
   }
 
   nsCOMPtr<nsISupports> object = aObject;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dt_is_image_mime(
+          reinterpret_cast<const uint8_t*>(type.BeginReading()),
+          type.Length())) {
+#else
   if (type.EqualsLiteral(kJPEGImageMime) || type.EqualsLiteral(kJPGImageMime) ||
       type.EqualsLiteral(kPNGImageMime) || type.EqualsLiteral(kGIFImageMime)) {
+#endif
     if (nsCOMPtr<nsIFile> file = do_QueryInterface(object)) {
       object = new FileBlobImpl(file);
       // Fallthrough to BlobImpl code below.
@@ -2164,11 +2179,20 @@ nsresult HTMLEditor::InsertFromTransferableAtSelection(
 
     const bool isPlaintextEditor = !IsStyleEditable(&aEditingHost);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_dt_is_file_mime(
+            reinterpret_cast<const uint8_t*>(bestFlavor.BeginReading()),
+            bestFlavor.Length()) ||
+        fb_widget_dt_is_image_mime(
+            reinterpret_cast<const uint8_t*>(bestFlavor.BeginReading()),
+            bestFlavor.Length())) {
+#else
     if (bestFlavor.EqualsLiteral(kFileMime) ||
         bestFlavor.EqualsLiteral(kJPEGImageMime) ||
         bestFlavor.EqualsLiteral(kJPGImageMime) ||
         bestFlavor.EqualsLiteral(kPNGImageMime) ||
         bestFlavor.EqualsLiteral(kGIFImageMime)) {
+#endif
       nsresult rv = InsertObject(bestFlavor, genericDataObj, safeToInsertData,
                                  EditorDOMPoint(), DeleteSelectedContent::Yes,
                                  aEditingHost);
@@ -2176,7 +2200,13 @@ nsresult HTMLEditor::InsertFromTransferableAtSelection(
         NS_WARNING("HTMLEditor::InsertObject() failed");
         return rv;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_widget_dt_is_native_html_mime(
+                   reinterpret_cast<const uint8_t*>(bestFlavor.BeginReading()),
+                   bestFlavor.Length())) {
+#else
     } else if (bestFlavor.EqualsLiteral(kNativeHTMLMime)) {
+#endif
       // note cf_html uses utf8
       nsAutoCString cfhtml;
       if (GetCString(genericDataObj, cfhtml)) {
@@ -2227,10 +2257,16 @@ nsresult HTMLEditor::InsertFromTransferableAtSelection(
         }
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_dt_is_text_insert_mime(
+            reinterpret_cast<const uint8_t*>(bestFlavor.BeginReading()),
+            bestFlavor.Length())) {
+#else
     if (bestFlavor.EqualsLiteral(kHTMLMime) ||
         bestFlavor.EqualsLiteral(kTextMime) ||
         bestFlavor.EqualsLiteral(kMozTextInternal) ||
         bestFlavor.EqualsLiteral(kURLDataMime)) {
+#endif
       nsAutoString stuffToPaste;
       if (!GetString(genericDataObj, stuffToPaste)) {
         nsAutoCString text;
@@ -2366,7 +2402,13 @@ nsresult HTMLEditor::InsertFromDataTransfer(
       }
       continue;
     }
-    if (type.EqualsLiteral(kFileMime)) {
+  #ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_dt_is_file_mime(
+          reinterpret_cast<const uint8_t*>(type.BeginReading()),
+          type.Length())) {
+#else
+  if (type.EqualsLiteral(kFileMime)) {
+#endif
       flavors.AppendElement(FlavorType::File);
     } else if (type.EqualsLiteral(kNativeHTMLMime)) {
       flavors.AppendElement(FlavorType::NativeHTML);

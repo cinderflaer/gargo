@@ -18,6 +18,9 @@
 //
 
 #include "nsPrimitiveHelpers.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include <memory>
 
@@ -45,10 +48,16 @@ void nsPrimitiveHelpers ::CreatePrimitiveForData(const nsACString& aFlavor,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_prim_is_cstring_flavor(
+          reinterpret_cast<const uint8_t*>(aFlavor.BeginReading()),
+          aFlavor.Length())) {
+#else
   if (aFlavor.EqualsLiteral(kNativeHTMLMime) ||
       aFlavor.EqualsLiteral(kRTFMime) ||
       aFlavor.EqualsLiteral(kCustomTypesMime) ||
       StringBeginsWith(aFlavor, nsLiteralCString(kWebCustomFormatPrefix))) {
+#endif
     nsCOMPtr<nsISupportsCString> primitive =
         do_CreateInstance(NS_SUPPORTS_CSTRING_CONTRACTID);
     if (primitive) {
@@ -127,8 +136,14 @@ void nsPrimitiveHelpers::CreateDataFromPrimitive(const nsACString& aFlavor,
   *aDataBuff = nullptr;
   *aDataLen = 0;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_prim_is_custom_flavor(
+          reinterpret_cast<const uint8_t*>(aFlavor.BeginReading()),
+          aFlavor.Length())) {
+#else
   if (aFlavor.EqualsLiteral(kCustomTypesMime) ||
       StringBeginsWith(aFlavor, nsLiteralCString(kWebCustomFormatPrefix))) {
+#endif
     nsCOMPtr<nsISupportsCString> plainText(do_QueryInterface(aPrimitive));
     if (plainText) {
       nsAutoCString data;

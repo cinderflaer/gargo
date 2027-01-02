@@ -3,6 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mozilla/EditorCommands.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #include "mozilla/Assertions.h"  // for MOZ_ASSERT, etc
 #include "mozilla/EditorBase.h"  // for EditorBase
@@ -596,7 +599,13 @@ nsresult FontFaceStateCommand::SetState(HTMLEditor* aHTMLEditor,
     return NS_ERROR_INVALID_ARG;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_editor_is_empty_or_normal_u16(
+          reinterpret_cast<const uint16_t*>(aNewState.BeginReading()),
+          aNewState.Length())) {
+#else
   if (aNewState.IsEmpty() || aNewState.EqualsLiteral("normal")) {
+#endif
     nsresult rv = aHTMLEditor->RemoveInlinePropertyAsAction(
         *nsGkAtoms::font, nsGkAtoms::face, aPrincipal);
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
@@ -662,8 +671,14 @@ nsresult FontSizeStateCommand::SetState(HTMLEditor* aHTMLEditor,
     return NS_ERROR_INVALID_ARG;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_editor_is_font_size_default_u16(
+          reinterpret_cast<const uint16_t*>(aNewState.BeginReading()),
+          aNewState.Length())) {
+#else
   if (!aNewState.IsEmpty() && !aNewState.EqualsLiteral("normal") &&
       !aNewState.EqualsLiteral("medium")) {
+#endif
     nsresult rv = aHTMLEditor->SetInlinePropertyAsAction(
         *nsGkAtoms::font, nsGkAtoms::size, aNewState, aPrincipal);
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
@@ -715,7 +730,13 @@ nsresult FontColorStateCommand::SetState(HTMLEditor* aHTMLEditor,
     return NS_ERROR_INVALID_ARG;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_editor_is_empty_or_normal_u16(
+          reinterpret_cast<const uint16_t*>(aNewState.BeginReading()),
+          aNewState.Length())) {
+#else
   if (aNewState.IsEmpty() || aNewState.EqualsLiteral("normal")) {
+#endif
     nsresult rv = aHTMLEditor->RemoveInlinePropertyAsAction(
         *nsGkAtoms::font, nsGkAtoms::color, aPrincipal);
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
@@ -766,7 +787,13 @@ nsresult HighlightColorStateCommand::SetState(HTMLEditor* aHTMLEditor,
     return NS_ERROR_INVALID_ARG;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_editor_is_empty_or_normal_u16(
+          reinterpret_cast<const uint16_t*>(aNewState.BeginReading()),
+          aNewState.Length())) {
+#else
   if (aNewState.IsEmpty() || aNewState.EqualsLiteral("normal")) {
+#endif
     nsresult rv = aHTMLEditor->RemoveInlinePropertyAsAction(
         *nsGkAtoms::font, nsGkAtoms::bgcolor, aPrincipal);
     NS_WARNING_ASSERTION(NS_SUCCEEDED(rv),
