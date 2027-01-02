@@ -9825,6 +9825,16 @@ bool nsContentUtils::IsForbiddenResponseHeader(const nsACString& aHeader) {
 
 // static
 bool nsContentUtils::IsOverrideMethodHeader(const nsACString& headerName) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_is_override_method_header(
+        reinterpret_cast<const uint8_t*>(headerName.BeginReading()),
+        static_cast<uint64_t>(headerName.Length()));
+    if (fbRc >= 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return headerName.EqualsIgnoreCase("x-http-method-override") ||
          headerName.EqualsIgnoreCase("x-http-method") ||
          headerName.EqualsIgnoreCase("x-method-override");
@@ -9861,6 +9871,26 @@ bool nsContentUtils::ContainsForbiddenMethod(const nsACString& headerValue) {
 Maybe<nsContentUtils::ParsedRange> nsContentUtils::ParseSingleRangeRequest(
     const nsACString& aHeaderValue, bool aAllowWhitespace) {
   // See https://fetch.spec.whatwg.org/#simple-range-header-value
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    uint8_t fbHasStart = 0;
+    uint64_t fbStart = 0;
+    uint8_t fbHasEnd = 0;
+    uint64_t fbEnd = 0;
+    const int32_t fbRc = fb_http_parse_single_range(
+        reinterpret_cast<const uint8_t*>(aHeaderValue.BeginReading()),
+        static_cast<uint64_t>(aHeaderValue.Length()),
+        aAllowWhitespace ? 1u : 0u, &fbHasStart, &fbStart, &fbHasEnd, &fbEnd);
+    if (fbRc == 1) {
+      Maybe<uint64_t> rs = fbHasStart ? Some(fbStart) : Nothing();
+      Maybe<uint64_t> re = fbHasEnd ? Some(fbEnd) : Nothing();
+      return Some(ParsedRange(rs, re));
+    }
+    if (fbRc == 0) {
+      return Nothing();
+    }
+  }
+#endif
   mozilla::Tokenizer p(aHeaderValue);
   Maybe<uint64_t> rangeStart;
   Maybe<uint64_t> rangeEnd;
@@ -9932,6 +9962,16 @@ Maybe<nsContentUtils::ParsedRange> nsContentUtils::ParseSingleRangeRequest(
 // static
 bool nsContentUtils::IsCorsUnsafeRequestHeaderValue(
     const nsACString& aHeaderValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_is_cors_unsafe_header_value(
+        reinterpret_cast<const uint8_t*>(aHeaderValue.BeginReading()),
+        static_cast<uint64_t>(aHeaderValue.Length()));
+    if (fbRc >= 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
   const char* cur = aHeaderValue.BeginReading();
   const char* end = aHeaderValue.EndReading();
 
@@ -9962,6 +10002,16 @@ bool nsContentUtils::IsAllowedNonCorsAccept(const nsACString& aHeaderValue) {
 // static
 bool nsContentUtils::IsAllowedNonCorsContentType(
     const nsACString& aHeaderValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_is_allowed_non_cors_ctype(
+        reinterpret_cast<const uint8_t*>(aHeaderValue.BeginReading()),
+        static_cast<uint64_t>(aHeaderValue.Length()));
+    if (fbRc == 1 || fbRc == 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
   nsAutoCString contentType;
   nsAutoCString unused;
 
@@ -9982,6 +10032,16 @@ bool nsContentUtils::IsAllowedNonCorsContentType(
 
 // static
 bool nsContentUtils::IsAllowedNonCorsLanguage(const nsACString& aHeaderValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_is_allowed_non_cors_language(
+        reinterpret_cast<const uint8_t*>(aHeaderValue.BeginReading()),
+        static_cast<uint64_t>(aHeaderValue.Length()));
+    if (fbRc >= 0) {
+      return fbRc == 1;
+    }
+  }
+#endif
   const char* cur = aHeaderValue.BeginReading();
   const char* end = aHeaderValue.EndReading();
 

@@ -24,6 +24,9 @@
 #include "nsLiteralString.h"
 #include "nsStringFwd.h"
 #include "nsTArray.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -153,18 +156,35 @@ bool FramingChecker::CheckFrameOptions(nsIChannel* aChannel,
   // stop attackers from inheriting arbitrary values in memory and reduce the
   // complexity of the code.
   XFOHeader xfoOptions;
-  for (const nsACString& next : xfoHeaderValue.Split(',')) {
-    nsAutoCString option(next);
-    option.Trim(kASCIIWhitespace);
+  bool fbParsedXfo = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbMask = fb_http_parse_xfo_header(
+        reinterpret_cast<const uint8_t*>(xfoHeaderValue.BeginReading()),
+        static_cast<uint64_t>(xfoHeaderValue.Length()));
+    if (fbMask >= 0) {
+      xfoOptions.DENY = (fbMask & 1) != 0;
+      xfoOptions.SAMEORIGIN = (fbMask & 2) != 0;
+      xfoOptions.ALLOWALL = (fbMask & 4) != 0;
+      xfoOptions.INVALID = (fbMask & 8) != 0;
+      fbParsedXfo = true;
+    }
+  }
+#endif
+  if (!fbParsedXfo) {
+    for (const nsACString& next : xfoHeaderValue.Split(',')) {
+      nsAutoCString option(next);
+      option.Trim(kASCIIWhitespace);
 
-    if (option.LowerCaseEqualsLiteral("allowall")) {
-      xfoOptions.ALLOWALL = true;
-    } else if (option.LowerCaseEqualsLiteral("sameorigin")) {
-      xfoOptions.SAMEORIGIN = true;
-    } else if (option.LowerCaseEqualsLiteral("deny")) {
-      xfoOptions.DENY = true;
-    } else {
-      xfoOptions.INVALID = true;
+      if (option.LowerCaseEqualsLiteral("allowall")) {
+        xfoOptions.ALLOWALL = true;
+      } else if (option.LowerCaseEqualsLiteral("sameorigin")) {
+        xfoOptions.SAMEORIGIN = true;
+      } else if (option.LowerCaseEqualsLiteral("deny")) {
+        xfoOptions.DENY = true;
+      } else {
+        xfoOptions.INVALID = true;
+      }
     }
   }
 

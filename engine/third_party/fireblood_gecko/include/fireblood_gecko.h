@@ -2212,6 +2212,35 @@ int32_t fb_http_disposition_token_is_inline_u16(
     const uint16_t *src_ptr,
     uint64_t src_len);
 
+int32_t fb_http_parse_xfo_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_http_is_cors_unsafe_header_value(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_http_is_allowed_non_cors_language(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_http_is_override_method_header(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_http_parse_single_range(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t allow_ws,
+    uint8_t *out_has_start,
+    uint64_t *out_start,
+    uint8_t *out_has_end,
+    uint64_t *out_end);
+
+int32_t fb_http_is_allowed_non_cors_ctype(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
 int32_t fb_srtp_parse_rtp_header(
     const uint8_t *src_ptr,
     uint64_t src_len,
