@@ -2504,7 +2504,11 @@ bool EventStateManager::HandleCrossProcessEvent(WidgetEvent* aEvent,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_29_eventsta_1(static_cast<int64_t>(remoteTargets.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (remoteTargets.Length() == 0) {
+#endif
     return false;
   }
 

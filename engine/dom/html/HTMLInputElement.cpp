@@ -5793,7 +5793,11 @@ bool HTMLInputElement::ParseDate(const nsAString& aValue, uint32_t* aYear,
    * exactly 2 digit long, and 01 <= day <= maxday Where maxday is the number of
    * days in the month 'month' and year 'year'
    */
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_1_htmlinpu_1(static_cast<int64_t>(aValue.Length()), static_cast<int64_t>(10)) != 0u) {
+#else
   if (aValue.Length() < 10) {
+#endif
     return false;
   }
 
@@ -5838,7 +5842,11 @@ bool HTMLInputElement::ParseDateTimeLocal(const nsAString& aValue,
   // seconds can be 1 to 3 digits.
   // The minimum length allowed is 16, which is of the form 'yyyy-mm-ddThh:mm'
   // or 'yyyy-mm-dd hh:mm'.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_1_htmlinpu_2(static_cast<int64_t>(aValue.Length()), static_cast<int64_t>(16)) != 0u) {
+#else
   if (aValue.Length() < 16) {
+#endif
     return false;
   }
 
@@ -6027,7 +6035,11 @@ bool HTMLInputElement::ParseTime(const nsAString& aValue, uint32_t* aResult) {
    */
 
   // The following format is the shorter one allowed: "HH:MM".
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_1_htmlinpu_3(static_cast<int64_t>(aValue.Length()), static_cast<int64_t>(5)) != 0u) {
+#else
   if (aValue.Length() < 5) {
+#endif
     return false;
   }
 
@@ -6046,7 +6058,11 @@ bool HTMLInputElement::ParseTime(const nsAString& aValue, uint32_t* aResult) {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_1_htmlinpu_4(static_cast<int64_t>(aValue.Length()), static_cast<int64_t>(5)) != 0u) {
+#else
   if (aValue.Length() == 5) {
+#endif
     if (aResult) {
       *aResult = ((hours * 60) + minutes) * 60000;
     }

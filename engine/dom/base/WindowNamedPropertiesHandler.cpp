@@ -121,7 +121,11 @@ bool WindowNamedPropertiesHandler::getOwnPropDescriptor(
 
   // Grab the DOM window.
   nsGlobalWindowInner* win = xpc::WindowGlobalOrNull(aProxy);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_17_windowna_1(static_cast<int64_t>(win->Length()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (win->Length() > 0) {
+#endif
     RefPtr<BrowsingContext> child = win->GetChildWindow(str);
     if (child && ShouldExposeChildWindow(str, child)) {
       // We found a subframe of the right name. Shadowing via |var foo| in

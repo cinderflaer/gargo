@@ -13080,7 +13080,11 @@ nsresult QuotaClient::GetUsageForOriginInternal(
         MOZ_ASSERT(walFileSize >= 0);
         *aUsageInfo += DatabaseUsageType(Some(uint64_t(walFileSize)));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w86_35_actorspa_1(static_cast<int64_t>(walFileSize), static_cast<int64_t>(0)) != 0u) {
+#else
         if (walFileSize > 0) {
+#endif
           QM_TRY_INSPECT(
               const int64_t& walLastModifiedTime,
               QM_OR_ELSE_LOG_VERBOSE_IF(

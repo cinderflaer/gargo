@@ -1457,7 +1457,11 @@ void nsINode::GetDebugDescription(nsACString& aOutput,
           !textControlElement->IsSingleLineTextControlOrTextArea()) {
         nsAutoString data;
         charData->GetData(data);
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_w86_22_nsinode_1(static_cast<int64_t>(data.Length()), static_cast<int64_t>(8)) != 0u) {
+#else
         if (data.Length() > 8) {
+#endif
           data.Truncate(5);
           data.AppendLiteral("...");
         }

@@ -69,7 +69,11 @@ bool BasicCardService::IsValidExpiryMonth(const nsAString& aExpiryMonth) {
   if (aExpiryMonth.IsEmpty()) {
     return true;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_7_basiccar_1(static_cast<int64_t>(aExpiryMonth.Length()), static_cast<int64_t>(2)) != 0u) {
+#else
   if (aExpiryMonth.Length() != 2) {
+#endif
     return false;
   }
   // can only be 00 ~ 09
@@ -106,7 +110,11 @@ bool BasicCardService::IsValidExpiryYear(const nsAString& aExpiryYear) {
   //   1. empty string
   //   2. 0000 ~ 9999
   if (!aExpiryYear.IsEmpty()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w86_7_basiccar_2(static_cast<int64_t>(aExpiryYear.Length()), static_cast<int64_t>(4)) != 0u) {
+#else
     if (aExpiryYear.Length() != 4) {
+#endif
       return false;
     }
     for (uint32_t index = 0; index < 4; ++index) {

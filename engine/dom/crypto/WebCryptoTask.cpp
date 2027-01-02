@@ -2970,7 +2970,11 @@ class ExportKeyTask : public WebCryptoTask {
       if (!mResult.Assign(mSymKey)) {
         return NS_ERROR_OUT_OF_MEMORY;
       }
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w86_27_webcrypt_1(static_cast<int64_t>(mResult.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
       if (mResult.Length() == 0) {
+#endif
         return NS_ERROR_DOM_NOT_SUPPORTED_ERR;
       }
 

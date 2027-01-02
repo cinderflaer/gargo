@@ -1447,7 +1447,11 @@ void Context::DoStringify(nsACString& aData) {
       "ActivityList:"_ns +
       IntToCString(static_cast<uint64_t>(mActivityList.Length())));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_25_context_1(static_cast<int64_t>(mActivityList.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mActivityList.Length() > 0) {
+#endif
     aData.Append(kStringifyStartSet);
     for (auto activity : mActivityList.ForwardRange()) {
       activity->Stringify(aData);

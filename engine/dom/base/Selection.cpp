@@ -2310,7 +2310,11 @@ UniquePtr<SelectionDetails> Selection::LookUpSelection(
     return aDetailsHead;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_2_selectio_1(static_cast<int64_t>(overlappingRanges.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (overlappingRanges.Length() == 0) {
+#endif
     LOG_LOOK_UP_SELECTION(LogLevel::Debug,
                           "    no overlapped ranges, return nothing");
     return aDetailsHead;
@@ -3767,7 +3771,11 @@ void Selection::ExtendInternal(nsINode& aContainer, uint32_t aOffset,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_2_selectio_2(static_cast<int64_t>(mStyledRanges.Length()), static_cast<int64_t>(1)) != 0u) {
+#else
   if (mStyledRanges.Length() > 1) {
+#endif
     SelectFramesInAllRanges(presContext);
   }
 
@@ -3837,7 +3845,11 @@ void Selection::SelectAllChildren(nsINode& aNode, ErrorResult& aRv) {
 bool Selection::ContainsNode(nsINode& aNode, bool aAllowPartial,
                              ErrorResult& aRv) {
   nsresult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_2_selectio_3(static_cast<int64_t>(mStyledRanges.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mStyledRanges.Length() == 0) {
+#endif
     return false;
   }
 

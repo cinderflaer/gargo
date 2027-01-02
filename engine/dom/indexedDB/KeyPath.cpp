@@ -342,7 +342,11 @@ Result<KeyPath, nsresult> KeyPath::Parse(
   MOZ_ASSERT(aValue.Value().IsStringSequence());
 
   const Sequence<nsString>& seq = aValue.Value().GetAsStringSequence();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_36_keypath_1(static_cast<int64_t>(seq.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (seq.Length() == 0) {
+#endif
     return Err(NS_ERROR_FAILURE);
   }
   return Parse(seq);

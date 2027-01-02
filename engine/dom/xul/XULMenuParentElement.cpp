@@ -355,7 +355,11 @@ XULButtonElement* XULMenuParentElement::FindMenuWithShortcut(
     const char16_t* end = shortcutKey.EndReading();
     uint32_t ch = DecodeOneUtf16CodePoint(&start, end);
     size_t index = accessKeys.IndexOf(ch);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w86_11_xulmenup_1(static_cast<int64_t>(index), static_cast<int64_t>(AccessKeyArray::NoIndex)) != 0u) {
+#else
     if (index == AccessKeyArray::NoIndex) {
+#endif
       continue;
     }
     if (foundIndex == AccessKeyArray::NoIndex || index < foundIndex) {
@@ -479,7 +483,11 @@ XULButtonElement* XULMenuParentElement::FindMenuWithShortcut(
 
   aDoAction = !IsInMenuList() && (matchCount == 1 || accessKeyMatchCount == 1);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_11_xulmenup_2(static_cast<int64_t>(accessKeyMatchCount), static_cast<int64_t>(1)) != 0u) {
+#else
   if (accessKeyMatchCount == 1) {
+#endif
     // We have one matched accesskey item
     return foundAccessKeyMenu;
   }

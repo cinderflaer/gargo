@@ -1379,7 +1379,11 @@ static void DoComputeMissingKeyframeOffsets(nsTArray<Keyframe*>& aKeyframes) {
 
   // If the first keyframe has an unspecified offset, fill it in with 0%.
   // If there is only a single keyframe, then it gets 100%.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_13_keyframe_1(static_cast<int64_t>(aKeyframes.Length()), static_cast<int64_t>(1)) != 0u) {
+#else
   if (aKeyframes.Length() > 1) {
+#endif
     Keyframe& firstElement = *aKeyframes[0];
     MOZ_ASSERT(!firstElement.mOffset ||
                firstElement.mOffset->IsPercentageOffset());

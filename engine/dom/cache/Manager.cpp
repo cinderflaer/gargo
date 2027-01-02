@@ -2283,7 +2283,11 @@ Manager::ListenerId Manager::SaveListener(Listener* aListener) {
   // ensure we only have a single reference in our list.
   ListenerList::index_type index =
       mListeners.IndexOf(aListener, 0, ListenerEntryListenerComparator());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_3_manager_1(static_cast<int64_t>(index), static_cast<int64_t>(ListenerList::NoIndex)) != 0u) {
+#else
   if (index != ListenerList::NoIndex) {
+#endif
     return mListeners[index].mId;
   }
 
@@ -2298,7 +2302,11 @@ Manager::Listener* Manager::GetListener(ListenerId aListenerId) const {
   NS_ASSERT_OWNINGTHREAD(Manager);
   ListenerList::index_type index =
       mListeners.IndexOf(aListenerId, 0, ListenerEntryIdComparator());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_3_manager_2(static_cast<int64_t>(index), static_cast<int64_t>(ListenerList::NoIndex)) != 0u) {
+#else
   if (index != ListenerList::NoIndex) {
+#endif
     return mListeners[index].mListener;
   }
 

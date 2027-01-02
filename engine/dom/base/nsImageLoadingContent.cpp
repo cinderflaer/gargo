@@ -2162,7 +2162,11 @@ Element* nsImageLoadingContent::FindImageMap() {
   // useMap contains a '#', set start to point right after the '#'
   start.advance(hash + 1);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_23_nsimagel_1(static_cast<int64_t>(start), static_cast<int64_t>(end)) != 0u) {
+#else
   if (start == end) {
+#endif
     return nullptr;  // useMap == "#"
   }
 

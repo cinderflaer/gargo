@@ -1693,7 +1693,11 @@ uint32_t TextInputProcessor::GuessKeyCodeOfPrintableKeyInUSEnglishLayout(
   // US keyboard layout can input only one character per key.  So, we can
   // assume that if the key value is 2 or more characters, it's a known
   // key name of a non-printable key or not a usual key emulation.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_15_textinpu_1(static_cast<int64_t>(aKeyValue.Length()), static_cast<int64_t>(1)) != 0u) {
+#else
   if (aKeyValue.Length() > 1) {
+#endif
     return 0;
   }
 

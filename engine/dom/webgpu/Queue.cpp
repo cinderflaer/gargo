@@ -222,7 +222,11 @@ void Queue::WriteBuffer(const Buffer& aBuffer, uint64_t aBufferOffset,
       return;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w86_10_queue_1(static_cast<int64_t>(size), static_cast<int64_t>(1024)) != 0u) {
+#else
     if (size < 1024) {
+#endif
       ipc::ByteBuf bb{};
       bb.Allocate(size);
       memcpy(bb.mData, aData.Elements() + offset, size);
@@ -415,7 +419,11 @@ void Queue::CopyExternalImageToTexture(
     const dom::GPUExtent3D& aCopySize, ErrorResult& aRv) {
   if (aSource.mOrigin.IsRangeEnforcedUnsignedLongSequence()) {
     auto seq = aSource.mOrigin.GetAsRangeEnforcedUnsignedLongSequence();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w86_10_queue_2(static_cast<int64_t>(seq.Length()), static_cast<int64_t>(2)) != 0u) {
+#else
     if (seq.Length() > 2) {
+#endif
       aRv.ThrowTypeError("`origin` must have a sequence size of 2 or less");
       return;
     }

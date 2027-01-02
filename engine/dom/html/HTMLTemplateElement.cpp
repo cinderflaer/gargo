@@ -164,7 +164,11 @@ bool HTMLTemplateElement::PreparePatching(nsIContent* aScope,
   mInsertionStartMarker = start;
   mInsertionEndMarker = end;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_34_htmltemp_1(static_cast<int64_t>(start), static_cast<int64_t>(end)) != 0u) {
+#else
   if (start != end) {
+#endif
     for (nsCOMPtr<nsIContent> node = start->GetNextSibling();
          node && node != end;) {
       nsCOMPtr<nsIContent> next = node->GetNextSibling();

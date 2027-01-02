@@ -379,7 +379,11 @@ void ShadowRoot::RemoveSlot(HTMLSlotElement* aSlot) {
   SlotArray& currentSlots = *mSlotMap.Get(name);
   MOZ_DIAGNOSTIC_ASSERT(currentSlots.Contains(aSlot),
                         "Slot to de-register wasn't found?");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_14_shadowro_1(static_cast<int64_t>(currentSlots.Length()), static_cast<int64_t>(1)) != 0u) {
+#else
   if (currentSlots.Length() == 1) {
+#endif
     MOZ_ASSERT_IF(SlotAssignment() == SlotAssignmentMode::Named,
                   currentSlots.ElementAt(0) == aSlot);
 

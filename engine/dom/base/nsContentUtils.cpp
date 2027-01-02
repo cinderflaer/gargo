@@ -10422,7 +10422,11 @@ bool nsContentUtils::IsAllowedNonCorsRange(const nsACString& aHeaderValue) {
 bool nsContentUtils::IsCORSSafelistedRequestHeader(const nsACString& aName,
                                                    const nsACString& aValue) {
   // see https://fetch.spec.whatwg.org/#cors-safelisted-request-header
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_18_nsconten_1(static_cast<int64_t>(aValue.Length()), static_cast<int64_t>(128)) != 0u) {
+#else
   if (aValue.Length() > 128) {
+#endif
     return false;
   }
   return (aName.LowerCaseEqualsLiteral("accept") &&

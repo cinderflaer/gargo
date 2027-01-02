@@ -331,7 +331,11 @@ bool TimeInputType::ConvertNumberToString(Decimal aValue, Localized aLocalized,
   if (milliseconds != 0) {
     aResultString.AppendPrintf("%02d:%02d:%02d.%03d", hours, minutes, seconds,
                                milliseconds);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_w86_6_datetime_1(static_cast<int64_t>(seconds), static_cast<int64_t>(0)) != 0u) {
+#else
   } else if (seconds != 0) {
+#endif
     aResultString.AppendPrintf("%02d:%02d:%02d", hours, minutes, seconds);
   } else {
     aResultString.AppendPrintf("%02d:%02d", hours, minutes);
@@ -674,7 +678,11 @@ bool DateTimeLocalInputType::ConvertNumberToString(
     aResultString.AppendPrintf("%04.0f-%02.0f-%02.0fT%02d:%02d:%02d.%03d", year,
                                month + 1, day, hours, minutes, seconds,
                                milliseconds);
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_w86_6_datetime_2(static_cast<int64_t>(seconds), static_cast<int64_t>(0)) != 0u) {
+#else
   } else if (seconds != 0) {
+#endif
     aResultString.AppendPrintf("%04.0f-%02.0f-%02.0fT%02d:%02d:%02d", year,
                                month + 1, day, hours, minutes, seconds);
   } else {

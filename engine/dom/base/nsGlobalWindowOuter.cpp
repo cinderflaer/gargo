@@ -6576,7 +6576,11 @@ void nsGlobalWindowOuter::UpdateCommands(const nsAString& anAction) {
         return;
       }
       mPendingCommandUpdateActions.AppendElement(anAction);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w86_21_nsglobal_1(static_cast<int64_t>(mPendingCommandUpdateActions.Length()), static_cast<int64_t>(1)) != 0u) {
+#else
       if (mPendingCommandUpdateActions.Length() == 1) {
+#endif
         nsContentUtils::RunInStableState(NewRunnableMethod(
             "nsGlobalWindowOuter::SendPendingCommandUpdatesToParentProcess",
             this,

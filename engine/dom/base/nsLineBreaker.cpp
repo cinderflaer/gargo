@@ -637,7 +637,11 @@ nsresult nsLineBreaker::AppendText(nsAtom* aHyphenationLanguage,
       mTextItems.AppendElement(TextItem(aSink, 0, offset, aFlags));
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w86_24_nslinebr_1(static_cast<int64_t>(offset), static_cast<int64_t>(aLength)) != 0u) {
+#else
     if (offset == aLength) {
+#endif
       // We did not encounter whitespace so the word hasn't finished yet.
       return NS_OK;
     }

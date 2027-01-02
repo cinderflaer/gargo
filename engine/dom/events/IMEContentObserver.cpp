@@ -2283,7 +2283,11 @@ IMEContentObserver::PendingTextChange::ComputeStartOffsetAndLength(
   if (NS_WARN_IF(startOffsetOrError.isErr())) {
     return Err(startOffsetOrError.inspectErr());
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_30_imeconte_1(static_cast<int64_t>(mStart), static_cast<int64_t>(mEnd)) != 0u) {
+#else
   if (mStart == mEnd) {
+#endif
     return std::make_pair(startOffsetOrError.inspect(), 0u);
   }
   // Compute the length only in the range instead of computing the end offset

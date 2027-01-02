@@ -4119,7 +4119,11 @@ static void RoundRectImpl(
   // Step 6. Let upperLeft, upperRight, lowerRight, and lowerLeft be null.
   Size upperLeft, upperRight, lowerRight, lowerLeft;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_26_canvasre_1(static_cast<int64_t>(normalizedRadii.Length()), static_cast<int64_t>(4)) != 0u) {
+#else
   if (normalizedRadii.Length() == 4) {
+#endif
     // Step 7. If normalizedRadii's size is 4, then set upperLeft to
     // normalizedRadii[0], set upperRight to normalizedRadii[1], set lowerRight
     // to normalizedRadii[2], and set lowerLeft to normalizedRadii[3].

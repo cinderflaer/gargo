@@ -192,7 +192,11 @@ bool ValidateCookieDomain(nsIPrincipal* aPrincipal, const nsAString& aName,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_4_cookiest_1(static_cast<int64_t>(aRetDomain.Length()), static_cast<int64_t>(1024)) != 0u) {
+#else
   if (aRetDomain.Length() > 1024) {
+#endif
     aPromise->MaybeRejectWithTypeError(
         "Cookie domain size cannot be greater than 1024 bytes");
     return false;
@@ -270,7 +274,11 @@ bool ValidateCookiePath(nsIURI* aURI, const nsAString& aPath,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_4_cookiest_2(static_cast<int64_t>(aRetPath.Length()), static_cast<int64_t>(1024)) != 0u) {
+#else
   if (aRetPath.Length() > 1024) {
+#endif
     aPromise->MaybeRejectWithTypeError(
         "Cookie domain size cannot be greater than 1024 bytes");
     return false;

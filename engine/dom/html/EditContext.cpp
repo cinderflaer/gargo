@@ -1213,7 +1213,11 @@ std::ostream& operator<<(std::ostream& aStream,
                          const EditContext& aEditContext) {
   nsAutoString debugText;
   aEditContext.GetText(debugText);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_32_editcont_1(static_cast<int64_t>(debugText.Length()), static_cast<int64_t>(15)) != 0u) {
+#else
   if (debugText.Length() > 15) {
+#endif
     debugText.Truncate(12);
     debugText.AppendLiteral(u"...");
   }

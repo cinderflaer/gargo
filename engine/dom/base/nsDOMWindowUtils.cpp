@@ -4711,7 +4711,11 @@ static Maybe<DOMCollectedFrames> ConvertCompositionRecordingFramesToDom(
     domFrames.AppendElement(std::move(domFrame));
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_19_nsdomwin_1(static_cast<int64_t>(byteSpan.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (byteSpan.Length() != 0) {
+#endif
     return Nothing();
   }
 

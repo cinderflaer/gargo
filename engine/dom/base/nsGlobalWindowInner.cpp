@@ -5433,7 +5433,11 @@ nsGlobalWindowInner::ShowSlowScriptDialog(JSContext* aCx,
     // define "too-long" as longer than 60 UTF-16 code units.  Just
     // have to be a bit careful about unpaired surrogates.
     NS_ConvertUTF8toUTF16 filenameUTF16(filename.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w86_20_nsglobal_1(static_cast<int64_t>(filenameUTF16.Length()), static_cast<int64_t>(60)) != 0u) {
+#else
     if (filenameUTF16.Length() > 60) {
+#endif
       // XXXbz Do we need to insert any bidi overrides here?
       size_t cutStart = 30;
       size_t cutLength = filenameUTF16.Length() - 60;

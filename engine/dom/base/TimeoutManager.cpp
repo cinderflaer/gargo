@@ -324,7 +324,11 @@ bool TimeoutManager::IsInvalidFiringId(uint32_t aFiringId) const {
     return true;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_16_timeoutm_1(static_cast<int64_t>(mFiringIdStack.Length()), static_cast<int64_t>(1)) != 0u) {
+#else
   if (mFiringIdStack.Length() == 1) {
+#endif
     return mFiringIdStack[0] != aFiringId;
   }
 

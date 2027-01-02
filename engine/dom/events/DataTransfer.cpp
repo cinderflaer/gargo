@@ -1841,7 +1841,11 @@ void DataTransfer::CacheExternalClipboardFormats(bool aPlainTextOnly) {
   if (aPlainTextOnly) {
     // The only thing that will be in types is kTextMime
     MOZ_ASSERT(typesArray.IsEmpty() || typesArray.Length() == 1);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w86_28_datatran_1(static_cast<int64_t>(typesArray.Length()), static_cast<int64_t>(1)) != 0u) {
+#else
     if (typesArray.Length() == 1) {
+#endif
       MOZ_ASSERT(typesArray.Contains(kTextMime));
       CacheExternalData(kTextMime, 0, sysPrincipal, false);
     }

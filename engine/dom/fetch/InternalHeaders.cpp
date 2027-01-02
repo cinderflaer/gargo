@@ -464,7 +464,11 @@ void InternalHeaders::Fill(const Sequence<Sequence<nsCString>>& aInit,
                            ErrorResult& aRv) {
   for (uint32_t i = 0; i < aInit.Length() && !aRv.Failed(); ++i) {
     const Sequence<nsCString>& tuple = aInit[i];
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w86_31_internal_1(static_cast<int64_t>(tuple.Length()), static_cast<int64_t>(2)) != 0u) {
+#else
     if (tuple.Length() != 2) {
+#endif
       aRv.ThrowTypeError(
           "Headers require name/value tuples when being initialized by a "
           "sequence.");

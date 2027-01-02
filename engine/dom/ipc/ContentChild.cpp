@@ -494,7 +494,11 @@ NS_IMPL_ISUPPORTS(ConsoleListener, nsIConsoleListener)
 // will break that sharing, so we better truncate now.
 template <typename CharT>
 static void TruncateString(nsTSubstring<CharT>& aString) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_37_contentc_1(static_cast<int64_t>(aString.Length()), static_cast<int64_t>(1000)) != 0u) {
+#else
   if (aString.Length() > 1000) {
+#endif
     aString.Truncate(1000);
   }
 }

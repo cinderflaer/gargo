@@ -690,7 +690,11 @@ void nsWebBrowserPersist::SerializeNextFile() {
   }
 
   // If there are also no more documents, then we're done.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_9_nswebbro_1(static_cast<int64_t>(mDocList.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mDocList.Length() == 0) {
+#endif
     // ...or not quite done, if there are still uploads.
     if (mUploadList.Count() > 0) {
       return;
@@ -1877,7 +1881,11 @@ void nsWebBrowserPersist::FinishSaveDocumentInternal(nsIURI* aFile,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_9_nswebbro_2(static_cast<int64_t>(mWalkStack.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (mWalkStack.Length() > 0) {
+#endif
     mozilla::UniquePtr<WalkData> toWalk = mWalkStack.PopLastElement();
     // Bounce this off the event loop to avoid stack overflow.
     using WalkStorage = StoreCopyPassByRRef<decltype(toWalk)>;

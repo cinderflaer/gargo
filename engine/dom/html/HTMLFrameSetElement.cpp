@@ -202,7 +202,11 @@ nsresult HTMLFrameSetElement::ParseRowCol(const nsAttrValue& aValue,
     // So default to a fixed width of 0.
     specs[i].mUnit = eFramesetUnit_Fixed;
     specs[i].mValue = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_w86_33_htmlfram_1(static_cast<int64_t>(end), static_cast<int64_t>(start)) != 0u) {
+#else
     if (end > start) {
+#endif
       size_t numberEnd = end;
       char16_t ch = spec.CharAt(numberEnd - 1);
 #ifdef MOZ_FIREBLOOD_GECKO

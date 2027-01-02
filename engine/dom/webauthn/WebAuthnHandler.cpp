@@ -161,7 +161,11 @@ void WebAuthnHandler::MakeCredential(
   // we just have to verify its correctness.
   CryptoBuffer userId;
   userId.Assign(aOptions.mUser.mId);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_8_webauthn_1(static_cast<int64_t>(userId.Length()), static_cast<int64_t>(64)) != 0u) {
+#else
   if (userId.Length() > 64) {
+#endif
     aPromise->MaybeRejectWithTypeError("user.id is too long");
     return;
   }
@@ -577,7 +581,11 @@ void WebAuthnHandler::GetAssertion(
     const bool evalByCredentialMaybe = prf.mEvalByCredential.WasPassed();
     nsTArray<WebAuthnExtensionPrfEvalByCredentialEntry> evalByCredential;
     if (evalByCredentialMaybe) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_w86_8_webauthn_2(static_cast<int64_t>(allowList.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
       if (allowList.Length() == 0) {
+#endif
         aPromise->MaybeReject(NS_ERROR_DOM_NOT_SUPPORTED_ERR);
         return;
       }

@@ -337,7 +337,10 @@ XULContentSinkImpl::HandleStartElement(const char16_t* aName,
   // Adjust aAttsCount so it's the actual number of attributes
   aAttsCount /= 2;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_12_nsxulcon_1(static_cast<int64_t>(mState), static_cast<int64_t>(eInEpilog)) != 0u) return NS_ERROR_UNEXPECTED;#else
   if (mState == eInEpilog) return NS_ERROR_UNEXPECTED;
+#endif
 
 #ifdef MOZ_FIREBLOOD_GECKO
   if (fb_dom_w76_nsxulconte_2(static_cast<uint32_t>(mState), static_cast<uint32_t>(eInScript)) != 0u) {
@@ -603,7 +606,10 @@ nsresult XULContentSinkImpl::OpenRoot(const char16_t** aAttributes,
                                       const uint32_t aAttrLen,
                                       mozilla::dom::NodeInfo* aNodeInfo) {
   NS_ASSERTION(mState == eInProlog, "how'd we get here?");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_12_nsxulcon_2(static_cast<int64_t>(mState), static_cast<int64_t>(eInProlog)) != 0u) return NS_ERROR_UNEXPECTED;#else
   if (mState != eInProlog) return NS_ERROR_UNEXPECTED;
+#endif
 
   if (aNodeInfo->Equals(nsGkAtoms::script, kNameSpaceID_XHTML) ||
       aNodeInfo->Equals(nsGkAtoms::script, kNameSpaceID_XUL)) {

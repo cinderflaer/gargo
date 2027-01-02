@@ -1815,7 +1815,11 @@ already_AddRefed<CryptoKey> CryptoKey::ReadStructuredClone(
   if (sym.Length() > 0 && !key->mSymKey.Assign(sym)) {
     return nullptr;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_5_cryptoke_1(static_cast<int64_t>(priv.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (priv.Length() > 0) {
+#endif
     MLKEMParams mlKemParams;
     MLDSAParams mlDsaParams;
     if (GetMLKEMParams(key->mAlgorithm.mName, mlKemParams)) {
@@ -1826,7 +1830,11 @@ already_AddRefed<CryptoKey> CryptoKey::ReadStructuredClone(
       key->mPrivateKey = CryptoKey::PrivateKeyFromPkcs8(priv);
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_w86_5_cryptoke_2(static_cast<int64_t>(pub.Length()), static_cast<int64_t>(0)) != 0u) {
+#else
   if (pub.Length() > 0) {
+#endif
     key->mPublicKey = CryptoKey::PublicKeyFromSpki(pub);
   }
 
