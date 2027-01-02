@@ -36,23 +36,58 @@
 #include "nsHtml5Portability.h"
 
 #include "nsHtml5UTF16Buffer.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
-int32_t nsHtml5UTF16Buffer::getStart() { return start; }
+int32_t nsHtml5UTF16Buffer::getStart() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_ub5_get_start(start);
+#else
+  return start;
+#endif
+}
 
 void nsHtml5UTF16Buffer::setStart(int32_t start) { this->start = start; }
 
 char16_t* nsHtml5UTF16Buffer::getBuffer() { return buffer; }
 
-int32_t nsHtml5UTF16Buffer::getEnd() { return end; }
+int32_t nsHtml5UTF16Buffer::getEnd() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_ub5_get_end(end);
+#else
+  return end;
+#endif
+}
 
-bool nsHtml5UTF16Buffer::hasMore() { return start < end; }
+bool nsHtml5UTF16Buffer::hasMore() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_ub5_has_more(start, end) != 0u;
+#else
+  return start < end;
+#endif
+}
 
-int32_t nsHtml5UTF16Buffer::getLength() { return end - start; }
+int32_t nsHtml5UTF16Buffer::getLength() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_ub5_len(start, end);
+#else
+  return end - start;
+#endif
+}
 
 void nsHtml5UTF16Buffer::adjust(bool lastWasCR) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ub5_should_skip_lf(
+          lastWasCR ? 1u : 0u,
+          lastWasCR ? static_cast<uint16_t>(buffer[start]) : 0u) != 0u) {
+    start = fb_xpcom_ub5_inc_start(start);
+  }
+#else
   if (lastWasCR && buffer[start] == '\n') {
     start++;
   }
+#endif
 }
 
 void nsHtml5UTF16Buffer::setEnd(int32_t end) { this->end = end; }

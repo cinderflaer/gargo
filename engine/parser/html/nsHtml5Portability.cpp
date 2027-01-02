@@ -7,6 +7,9 @@
 #include "nsAtom.h"
 #include "nsHtml5TreeBuilder.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 nsAtom* nsHtml5Portability::newLocalNameFromBuffer(char16_t* buf,
                                                    int32_t length,
@@ -18,10 +21,17 @@ nsAtom* nsHtml5Portability::newLocalNameFromBuffer(char16_t* buf,
 nsHtml5String nsHtml5Portability::newStringFromBuffer(
     char16_t* buf, int32_t offset, int32_t length,
     nsHtml5TreeBuilder* treeBuilder, nsHtml5AtomTable* interner) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_hp5_zero_len(length) != 0u) {
+    return nsHtml5String::EmptyString();
+  }
+  if (fb_xpcom_hp5_has_interner(interner ? 1u : 0u) != 0u) {
+#else
   if (!length) {
     return nsHtml5String::EmptyString();
   }
   if (interner) {
+#endif
     MOZ_ASSERT(!offset);
     RefPtr<nsAtom> atom =
         interner->GetAtom(nsDependentSubstring(buf, buf + length));
@@ -56,7 +66,11 @@ jArray<char16_t, int32_t> nsHtml5Portability::newCharArrayFromString(
     nsHtml5String string) {
   MOZ_RELEASE_ASSERT(string);
   uint32_t len = string.Length();
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_RELEASE_ASSERT(fb_xpcom_hp5_len_lt_max(len) != 0u);
+#else
   MOZ_RELEASE_ASSERT(len < INT32_MAX);
+#endif
   jArray<char16_t, int32_t> arr = jArray<char16_t, int32_t>::newJArray(len);
   string.CopyToBuffer(arr);
   return arr;

@@ -17,6 +17,9 @@
 #include "nsHtml5TreeBuilder.h"
 #include "nsHtml5TreeOpExecutor.h"
 #include "nsHtml5UTF16Buffer.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -73,7 +76,11 @@ already_AddRefed<nsHtml5Parser> nsHtml5Module::NewHtml5Parser() {
 already_AddRefed<nsISerialEventTarget>
 nsHtml5Module::GetStreamParserEventTarget() {
   MOZ_ASSERT(sNsHtml5ModuleInitialized, "nsHtml5Module not initialized.");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_hm5_has_thread(sStreamParserThread ? 1u : 0u) != 0u) {
+#else
   if (sStreamParserThread) {
+#endif
     nsCOMPtr<nsISerialEventTarget> target = sStreamParserThread;
     return target.forget();
   }

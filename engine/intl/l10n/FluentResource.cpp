@@ -4,6 +4,9 @@
 
 #include "nsContentUtils.h"
 #include "FluentResource.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 
@@ -14,7 +17,13 @@ NS_IMPL_CYCLE_COLLECTION_WRAPPERCACHE(FluentResource, mParent)
 
 FluentResource::FluentResource(nsISupports* aParent,
                                const ffi::FluentResource* aRaw)
-    : mParent(aParent), mRaw(std::move(aRaw)), mHasErrors(false) {}
+    : mParent(aParent),
+      mRaw(std::move(aRaw)),
+#ifdef MOZ_FIREBLOOD_GECKO
+      mHasErrors(fb_xpcom_flr_init_err_flag() != 0u) {}
+#else
+      mHasErrors(false) {}
+#endif
 
 FluentResource::FluentResource(nsISupports* aParent, const nsACString& aSource)
     : mParent(aParent), mHasErrors(false) {
@@ -26,7 +35,11 @@ already_AddRefed<FluentResource> FluentResource::Constructor(
   RefPtr<FluentResource> res =
       new FluentResource(aGlobal.GetAsSupports(), aSource);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_flr_ctor_has_errs(res->mHasErrors ? 1u : 0u) != 0u) {
+#else
   if (res->mHasErrors) {
+#endif
     nsContentUtils::LogSimpleConsoleError(
         u"Errors encountered while parsing Fluent Resource."_ns, "chrome"_ns,
         false, true /* from chrome context*/);
@@ -36,7 +49,11 @@ already_AddRefed<FluentResource> FluentResource::Constructor(
 
 void FluentResource::TextElements(
     nsTArray<dom::FluentTextElementItem>& aElements, ErrorResult& aRv) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_flr_text_has_errs(mHasErrors ? 1u : 0u) != 0u) {
+#else
   if (mHasErrors) {
+#endif
     aRv.ThrowInvalidStateError("textElements don't exist due to parse error");
     return;
   }
@@ -45,7 +62,11 @@ void FluentResource::TextElements(
   ffi::fluent_resource_get_text_elements(mRaw, &elements);
 
   auto maybeAssign = [](dom::Optional<nsCString>& aDest, nsCString&& aSrc) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_flr_has_src_text(aSrc.IsEmpty() ? 1u : 0u) != 0u) {
+#else
     if (!aSrc.IsEmpty()) {
+#endif
       aDest.Construct() = std::move(aSrc);
     }
   };
