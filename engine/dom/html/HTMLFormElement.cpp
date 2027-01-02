@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/HTMLFormElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <utility>
 
 #include "Attr.h"
@@ -551,15 +555,26 @@ static bool CanSubmit(WidgetEvent& aEvent) {
 }
 
 void HTMLFormElement::GetEventTargetParent(EventChainPreVisitor& aVisitor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_form_is_submit_or_reset(
+          static_cast<uint32_t>(aVisitor.mEvent->mMessage),
+          static_cast<uint32_t>(eFormSubmit),
+          static_cast<uint32_t>(eFormReset))) {
+#else
   if (aVisitor.mEvent->mMessage == eFormSubmit ||
       aVisitor.mEvent->mMessage == eFormReset) {
+#endif
     aVisitor.mWantsWillHandleEvent = true;
     aVisitor.mWantsPostHandleEvent = true;
   }
   if (aVisitor.mEvent->mOriginalTarget == static_cast<nsIContent*>(this) &&
       CanSubmit(*aVisitor.mEvent)) {
     uint32_t msg = aVisitor.mEvent->mMessage;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_form_is_submit(msg, static_cast<uint32_t>(eFormSubmit))) {
+#else
     if (msg == eFormSubmit) {
+#endif
       if (mGeneratingSubmit) {
         aVisitor.mCanHandle = false;
         return;

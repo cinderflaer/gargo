@@ -4,6 +4,10 @@
 
 #include "mozilla/AnimationEventDispatcher.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "mozilla/AnimationUtils.h"
 #include "mozilla/Assertions.h"
 #include "mozilla/ContentEvents.h"
@@ -134,14 +138,27 @@ void AnimationEventInfo::MaybeAddMarker() const {
   if (mData.is<CssAnimationData>()) {
     const auto& data = mData.as<CssAnimationData>();
     const EventMessage message = data.mMessage;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_dom_aed_is_tracked_anim_msg(
+            static_cast<uint32_t>(message),
+            static_cast<uint32_t>(eAnimationCancel),
+            static_cast<uint32_t>(eAnimationEnd),
+            static_cast<uint32_t>(eAnimationIteration))) {
+#else
     if (message != eAnimationCancel && message != eAnimationEnd &&
         message != eAnimationIteration) {
+#endif
       return;
     }
     nsAutoCString name;
     data.mAnimationName->ToUTF8String(name);
     const TimeStamp startTime = [&] {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_aed_is_iteration(static_cast<uint32_t>(message),
+                                  static_cast<uint32_t>(eAnimationIteration))) {
+#else
       if (message == eAnimationIteration) {
+#endif
         if (auto* effect = mAnimation->GetEffect()) {
           return mScheduledEventTimeStamp -
                  TimeDuration(effect->GetComputedTiming().mDuration);

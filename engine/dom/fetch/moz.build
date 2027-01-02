@@ -52,15 +52,15 @@ IPDL_SOURCES += [
 ]
 
 LOCAL_INCLUDES += [
-    "/third_party/fireblood_gecko/include",
-    # For nsDOMSerializer
     "/dom/base",
-    # For HttpBaseChannel.h dependencies
     "/netwerk/base",
-    # For nsDataHandler.h
     "/netwerk/protocol/data",
-    # For HttpBaseChannel.h
     "/netwerk/protocol/http",
+    "/third_party/fireblood_gecko/include",
+    # For HttpBaseChannel.h
+    # For HttpBaseChannel.h dependencies
+    # For nsDataHandler.h
+    # For nsDOMSerializer
 ]
 
 BROWSER_CHROME_MANIFESTS += ["tests/browser.toml"]

@@ -4,6 +4,10 @@
 
 #include "XPathExpression.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include <utility>
 
 #include "XPathResult.h"
@@ -98,8 +102,13 @@ already_AddRefed<XPathResult> XPathExpression::EvaluateWithContext(
 
   uint16_t nodeType = aContextNode.NodeType();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xpe_is_text_or_cdata(nodeType, nsINode::TEXT_NODE,
+                                  nsINode::CDATA_SECTION_NODE)) {
+#else
   if (nodeType == nsINode::TEXT_NODE ||
       nodeType == nsINode::CDATA_SECTION_NODE) {
+#endif
     Text* textNode = aContextNode.GetAsText();
     MOZ_ASSERT(textNode);
 
@@ -111,11 +120,18 @@ already_AddRefed<XPathResult> XPathExpression::EvaluateWithContext(
 
     // XXX Need to get logical XPath text node for CDATASection
     //     and Text nodes.
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (!fb_dom_xpe_is_valid_ctx_node(
+                 nodeType, nsINode::DOCUMENT_NODE, nsINode::ELEMENT_NODE,
+                 nsINode::ATTRIBUTE_NODE, nsINode::COMMENT_NODE,
+                 nsINode::PROCESSING_INSTRUCTION_NODE)) {
+#else
   } else if (nodeType != nsINode::DOCUMENT_NODE &&
              nodeType != nsINode::ELEMENT_NODE &&
              nodeType != nsINode::ATTRIBUTE_NODE &&
              nodeType != nsINode::COMMENT_NODE &&
              nodeType != nsINode::PROCESSING_INSTRUCTION_NODE) {
+#endif
     aRv.Throw(NS_ERROR_DOM_NOT_SUPPORTED_ERR);
     return nullptr;
   }

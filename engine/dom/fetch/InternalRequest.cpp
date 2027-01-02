@@ -4,6 +4,10 @@
 
 #include "InternalRequest.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "InternalResponse.h"
 #include "mozilla/ErrorResult.h"
 #include "mozilla/RemoteLazyInputStreamChild.h"
@@ -436,10 +440,19 @@ bool InternalRequest::IsNavigationContentPolicy(
   // "location", "metarefresh", and "prerender".
   //
   // Note, all of these request types are effectively initiated by nsDocShell.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_irq_is_nav_content_policy(
+      static_cast<uint32_t>(aContentPolicyType),
+      static_cast<uint32_t>(nsIContentPolicy::TYPE_DOCUMENT),
+      static_cast<uint32_t>(nsIContentPolicy::TYPE_SUBDOCUMENT),
+      static_cast<uint32_t>(nsIContentPolicy::TYPE_INTERNAL_FRAME),
+      static_cast<uint32_t>(nsIContentPolicy::TYPE_INTERNAL_IFRAME));
+#else
   return aContentPolicyType == nsIContentPolicy::TYPE_DOCUMENT ||
          aContentPolicyType == nsIContentPolicy::TYPE_SUBDOCUMENT ||
          aContentPolicyType == nsIContentPolicy::TYPE_INTERNAL_FRAME ||
          aContentPolicyType == nsIContentPolicy::TYPE_INTERNAL_IFRAME;
+#endif
 }
 
 // static

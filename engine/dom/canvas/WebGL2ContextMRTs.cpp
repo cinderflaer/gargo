@@ -3,6 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "GLContext.h"
+
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #include "WebGL2Context.h"
 #include "WebGLFramebuffer.h"
 
@@ -47,10 +51,18 @@ bool WebGL2Context::ValidateClearBuffer(const GLenum buffer,
   if (fb) {
     if (!fb->ValidateClearBufferType(buffer, drawBuffer, funcType))
       return false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  } else if (fb_dom_wgl2mrt_is_color(buffer, LOCAL_GL_COLOR)) {
+#else
   } else if (buffer == LOCAL_GL_COLOR) {
+#endif
     if (drawBuffer != 0) return true;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wgl2mrt_is_none(mDefaultFB_DrawBuffer0, LOCAL_GL_NONE)) return true;
+#else
     if (mDefaultFB_DrawBuffer0 == LOCAL_GL_NONE) return true;
+#endif
 
     if (funcType != webgl::AttribBaseType::Float) {
       ErrorInvalidOperation(
@@ -76,21 +88,33 @@ void WebGL2Context::ClearBufferTv(GLenum buffer, GLint drawBuffer,
       return;
 
     case webgl::AttribBaseType::Float:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (!fb_dom_wgl2mrt_is_color_or_depth(buffer, LOCAL_GL_COLOR, LOCAL_GL_DEPTH)) {
+#else
       if (buffer != LOCAL_GL_COLOR && buffer != LOCAL_GL_DEPTH) {
+#endif
         ErrorInvalidEnum("`buffer` must be COLOR or DEPTH.");
         return;
       }
       break;
 
     case webgl::AttribBaseType::Int:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (!fb_dom_wgl2mrt_is_color_or_stencil(buffer, LOCAL_GL_COLOR, LOCAL_GL_STENCIL)) {
+#else
       if (buffer != LOCAL_GL_COLOR && buffer != LOCAL_GL_STENCIL) {
+#endif
         ErrorInvalidEnum("`buffer` must be COLOR or STENCIL.");
         return;
       }
       break;
 
     case webgl::AttribBaseType::Uint:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_wgl2mrt_is_not_color(buffer, LOCAL_GL_COLOR)) {
+#else
       if (buffer != LOCAL_GL_COLOR) {
+#endif
         ErrorInvalidEnum("`buffer` must be COLOR.");
         return;
       }
@@ -101,10 +125,18 @@ void WebGL2Context::ClearBufferTv(GLenum buffer, GLint drawBuffer,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!mBoundDrawFramebuffer && fb_dom_wgl2mrt_is_depth(buffer, LOCAL_GL_DEPTH) && mNeedsFakeNoDepth) {
+#else
   if (!mBoundDrawFramebuffer && buffer == LOCAL_GL_DEPTH && mNeedsFakeNoDepth) {
+#endif
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!mBoundDrawFramebuffer && fb_dom_wgl2mrt_is_stencil(buffer, LOCAL_GL_STENCIL) &&
+#else
   if (!mBoundDrawFramebuffer && buffer == LOCAL_GL_STENCIL &&
+#endif
       mNeedsFakeNoStencil) {
     return;
   }

@@ -27497,6 +27497,35 @@ uint32_t fb_dom_opt_add_reflow(uint32_t hint, uint32_t mask);
 uint32_t fb_dom_hce_add_reflow(uint32_t hint, uint32_t mask);
 uint32_t fb_dom_hce_add_visual(uint32_t hint, uint32_t mask);
 uint32_t fb_dom_wgpuc_has_transient_usage(uint32_t usage, uint32_t mask);
+/* GARGO DOM Wave 45 (1,037 -> 1,065): */
+uint32_t fb_dom_irq_is_nav_content_policy(uint32_t t, uint32_t doc, uint32_t subdoc, uint32_t frame, uint32_t iframe);
+uint32_t fb_dom_pim_is_pointer_down(uint32_t ev, uint32_t target);
+uint32_t fb_dom_pim_is_key_down(uint32_t ev, uint32_t target);
+uint32_t fb_dom_pim_is_key_press(uint32_t ev, uint32_t target);
+uint32_t fb_dom_pim_is_key_up(uint32_t ev, uint32_t target);
+uint32_t fb_dom_form_is_submit_or_reset(uint32_t msg, uint32_t sub, uint32_t rst);
+uint32_t fb_dom_form_is_submit(uint32_t msg, uint32_t sub);
+uint32_t fb_dom_aed_is_tracked_anim_msg(uint32_t msg, uint32_t cancel, uint32_t end, uint32_t iter);
+uint32_t fb_dom_aed_is_iteration(uint32_t msg, uint32_t iter);
+uint32_t fb_dom_xbe_is_mousedown(uint32_t msg, uint32_t target);
+uint32_t fb_dom_xbe_is_mouseup(uint32_t msg, uint32_t target);
+uint32_t fb_dom_xbe_is_keypress(uint32_t msg, uint32_t target);
+uint32_t fb_dom_wgl2mrt_is_color(uint32_t buf, uint32_t color);
+uint32_t fb_dom_wgl2mrt_is_none(uint32_t buf, uint32_t none_v);
+uint32_t fb_dom_wgl2mrt_is_color_or_depth(uint32_t buf, uint32_t color, uint32_t depth);
+uint32_t fb_dom_wgl2mrt_is_color_or_stencil(uint32_t buf, uint32_t color, uint32_t stencil);
+uint32_t fb_dom_wgl2mrt_is_not_color(uint32_t buf, uint32_t color);
+uint32_t fb_dom_wgl2mrt_is_depth(uint32_t buf, uint32_t depth);
+uint32_t fb_dom_wgl2mrt_is_stencil(uint32_t buf, uint32_t stencil);
+uint32_t fb_dom_txof_method_unset(uint32_t cur, uint32_t unset);
+uint32_t fb_dom_txof_omit_xml_unset(uint32_t cur, uint32_t unset);
+uint32_t fb_dom_txof_standalone_unset(uint32_t cur, uint32_t unset);
+uint32_t fb_dom_txof_indent_unset(uint32_t cur, uint32_t unset);
+uint32_t fb_dom_xpe_is_text_or_cdata(uint32_t nt, uint32_t txt, uint32_t cdata);
+uint32_t fb_dom_xpe_is_valid_ctx_node(uint32_t nt, uint32_t doc, uint32_t elem, uint32_t attr, uint32_t comm, uint32_t pi);
+uint32_t fb_dom_par_is_valid_data_type(uint32_t t, uint32_t gen, uint32_t card);
+uint32_t fb_dom_par_is_accepted(uint32_t st, uint32_t acc);
+uint32_t fb_dom_csn_is_tracked_action(uint32_t a, uint32_t del, uint32_t add, uint32_t chg);
 
 /* GARGO Wave 21 (xpcom/base, xpcom/io, intl/locale): */
 uint8_t fb_xpcom_log_level_byte(int32_t level);

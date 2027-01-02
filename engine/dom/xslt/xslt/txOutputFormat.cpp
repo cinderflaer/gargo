@@ -4,6 +4,10 @@
 
 #include "txOutputFormat.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "txExpandedName.h"
 #include "txXMLUtils.h"
 
@@ -32,16 +36,30 @@ void txOutputFormat::reset() {
 }
 
 void txOutputFormat::merge(txOutputFormat& aOutputFormat) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_txof_method_unset(static_cast<uint32_t>(mMethod), static_cast<uint32_t>(eMethodNotSet)))
+    mMethod = aOutputFormat.mMethod;
+#else
   if (mMethod == eMethodNotSet) mMethod = aOutputFormat.mMethod;
+#endif
 
   if (mVersion.IsEmpty()) mVersion = aOutputFormat.mVersion;
 
   if (mEncoding.IsEmpty()) mEncoding = aOutputFormat.mEncoding;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_txof_omit_xml_unset(static_cast<uint32_t>(mOmitXMLDeclaration), static_cast<uint32_t>(eNotSet)))
+#else
   if (mOmitXMLDeclaration == eNotSet)
+#endif
     mOmitXMLDeclaration = aOutputFormat.mOmitXMLDeclaration;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_txof_standalone_unset(static_cast<uint32_t>(mStandalone), static_cast<uint32_t>(eNotSet)))
+    mStandalone = aOutputFormat.mStandalone;
+#else
   if (mStandalone == eNotSet) mStandalone = aOutputFormat.mStandalone;
+#endif
 
   if (mPublicId.IsEmpty()) mPublicId = aOutputFormat.mPublicId;
 
@@ -55,7 +73,12 @@ void txOutputFormat::merge(txOutputFormat& aOutputFormat) {
     iter.remove();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_txof_indent_unset(static_cast<uint32_t>(mIndent), static_cast<uint32_t>(eNotSet)))
+    mIndent = aOutputFormat.mIndent;
+#else
   if (mIndent == eNotSet) mIndent = aOutputFormat.mIndent;
+#endif
 
   if (mMediaType.IsEmpty()) mMediaType = aOutputFormat.mMediaType;
 }

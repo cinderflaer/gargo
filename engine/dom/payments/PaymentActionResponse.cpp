@@ -4,6 +4,10 @@
 
 #include "PaymentActionResponse.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "BasicCardPayment.h"
 #include "PaymentRequestUtils.h"
 
@@ -22,8 +26,14 @@ PaymentResponseData::GetType(uint32_t* aType) {
 
 NS_IMETHODIMP
 PaymentResponseData::Init(const uint32_t aType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_dom_par_is_valid_data_type(
+          aType, nsIPaymentResponseData::GENERAL_RESPONSE,
+          nsIPaymentResponseData::BASICCARD_RESPONSE)) {
+#else
   if (aType != nsIPaymentResponseData::GENERAL_RESPONSE &&
       aType != nsIPaymentResponseData::BASICCARD_RESPONSE) {
+#endif
     return NS_ERROR_FAILURE;
   }
   mType = aType;
@@ -239,7 +249,12 @@ PaymentShowActionResponse::Init(const nsAString& aRequestId,
                                 const nsAString& aPayerName,
                                 const nsAString& aPayerEmail,
                                 const nsAString& aPayerPhone) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_par_is_accepted(aAcceptStatus,
+                             nsIPaymentActionResponse::PAYMENT_ACCEPTED)) {
+#else
   if (aAcceptStatus == nsIPaymentActionResponse::PAYMENT_ACCEPTED) {
+#endif
     NS_ENSURE_ARG_POINTER(aData);
   }
 

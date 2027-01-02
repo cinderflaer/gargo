@@ -4,6 +4,10 @@
 
 #include "CookieStoreNotifier.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "CookieChangeEvent.h"
 #include "CookieStore.h"
 #include "mozilla/dom/Document.h"
@@ -114,9 +118,17 @@ CookieStoreNotifier::Observe(nsISupports* aSubject, const char* aTopic,
   NS_ENSURE_TRUE(notification, NS_ERROR_FAILURE);
 
   auto action = notification->GetAction();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_dom_csn_is_tracked_action(
+          static_cast<uint32_t>(action),
+          static_cast<uint32_t>(nsICookieNotification::COOKIE_DELETED),
+          static_cast<uint32_t>(nsICookieNotification::COOKIE_ADDED),
+          static_cast<uint32_t>(nsICookieNotification::COOKIE_CHANGED))) {
+#else
   if (action != nsICookieNotification::COOKIE_DELETED &&
       action != nsICookieNotification::COOKIE_ADDED &&
       action != nsICookieNotification::COOKIE_CHANGED) {
+#endif
     return NS_OK;
   }
 

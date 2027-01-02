@@ -4,6 +4,10 @@
 
 #include "XULButtonElement.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #include "XULMenuParentElement.h"
 #include "XULPopupElement.h"
 #include "mozilla/Assertions.h"
@@ -367,14 +371,30 @@ void XULButtonElement::PostHandleEventForMenus(
   // the mousedown event that opened it. However, if a different mousedown event
   // occurs, just clear this flag.
   if (!gMenuJustOpenedOrClosedTime.IsNull()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_xbe_is_mousedown(static_cast<uint32_t>(event->mMessage),
+                                static_cast<uint32_t>(eMouseDown))) {
+#else
     if (event->mMessage == eMouseDown) {
+#endif
       gMenuJustOpenedOrClosedTime = TimeStamp();
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fb_dom_xbe_is_mouseup(static_cast<uint32_t>(event->mMessage),
+                                     static_cast<uint32_t>(eMouseUp))) {
+#else
     } else if (event->mMessage == eMouseUp) {
+#endif
       return;
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xbe_is_keypress(static_cast<uint32_t>(event->mMessage),
+                             static_cast<uint32_t>(eKeyPress)) &&
+      !IsDisabled()) {
+#else
   if (event->mMessage == eKeyPress && !IsDisabled()) {
+#endif
     WidgetKeyboardEvent* keyEvent = event->AsKeyboardEvent();
     uint32_t keyCode = keyEvent->mKeyCode;
 #ifdef XP_MACOSX
