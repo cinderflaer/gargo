@@ -17191,6 +17191,90 @@ int32_t fb_net_incdl_should_fetch_range(
     int32_t interval,
     int64_t current_size);
 
+/* Wave 67: CacheStorage, GetAddrInfo, nsBufferedStreams, PKCS11ModuleDB, ObliviousHttpChannel */
+int32_t fb_cache_stor_can_open(
+    uint8_t use_disk,
+    uint8_t use_mem,
+    uint8_t write_to_disk,
+    uint32_t flags,
+    uint32_t open_intercepted);
+
+uint16_t fb_net_gai_filter_family(
+    uint16_t addr_family,
+    uint16_t af_unspec,
+    uint16_t af_inet,
+    uint16_t af_inet6,
+    uint8_t skip_ipv6,
+    uint8_t* out_disable_ipv4);
+
+int32_t fb_net_gai_pr_flags(
+    uint32_t dns_flags,
+    uint32_t canon_flag,
+    uint32_t ai_addrconfig,
+    uint32_t ai_nocanon);
+
+int32_t fb_net_gai_override_match(
+    uint16_t req_family,
+    uint16_t af_unspec,
+    uint16_t ip_family);
+
+int32_t fb_net_gai_has_dns_flags(
+    uint32_t flags,
+    uint32_t mask);
+
+int32_t fb_net_bufstream_seek_abs(
+    int32_t whence,
+    int64_t offset,
+    int64_t buf_start,
+    uint32_t cursor,
+    int32_t seek_set,
+    int32_t seek_cur,
+    int32_t seek_end,
+    int64_t* out_abs);
+
+int32_t fb_net_bufstream_in_buf(
+    int64_t abs_pos,
+    int64_t buf_start,
+    uint32_t fill_point,
+    uint8_t is_eof,
+    uint32_t* out_off);
+
+int32_t fb_net_bufstream_align_pad(
+    uint64_t ptr_val,
+    uint32_t align_mask,
+    uint32_t rem,
+    uint32_t req_len,
+    uint32_t* out_pad);
+
+uint32_t fb_net_bufstream_clamp_chunk(
+    uint32_t count,
+    uint32_t limit,
+    uint32_t cursor);
+
+int32_t fb_net_bufstream_is_cloneable(
+    uint8_t has_buf,
+    int64_t buf_start);
+
+int64_t fb_net_bufstream_tell(
+    int64_t buf_start,
+    uint32_t cursor);
+
+int32_t fb_net_bufstream_need_fill(
+    int32_t whence,
+    int32_t seek_set,
+    int64_t offset);
+
+int32_t fb_sec_pk11db_is_root_certs_u16(
+    const uint16_t* ptr,
+    size_t len);
+
+int32_t fb_http_ohttp_is_2xx(
+    uint32_t status);
+
+int32_t fb_http_ohttp_merge_action(
+    uint8_t has_entry,
+    uint8_t merge);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

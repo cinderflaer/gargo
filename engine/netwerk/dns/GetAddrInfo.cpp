@@ -42,6 +42,9 @@
 #include "nsINetworkLinkService.h"
 #include "prerror.h"
 #include "prnetdb.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -330,6 +333,17 @@ _GetAddrInfo_Portable(const nsACString& aCanonHost, uint16_t aAddressFamily,
   // We accept the same aFlags that nsHostResolver::ResolveHost accepts, but we
   // need to translate the aFlags into a form that PR_GetAddrInfoByName
   // accepts.
+#ifdef MOZ_FIREBLOOD_GECKO
+  int prFlags = fb_net_gai_pr_flags(
+      aFlags, nsIDNSService::RESOLVE_CANONICAL_NAME,
+      static_cast<uint32_t>(PR_AI_ADDRCONFIG),
+      static_cast<uint32_t>(PR_AI_NOCANONNAME));
+  uint8_t fbDisableIPv4 = 0;
+  aAddressFamily = fb_net_gai_filter_family(
+      aAddressFamily, PR_AF_UNSPEC, PR_AF_INET, PR_AF_INET6,
+      SkipIPv6DNSLookup() ? 1u : 0u, &fbDisableIPv4);
+  bool disableIPv4 = fbDisableIPv4 != 0;
+#else
   int prFlags = PR_AI_ADDRCONFIG;
   if (!(aFlags & nsIDNSService::RESOLVE_CANONICAL_NAME)) {
     prFlags |= PR_AI_NOCANONNAME;
@@ -351,6 +365,7 @@ _GetAddrInfo_Portable(const nsACString& aCanonHost, uint16_t aAddressFamily,
       aAddressFamily = PR_AF_INET;
     }
   }
+#endif
 
 #if defined(DNSQUERY_AVAILABLE)
   if (StaticPrefs::network_dns_dns_query_single_label() &&
@@ -389,12 +404,21 @@ _GetAddrInfo_Portable(const nsACString& aCanonHost, uint16_t aAddressFamily,
   }
 
   nsAutoCString canonName;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_gai_has_dns_flags(aFlags, nsIDNSService::RESOLVE_CANONICAL_NAME)) {
+    canonName.Assign(PR_GetCanonNameFromAddrInfo(prai));
+  }
+
+  bool filterNameCollision = !fb_net_gai_has_dns_flags(
+      aFlags, nsIDNSService::RESOLVE_ALLOW_NAME_COLLISION);
+#else
   if (aFlags & nsIDNSService::RESOLVE_CANONICAL_NAME) {
     canonName.Assign(PR_GetCanonNameFromAddrInfo(prai));
   }
 
   bool filterNameCollision =
       !(aFlags & nsIDNSService::RESOLVE_ALLOW_NAME_COLLISION);
+#endif
   RefPtr<AddrInfo> ai(new AddrInfo(aCanonHost, prai, disableIPv4,
                                    filterNameCollision, canonName));
   PR_FreeAddrInfo(prai);
@@ -459,7 +483,11 @@ bool FindAddrOverride(const nsACString& aHost, uint16_t aAddressFamily,
 
   nsTArray<NetAddr> addresses;
   for (const auto& ip : *overrides) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_net_gai_override_match(aAddressFamily, AF_UNSPEC, ip.raw.family)) {
+#else
     if (aAddressFamily != AF_UNSPEC && ip.raw.family != aAddressFamily) {
+#endif
       continue;
     }
     addresses.AppendElement(ip);

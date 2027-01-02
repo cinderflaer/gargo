@@ -25,6 +25,9 @@
 #include "nss.h"
 #include "pk11pub.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #if defined(XP_MACOSX)
 #  include "nsIFile.h"
@@ -336,7 +339,13 @@ PKCS11ModuleDB::AddModule(const nsAString& aModuleName,
   // initialization code will unconditionally remove any module named "Root
   // Certs". We should prevent the user from adding an unrelated module named
   // "Root Certs" in the first place so PSM doesn't delete it. See bug 1406396.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_pk11db_is_root_certs_u16(
+          reinterpret_cast<const uint16_t*>(aModuleName.BeginReading()),
+          aModuleName.Length())) {
+#else
   if (aModuleName.EqualsLiteral("Root Certs")) {
+#endif
     return NS_ERROR_ILLEGAL_VALUE;
   }
 

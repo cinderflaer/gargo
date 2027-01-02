@@ -11,6 +11,9 @@
 #include "nsICacheEntryDoomCallback.h"
 #include "nsIURI.h"
 #include "nsNetUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -61,6 +64,15 @@ nsresult CacheStorage::AsyncOpenInternal(nsIURI* aURI,
                                          nsICacheEntryOpenCallback* aCallback) {
   if (!CacheStorageService::Self()) return NS_ERROR_NOT_INITIALIZED;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (MOZ_UNLIKELY(!fb_cache_stor_can_open(
+          CacheObserver::UseDiskCache() ? 1u : 0u,
+          CacheObserver::UseMemoryCache() ? 1u : 0u, mWriteToDisk ? 1u : 0u,
+          aFlags, OPEN_INTERCEPTED))) {
+    aCallback->OnCacheEntryAvailable(nullptr, false, NS_ERROR_NOT_AVAILABLE);
+    return NS_OK;
+  }
+#else
   if (MOZ_UNLIKELY(!CacheObserver::UseDiskCache()) && mWriteToDisk &&
       !(aFlags & OPEN_INTERCEPTED)) {
     aCallback->OnCacheEntryAvailable(nullptr, false, NS_ERROR_NOT_AVAILABLE);
@@ -72,6 +84,7 @@ nsresult CacheStorage::AsyncOpenInternal(nsIURI* aURI,
     aCallback->OnCacheEntryAvailable(nullptr, false, NS_ERROR_NOT_AVAILABLE);
     return NS_OK;
   }
+#endif
 
   NS_ENSURE_ARG(aCallback);
 

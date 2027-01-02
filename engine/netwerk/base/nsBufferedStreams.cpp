@@ -13,6 +13,9 @@
 #include "nsNetCID.h"
 #include "nsStreamUtils.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #ifdef DEBUG_brendan
 #  define METERING
@@ -136,6 +139,15 @@ nsBufferedStream::Seek(int32_t whence, int64_t offset) {
   }
 
   int64_t absPos = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_bufstream_seek_abs(
+          whence, offset, mBufferStartOffset, mCursor,
+          nsISeekableStream::NS_SEEK_SET, nsISeekableStream::NS_SEEK_CUR,
+          nsISeekableStream::NS_SEEK_END, &absPos)) {
+    MOZ_ASSERT_UNREACHABLE("bogus seek whence parameter");
+    return NS_ERROR_UNEXPECTED;
+  }
+#else
   switch (whence) {
     case nsISeekableStream::NS_SEEK_SET:
       absPos = offset;
@@ -152,6 +164,7 @@ nsBufferedStream::Seek(int32_t whence, int64_t offset) {
       MOZ_ASSERT_UNREACHABLE("bogus seek whence parameter");
       return NS_ERROR_UNEXPECTED;
   }
+#endif
 
   // Let mCursor point into the existing buffer if the new position is
   // between the current cursor and the mFillPoint "fencepost" -- the
@@ -160,8 +173,14 @@ nsBufferedStream::Seek(int32_t whence, int64_t offset) {
   // But if we're at EOF, make sure to pass the seek through to the
   // underlying stream, because it may have auto-closed itself and
   // needs to reopen.
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t offsetInBuffer = 0;
+  if (fb_net_bufstream_in_buf(absPos, mBufferStartOffset, mFillPoint,
+                              mEOF ? 1u : 0u, &offsetInBuffer)) {
+#else
   uint32_t offsetInBuffer = uint32_t(absPos - mBufferStartOffset);
   if (offsetInBuffer <= mFillPoint && !mEOF) {
+#endif
     METER(bufstats.mSeeksWithinBuffer++);
     mCursor = offsetInBuffer;
     return NS_OK;
@@ -195,8 +214,13 @@ nsBufferedStream::Seek(int32_t whence, int64_t offset) {
   // Recompute whether the offset we're seeking to is in our buffer.
   // Note that we need to recompute because Flush() might have
   // changed mBufferStartOffset.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_bufstream_in_buf(absPos, mBufferStartOffset, mFillPoint, 0u,
+                              &offsetInBuffer)) {
+#else
   offsetInBuffer = uint32_t(absPos - mBufferStartOffset);
   if (offsetInBuffer <= mFillPoint) {
+#endif
     // It's safe to just set mCursor to offsetInBuffer.  In particular, we
     // want to avoid calling Fill() here since we already have the data that
     // was seeked to and calling Fill() might auto-close our underlying
@@ -229,7 +253,12 @@ nsBufferedStream::Seek(int32_t whence, int64_t offset) {
   // If we seeked back to the start, then don't fill the buffer
   // right now in case this is a lazily-opened file stream.
   // We'll fill on the first read, like we did initially.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_bufstream_need_fill(whence, nsISeekableStream::NS_SEEK_SET,
+                                  offset)) {
+#else
   if (whence == nsISeekableStream::NS_SEEK_SET && offset == 0) {
+#endif
     return NS_OK;
   }
   return Fill();
@@ -242,9 +271,13 @@ nsBufferedStream::Tell(int64_t* result) {
     return NS_BASE_STREAM_CLOSED;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *result = fb_net_bufstream_tell(mBufferStartOffset, mCursor);
+#else
   int64_t result64 = mBufferStartOffset;
   result64 += mCursor;
   *result = result64;
+#endif
   return NS_OK;
 }
 
@@ -461,7 +494,11 @@ nsBufferedInputStream::ReadSegments(nsWriteSegmentFun writer, void* closure,
 
   nsresult rv = NS_OK;
   while (count > 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t amt = fb_net_bufstream_clamp_chunk(count, mFillPoint, mCursor);
+#else
     uint32_t amt = std::min(count, mFillPoint - mCursor);
+#endif
     if (amt > 0) {
       uint32_t read = 0;
       rv = writer(static_cast<nsIBufferedInputStream*>(this), closure,
@@ -559,6 +596,19 @@ nsBufferedInputStream::GetBuffer(uint32_t aLength, uint32_t aAlignMask) {
     rem = mFillPoint - mCursor;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t pad = 0;
+  if (!fb_net_bufstream_align_pad(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(buf)), aAlignMask,
+          rem, aLength, &pad)) {
+    return nullptr;
+  }
+  if (pad) {
+    memset(buf, 0, pad);
+    mCursor += pad;
+    buf += pad;
+  }
+#else
   uint32_t mod = (NS_PTR_TO_INT32(buf) & aAlignMask);
   if (mod) {
     uint32_t pad = aAlignMask + 1 - mod;
@@ -575,6 +625,7 @@ nsBufferedInputStream::GetBuffer(uint32_t aLength, uint32_t aAlignMask) {
   if (aLength > rem) {
     return nullptr;
   }
+#endif
   mGetBufferCount++;
   return buf;
 }
@@ -772,7 +823,11 @@ nsBufferedInputStream::GetCloneable(bool* aCloneable) {
   // If we don't have the buffer, the inputStream has been already closed.
   // If mBufferStartOffset is not 0, the stream has been seeked or read.
   // In both case the cloning is not supported.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_bufstream_is_cloneable(mBuffer ? 1u : 0u, mBufferStartOffset)) {
+#else
   if (!mBuffer || mBufferStartOffset) {
+#endif
     return NS_OK;
   }
 
@@ -788,7 +843,11 @@ NS_IMETHODIMP
 nsBufferedInputStream::Clone(nsIInputStream** aResult) {
   RecursiveMutexAutoLock lock(mMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_net_bufstream_is_cloneable(mBuffer ? 1u : 0u, mBufferStartOffset)) {
+#else
   if (!mBuffer || mBufferStartOffset) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -981,7 +1040,11 @@ nsBufferedOutputStream::Write(const char* buf, uint32_t count,
   }
 
   while (count > 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t amt = fb_net_bufstream_clamp_chunk(count, mBufferSize, mCursor);
+#else
     uint32_t amt = std::min(count, mBufferSize - mCursor);
+#endif
     if (amt > 0) {
       memcpy(mBuffer + mCursor, buf + written, amt);
       written += amt;
@@ -1107,7 +1170,11 @@ nsBufferedOutputStream::WriteSegments(nsReadSegmentFun reader, void* closure,
   }
 
   while (count > 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t left = fb_net_bufstream_clamp_chunk(count, mBufferSize, mCursor);
+#else
     uint32_t left = std::min(count, mBufferSize - mCursor);
+#endif
     if (left == 0) {
       rv = Flush();
       if (NS_FAILED(rv)) {
@@ -1162,6 +1229,19 @@ nsBufferedOutputStream::GetBuffer(uint32_t aLength, uint32_t aAlignMask) {
     rem = mBufferSize - mCursor;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t pad = 0;
+  if (!fb_net_bufstream_align_pad(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(buf)), aAlignMask,
+          rem, aLength, &pad)) {
+    return nullptr;
+  }
+  if (pad) {
+    memset(buf, 0, pad);
+    mCursor += pad;
+    buf += pad;
+  }
+#else
   uint32_t mod = (NS_PTR_TO_INT32(buf) & aAlignMask);
   if (mod) {
     uint32_t pad = aAlignMask + 1 - mod;
@@ -1178,6 +1258,7 @@ nsBufferedOutputStream::GetBuffer(uint32_t aLength, uint32_t aAlignMask) {
   if (aLength > rem) {
     return nullptr;
   }
+#endif
   mGetBufferCount++;
   return buf;
 }

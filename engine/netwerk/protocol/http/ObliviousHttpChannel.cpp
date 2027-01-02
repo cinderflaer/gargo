@@ -9,6 +9,9 @@
 #include "HttpLog.h"
 #include "nsIHttpHeaderVisitor.h"
 #include "nsStringStream.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -118,6 +121,18 @@ NS_IMETHODIMP
 ObliviousHttpChannel::SetRequestHeader(const nsACString& aHeader,
                                        const nsACString& aValue, bool aMerge) {
   mHeaders.WithEntryHandle(aHeader, [&aValue, aMerge](auto&& entry) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t fbAction =
+        fb_http_ohttp_merge_action(entry ? 1u : 0u, aMerge ? 1u : 0u);
+    if (fbAction == 0) {
+      entry.Insert(aValue);
+      return;
+    }
+    if (fbAction == 1) {
+      entry.Update(aValue);
+      return;
+    }
+#else
     if (!entry) {
       entry.Insert(aValue);
       return;
@@ -126,6 +141,7 @@ ObliviousHttpChannel::SetRequestHeader(const nsACString& aHeader,
       entry.Update(aValue);
       return;
     }
+#endif
     nsAutoCString newValue(*entry);
     newValue.AppendLiteral(", ");
     newValue.Append(aValue);
@@ -211,7 +227,11 @@ ObliviousHttpChannel::GetRequestSucceeded(bool* aRequestSucceeded) {
   if (NS_FAILED(rv)) {
     return rv;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  *aRequestSucceeded = fb_http_ohttp_is_2xx(responseStatus) != 0;
+#else
   *aRequestSucceeded = (responseStatus / 100) == 2;
+#endif
   return NS_OK;
 }
 
