@@ -986,8 +986,10 @@ void nsTSubstring<T>::StripChar(char_type aChar) {
           &fbNewLen);
     }
     if (fbRc == 0 && fbNewLen <= static_cast<uint64_t>(this->mLength)) {
-      this->mData[fbNewLen] = char_type(0);
-      this->mLength = static_cast<size_type>(fbNewLen);
+      if (fbNewLen < static_cast<uint64_t>(this->mLength)) {
+        this->mData[fbNewLen] = char_type(0);
+        this->mLength = static_cast<size_type>(fbNewLen);
+      }
       return;
     }
   }
@@ -1038,8 +1040,10 @@ void nsTSubstring<T>::StripChars(const char_type* aChars) {
           static_cast<uint64_t>(charsLen), &fbNewLen);
     }
     if (fbRc == 0 && fbNewLen <= static_cast<uint64_t>(this->mLength)) {
-      this->mData[fbNewLen] = char_type(0);
-      this->mLength = static_cast<size_type>(fbNewLen);
+      if (fbNewLen < static_cast<uint64_t>(this->mLength)) {
+        this->mData[fbNewLen] = char_type(0);
+        this->mLength = static_cast<size_type>(fbNewLen);
+      }
       return;
     }
   }
@@ -1124,8 +1128,10 @@ void nsTSubstring<T>::StripCRLF() {
           static_cast<uint64_t>(this->mLength), &fbNewLen);
     }
     if (fbRc == 0 && fbNewLen <= static_cast<uint64_t>(this->mLength)) {
-      this->mData[fbNewLen] = char_type(0);
-      this->mLength = static_cast<size_type>(fbNewLen);
+      if (fbNewLen < static_cast<uint64_t>(this->mLength)) {
+        this->mData[fbNewLen] = char_type(0);
+        this->mLength = static_cast<size_type>(fbNewLen);
+      }
       return;
     }
   }
@@ -1563,6 +1569,9 @@ void nsTSubstring<T>::StripWhitespace() {
 
 template <typename T>
 bool nsTSubstring<T>::StripWhitespace(const fallible_t&) {
+  if (this->mLength == 0) {
+    return true;
+  }
   if (!this->EnsureMutable()) {
     return false;
   }
@@ -1581,8 +1590,10 @@ bool nsTSubstring<T>::StripWhitespace(const fallible_t&) {
           static_cast<uint64_t>(this->mLength), &fbNewLen);
     }
     if (fbRc == 0 && fbNewLen <= static_cast<uint64_t>(this->mLength)) {
-      this->mData[fbNewLen] = char_type(0);
-      this->mLength = static_cast<size_type>(fbNewLen);
+      if (fbNewLen < static_cast<uint64_t>(this->mLength)) {
+        this->mData[fbNewLen] = char_type(0);
+        this->mLength = static_cast<size_type>(fbNewLen);
+      }
       return true;
     }
   }
@@ -1925,8 +1936,10 @@ void nsTSubstring<T>::CompressWhitespace(bool aTrimLeading,
           aTrimTrailing ? 1 : 0, &fbNewLen);
     }
     if (fbRc == 0 && fbNewLen <= static_cast<uint64_t>(this->mLength)) {
-      this->mData[fbNewLen] = char_type(0);
-      this->mLength = static_cast<size_type>(fbNewLen);
+      if (fbNewLen < static_cast<uint64_t>(this->mLength)) {
+        this->mData[fbNewLen] = char_type(0);
+        this->mLength = static_cast<size_type>(fbNewLen);
+      }
       return;
     }
   }

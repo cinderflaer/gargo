@@ -342,9 +342,11 @@ void CookieParser::ParseAttributes(nsCString& aCookieHeader,
   static const char kSecure[] = "secure";
   static const char kHttpOnly[] = "httponly";
   static const char kSameSite[] = "samesite";
+#ifndef MOZ_FIREBLOOD_GECKO
   static const char kSameSiteLax[] = "lax";
   static const char kSameSiteNone[] = "none";
   static const char kSameSiteStrict[] = "strict";
+#endif
   static const char kPartitioned[] = "partitioned";
 
   nsACString::const_char_iterator cookieStart;
