@@ -5320,6 +5320,16 @@ bool HTMLInputElement::IsValidDateTimeLocal(const nsAString& aValue) const {
 
 bool HTMLInputElement::ParseYear(const nsAString& aValue,
                                  uint32_t* aYear) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_html_parse_year_u16(
+        reinterpret_cast<const uint16_t*>(aValue.BeginReading()),
+        static_cast<uint64_t>(aValue.Length()), aYear);
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   if (aValue.Length() < 4) {
     return false;
   }
@@ -5330,6 +5340,16 @@ bool HTMLInputElement::ParseYear(const nsAString& aValue,
 
 bool HTMLInputElement::ParseMonth(const nsAString& aValue, uint32_t* aYear,
                                   uint32_t* aMonth) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_html_parse_month_u16(
+        reinterpret_cast<const uint16_t*>(aValue.BeginReading()),
+        static_cast<uint64_t>(aValue.Length()), aYear, aMonth);
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   // Parse the year, month values out a string formatted as 'yyyy-mm'.
   if (aValue.Length() < 7) {
     return false;
@@ -5351,6 +5371,16 @@ bool HTMLInputElement::ParseMonth(const nsAString& aValue, uint32_t* aYear,
 
 bool HTMLInputElement::ParseWeek(const nsAString& aValue, uint32_t* aYear,
                                  uint32_t* aWeek) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_html_parse_week_u16(
+        reinterpret_cast<const uint16_t*>(aValue.BeginReading()),
+        static_cast<uint64_t>(aValue.Length()), aYear, aWeek);
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   // Parse the year, month values out a string formatted as 'yyyy-Www'.
   if (aValue.Length() < 8) {
     return false;
@@ -5376,6 +5406,16 @@ bool HTMLInputElement::ParseWeek(const nsAString& aValue, uint32_t* aYear,
 
 bool HTMLInputElement::ParseDate(const nsAString& aValue, uint32_t* aYear,
                                  uint32_t* aMonth, uint32_t* aDay) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_html_parse_date_u16(
+        reinterpret_cast<const uint16_t*>(aValue.BeginReading()),
+        static_cast<uint64_t>(aValue.Length()), aYear, aMonth, aDay);
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   /*
    * Parse the year, month, day values out a date string formatted as
    * yyyy-mm-dd. -The year must be 4 or more digits long, and year > 0 -The
@@ -5405,6 +5445,24 @@ bool HTMLInputElement::ParseDateTimeLocal(const nsAString& aValue,
                                           uint32_t* aYear, uint32_t* aMonth,
                                           uint32_t* aDay,
                                           uint32_t* aTime) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    FbDateTimeLocal fb{};
+    const int32_t fbRc = fb_html_parse_datetime_local_u16(
+        reinterpret_cast<const uint16_t*>(aValue.BeginReading()),
+        static_cast<uint64_t>(aValue.Length()), &fb);
+    if (fbRc == 0) {
+      return false;
+    }
+    if (fbRc == 1) {
+      *aYear = fb.year;
+      *aMonth = fb.month;
+      *aDay = fb.day;
+      *aTime = fb.time_ms;
+      return true;
+    }
+  }
+#endif
   // Parse the year, month, day and time values out a string formatted as
   // 'yyyy-mm-ddThh:mm[:ss.s] or 'yyyy-mm-dd hh:mm[:ss.s]', where fractions of
   // seconds can be 1 to 3 digits.
@@ -5556,6 +5614,16 @@ bool HTMLInputElement::IsValidTime(const nsAString& aValue) const {
 
 /* static */
 bool HTMLInputElement::ParseTime(const nsAString& aValue, uint32_t* aResult) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_html_parse_time_u16(
+        reinterpret_cast<const uint16_t*>(aValue.BeginReading()),
+        static_cast<uint64_t>(aValue.Length()), aResult);
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   /* The string must have the following parts:
    * - HOURS: two digits, value being in [0, 23];
    * - Colon (:);
