@@ -1469,6 +1469,51 @@ bool nsDocShell::MaybeHandleSubframeHistory(
   // initial about:blank content viewer being created and mCurrentURI being
   // set. To handle this case we check if mCurrentURI is about:blank.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh3_is_existing_subframe(
+          mCurrentURI != nullptr,
+          mCurrentURI ? NS_IsAboutBlank(mCurrentURI) : true,
+          mLoadingEntry != nullptr, mActiveEntry != nullptr)) {
+    if (fb_media_dsh3_no_hist_behavior(aLoadState->HistoryBehavior())) {
+      BusyFlags parentBusy = parentDS->GetBusyFlags();
+      BusyFlags selfBusy = GetBusyFlags();
+
+      if (fb_media_dsh3_is_busy(parentBusy, selfBusy, BUSY_FLAGS_BUSY)) {
+        aLoadState->SetLoadType(LOAD_NORMAL_REPLACE);
+        aLoadState->ClearLoadIsFromSessionHistory();
+      }
+    }
+    return false;
+  }
+
+  // This is a newly created frame. Check for exception cases first.
+  // By default the subframe will inherit the parent's loadType.
+  if (fb_media_dsh3_sh_normal_parent(aLoadState->LoadIsFromSessionHistory(),
+                                     parentLoadType, LOAD_NORMAL, LOAD_LINK)) {
+    bool inOnLoadHandler = false;
+    parentDS->GetIsExecutingOnLoadHandler(&inOnLoadHandler);
+    if (fb_media_dsh3_in_onload_handler(inOnLoadHandler)) {
+      aLoadState->SetLoadType(LOAD_NORMAL_REPLACE);
+      aLoadState->ClearLoadIsFromSessionHistory();
+    }
+  } else if (fb_media_dsh3_is_refresh(parentLoadType, LOAD_REFRESH)) {
+    aLoadState->ClearLoadIsFromSessionHistory();
+  } else if (fb_media_dsh3_is_bypass_or_sh_reload(
+                 parentLoadType, aLoadState->LoadIsFromSessionHistory(),
+                 LOAD_BYPASS_HISTORY, LOAD_CMD_HISTORY, LOAD_RELOAD_NORMAL,
+                 LOAD_RELOAD_CHARSET_CHANGE,
+                 LOAD_RELOAD_CHARSET_CHANGE_BYPASS_CACHE,
+                 LOAD_RELOAD_CHARSET_CHANGE_BYPASS_PROXY_AND_CACHE)) {
+    aLoadState->SetLoadType(parentLoadType);
+  } else if (fb_media_dsh3_is_error_page(parentLoadType, LOAD_ERROR_PAGE)) {
+    aLoadState->SetLoadType(LOAD_BYPASS_HISTORY);
+  } else if (fb_media_dsh3_is_reload_bypass(
+                 parentLoadType, LOAD_RELOAD_BYPASS_CACHE,
+                 LOAD_RELOAD_BYPASS_PROXY,
+                 LOAD_RELOAD_BYPASS_PROXY_AND_CACHE)) {
+    aLoadState->SetLoadType(parentLoadType);
+  }
+#else
   if (mCurrentURI &&
       (!NS_IsAboutBlank(mCurrentURI) || mLoadingEntry || mActiveEntry)) {
     // This is a pre-existing subframe. If
@@ -1538,6 +1583,7 @@ bool nsDocShell::MaybeHandleSubframeHistory(
     // bypasses the cache and/or proxy
     aLoadState->SetLoadType(parentLoadType);
   }
+#endif
 
   return false;
 }
@@ -1569,6 +1615,68 @@ void nsDocShell::FirePageHideNotificationInternal(
   // 5.2 Set navigable's ongoing navigation to null.
   SetOngoingNavigation(Nothing());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh3_can_fire_pagehide(mDocumentViewer != nullptr,
+                                      mFiredUnloadEvent)) {
+    nsCOMPtr<nsIDocumentViewer> viewer(mDocumentViewer);
+    mFiredUnloadEvent = true;
+
+    if (fb_media_dsh3_has_timing(mTiming != nullptr)) {
+      mTiming->NotifyUnloadEventStart();
+    }
+
+    viewer->PageHide(true);
+
+    if (fb_media_dsh3_has_timing_end(mTiming != nullptr)) {
+      mTiming->NotifyUnloadEventEnd();
+    }
+
+    AutoTArray<nsCOMPtr<nsIDocShell>, 8> kids;
+    uint32_t n = mChildList.Length();
+    kids.SetCapacity(n);
+    for (uint32_t i = 0; i < n; i++) {
+      kids.AppendElement(do_QueryInterface(ChildAt(i)));
+    }
+
+    n = kids.Length();
+    for (uint32_t i = 0; i < n; ++i) {
+      RefPtr<nsDocShell> child = static_cast<nsDocShell*>(kids[i].get());
+      if (fb_media_dsh3_has_child(child != nullptr)) {
+        child->FirePageHideNotificationInternal(true);
+      }
+    }
+
+    if (fb_media_dsh3_check_dyn_entries(aSkipCheckingDynEntries)) {
+      RefPtr<ChildSHistory> rootSH = GetRootSessionHistory();
+      if (fb_media_dsh3_has_root_sh(rootSH != nullptr)) {
+        if (fb_media_dsh3_has_active_entry(mActiveEntry != nullptr)) {
+          mBrowsingContext->RemoveDynEntriesFromActiveSessionHistoryEntry();
+        }
+      }
+    }
+
+    DetachEditorFromWindow();
+  }
+}
+
+void nsDocShell::ThawFreezeNonRecursive(bool aThaw) {
+  MOZ_ASSERT(mozilla::BFCacheInParent());
+
+  if (!fb_media_dsh3_has_script_global(mScriptGlobal != nullptr)) {
+    return;
+  }
+
+  if (RefPtr<nsGlobalWindowInner> inner =
+          nsGlobalWindowInner::Cast(mScriptGlobal->GetCurrentInnerWindow());
+      fb_media_dsh3_has_inner_win(inner != nullptr)) {
+    if (fb_media_dsh3_is_thaw(aThaw)) {
+      inner->Thaw(false);
+    } else {
+      inner->Freeze(false);
+    }
+  }
+}
+#else
   if (mDocumentViewer && !mFiredUnloadEvent) {
     // Keep an explicit reference since calling PageHide could release
     // mDocumentViewer
@@ -1638,6 +1746,7 @@ void nsDocShell::ThawFreezeNonRecursive(bool aThaw) {
     }
   }
 }
+#endif
 
 // Returns the Navigation object of aDocument's window, or null.
 static Navigation* NavigationOfDocument(Document* aDocument) {
@@ -1663,7 +1772,11 @@ static LoadingSessionHistoryInfo CreateLoadingEntryForJavascriptURL(
                           aActiveEntry ? aActiveEntry->GetPolicyContainer()
                                        : aOldDocument.GetPolicyContainer(),
                           NS_ConvertUTF16toUTF8(contentType));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh3_has_active_for_js(aActiveEntry != nullptr)) {
+#else
   if (aActiveEntry) {
+#endif
     info.NavigationKey() = aActiveEntry->NavigationKey();
     const nsCOMPtr<nsIReferrerInfo> referrerInfo =
         aActiveEntry->GetReferrerInfo();
@@ -1682,6 +1795,21 @@ static LoadingSessionHistoryInfo CreateLoadingEntryForJavascriptURL(
   // The old document might not have entries, in which case the new entry gets
   // appended.
   bool replaced = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (RefPtr<Navigation> navigation = NavigationOfDocument(&aOldDocument);
+      fb_media_dsh3_has_nav(navigation != nullptr)) {
+    nsTArray<RefPtr<NavigationHistoryEntry>> oldEntries;
+    navigation->Entries(oldEntries);
+    for (const auto& entry : oldEntries) {
+      const bool isReplaced =
+          entry->SessionHistoryInfo()->NavigationKey() == info.NavigationKey();
+      replaced |= isReplaced;
+      loadingEntry.mContiguousEntries.AppendElement(
+          isReplaced ? info : *entry->SessionHistoryInfo());
+    }
+  }
+  if (fb_media_dsh3_not_replaced(replaced)) {
+#else
   if (RefPtr<Navigation> navigation = NavigationOfDocument(&aOldDocument)) {
     nsTArray<RefPtr<NavigationHistoryEntry>> oldEntries;
     navigation->Entries(oldEntries);
@@ -1694,6 +1822,7 @@ static LoadingSessionHistoryInfo CreateLoadingEntryForJavascriptURL(
     }
   }
   if (!replaced) {
+#endif
     loadingEntry.mContiguousEntries.AppendElement(info);
   }
   return loadingEntry;
@@ -1703,6 +1832,18 @@ void nsDocShell::FirePageSwapWithoutTransition(
     const mozilla::dom::SessionHistoryInfo* aPageSwapTargetInfo,
     NavigationType aNavigationType) {
   // https://html.spec.whatwg.org/#fire-the-pageswap-event
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh3_skip_pageswap(
+          StaticPrefs::dom_viewTransitions_cross_document_enabled(),
+          mDocumentViewer != nullptr, mFiredCrossDocPageSwap)) {
+    return;
+  }
+  RefPtr<Navigation> navigation =
+      NavigationOfDocument(mDocumentViewer->GetDocument());
+  if (!fb_media_dsh3_has_nav_ps(navigation != nullptr)) {
+    return;
+  }
+#else
   if (!StaticPrefs::dom_viewTransitions_cross_document_enabled() ||
       !mDocumentViewer || mFiredCrossDocPageSwap) {
     return;
@@ -1712,6 +1853,7 @@ void nsDocShell::FirePageSwapWithoutTransition(
   if (!navigation) {
     return;
   }
+#endif
   // The other pageswap paths skip once this is set.
   mFiredCrossDocPageSwap = true;
   navigation->FirePageSwapEvent(
@@ -1723,6 +1865,26 @@ void nsDocShell::MaybeFirePageSwapOnDeactivate(
     const mozilla::dom::SessionHistoryInfo* aPageSwapTargetInfo,
     NavigationType aNavigationType) {
   // https://html.spec.whatwg.org/#fire-the-pageswap-event
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh3_fired_cross_ps(mFiredCrossDocPageSwap)) {
+    mFiredCrossDocPageSwap = false;
+    return;
+  }
+  if (fb_media_dsh3_skip_deact_ps(
+          StaticPrefs::dom_viewTransitions_cross_document_enabled(),
+          mBrowsingContext != nullptr,
+          mBrowsingContext ? mBrowsingContext->IsTop() : false,
+          mDocumentViewer != nullptr)) {
+    return;
+  }
+  // Nothing is captured, so drop params that an aborted navigation left.
+  Document::ClearCrossDocViewTransitionParams(mBrowsingContext->BrowserId());
+  RefPtr<Navigation> navigation =
+      NavigationOfDocument(mDocumentViewer->GetDocument());
+  if (!fb_media_dsh3_has_nav_deact(navigation != nullptr)) {
+    return;
+  }
+#else
   if (mFiredCrossDocPageSwap) {
     mFiredCrossDocPageSwap = false;
     return;
@@ -1738,6 +1900,7 @@ void nsDocShell::MaybeFirePageSwapOnDeactivate(
   if (!navigation) {
     return;
   }
+#endif
   navigation->FirePageSwapEvent(
       aPageSwapTargetInfo, aNavigationType,
       /* aCanHaveActivation = */ aPageSwapTargetInfo != nullptr, nullptr);
@@ -1773,6 +1936,27 @@ void nsDocShell::BeginDeferredOutboundCrossDocumentViewTransition(
 
   // Skip the transition if the pageswap handler ran too long. The capture
   // timer does not cover the time spent in the handler.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool timedOut = fb_media_dsh3_vt_timed_out(
+      (TimeStamp::Now() - pageSwapStart).ToMilliseconds(),
+      StaticPrefs::dom_viewTransitions_cross_document_pageswap_timeout_ms());
+
+  if (fb_media_dsh3_vt_skip(
+          timedOut, outboundVT != nullptr,
+          oldDoc->GetActiveViewTransition() == outboundVT)) {
+    if (fb_media_dsh3_vt_call_skip(
+            timedOut, outboundVT != nullptr,
+            oldDoc->GetActiveViewTransition() == outboundVT)) {
+      outboundVT->SkipTransition(SkipTransitionReason::Timeout);
+    }
+    if (fb_media_dsh3_vt_is_top(mBrowsingContext->IsTop())) {
+      Document::ClearCrossDocViewTransitionParams(
+          mBrowsingContext->BrowserId());
+    }
+    aProceed(false);
+    return;
+  }
+#else
   const bool timedOut =
       (TimeStamp::Now() - pageSwapStart).ToMilliseconds() >
       StaticPrefs::dom_viewTransitions_cross_document_pageswap_timeout_ms();
@@ -1793,6 +1977,7 @@ void nsDocShell::BeginDeferredOutboundCrossDocumentViewTransition(
     aProceed(false);
     return;
   }
+#endif
 
   // Capture in the next rendering update. The new document takes the params
   // at its reveal, and StopInternal drops them if the navigation is aborted.
@@ -1802,6 +1987,24 @@ void nsDocShell::BeginDeferredOutboundCrossDocumentViewTransition(
   outboundVT->BeginDeferredOutboundCapture(
       [proceed = std::move(aProceed), isTop, browserId, aSnapshotTargetTabId,
        self](UniquePtr<ViewTransitionParams>&& aParams) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_media_dsh3_vt_has_params_and_tab(aParams != nullptr,
+                                                aSnapshotTargetTabId)) {
+          if (RefPtr<BrowserChild> target =
+                  BrowserChild::FindBrowserChild(TabId(aSnapshotTargetTabId))) {
+            widget::PuppetWidget* puppet = target->WebWidget();
+            if (fb_media_dsh3_vt_has_puppet_wr(
+                    puppet != nullptr,
+                    puppet ? puppet->HasWindowRenderer() : false)) {
+              ViewTransition::AdoptOldSnapshots(puppet->GetWindowRenderer(),
+                                                aParams->namedElements);
+            }
+          } else {
+            aParams = nullptr;
+          }
+        }
+        const bool captured = fb_media_dsh3_vt_captured(aParams != nullptr);
+#else
         if (aParams && aSnapshotTargetTabId) {
           // The new document, restored from BFCache, draws through that
           // tab's WebRender bridge. Move the snapshots there while this
@@ -1819,6 +2022,7 @@ void nsDocShell::BeginDeferredOutboundCrossDocumentViewTransition(
           }
         }
         const bool captured = !!aParams;
+#endif
         if (aParams) {
           if (isTop) {
             // Top-level: route via the browser id so the params survive the
@@ -1841,6 +2045,67 @@ void nsDocShell::FirePageHideShowNonRecursive(
     NavigationType aNavigationType) {
   MOZ_ASSERT(mozilla::BFCacheInParent());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_dsh3_phs_has_viewer(mDocumentViewer != nullptr)) {
+    return;
+  }
+
+  nsCOMPtr<nsIDocumentViewer> viewer(mDocumentViewer);
+  if (fb_media_dsh3_phs_is_show(aShow)) {
+    viewer->SetIsHidden(false);
+    mRefreshURIList = std::move(mBFCachedRefreshURIList);
+    RefreshURIFromQueue();
+    mFiredUnloadEvent = false;
+    RefPtr<Document> doc = viewer->GetDocument();
+    if (fb_media_dsh3_phs_has_doc(doc != nullptr)) {
+      doc->NotifyActivityChanged();
+      nsCOMPtr<nsPIDOMWindowInner> inner =
+          mScriptGlobal ? mScriptGlobal->GetCurrentInnerWindow() : nullptr;
+      if (mBrowsingContext->IsTop()) {
+        doc->NotifyPossibleTitleChange(false);
+        doc->SetLoadingOrRestoredFromBFCacheTimeStampToNow();
+        if (inner) {
+          Performance* performance = inner->GetPerformance();
+          if (fb_media_dsh3_phs_has_perf(performance != nullptr)) {
+            performance->GetDOMTiming()->NotifyRestoreStart();
+          }
+        }
+      }
+
+      nsCOMPtr<nsIChannel> channel = doc->GetChannel();
+      if (fb_media_dsh3_phs_has_channel(channel != nullptr)) {
+        SetLoadType(LOAD_HISTORY);
+        mEODForCurrentDocument = false;
+        mIsRestoringDocument = true;
+        mLoadGroup->AddRequest(channel, nullptr);
+        nsCOMPtr<nsIURI> uri;
+        if (fb_media_dsh3_phs_has_frag(doc->FragmentDirective() != nullptr)) {
+          uri = mActiveEntry ? mActiveEntry->GetURI() : nullptr;
+        }
+        if (fb_media_dsh3_phs_no_uri(uri != nullptr)) {
+          uri = doc->GetDocumentURI();
+        }
+        SetCurrentURI(uri, channel, true, false, 0);
+        mLoadGroup->RemoveRequest(channel, nullptr, NS_OK);
+        mIsRestoringDocument = false;
+      }
+      RefPtr<PresShell> presShell = GetPresShell();
+      if (fb_media_dsh3_phs_has_pres(presShell != nullptr)) {
+        presShell->Thaw(false);
+      }
+
+      if (inner) {
+        inner->FireDelayedDOMEvents(false);
+      }
+    }
+  } else if (fb_media_dsh3_phs_not_fired(mFiredUnloadEvent)) {
+    if (fb_media_dsh3_phs_has_refresh_list(mRefreshURIList != nullptr)) {
+      RefreshURIToQueue();
+      mBFCachedRefreshURIList = std::move(mRefreshURIList);
+    } else {
+      mBFCachedRefreshURIList = std::move(mSavedRefreshURIList);
+    }
+#else
   if (!mDocumentViewer) {
     return;
   }
@@ -1919,6 +2184,7 @@ void nsDocShell::FirePageHideShowNonRecursive(
       // calling SuspendRefreshURIs, which calls RefreshURIToQueue.
       mBFCachedRefreshURIList = std::move(mSavedRefreshURIList);
     }
+#endif
 
     mFiredUnloadEvent = true;
 
@@ -1955,7 +2221,11 @@ nsDocShell::DispatchLocationChangeEvent() {
 NS_IMETHODIMP
 nsDocShell::StartDelayedAutoplayMediaComponents() {
   RefPtr<nsPIDOMWindowOuter> outerWindow = GetWindow();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_dsh3_phs_has_outer_win(outerWindow != nullptr)) {
+#else
   if (outerWindow) {
+#endif
     outerWindow->ActivateMediaComponents();
   }
   return NS_OK;

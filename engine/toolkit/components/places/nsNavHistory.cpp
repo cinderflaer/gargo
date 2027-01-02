@@ -769,7 +769,11 @@ nsNavHistory::ExecuteQuery(nsINavHistoryQuery* aQuery,
 
   Maybe<nsCString> targetFolderGuid =
       GetSimpleBookmarksQueryParent(query, options);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvh2_target_is_some(targetFolderGuid.isSome())) {
+#else
   if (targetFolderGuid.isSome()) {
+#endif
     int32_t targetFolderType = 0;
     int64_t targetFolderId = -1;
     nsCString targetFolderTitle;
@@ -800,7 +804,11 @@ nsNavHistory::ExecuteQuery(nsINavHistoryQuery* aQuery,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvh2_no_root_node(rootNode != nullptr)) {
+#else
   if (!rootNode) {
+#endif
     // Either this is not a folder shortcut, or is a broken one.  In both cases
     // just generate a query node.
     nsAutoCString queryUri;
@@ -846,9 +854,15 @@ static bool IsOptimizableHistoryQuery(
       0)
     return false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvh2_opt_excl_items(aOptions->ExcludeItems())) return false;
+
+  if (fb_media_nvh2_opt_incl_hidden(aOptions->IncludeHidden())) return false;
+#else
   if (aOptions->ExcludeItems()) return false;
 
   if (aOptions->IncludeHidden()) return false;
+#endif
 
   if (fb_media_nh_visits_range_set(aQuery->MinVisits(), aQuery->MaxVisits()) !=
       0)
@@ -862,9 +876,18 @@ static bool IsOptimizableHistoryQuery(
                                 aQuery->EndTimeReference()) != 0)
     return false;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_nvh2_opt_has_search(aQuery->SearchTerms().IsEmpty()))
+    return false;
+
+  if (fb_media_nvh2_opt_has_domain(aQuery->DomainIsHost(),
+                                   aQuery->Domain().IsEmpty()))
+    return false;
+#else
   if (!aQuery->SearchTerms().IsEmpty()) return false;
 
   if (aQuery->DomainIsHost() || !aQuery->Domain().IsEmpty()) return false;
+#endif
 
   if (fb_media_nh_has_elems(static_cast<uint64_t>(aQuery->Parents().Length())) !=
       0)
