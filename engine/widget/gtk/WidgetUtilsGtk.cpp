@@ -32,6 +32,10 @@
 #include "nsXPCOMCID.h"
 #include "nsXULAppAPI.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 #ifdef MOZ_ENABLE_DBUS
 #  include "mozilla/ClearOnShutdown.h"
 #  include "mozilla/widget/AsyncDBus.h"
@@ -351,6 +355,9 @@ bool ShouldUsePortal(PortalKind aPortalKind) {
     return 2;
   }();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_widget_gtk_portal_resolve_pref(pref, autoBehavior ? 1 : 0) != 0;
+#else
   switch (pref) {
     case 0:
       return false;
@@ -359,6 +366,7 @@ bool ShouldUsePortal(PortalKind aPortalKind) {
     default:
       return autoBehavior;
   }
+#endif
 }
 
 nsTArray<nsCString> ParseTextURIList(const nsACString& aData) {
@@ -626,6 +634,14 @@ bool IsKdeDesktopEnvironment() {
 bool IsGamescopeSession() {
   static bool sIsGamescope = [] {
     const char* env = getenv("XDG_CURRENT_DESKTOP");
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!env) {
+      return false;
+    }
+    return fb_widget_gtk_desktop_has_gamescope(
+               reinterpret_cast<const uint8_t*>(env),
+               static_cast<uint64_t>(strlen(env))) != 0;
+#else
     nsDependentCString currentDesktop(env ? env : "");
     for (const auto& token : currentDesktop.Split(':')) {
       if (token.EqualsLiteral("gamescope")) {
@@ -633,6 +649,7 @@ bool IsGamescopeSession() {
       }
     }
     return false;
+#endif
   }();
   return sIsGamescope;
 }
@@ -681,6 +698,10 @@ void FindLatestUserTime(GdkDisplay* aDisplay, uintptr_t aWindow,
     for (unsigned int i = 0; i < numberOfChildren; i++) {
       uint32_t userTime = GetWindowUserTime(aDisplay, children[i]);
       if (userTime != 0) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        *aLatestTime =
+            fb_widget_gtk_x11_time_newer(aCurrentTime, userTime, *aLatestTime);
+#else
         // X11 timestamps wrap every 2^32 milliseconds. Interpret times within
         // half a period of the server time, and normalize future times to now.
         if (aCurrentTime - userTime > G_MAXUINT32 / 2) {
@@ -690,6 +711,7 @@ void FindLatestUserTime(GdkDisplay* aDisplay, uintptr_t aWindow,
             aCurrentTime - userTime < aCurrentTime - *aLatestTime) {
           *aLatestTime = userTime;
         }
+#endif
       }
       FindLatestUserTime(aDisplay, children[i], aCurrentTime, aLatestTime);
     }

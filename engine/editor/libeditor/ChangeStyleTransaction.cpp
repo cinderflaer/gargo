@@ -22,6 +22,10 @@
 #include "nsStyledElement.h"      // for nsStyledElement.
 #include "nsUnicharUtils.h"       // for nsCaseInsensitiveStringComparator
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 
 using namespace dom;
@@ -94,6 +98,15 @@ NS_IMPL_RELEASE_INHERITED(ChangeStyleTransaction, EditTransactionBase)
 // aValueList.
 bool ChangeStyleTransaction::ValueIncludes(const nsACString& aValueList,
                                            const nsACString& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const nsPromiseFlatCString flatList(aValueList);
+  const nsPromiseFlatCString flatValue(aValue);
+  return fb_widget_editor_css_list_includes_ci(
+             reinterpret_cast<const uint8_t*>(flatList.get()),
+             static_cast<uint64_t>(flatList.Length()),
+             reinterpret_cast<const uint8_t*>(flatValue.get()),
+             static_cast<uint64_t>(flatValue.Length())) != 0;
+#else
   nsAutoCString valueList(aValueList);
   bool result = false;
 
@@ -127,6 +140,7 @@ bool ChangeStyleTransaction::ValueIncludes(const nsACString& aValueList,
     start = ++end;
   }
   return result;
+#endif
 }
 
 NS_IMETHODIMP ChangeStyleTransaction::DoTransaction() {
@@ -298,6 +312,19 @@ NS_IMETHODIMP ChangeStyleTransaction::RedoTransaction() {
 void ChangeStyleTransaction::BuildTextDecorationValueToSet(
     const nsACString& aCurrentValues, const nsACString& aAddingValues,
     nsACString& aOutValues) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const nsPromiseFlatCString flatCur(aCurrentValues);
+  const nsPromiseFlatCString flatAdd(aAddingValues);
+  const uint32_t curFlags = fb_widget_editor_text_dec_flags_ci(
+      reinterpret_cast<const uint8_t*>(flatCur.get()),
+      static_cast<uint64_t>(flatCur.Length()));
+  const uint32_t addFlags = fb_widget_editor_text_dec_flags_ci(
+      reinterpret_cast<const uint8_t*>(flatAdd.get()),
+      static_cast<uint64_t>(flatAdd.Length()));
+  const uint32_t outFlags = fb_widget_editor_text_dec_combine(curFlags, addFlags, 0);
+  BuildTextDecorationValue((outFlags & 1) != 0, (outFlags & 2) != 0,
+                           (outFlags & 4) != 0, aOutValues);
+#else
   const bool underline = ValueIncludes(aCurrentValues, "underline"_ns) ||
                          ValueIncludes(aAddingValues, "underline"_ns);
   const bool overline = ValueIncludes(aCurrentValues, "overline"_ns) ||
@@ -307,12 +334,26 @@ void ChangeStyleTransaction::BuildTextDecorationValueToSet(
   // FYI: Don't refer aCurrentValues which may refer same instance as
   // aOutValues.
   BuildTextDecorationValue(underline, overline, lineThrough, aOutValues);
+#endif
 }
 
 // static
 void ChangeStyleTransaction::BuildTextDecorationValueToRemove(
     const nsACString& aCurrentValues, const nsACString& aRemovingValues,
     nsACString& aOutValues) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const nsPromiseFlatCString flatCur(aCurrentValues);
+  const nsPromiseFlatCString flatRem(aRemovingValues);
+  const uint32_t curFlags = fb_widget_editor_text_dec_flags_ci(
+      reinterpret_cast<const uint8_t*>(flatCur.get()),
+      static_cast<uint64_t>(flatCur.Length()));
+  const uint32_t remFlags = fb_widget_editor_text_dec_flags_ci(
+      reinterpret_cast<const uint8_t*>(flatRem.get()),
+      static_cast<uint64_t>(flatRem.Length()));
+  const uint32_t outFlags = fb_widget_editor_text_dec_combine(curFlags, remFlags, 1);
+  BuildTextDecorationValue((outFlags & 1) != 0, (outFlags & 2) != 0,
+                           (outFlags & 4) != 0, aOutValues);
+#else
   const bool underline = ValueIncludes(aCurrentValues, "underline"_ns) &&
                          !ValueIncludes(aRemovingValues, "underline"_ns);
   const bool overline = ValueIncludes(aCurrentValues, "overline"_ns) &&
@@ -322,6 +363,7 @@ void ChangeStyleTransaction::BuildTextDecorationValueToRemove(
   // FYI: Don't refer aCurrentValues which may refer same instance as
   // aOutValues.
   BuildTextDecorationValue(underline, overline, lineThrough, aOutValues);
+#endif
 }
 
 void ChangeStyleTransaction::BuildTextDecorationValue(bool aUnderline,

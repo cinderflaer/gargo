@@ -29,6 +29,10 @@
 #include "nsINode.h"
 #include "nsAString.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 
 using namespace dom;
@@ -277,6 +281,13 @@ nsresult DeleteRangeTransaction::AppendTransactionToDeleteText(
   // If the node is a text node, then delete text before or after the point.
   Text& textNode = *aMaybePointInText.ContainerAs<Text>();
   uint32_t startOffset, numToDelete;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_editor_delete_text_span(
+          aMaybePointInText.Offset(), textNode.TextDataLength(),
+          nsIEditor::eNext == aAction ? 1 : 0, &startOffset, &numToDelete)) {
+    return NS_OK;
+  }
+#else
   if (nsIEditor::eNext == aAction) {
     startOffset = aMaybePointInText.Offset();
     numToDelete = textNode.TextDataLength() - startOffset;
@@ -288,6 +299,7 @@ nsresult DeleteRangeTransaction::AppendTransactionToDeleteText(
   if (!numToDelete) {
     return NS_OK;
   }
+#endif
 
   RefPtr<DeleteTextTransaction> deleteTextTransaction =
       DeleteTextTransaction::MaybeCreate(*mEditorBase, textNode, startOffset,

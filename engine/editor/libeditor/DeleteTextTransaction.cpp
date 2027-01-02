@@ -19,6 +19,10 @@
 #include "nsISupportsImpl.h"
 #include "nsAString.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 namespace mozilla {
 
 using namespace dom;
@@ -53,10 +57,18 @@ DeleteTextTransaction::MaybeCreateForPreviousCharacter(EditorBase& aEditorBase,
 
   uint32_t length = 1;
   uint32_t offset = aOffset - 1;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_widget_editor_prev_char_step_u16(
+          reinterpret_cast<const uint16_t*>(data.get()), data.Length(), aOffset,
+          &offset, &length)) {
+    return nullptr;
+  }
+#else
   if (offset && mozilla::IsSurrogatePair(data[offset - 1], data[offset])) {
     ++length;
     --offset;
   }
+#endif
   return DeleteTextTransaction::MaybeCreate(aEditorBase, aTextNode, offset,
                                             length);
 }
@@ -72,11 +84,19 @@ DeleteTextTransaction::MaybeCreateForNextCharacter(EditorBase& aEditorBase,
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t length = fb_widget_editor_next_char_step_u16(
+      reinterpret_cast<const uint16_t*>(data.get()), data.Length(), aOffset);
+  if (!length) {
+    return nullptr;
+  }
+#else
   uint32_t length = 1;
   if (aOffset + 1 < data.Length() &&
       mozilla::IsSurrogatePair(data[aOffset], data[aOffset + 1])) {
     ++length;
   }
+#endif
   return DeleteTextTransaction::MaybeCreate(aEditorBase, aTextNode, aOffset,
                                             length);
 }

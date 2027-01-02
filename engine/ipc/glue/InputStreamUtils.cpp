@@ -36,6 +36,10 @@
 #include "nsStringStream.h"
 #include "nsXULAppAPI.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::dom;
 
@@ -90,9 +94,16 @@ void InputStreamHelper::SerializeInputStreamAsPipe(nsIInputStream* aInputStream,
     length = -1;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t capacity = shared_memory::PageAlignedSize(
+      static_cast<uint32_t>(fb_widget_ipc_pipe_clamp_capacity(
+          length, static_cast<uint32_t>(kDefaultDataPipeCapacity),
+          static_cast<uint32_t>(kMaxSizedDataPipeCapacity))));
+#else
   const uint32_t capacity = shared_memory::PageAlignedSize(
       std::clamp(length, static_cast<int64_t>(kDefaultDataPipeCapacity),
                  static_cast<int64_t>(kMaxSizedDataPipeCapacity)));
+#endif
 
   RefPtr<DataPipeSender> sender;
   RefPtr<DataPipeReceiver> receiver;

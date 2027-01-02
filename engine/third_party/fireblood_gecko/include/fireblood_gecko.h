@@ -13932,6 +13932,90 @@ uint8_t fb_widget_gtk_printer_name_changed(
 
 int32_t fb_widget_cups_paper_set_cap(int32_t paper_count);
 
+/* Wave 16: ChangeStyle/DeleteText/DeleteRange, InputStreamUtils, ScreenManager, DMABuf/WidgetUtilsGtk, TextAttrs (Pure Blood) */
+uint8_t fb_widget_editor_css_list_includes_ci(
+    const uint8_t *list_ptr,
+    uint64_t list_len,
+    const uint8_t *val_ptr,
+    uint64_t val_len);
+
+uint32_t fb_widget_editor_text_dec_flags_ci(
+    const uint8_t *list_ptr,
+    uint64_t list_len);
+
+uint32_t fb_widget_editor_text_dec_combine(
+    uint32_t cur_flags,
+    uint32_t delta_flags,
+    uint8_t is_remove);
+
+uint8_t fb_widget_editor_prev_char_step_u16(
+    const uint16_t *data_ptr,
+    uint32_t len,
+    uint32_t offset,
+    uint32_t *out_offset,
+    uint32_t *out_len);
+
+uint32_t fb_widget_editor_next_char_step_u16(
+    const uint16_t *data_ptr,
+    uint32_t len,
+    uint32_t offset);
+
+uint8_t fb_widget_editor_delete_text_span(
+    uint32_t offset,
+    uint32_t text_len,
+    uint8_t is_next,
+    uint32_t *out_start,
+    uint32_t *out_count);
+
+int64_t fb_widget_ipc_pipe_clamp_capacity(
+    int64_t length,
+    uint32_t default_cap,
+    uint32_t max_cap);
+
+uint32_t fb_widget_screen_rect_intersect_area(
+    int32_t rx,
+    int32_t ry,
+    int32_t rw,
+    int32_t rh,
+    int32_t sx,
+    int32_t sy,
+    int32_t sw,
+    int32_t sh);
+
+uint32_t fb_widget_screen_rect_dist_sq(
+    int32_t rx,
+    int32_t ry,
+    int32_t rw,
+    int32_t rh,
+    int32_t sx,
+    int32_t sy,
+    int32_t sw,
+    int32_t sh);
+
+uint64_t fb_widget_dmabuf_mod_pack(
+    uint32_t modifier_hi,
+    uint32_t modifier_lo);
+
+uint8_t fb_widget_dmabuf_table_index_valid(
+    uint16_t index,
+    uint32_t table_size,
+    uint32_t entry_size);
+
+uint8_t fb_widget_gtk_desktop_has_gamescope(
+    const uint8_t *env_ptr,
+    uint64_t env_len);
+
+uint32_t fb_widget_gtk_x11_time_newer(
+    uint32_t current_time,
+    uint32_t user_time,
+    uint32_t latest_time);
+
+uint8_t fb_widget_gtk_portal_resolve_pref(
+    int32_t pref,
+    uint8_t auto_behavior);
+
+int32_t fb_widget_a11y_px_to_pt_rounded(float px);
+
 /* Wave 47: StandardURL, Cache2 Metadata/Chunk/Telemetry/AltData & TXTToHTML (Pure Blood) */
 int32_t fb_url_is_ascii_domain_safe(
     const uint8_t *host_ptr,

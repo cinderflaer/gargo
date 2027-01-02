@@ -12,6 +12,9 @@
 #ifdef MOZ_WAYLAND
 #  include "mozilla/WidgetUtilsGtk.h"
 #endif /* MOZ_WAYLAND */
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 static mozilla::LazyLogModule sScreenLog("WidgetScreen");
 
@@ -159,9 +162,14 @@ already_AddRefed<Screen> ScreenManager::ScreenForRect(
     x = y = width = height = 0;
     screen->GetRectDisplayPix(&x, &y, &width, &height);
     // calculate the surface area
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t tempArea = fb_widget_screen_rect_intersect_area(
+        aRect.x, aRect.y, aRect.width, aRect.height, x, y, width, height);
+#else
     DesktopIntRect screenRect(x, y, width, height);
     screenRect.IntersectRect(screenRect, aRect);
     uint32_t tempArea = screenRect.Area();
+#endif
     if (tempArea > area) {
       which = screen.get();
       area = tempArea;
@@ -183,6 +191,10 @@ already_AddRefed<Screen> ScreenManager::ScreenForRect(
     x = y = width = height = 0;
     screen->GetRectDisplayPix(&x, &y, &width, &height);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t tempDistance = fb_widget_screen_rect_dist_sq(
+        aRect.x, aRect.y, aRect.width, aRect.height, x, y, width, height);
+#else
     uint32_t distanceX = 0;
     if (aRect.x > (x + width)) {
       distanceX = aRect.x - (x + width);
@@ -198,6 +210,7 @@ already_AddRefed<Screen> ScreenManager::ScreenForRect(
     }
 
     uint32_t tempDistance = distanceX * distanceX + distanceY * distanceY;
+#endif
     if (tempDistance < distance) {
       which = screen.get();
       distance = tempDistance;

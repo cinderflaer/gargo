@@ -29,6 +29,10 @@
 #include "GfxInfo.h"
 #include "mozilla/Components.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla::gfx;
 
 // DMABufDevice.h is included only once by the unified build so redefine
@@ -66,10 +70,19 @@ class DMABufFormatTable final {
   }
 
   bool GetFormat(uint16_t aIndex, uint32_t* aFormat, uint64_t* aModifier) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_widget_dmabuf_table_index_valid(
+            aIndex, static_cast<uint32_t>(mSize),
+            static_cast<uint32_t>(sizeof(DRMFormatTableEntry)))) {
+      gfxCriticalNote << "Wrong DRM DMABuf format index!";
+      return false;
+    }
+#else
     if (aIndex >= mSize / sizeof(DRMFormatTableEntry)) {
       gfxCriticalNote << "Wrong DRM DMABuf format index!";
       return false;
     }
+#endif
     *aFormat = mData[aIndex].mFormat;
     *aModifier = mData[aIndex].mModifier;
     return true;
@@ -311,7 +324,11 @@ static void dmabuf_v3_modifiers(void* data,
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint64_t modifier = fb_widget_dmabuf_mod_pack(modifier_hi, modifier_lo);
+#else
   uint64_t modifier = ((uint64_t)modifier_hi << 32) | modifier_lo;
+#endif
   LOGDMABUF(("DMABuf format 0x%x modifier %" PRIx64, format, modifier));
 
   dmabuf->GetPendingDMABufFeedback()->PendingTranche()->AddFormat(format,

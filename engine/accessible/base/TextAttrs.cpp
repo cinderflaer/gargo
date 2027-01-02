@@ -16,6 +16,10 @@
 #include "nsFontMetrics.h"
 #include "nsLayoutUtils.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
+
 using namespace mozilla;
 using namespace mozilla::a11y;
 
@@ -311,7 +315,11 @@ void TextAttrsMgr::FontSizeTextAttr::ExposeValue(AccAttributes* aAttributes,
   // XXX todo: consider sharing this code with layout module? (bug 474621)
   float px = NSAppUnitsToFloatPixels(aValue, mozilla::AppUnitsPerCSSPixel());
   // Each pt is 4/3 of a CSS pixel.
+#ifdef MOZ_FIREBLOOD_GECKO
+  FontSize fontSize{fb_widget_a11y_px_to_pt_rounded(px)};
+#else
   FontSize fontSize{NS_lround(px * 3 / 4)};
+#endif
 
   aAttributes->SetAttribute(nsGkAtoms::font_size, fontSize);
 }

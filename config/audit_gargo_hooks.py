@@ -45,9 +45,15 @@ PP_RE = re.compile(r"#\s*(if|ifdef|ifndef|elif|elifdef|elifndef|else|endif)\b(.*
 FINAL_LIB_RE = re.compile(r'FINAL_LIBRARY\s*=\s*["\']([^"\']+)["\']')
 FIREBLOOD_UNIT_RE = re.compile(r"^Fireblood.*\.(cpp|cc)$")
 
-# Local C++ helper identifiers inside Fireblood*.cpp that share the fb_ prefix
-# without being C-ABI exports are excluded ONLY if defined in the same file.
-LOCAL_FUNC_DEF_RE = re.compile(r"\b(fb_[a-zA-Z0-9_]+)\s*\([^;]*\)\s*\{")
+# Match genuine local C++ helper definitions (e.g. `static bool fb_helper(...) {`)
+# without falsely matching control-flow calls such as `if (fb_export(...)) {` or
+# `switch (fb_export(...)) {`. Declared C-ABI exports are also always excluded
+# from `local_defs` below.
+LOCAL_FUNC_DEF_RE = re.compile(
+    r"(?m)^[ \t]*(?:(?:static|inline|constexpr|consteval|MOZ_ALWAYS_INLINE|template\s*<[^>]*>)[ \t]+)*"
+    r"(?!(?:if|else|for|while|switch|return|catch|case|do|try)\b)"
+    r"(?:[\w:*&<>]+[ \t]+)+(fb_[a-zA-Z0-9_]+)\s*\([^;{}]*\)\s*(?:const\s*)?(?:noexcept\s*)?\{"
+)
 
 
 def strip_comments_preserve_lines(text: str) -> str:
@@ -238,7 +244,7 @@ def audit_repo(repo_root: str, octopus_header: str | None = None) -> int:
             clean = strip_comments_preserve_lines(raw)
             clean_lines = clean.splitlines()
             raw_lines = raw.splitlines()
-            local_defs = set(LOCAL_FUNC_DEF_RE.findall(clean))
+            local_defs = set(LOCAL_FUNC_DEF_RE.findall(clean)) - declared_exports
 
             if re.search(r'#\s*include\s*"fireblood_gecko\.h"', clean):
                 local_mb = os.path.join(dirpath, "moz.build")
@@ -351,6 +357,106 @@ def audit_repo(repo_root: str, octopus_header: str | None = None) -> int:
     return 0
 
 
+def run_self_test() -> int:
+    """Verify audit_gargo_hooks catches control-flow fb_* calls without false skips."""
+    import tempfile
+
+    def _run_case(
+        name: str,
+        src: str,
+        moz_build: str = 'FINAL_LIBRARY = "xul"\nLOCAL_INCLUDES += ["/third_party/fireblood_gecko/include"]\n',
+        filename: str = "widget/TestUnit.cpp",
+        expect_rc: int = 0,
+        expect_substr: str = "",
+    ) -> list[str]:
+        import io
+        from contextlib import redirect_stderr, redirect_stdout
+
+        with tempfile.TemporaryDirectory() as td:
+            hdr_dir = os.path.join(td, "engine", "third_party", "fireblood_gecko", "include")
+            os.makedirs(hdr_dir, exist_ok=True)
+            with open(os.path.join(hdr_dir, "fireblood_gecko.h"), "w", encoding="utf-8") as f:
+                f.write("int32_t fb_declared(void);\n")
+            src_path = os.path.join(td, "engine", filename)
+            os.makedirs(os.path.dirname(src_path), exist_ok=True)
+            with open(src_path, "w", encoding="utf-8") as f:
+                f.write(src)
+            mb_path = os.path.join(os.path.dirname(src_path), "moz.build")
+            with open(mb_path, "w", encoding="utf-8") as f:
+                f.write(moz_build)
+            out_buf = io.StringIO()
+            err_buf = io.StringIO()
+            with redirect_stdout(out_buf), redirect_stderr(err_buf):
+                rc = audit_repo(td)
+            combined = out_buf.getvalue() + err_buf.getvalue()
+            errs: list[str] = []
+            if rc != expect_rc:
+                errs.append(f"{name}: expected rc={expect_rc}, got {rc}\n{combined}")
+            if expect_substr and expect_substr not in combined:
+                errs.append(f"{name}: missing {expect_substr!r} in output:\n{combined}")
+            return errs
+
+    failures: list[str] = []
+    # 1. Guarded if (fb_declared()) { must PASS and be counted (1 unique / 1 call).
+    failures += _run_case(
+        "guarded_if",
+        '#include "fireblood_gecko.h"\nvoid f() {\n#ifdef MOZ_FIREBLOOD_GECKO\n  if (fb_declared()) {\n  }\n#endif\n}\n',
+        expect_rc=0,
+        expect_substr="1 unique wired exports | 1 active fb_* call sites",
+    )
+    # 2. Guarded switch (fb_declared()) { must PASS and be counted (1 unique / 1 call).
+    failures += _run_case(
+        "guarded_switch",
+        '#include "fireblood_gecko.h"\nvoid f() {\n#ifdef MOZ_FIREBLOOD_GECKO\n  switch (fb_declared()) {\n  default: break;\n  }\n#endif\n}\n',
+        expect_rc=0,
+        expect_substr="1 unique wired exports | 1 active fb_* call sites",
+    )
+    # 3. Unguarded if (fb_declared()) { must FAIL with unguarded_fb_call.
+    failures += _run_case(
+        "unguarded_if",
+        '#include "fireblood_gecko.h"\nvoid f() {\n  if (fb_declared()) {\n  }\n}\n',
+        expect_rc=1,
+        expect_substr="[unguarded_fb_call] 1",
+    )
+    # 4. Unguarded switch (fb_declared()) { must FAIL with unguarded_fb_call.
+    failures += _run_case(
+        "unguarded_switch",
+        '#include "fireblood_gecko.h"\nvoid f() {\n  switch (fb_declared()) {\n  default: break;\n  }\n}\n',
+        expect_rc=1,
+        expect_substr="[unguarded_fb_call] 1",
+    )
+    # 5. Guarded undeclared if (fb_unknown()) { must FAIL with undeclared_fb_export.
+    failures += _run_case(
+        "undeclared_if",
+        '#include "fireblood_gecko.h"\nvoid f() {\n#ifdef MOZ_FIREBLOOD_GECKO\n  if (fb_unknown()) {\n  }\n#endif\n}\n',
+        expect_rc=1,
+        expect_substr="[undeclared_fb_export] 1",
+    )
+    # 6. Non-xul guarded if (fb_declared()) { without IMPL_LIBXUL must FAIL.
+    failures += _run_case(
+        "non_xul_if",
+        '#include "fireblood_gecko.h"\nvoid f() {\n#ifdef MOZ_FIREBLOOD_GECKO\n  if (fb_declared()) {\n  }\n#endif\n}\n',
+        moz_build='FINAL_LIBRARY = "other"\nLOCAL_INCLUDES += ["/third_party/fireblood_gecko/include"]\n',
+        expect_rc=1,
+        expect_substr="[non_xul_missing_impl_libxul] 1",
+    )
+    # 7. Genuine local C++ helper inside Fireblood*.cpp must still be ignored.
+    failures += _run_case(
+        "local_helper_def",
+        'static bool fb_local_helper(int x) {\n  return x > 0;\n}\nint g() { return fb_local_helper(1); }\n',
+        moz_build='if CONFIG["MOZ_FIREBLOOD_GECKO"]:\n  UNIFIED_SOURCES += ["FirebloodLocal.cpp"]\nFINAL_LIBRARY = "xul"\n',
+        filename="widget/FirebloodLocal.cpp",
+        expect_rc=0,
+        expect_substr="0 unique wired exports | 0 active fb_* call sites",
+    )
+    if failures:
+        for msg in failures:
+            print(f"SELF-TEST FAIL: {msg}", file=sys.stderr)
+        return 1
+    print("SELF-TEST PASS: 7/7 cases.")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument(
@@ -363,7 +469,14 @@ def main() -> int:
         default=None,
         help="Optional path to octopus/include/fireblood_gecko.h to verify byte-identical parity",
     )
+    ap.add_argument(
+        "--self-test",
+        action="store_true",
+        help="Run built-in regression self-tests and exit",
+    )
     args = ap.parse_args()
+    if args.self_test:
+        return run_self_test()
     return audit_repo(os.path.abspath(args.root), octopus_header=args.octopus_header)
 
 
