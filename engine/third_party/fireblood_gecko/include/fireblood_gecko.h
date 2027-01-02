@@ -40184,6 +40184,59 @@ int32_t fb_mod_spwu4_word_start_set(int32_t ws);
 int32_t fb_mod_spwu4_index_pos(uint64_t idx);
 int32_t fb_mod_spwu4_special_word_state(int32_t not_eof, int32_t is_special);
 
+
+/* Wave 107: +50 zero-alloc O(1) fb_mod_* exports (2001 -> 2051) */
+int32_t fb_mod_hun_cache_gt_10(uint64_t count);
+int32_t fb_mod_hun_not_empty_res(int32_t res, int32_t empty_val);
+int32_t fb_mod_hun_ready_codec(int32_t has_hun, int32_t has_enc, int32_t has_dec);
+int32_t fb_mod_hun_no_dot_pos(int32_t dot_pos);
+int32_t fb_mod_hun_empty_charset_word(int32_t empty, uint32_t first_ch);
+int32_t fb_mod_wmed_has_win_a(int32_t has_info, int32_t has_win);
+int32_t fb_mod_wmed_has_win_b(int32_t has_info, int32_t has_win);
+int32_t fb_mod_wmed_has_win_c(int32_t has_info, int32_t has_win);
+int32_t fb_mod_wmed_skip_type_mismatch(int32_t all_wins, int32_t type_eq);
+int32_t fb_mod_wmed_has_filter(uint32_t flt, uint32_t none_val);
+int32_t fb_mod_wmed_skip_closed_win(int32_t skip_flag, int32_t is_closed);
+int32_t fb_mod_urlp_crc_mismatch(uint32_t crc, uint32_t expected);
+int32_t fb_mod_urlp_already_init_res(uint32_t rv, uint32_t not_init);
+int32_t fb_mod_urlp_need_start_reader(int32_t has_thr, int32_t reader_init, int32_t s_init);
+int32_t fb_mod_urlp_startup_done_or_uninit(int32_t done, int32_t reader_init);
+int32_t fb_mod_urlp_match_gre_prefix(uint64_t prefix_len, int32_t starts);
+int32_t fb_mod_urlp_match_app_prefix(uint64_t prefix_len, int32_t starts);
+int32_t fb_mod_urlp_is_not_init(uint32_t rv, uint32_t not_init);
+int32_t fb_mod_urlp_is_forget_read(uint32_t read_type, uint32_t forget_val);
+int32_t fb_mod_wni3_main_proc_only_skip(int32_t main_only, int32_t is_parent);
+int32_t fb_mod_wni3_reuse_second_set(int32_t preserve, uint64_t uniq_cnt, uint64_t second_cnt);
+int32_t fb_mod_wni3_array_empty(uint64_t len);
+int32_t fb_mod_wni3_too_many_ifaces(uint64_t len, uint64_t max_minus_1);
+int32_t fb_mod_wni3_multi_slots(uint64_t slots);
+int32_t fb_mod_wni3_other_at_max(uint64_t count, uint64_t max_val);
+int32_t fb_mod_oattr_clear_fpd_a(int32_t fp_enabled, int32_t top_level, int32_t forced);
+int32_t fb_mod_oattr_clear_fpd_b(int32_t fp_enabled, int32_t top_level, int32_t forced);
+int32_t fb_mod_oattr_non_default_ucid(uint32_t ucid, uint32_t def_ucid);
+int32_t fb_mod_oattr_pkey_too_short(uint64_t len);
+int32_t fb_mod_oattr_pkey_bad_parens(uint32_t first_ch, uint32_t last_ch);
+int32_t fb_mod_oattr_is_field_zero(uint64_t idx);
+int32_t fb_mod_oattr_no_port(int32_t port);
+int32_t fb_mod_nxpc_dom_global_a(uint32_t flags, uint32_t mask);
+int32_t fb_mod_nxpc_dom_global_b(uint32_t flags, uint32_t mask);
+int32_t fb_mod_nxpc_include_components(uint32_t flags, uint32_t mask);
+int32_t fb_mod_nxpc_fire_new_global(uint32_t flags, uint32_t mask);
+int32_t fb_mod_nxpc_id_len_ne_1(uint64_t len);
+int32_t fb_mod_nxpc_not_wn_reflector(int32_t has_obj, int32_t is_wn);
+int32_t fb_mod_nxpc_ok_non_prim_rval(int32_t succeeded, int32_t is_prim);
+int32_t fb_mod_exph_is_reflector_tag(uint32_t tag, uint32_t ref_tag);
+int32_t fb_mod_exph_is_blob_tag(uint32_t tag, uint32_t blob_tag);
+int32_t fb_mod_exph_wrap_reflector(int32_t wrap_opt, int32_t is_ref);
+int32_t fb_mod_exph_freeze_obj(int32_t deep_freeze, int32_t is_obj);
+int32_t fb_mod_exph_no_scope_or_fn(int32_t has_scope, int32_t has_fn);
+int32_t fb_mod_exph_define_scripted_proxy(int32_t define, int32_t is_proxy);
+int32_t fb_mod_jarc4_is_proc_file(int32_t has_file, int32_t is_proc);
+int32_t fb_mod_jarc4_zero_len_or_fail(int64_t content_len, int32_t failed);
+int32_t fb_mod_jarc4_fail_or_no_file(int32_t failed, int32_t has_file);
+int32_t fb_mod_jarc4_no_data_or_fail(int32_t on_data, int32_t failed);
+int32_t fb_mod_jarc4_sink_and_ok(int32_t has_sink, int32_t succeeded);
+
 #ifdef __cplusplus
 }
 #endif

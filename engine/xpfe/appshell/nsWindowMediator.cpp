@@ -240,7 +240,11 @@ nsWindowMediator::GetMostRecentWindow(const char16_t* inType,
   // Find the most window with the highest time stamp that matches
   // the requested type
   nsWindowInfo* info = MostRecentWindowInfo(inType, WindowMediatorFilter::None);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wmed_has_win_a(info ? 1 : 0, (info && info->mWindow) ? 1 : 0) != 0) {
+#else
   if (info && info->mWindow) {
+#endif
     nsCOMPtr<nsPIDOMWindowOuter> DOMWindow;
     if (NS_SUCCEEDED(GetDOMWindow(info->mWindow, DOMWindow))) {
       DOMWindow.forget(outWindow);
@@ -285,7 +289,11 @@ nsWindowMediator::GetMostRecentNonPBWindow(const char16_t* aType,
       MostRecentWindowInfo(aType, WindowMediatorFilter::SkipPrivateBrowsing |
                                       WindowMediatorFilter::SkipClosed);
   nsCOMPtr<nsPIDOMWindowOuter> domWindow;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wmed_has_win_b(info ? 1 : 0, (info && info->mWindow) ? 1 : 0) != 0) {
+#else
   if (info && info->mWindow) {
+#endif
     GetDOMWindow(info->mWindow, domWindow);
   }
 
@@ -307,7 +315,11 @@ nsWindowMediator::GetMostRecentWindowBy(const char16_t* aType, uint8_t aFilter,
   nsWindowInfo* info =
       MostRecentWindowInfo(aType, static_cast<WindowMediatorFilter>(aFilter));
   nsCOMPtr<nsPIDOMWindowOuter> domWindow;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wmed_has_win_c(info ? 1 : 0, (info && info->mWindow) ? 1 : 0) != 0) {
+#else
   if (info && info->mWindow) {
+#endif
     GetDOMWindow(info->mWindow, domWindow);
   }
 
@@ -333,7 +345,11 @@ nsWindowInfo* nsWindowMediator::MostRecentWindowInfo(
   for (; searchInfo != listEnd; searchInfo = searchInfo->mYounger) {
     listEnd = mOldestWindow;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wmed_skip_type_mismatch(allWindows ? 1 : 0, (!allWindows && searchInfo->TypeEquals(typeString)) ? 1 : 0) != 0) {
+#else
     if (!allWindows && !searchInfo->TypeEquals(typeString)) {
+#endif
       continue;
     }
     if (searchInfo->mTimeStamp < lastTimeStamp) {
@@ -342,7 +358,11 @@ nsWindowInfo* nsWindowMediator::MostRecentWindowInfo(
     if (!searchInfo->mWindow) {
       continue;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wmed_has_filter(static_cast<uint32_t>(aFilter), static_cast<uint32_t>(WindowMediatorFilter::None)) != 0) {
+#else
     if (aFilter != WindowMediatorFilter::None) {
+#endif
       nsCOMPtr<nsIDocShell> docShell;
       searchInfo->mWindow->GetDocShell(getter_AddRefs(docShell));
       nsCOMPtr<nsILoadContext> loadContext = do_QueryInterface(docShell);
@@ -365,7 +385,11 @@ nsWindowInfo* nsWindowMediator::MostRecentWindowInfo(
         continue;
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_wmed_skip_closed_win((aFilter & WindowMediatorFilter::SkipClosed) ? 1 : 0, ((aFilter & WindowMediatorFilter::SkipClosed) && piwindow->Closed()) ? 1 : 0) != 0) {
+#else
       if ((aFilter & WindowMediatorFilter::SkipClosed) && piwindow->Closed()) {
+#endif
         continue;
       }
     }

@@ -462,7 +462,11 @@ static inline T UnexpectedFailure(T rv) {
 }
 
 void xpc::TraceXPCGlobal(JSTracer* trc, JSObject* obj) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_nxpc_dom_global_a(static_cast<uint32_t>(JS::GetClass(obj)->flags), static_cast<uint32_t>(JSCLASS_DOM_GLOBAL)) != 0) {
+#else
   if (JS::GetClass(obj)->flags & JSCLASS_DOM_GLOBAL) {
+#endif
     mozilla::dom::TraceProtoAndIfaceCache(trc, obj);
   }
 
@@ -501,7 +505,11 @@ JSObject* CreateGlobalObject(JSContext* cx, const JSClass* clasp,
 
     RealmPrivate::Init(global, site);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_nxpc_dom_global_b(static_cast<uint32_t>(clasp->flags), static_cast<uint32_t>(JSCLASS_DOM_GLOBAL)) != 0) {
+#else
     if (clasp->flags & JSCLASS_DOM_GLOBAL) {
+#endif
 #ifdef DEBUG
       // Verify that the right trace hook is called. Note that this doesn't
       // work right for wrapped globals, since the tracing situation there is
@@ -585,7 +593,11 @@ bool InitGlobalObject(JSContext* aJSContext, JS::Handle<JSObject*> aGlobal,
   // Stuff coming through this path always ends up as a DOM global.
   MOZ_ASSERT(JS::GetClass(aGlobal)->flags & JSCLASS_DOM_GLOBAL);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_nxpc_include_components(static_cast<uint32_t>(aFlags), static_cast<uint32_t>(xpc::OMIT_COMPONENTS_OBJECT)) != 0) {
+#else
   if (!(aFlags & xpc::OMIT_COMPONENTS_OBJECT)) {
+#endif
     // XPCCallContext gives us an active request needed to save/restore.
     if (!ObjectScope(aGlobal)->AttachComponentsObject(aJSContext) ||
         !XPCNativeWrapper::AttachNewConstructorObject(aJSContext, aGlobal)) {
@@ -597,7 +609,11 @@ bool InitGlobalObject(JSContext* aJSContext, JS::Handle<JSObject*> aGlobal,
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_nxpc_fire_new_global(static_cast<uint32_t>(aFlags), static_cast<uint32_t>(xpc::DONT_FIRE_ONNEWGLOBALHOOK)) != 0) {
+#else
   if (!(aFlags & xpc::DONT_FIRE_ONNEWGLOBALHOOK)) {
+#endif
     JS_FireOnNewGlobalObject(aJSContext, aGlobal);
   }
 
@@ -682,7 +698,11 @@ nsCString GetFunctionName(JSContext* cx, HandleObject obj) {
       return nsCString("error");
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_nxpc_id_len_ne_1(static_cast<uint64_t>(idArray.length())) != 0) {
+#else
     if (idArray.length() != 1) {
+#endif
       return nsCString("nonfunction");
     }
 
@@ -861,7 +881,11 @@ nsresult nsIXPConnect::GetWrappedNativeOfJSObject(
   RootedObject aJSObj(aJSContext, aJSObjArg);
   aJSObj = js::CheckedUnwrapDynamic(aJSObj, aJSContext,
                                     /* stopAtWindowProxy = */ false);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_nxpc_not_wn_reflector(aJSObj ? 1 : 0, (aJSObj && IsWrappedNativeReflector(aJSObj)) ? 1 : 0) != 0) {
+#else
   if (!aJSObj || !IsWrappedNativeReflector(aJSObj)) {
+#endif
     *_retval = nullptr;
     return NS_ERROR_FAILURE;
   }
@@ -918,7 +942,11 @@ nsresult nsIXPConnect::CreateSandbox(JSContext* cx, nsIPrincipal* principal,
   MOZ_ASSERT(NS_FAILED(rv) || !rval.isPrimitive(),
              "Bad return value from xpc_CreateSandboxObject()!");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_nxpc_ok_non_prim_rval(NS_SUCCEEDED(rv) ? 1 : 0, rval.isPrimitive() ? 1 : 0) != 0) {
+#else
   if (NS_SUCCEEDED(rv) && !rval.isPrimitive()) {
+#endif
     *_retval = rval.toObjectOrNull();
   }
 

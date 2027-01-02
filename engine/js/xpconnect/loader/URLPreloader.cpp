@@ -319,7 +319,11 @@ Result<Ok, nsresult> URLPreloader::ReadCache(
     return Err(NS_ERROR_UNEXPECTED);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_urlp_crc_mismatch(static_cast<uint32_t>(crc), static_cast<uint32_t>(ComputeCrc32c(~0, data.get(), headerSize))) != 0) {
+#else
   if (crc != ComputeCrc32c(~0, data.get(), headerSize)) {
+#endif
     return Err(NS_ERROR_UNEXPECTED);
   }
 
@@ -456,7 +460,11 @@ void URLPreloader::BackgroundReadFiles() {
   for (auto entry : pendingURLs) {
     // If there is any other error code, the entry has already failed at
     // this point, so don't bother trying to read it again.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_urlp_already_init_res(static_cast<uint32_t>(entry->mResultCode), static_cast<uint32_t>(NS_ERROR_NOT_INITIALIZED)) != 0) {
+#else
     if (entry->mResultCode != NS_ERROR_NOT_INITIALIZED) {
+#endif
       continue;
     }
 
@@ -500,7 +508,11 @@ void URLPreloader::BackgroundReadFiles() {
 void URLPreloader::BeginBackgroundRead() {
   auto lock = mReaderThread.Lock();
   auto& readerThread = lock.ref();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_urlp_need_start_reader(readerThread ? 1 : 0, mReaderInitialized ? 1 : 0, sInitialized ? 1 : 0) != 0) {
+#else
   if (!readerThread && !mReaderInitialized && sInitialized) {
+#endif
     nsresult rv;
     rv = NS_NewNamedThread("BGReadURLs", getter_AddRefs(readerThread));
     if (NS_WARN_IF(NS_FAILED(rv))) {
@@ -521,7 +533,11 @@ void URLPreloader::BeginBackgroundRead() {
 
 Result<nsCString, nsresult> URLPreloader::ReadInternal(const CacheKey& key,
                                                        ReadType readType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_urlp_startup_done_or_uninit(mStartupFinished ? 1 : 0, mReaderInitialized ? 1 : 0) != 0) {
+#else
   if (mStartupFinished || !mReaderInitialized) {
+#endif
     URLEntry entry(key);
 
     return entry.Read();
@@ -647,11 +663,19 @@ Result<URLPreloader::CacheKey, nsresult> URLPreloader::ResolveURI(nsIURI* uri) {
   MOZ_TRY(resolved->GetScheme(scheme));
 
   // Try the GRE and App Omnijar prefixes.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_urlp_match_gre_prefix(static_cast<uint64_t>(mGREPrefix.Length()), (mGREPrefix.Length() && StartsWith(spec, mGREPrefix)) ? 1 : 0) != 0) {
+#else
   if (mGREPrefix.Length() && StartsWith(spec, mGREPrefix)) {
+#endif
     return CacheKey(CacheKey::TypeGREJar, Substring(spec, mGREPrefix.Length()));
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_urlp_match_app_prefix(static_cast<uint64_t>(mAppPrefix.Length()), (mAppPrefix.Length() && StartsWith(spec, mAppPrefix)) ? 1 : 0) != 0) {
+#else
   if (mAppPrefix.Length() && StartsWith(spec, mAppPrefix)) {
+#endif
     return CacheKey(CacheKey::TypeAppJar, Substring(spec, mAppPrefix.Length()));
   }
 
@@ -733,7 +757,11 @@ Result<nsCString, nsresult> URLPreloader::URLEntry::ReadOrWait(
     LOG(Info, "Read in %fms\n", (TimeStamp::Now() - now).ToMilliseconds());
   });
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_urlp_is_not_init(static_cast<uint32_t>(mResultCode), static_cast<uint32_t>(NS_ERROR_NOT_INITIALIZED)) != 0) {
+#else
   if (mResultCode == NS_ERROR_NOT_INITIALIZED) {
+#endif
     MonitorAutoLock mal(GetSingleton().mMonitor);
 
     while (mResultCode == NS_ERROR_NOT_INITIALIZED) {
@@ -756,7 +784,11 @@ Result<nsCString, nsresult> URLPreloader::URLEntry::ReadOrWait(
 
   nsCString res = mData;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_urlp_is_forget_read(static_cast<uint32_t>(readType), static_cast<uint32_t>(Forget)) != 0) {
+#else
   if (readType == Forget) {
+#endif
     mData.SetIsVoid(true);
   }
   return res;

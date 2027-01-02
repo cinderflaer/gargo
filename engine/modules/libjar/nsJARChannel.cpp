@@ -345,7 +345,11 @@ nsresult nsJARChannel::LookupFile() {
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jarc4_is_proc_file(mJarFile ? 1 : 0, (mJarFile && NS_IsProcFilePath(mJarFile)) ? 1 : 0) != 0) {
+#else
   if (mJarFile && NS_IsProcFilePath(mJarFile)) {
+#endif
     mJarFile = nullptr;
     return NS_ERROR_FILE_ACCESS_DENIED;
   }
@@ -1307,7 +1311,11 @@ nsJARChannel::Open(nsIInputStream** aStream) {
   NS_ENSURE_SUCCESS(rv, rv);
 
   auto recordEvent = MakeScopeExit([&] {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jarc4_zero_len_or_fail(static_cast<int64_t>(mContentLength), NS_FAILED(rv) ? 1 : 0) != 0) {
+#else
     if (mContentLength <= 0 || NS_FAILED(rv)) {
+#endif
       RecordZeroLengthEvent(true, mSpec, rv, mCanceled, mCanceledReason,
                             mLoadInfo);
     }
@@ -1391,7 +1399,11 @@ nsJARChannel::AsyncOpen(nsIStreamListener* aListener) {
   mIsPending = true;
 
   rv = LookupFile();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jarc4_fail_or_no_file(NS_FAILED(rv) ? 1 : 0, mJarFile ? 1 : 0) != 0) {
+#else
   if (NS_FAILED(rv) || !mJarFile) {
+#endif
     // Not a local file...
     mIsPending = false;
     mListener = nullptr;
@@ -1556,7 +1568,11 @@ nsJARChannel::OnStopRequest(nsIRequest* req, nsresult status) {
   if (NS_SUCCEEDED(mStatus)) mStatus = status;
 
   if (nsCOMPtr<nsIStreamListener> listener = mListener) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jarc4_no_data_or_fail(mOnDataCalled ? 1 : 0, NS_FAILED(status) ? 1 : 0) != 0) {
+#else
     if (!mOnDataCalled || NS_FAILED(status)) {
+#endif
       RecordZeroLengthEvent(false, mSpec, status, mCanceled, mCanceledReason,
                             mLoadInfo);
     }
@@ -1603,7 +1619,11 @@ nsJARChannel::OnDataAvailable(nsIRequest* req, nsIInputStream* stream,
   // simply report progress here instead of hooking ourselves up as a
   // nsITransportEventSink implementation.
   // XXX do the 64-bit stuff for real
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jarc4_sink_and_ok(mProgressSink ? 1 : 0, NS_SUCCEEDED(rv) ? 1 : 0) != 0) {
+#else
   if (mProgressSink && NS_SUCCEEDED(rv)) {
+#endif
     if (NS_IsMainThread()) {
       FireOnProgress(offset + count);
     } else {

@@ -58,7 +58,11 @@ class MOZ_STACK_CLASS StackScopedCloneData : public StructuredCloneHolderBase {
   JSObject* CustomReadHandler(JSContext* aCx, JSStructuredCloneReader* aReader,
                               const JS::CloneDataPolicy& aCloneDataPolicy,
                               uint32_t aTag, uint32_t aData) override {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_exph_is_reflector_tag(static_cast<uint32_t>(aTag), static_cast<uint32_t>(SCTAG_REFLECTOR)) != 0) {
+#else
     if (aTag == SCTAG_REFLECTOR) {
+#endif
       MOZ_ASSERT(!aData);
 
       size_t idx;
@@ -105,7 +109,11 @@ class MOZ_STACK_CLASS StackScopedCloneData : public StructuredCloneHolderBase {
       return &functionValue.toObject();
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_exph_is_blob_tag(static_cast<uint32_t>(aTag), static_cast<uint32_t>(SCTAG_BLOB)) != 0) {
+#else
     if (aTag == SCTAG_BLOB) {
+#endif
       MOZ_ASSERT(!aData);
 
       size_t idx;
@@ -158,7 +166,11 @@ class MOZ_STACK_CLASS StackScopedCloneData : public StructuredCloneHolderBase {
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_exph_wrap_reflector(mOptions->wrapReflectors ? 1 : 0, (mOptions->wrapReflectors && IsReflector(aObj, aCx)) ? 1 : 0) != 0) {
+#else
     if (mOptions->wrapReflectors && IsReflector(aObj, aCx)) {
+#endif
       if (!mReflectors.append(aObj)) {
         return false;
       }
@@ -230,7 +242,11 @@ bool StackScopedClone(JSContext* cx, StackScopedCloneOptions& options,
   }
 
   // Deep-freeze if requested.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_exph_freeze_obj(options.deepFreeze ? 1 : 0, val.isObject() ? 1 : 0) != 0) {
+#else
   if (options.deepFreeze && val.isObject()) {
+#endif
     RootedObject obj(cx, &val.toObject());
     if (!JS_DeepFreezeObject(cx, obj)) {
       return false;
@@ -478,7 +494,11 @@ bool ExportFunction(JSContext* cx, HandleValue vfunction, HandleValue vscope,
   // For the function we can just CheckedUnwrapStatic, because if it's
   // not callable we're going to fail out anyway.
   funObj = js::CheckedUnwrapStatic(funObj);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_exph_no_scope_or_fn(targetScope ? 1 : 0, funObj ? 1 : 0) != 0) {
+#else
   if (!targetScope || !funObj) {
+#endif
     JS_ReportErrorASCII(cx, "Permission denied to export function into scope");
     return false;
   }
@@ -582,7 +602,11 @@ bool CreateObjectIn(JSContext* cx, HandleValue vobj,
 
   bool define = !options.defineAs.isVoid();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_exph_define_scripted_proxy(define ? 1 : 0, (define && js::IsScriptedProxy(scope)) ? 1 : 0) != 0) {
+#else
   if (define && js::IsScriptedProxy(scope)) {
+#endif
     JS_ReportErrorASCII(cx, "Defining property on proxy object is not allowed");
     return false;
   }

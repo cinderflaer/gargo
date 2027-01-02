@@ -200,7 +200,11 @@ mozHunspell::SetDictionaries(const nsTArray<nsCString>& aDictionaries) {
 
   // If we have a large number of dictionaries loaded, try freeing any disabled
   // dictionaries to limit memory use.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_hun_cache_gt_10(static_cast<uint64_t>(mHunspells.Count())) != 0) {
+#else
   if (mHunspells.Count() > 10) {
+#endif
     mHunspells.RemoveIf([](const auto& iter) { return !iter.Data().mEnabled; });
   }
 
@@ -395,7 +399,11 @@ nsresult mozHunspell::DictionaryData::ConvertCharset(const nsAString& aStr,
   std::tie(result, std::ignore, written) =
       mEncoder->EncodeFromUTF16WithoutReplacement(src, dst, true);
   MOZ_ASSERT(result != kOutputFull);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_hun_not_empty_res(static_cast<int32_t>(result), static_cast<int32_t>(kInputEmpty)) != 0) {
+#else
   if (result != kInputEmpty) {
+#endif
     return NS_ERROR_UENC_NOMAPPING;
   }
   aDst.resize(written);
@@ -404,7 +412,11 @@ nsresult mozHunspell::DictionaryData::ConvertCharset(const nsAString& aStr,
 }
 
 nsresult mozHunspell::DictionaryData::LoadIfNecessary() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_hun_ready_codec(mHunspell ? 1 : 0, mEncoder ? 1 : 0, mDecoder ? 1 : 0) != 0) {
+#else
   if (mHunspell && mEncoder && mDecoder) {
+#endif
     return NS_OK;
   }
 
@@ -420,7 +432,11 @@ nsresult mozHunspell::DictionaryData::LoadIfNecessary() {
 #else
   int32_t dotPos = dictFileName.RFindChar('.');
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_hun_no_dot_pos(static_cast<int32_t>(dotPos)) != 0) {
+#else
   if (dotPos == -1) {
+#endif
     mLoadFailed = true;
     return NS_ERROR_FAILURE;
   }
@@ -488,7 +504,11 @@ mozHunspell::Check(const nsAString& aWord, bool* aResult) {
     // this appears like an empty string, and hunspell marks empty strings as
     // spelled correctly. Skip these cases to allow another dictionary to have
     // the chance to spellcheck them.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_hun_empty_charset_word(charsetWord.empty() ? 1 : 0, charsetWord.empty() ? 0u : static_cast<uint32_t>(static_cast<unsigned char>(charsetWord[0]))) != 0) {
+#else
     if (charsetWord.empty() || charsetWord[0] == 0) {
+#endif
       continue;
     }
 

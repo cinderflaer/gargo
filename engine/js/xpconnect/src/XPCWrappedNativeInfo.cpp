@@ -203,7 +203,11 @@ already_AddRefed<XPCNativeInterface> XPCNativeInterface::NewInstance(
   // Find out how often we create these objects w/o really looking at
   // (or using) the members.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wni3_main_proc_only_skip(aInfo->IsMainProcessScriptableOnly() ? 1 : 0, XRE_IsParentProcess() ? 1 : 0) != 0) {
+#else
   if (aInfo->IsMainProcessScriptableOnly() && !XRE_IsParentProcess()) {
+#endif
     nsCOMPtr<nsIConsoleService> console(
         do_GetService(NS_CONSOLESERVICE_CONTRACTID));
     if (console) {
@@ -655,7 +659,11 @@ already_AddRefed<XPCNativeSet> XPCNativeSet::GetNewOrUsed(
 
   // If the secondSet is just a superset of the first, we can use it provided
   // that the caller doesn't care about ordering.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wni3_reuse_second_set(preserveFirstSetOrder ? 1 : 0, static_cast<uint64_t>(uniqueCount), static_cast<uint64_t>(secondSet->mInterfaceCount)) != 0) {
+#else
   if (!preserveFirstSetOrder && uniqueCount == secondSet->mInterfaceCount) {
+#endif
     return RefPtr<XPCNativeSet>(secondSet).forget();
   }
 
@@ -687,13 +695,21 @@ already_AddRefed<XPCNativeSet> XPCNativeSet::GetNewOrUsed(
 // static
 already_AddRefed<XPCNativeSet> XPCNativeSet::NewInstance(
     JSContext* cx, nsTArray<RefPtr<XPCNativeInterface>>&& array) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wni3_array_empty(static_cast<uint64_t>(array.Length())) != 0) {
+#else
   if (array.Length() == 0) {
+#endif
     return nullptr;
   }
 
   // A set always holds nsISupports on top of the given interfaces, so the
   // array has to leave room for it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wni3_too_many_ifaces(static_cast<uint64_t>(array.Length()), static_cast<uint64_t>(kMaxInterfaceCount - 1)) != 0) {
+#else
   if (array.Length() > kMaxInterfaceCount - 1) {
+#endif
     NS_WARNING("Too many interfaces in set");
     return nullptr;
   }
@@ -715,7 +731,11 @@ already_AddRefed<XPCNativeSet> XPCNativeSet::NewInstance(
   // Use placement new to create an object with the right amount of space
   // to hold the members array
   int size = sizeof(XPCNativeSet);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wni3_multi_slots(static_cast<uint64_t>(slots)) != 0) {
+#else
   if (slots > 1) {
+#endif
     size += (slots - 1) * sizeof(XPCNativeInterface*);
   }
   void* place = new char[size];
@@ -750,7 +770,11 @@ already_AddRefed<XPCNativeSet> XPCNativeSet::NewInstanceMutate(
     return nullptr;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wni3_other_at_max(static_cast<uint64_t>(otherSet->mInterfaceCount), static_cast<uint64_t>(kMaxInterfaceCount)) != 0) {
+#else
   if (otherSet->mInterfaceCount == kMaxInterfaceCount) {
+#endif
     NS_WARNING("Too many interfaces in set");
     return nullptr;
   }

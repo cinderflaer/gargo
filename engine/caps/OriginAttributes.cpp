@@ -62,7 +62,11 @@ static void PopulateTopLevelInfoFromURI(const bool aIsTopLevelDocument,
   }
 
   // If the prefs are off or this is not a top level load, bail out.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_oattr_clear_fpd_a(aIsFirstPartyEnabled ? 1 : 0, aIsTopLevelDocument ? 1 : 0, aForced ? 1 : 0) != 0) {
+#else
   if ((!aIsFirstPartyEnabled || !aIsTopLevelDocument) && !aForced) {
+#endif
     return;
   }
 
@@ -249,7 +253,11 @@ void OriginAttributes::SetFirstPartyDomain(const bool aIsTopLevelDocument,
                                            const nsAString& aDomain,
                                            bool aForced) {
   // If the pref is off or this is not a top level load, bail out.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_oattr_clear_fpd_b(IsFirstPartyEnabled() ? 1 : 0, aIsTopLevelDocument ? 1 : 0, aForced ? 1 : 0) != 0) {
+#else
   if ((!IsFirstPartyEnabled() || !aIsTopLevelDocument) && !aForced) {
+#endif
     return;
   }
 
@@ -285,7 +293,11 @@ void OriginAttributes::CreateSuffix(nsACString& aStr) const {
   // naming.
   //
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_oattr_non_default_ucid(static_cast<uint32_t>(mUserContextId), static_cast<uint32_t>(nsIScriptSecurityManager::DEFAULT_USER_CONTEXT_ID)) != 0) {
+#else
   if (mUserContextId != nsIScriptSecurityManager::DEFAULT_USER_CONTEXT_ID) {
+#endif
     value.Truncate();
     value.AppendInt(mUserContextId);
     params.Set("userContextId"_ns, value);
@@ -647,11 +659,19 @@ bool OriginAttributes::ParsePartitionKey(const nsAString& aPartitionKey,
 
   // Smallest possible partitionKey is "(x,x)". Scheme and base domain are
   // mandatory.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_mod_oattr_pkey_too_short(static_cast<uint64_t>(aPartitionKey.Length())) != 0)) {
+#else
   if (NS_WARN_IF(aPartitionKey.Length() < 5)) {
+#endif
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_mod_oattr_pkey_bad_parens(static_cast<uint32_t>(aPartitionKey.First()), static_cast<uint32_t>(aPartitionKey.Last())) != 0)) {
+#else
   if (NS_WARN_IF(aPartitionKey.First() != '(' || aPartitionKey.Last() != ')')) {
+#endif
     return false;
   }
 
@@ -665,7 +685,11 @@ bool OriginAttributes::ParsePartitionKey(const nsAString& aPartitionKey,
       return false;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_oattr_is_field_zero(static_cast<uint64_t>(fieldIndex)) != 0) {
+#else
     if (fieldIndex == 0) {
+#endif
       outScheme.Assign(field);
     } else if (fieldIndex == 1) {
       outBaseDomain.Assign(field);
@@ -738,7 +762,11 @@ bool OriginAttributes::ExtractSiteFromPartitionKey(
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_oattr_no_port(static_cast<int32_t>(port)) != 0) {
+#else
   if (port == -1) {
+#endif
     aOutSite.Assign(scheme + u"://"_ns + host);
   } else {
     aOutSite.Assign(scheme + u"://"_ns + host + u":"_ns);
