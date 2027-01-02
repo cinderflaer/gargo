@@ -962,19 +962,43 @@ nsresult nsExpatDriver::OpenInputStreamFromExternalDTD(const char16_t* aFPIStr,
   // non-hierarchical base URI and a relative DTD URI, with the latter
   // being the normal XHTML DTD case), we can try to see whether we
   // have catalog data for aFPIStr.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_xpcom_ed2_rv_hard_fail(
+                     static_cast<uint32_t>(rv),
+                     static_cast<uint32_t>(NS_ERROR_MALFORMED_URI)) != 0u)) {
+#else
   if (NS_WARN_IF(NS_FAILED(rv) && rv != NS_ERROR_MALFORMED_URI)) {
+#endif
     return rv;
   }
 
   // make sure the URI, if we have one, is allowed to be loaded in sync
   bool isUIResource = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ed2_has_uri(uri ? 1u : 0u) != 0u) {
+#else
   if (uri) {
+#endif
     rv = NS_URIChainHasFlags(uri, nsIProtocolHandler::URI_IS_UI_RESOURCE,
                              &isUIResource);
     NS_ENSURE_SUCCESS(rv, rv);
   }
 
   nsCOMPtr<nsIURI> localURI;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ed2_need_local_dtd(isUIResource ? 1u : 0u) != 0u) {
+    // Check to see if we can map the DTD to a known local DTD, or if a DTD
+    // file of the same name exists in the special DTD directory
+    if (fb_xpcom_ed2_has_fpi(aFPIStr ? 1u : 0u) != 0u) {
+      // see if the Formal Public Identifier (FPI) maps to a catalog entry
+      mCatalogData = LookupCatalogData(aFPIStr);
+      GetLocalDTDURI(mCatalogData, uri, getter_AddRefs(localURI));
+    }
+    if (fb_xpcom_ed2_missing_local_uri(localURI ? 1u : 0u) != 0u) {
+      return NS_ERROR_NOT_IMPLEMENTED;
+    }
+  }
+#else
   if (!isUIResource) {
     // Check to see if we can map the DTD to a known local DTD, or if a DTD
     // file of the same name exists in the special DTD directory
@@ -987,9 +1011,14 @@ nsresult nsExpatDriver::OpenInputStreamFromExternalDTD(const char16_t* aFPIStr,
       return NS_ERROR_NOT_IMPLEMENTED;
     }
   }
+#endif
 
   nsCOMPtr<nsIChannel> channel;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ed2_has_local_uri(localURI ? 1u : 0u) != 0u) {
+#else
   if (localURI) {
+#endif
     localURI.swap(uri);
     rv = NS_NewChannel(getter_AddRefs(channel), uri,
                        nsContentUtils::GetSystemPrincipal(),
@@ -1005,7 +1034,11 @@ nsresult nsExpatDriver::OpenInputStreamFromExternalDTD(const char16_t* aFPIStr,
     if (mOriginalSink) {
       nsCOMPtr<Document> doc;
       doc = do_QueryInterface(mOriginalSink->GetTarget());
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_ed2_has_doc(doc ? 1u : 0u) != 0u) {
+#else
       if (doc) {
+#endif
         if (doc->SkipDTDSecurityChecks()) {
           policyType = nsIContentPolicy::TYPE_INTERNAL_FORCE_ALLOWED_DTD;
         }
@@ -1017,7 +1050,11 @@ nsresult nsExpatDriver::OpenInputStreamFromExternalDTD(const char16_t* aFPIStr,
         NS_ENSURE_SUCCESS(rv, rv);
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ed2_has_channel(channel ? 1u : 0u) == 0u) {
+#else
     if (!channel) {
+#endif
       nsCOMPtr<nsIPrincipal> nullPrincipal =
           mozilla::NullPrincipal::CreateWithoutOriginAttributes();
       rv = NS_NewChannel(
@@ -1078,9 +1115,15 @@ static nsresult AppendErrorPointer(tainted_expat<XML_Size> aColNumber,
   XML_Size i;
   uint32_t minuses = 0;
   for (i = 0; i < last; ++i) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ed2_is_tab_char(static_cast<uint16_t>(aSourceLine[i])) != 0u) {
+      // Since this uses |white-space: pre;| a tab stop equals 8 spaces.
+      uint32_t add = fb_xpcom_ed2_tab_stop_add(minuses);
+#else
     if (aSourceLine[i] == '\t') {
       // Since this uses |white-space: pre;| a tab stop equals 8 spaces.
       uint32_t add = 8 - (minuses % 8);
+#endif
       aSourceString.AppendASCII("--------", add);
       minuses += add;
     } else {
@@ -1111,7 +1154,11 @@ nsresult nsExpatDriver::HandleError() {
       spoofEnglish ? XMLPARSER_PROPERTIES_en_US : XMLPARSER_PROPERTIES, code,
       description);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_ed2_is_tag_mismatch(code, XML_ERROR_TAG_MISMATCH) != 0u) {
+#else
   if (code == XML_ERROR_TAG_MISMATCH) {
+#endif
     /**
      *  Expat can send the following:
      *    localName
@@ -1139,7 +1186,11 @@ nsresult nsExpatDriver::HandleError() {
     }
 
     nsAutoString tagName;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ed2_has_prefix(uriEnd ? 1u : 0u, nameEnd ? 1u : 0u) != 0u) {
+#else
     if (uriEnd && nameEnd) {
+#endif
       // We have a prefix.
       tagName.Append(nameEnd + 1, pos - nameEnd - 1);
       tagName.Append(char16_t(':'));

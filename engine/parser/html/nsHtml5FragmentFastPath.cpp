@@ -967,7 +967,13 @@ class Parser {
 #endif
         ++pos;
       }
-      if (pos != mEnd && *pos == '=') {
+      if (pos != mEnd &&
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_xpcom_ffp2_is_eq_char(static_cast<uint16_t>(*pos)) != 0u
+#else
+          *pos == '='
+#endif
+      ) {
         ++mPos;
         return mDecodedData.Append(u'&', fallible);
       }
@@ -980,7 +986,11 @@ class Parser {
     const char16_t* pos = mPos + 1;
     const char16_t* data;
     const char16_t* dataEnd;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ffp2_is_pi_start(static_cast<uint16_t>(*pos)) != 0u) {
+#else
     if (*pos == '?') {
+#endif
       // https://html.spec.whatwg.org/#processing-instruction-open-state
       //   Consume the next input character:
       //   ASCII alpha
@@ -1070,13 +1080,24 @@ class Parser {
 #endif
         // A carriage return is whitespace here, like the line feed it is
         // normalized to.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (target == mEnd ||
+            fb_xpcom_ffp2_is_pi_target_delim(static_cast<uint16_t>(*target)) !=
+                0u) {
+#else
         if (target == mEnd || IsAsciiWhitespace(*target) || *target == '?' ||
             *target == '>') {
+#endif
           return false;
         }
       }
       data = pos;
+#ifdef MOZ_FIREBLOOD_GECKO
+      while (pos != mEnd &&
+             fb_xpcom_ffp2_is_gt_char(static_cast<uint16_t>(*pos)) == 0u) {
+#else
       while (pos != mEnd && *pos != '>') {
+#endif
         ++pos;
       }
       if (pos == mEnd) {
@@ -1236,6 +1257,23 @@ class Parser {
       // input are left to the full parser.
       data = pos;
       while (true) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_ffp2_is_comment_prefix_short(
+                static_cast<uint64_t>(mEnd - pos)) != 0u) {
+          return false;
+        }
+        if (fb_xpcom_ffp2_is_comment_end(static_cast<uint16_t>(pos[0]),
+                                         static_cast<uint16_t>(pos[1]),
+                                         static_cast<uint16_t>(pos[2])) != 0u) {
+          break;
+        }
+        // "--!>" ends a comment too.
+        if (fb_xpcom_ffp2_is_comment_end_bang(
+                static_cast<uint16_t>(pos[0]), static_cast<uint16_t>(pos[1]),
+                static_cast<uint16_t>(pos[2])) != 0u) {
+          return false;
+        }
+#else
         if (mEnd - pos < 3) {
           return false;
         }
@@ -1248,6 +1286,7 @@ class Parser {
             return false;
           }
         }
+#endif
         ++pos;
       }
       dataEnd = pos;
@@ -1255,7 +1294,11 @@ class Parser {
     }
     // Newline normalization and U+0000 need the full parser.
     for (const char16_t* c = data; c != dataEnd; ++c) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_ffp2_is_cr_or_nul(static_cast<uint16_t>(*c)) != 0u) {
+#else
       if (*c == '\r' || !*c) {
+#endif
         return false;
       }
     }
@@ -1319,7 +1362,11 @@ class Parser {
       return false;
     }
     const uint8_t tagIndex = LookupTagIndex(mTables, name, length);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ffp2_is_no_tag(tagIndex) != 0u) {
+#else
     if (tagIndex == kNoTag) {
+#endif
       return false;
     }
     const TagInfo& tag = kTags[tagIndex];
@@ -1329,10 +1376,21 @@ class Parser {
                              ? tag.mName == nsGkAtoms::li
                          : aModel == ContentModel::Phrasing ? tag.mPhrasing
                                                             : true;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ffp2_tag_nesting_blocked(
+            allowed ? 1u : 0u,
+            (tag.mName == nsGkAtoms::a && mInsideA) ? 1u : 0u,
+            (tag.mName == nsGkAtoms::button && mInsideButton) ? 1u : 0u,
+            (tag.mName == nsGkAtoms::li && mInsideLi &&
+             aModel != ContentModel::ListItems)
+                ? 1u
+                : 0u) != 0u) {
+#else
     if (!allowed || (tag.mName == nsGkAtoms::a && mInsideA) ||
         (tag.mName == nsGkAtoms::button && mInsideButton) ||
         (tag.mName == nsGkAtoms::li && mInsideLi &&
          aModel != ContentModel::ListItems)) {
+#endif
       return false;
     }
 
@@ -1347,16 +1405,30 @@ class Parser {
       return false;
     }
     mTokens[tokenIndex].mAttributeCount = attributeCount;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_ffp2_is_void_tag(tag.mVoid ? 1u : 0u) != 0u) {
+      mDepth = fb_xpcom_ffp2_dec_depth(mDepth);
+#else
     if (tag.mVoid) {
       --mDepth;
+#endif
       return true;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    const ContentModel childModel = static_cast<ContentModel>(
+        fb_xpcom_ffp2_child_model(static_cast<uint8_t>(tag.mChildren),
+                                  static_cast<uint8_t>(ContentModel::Inherit),
+                                  static_cast<uint8_t>(aModel),
+                                  static_cast<uint8_t>(ContentModel::Phrasing),
+                                  static_cast<uint8_t>(ContentModel::Flow)));
+#else
     const ContentModel childModel =
         tag.mChildren == ContentModel::Inherit
             ? (aModel == ContentModel::Phrasing ? ContentModel::Phrasing
                                                 : ContentModel::Flow)
             : tag.mChildren;
+#endif
     const bool wasInsideA = mInsideA;
     const bool wasInsideButton = mInsideButton;
     const bool wasInsideLi = mInsideLi;

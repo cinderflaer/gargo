@@ -955,12 +955,20 @@ bool nsPipe::ReadSegmentBeingWritten(nsPipeReadState& aReadState) {
 nsresult nsPipe::GetWriteSegment(char*& aSegment, uint32_t& aSegmentLen) {
   ReentrantMonitorAutoEnter mon(mReentrantMonitor);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_p3b_status_failed(static_cast<uint32_t>(mStatus)) != 0u) {
+#else
   if (NS_FAILED(mStatus)) {
+#endif
     return mStatus;
   }
 
   // write cursor and limit may both be null indicating an empty buffer.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_p3b_write_full(mWriteCursor == mWriteLimit ? 1u : 0u) != 0u) {
+#else
   if (mWriteCursor == mWriteLimit) {
+#endif
     // The pipe is full if we have hit our limit on advance data buffering.
     // This means the fastest reader is still reading slower than data is
     // being written into the pipe.
@@ -971,14 +979,22 @@ nsresult nsPipe::GetWriteSegment(char*& aSegment, uint32_t& aSegmentLen) {
     // The nsSegmentedBuffer is configured to be "infinite", so this
     // should never return nullptr here.
     char* seg = mBuffer.AppendNewSegment();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_p3b_seg_alloc_failed(seg ? 1u : 0u) != 0u) {
+#else
     if (!seg) {
+#endif
       return NS_ERROR_OUT_OF_MEMORY;
     }
 
     LOG(("OOO appended new segment\n"));
     mWriteCursor = seg;
     mWriteLimit = mWriteCursor + mBuffer.GetSegmentSize();
+#ifdef MOZ_FIREBLOOD_GECKO
+    mWriteSegment = fb_xpcom_p3b_inc_write_segment(mWriteSegment);
+#else
     ++mWriteSegment;
+#endif
   }
 
   // make sure read cursor is initialized
@@ -1001,12 +1017,22 @@ nsresult nsPipe::GetWriteSegment(char*& aSegment, uint32_t& aSegmentLen) {
   }
 
   aSegment = mWriteCursor;
+#ifdef MOZ_FIREBLOOD_GECKO
+  aSegmentLen = fb_xpcom_p3b_calc_seg_len(
+      static_cast<uint64_t>(mWriteLimit - mWriteCursor));
+#else
   aSegmentLen = mWriteLimit - mWriteCursor;
+#endif
   return NS_OK;
 }
 
 void nsPipe::AdvanceWriteCursor(uint32_t aBytesWritten) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_DIAGNOSTIC_ASSERT(
+      fb_xpcom_p3b_has_remaining_len(aBytesWritten) != 0u);
+#else
   MOZ_DIAGNOSTIC_ASSERT(aBytesWritten > 0);
+#endif
 
   nsPipeEvents events;
   {
@@ -1014,6 +1040,12 @@ void nsPipe::AdvanceWriteCursor(uint32_t aBytesWritten) {
 
     LOG(("OOO advancing write cursor by %u\n", aBytesWritten));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    MOZ_DIAGNOSTIC_ASSERT(
+        fb_xpcom_p3b_add_write_cursor_ok(
+            aBytesWritten,
+            static_cast<uint64_t>(mWriteLimit - mWriteCursor)) != 0u);
+#endif
     char* newWriteCursor = mWriteCursor + aBytesWritten;
     MOZ_DIAGNOSTIC_ASSERT(newWriteCursor <= mWriteLimit);
 
@@ -1025,7 +1057,11 @@ void nsPipe::AdvanceWriteCursor(uint32_t aBytesWritten) {
     ValidateAllReadCursors();
 
     // update the writable flag on the output stream
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_p3b_write_full(mWriteCursor == mWriteLimit ? 1u : 0u) != 0u) {
+#else
     if (mWriteCursor == mWriteLimit) {
+#endif
       mOutput.Monitor().AssertCurrentThreadIn();
       mOutput.SetWritable(!IsAdvanceBufferFull(mon));
     }
@@ -1040,9 +1076,17 @@ void nsPipe::AdvanceWriteCursor(uint32_t aBytesWritten) {
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_p3b_need_notify_after_write(needNotify ? 1u : 0u) != 0u) {
+      mon.NotifyAll();
+    } else {
+      MOZ_ASSERT(fb_xpcom_p3b_can_skip_notify(needNotify ? 1u : 0u) != 0u);
+    }
+#else
     if (needNotify) {
       mon.NotifyAll();
     }
+#endif
   }
 }
 
@@ -1082,7 +1126,12 @@ void nsPipe::OnInputStreamException(nsPipeInputStream* aStream,
 
     // Otherwise just close the particular stream that hit an exception.
     for (uint32_t i = 0; i < mInputList.Length(); ++i) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_p3b_is_stream_mismatch(
+              mInputList[i] == aStream ? 1u : 0u) != 0u) {
+#else
       if (mInputList[i] != aStream) {
+#endif
         continue;
       }
 
@@ -1091,7 +1140,13 @@ void nsPipe::OnInputStreamException(nsPipeInputStream* aStream,
           mInputList[i]->OnInputException(aReason, events, mon);
 
       // Notify after element is removed in case we re-enter as a result.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_p3b_is_notify_action(static_cast<uint32_t>(action),
+                                        static_cast<uint32_t>(NotifyMonitor)) !=
+          0u) {
+#else
       if (action == NotifyMonitor) {
+#endif
         mon.NotifyAll();
       }
 
@@ -1109,7 +1164,11 @@ void nsPipe::OnPipeException(nsresult aReason, bool aOutputOnly) {
     ReentrantMonitorAutoEnter mon(mReentrantMonitor);
 
     // if we've already hit an exception, then ignore this one.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_p3b_status_failed(static_cast<uint32_t>(mStatus)) != 0u) {
+#else
     if (NS_FAILED(mStatus)) {
+#endif
       return;
     }
 
@@ -1124,7 +1183,14 @@ void nsPipe::OnPipeException(nsresult aReason, bool aOutputOnly) {
       // an output-only exception applies to the input end if the pipe has
       // zero bytes available.
       list[i]->Monitor().AssertCurrentThreadIn();
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_p3b_is_output_only_skip(
+              aOutputOnly ? 1u : 0u,
+              static_cast<uint64_t>(aOutputOnly ? list[i]->Available() : 0)) !=
+          0u) {
+#else
       if (aOutputOnly && list[i]->Available()) {
+#endif
         continue;
       }
 

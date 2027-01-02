@@ -339,6 +339,12 @@ static nsresult CloneArray(uint16_t aInType, const nsIID* aInIID,
 
   // Alloc the u.array.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var4_alloc_size_ok(static_cast<uint64_t>(aInCount),
+                                  static_cast<uint64_t>(elementSize)) == 0u) {
+    return NS_ERROR_OUT_OF_MEMORY;
+  }
+#endif
   allocSize = aInCount * elementSize;
   *aOutValue = moz_xmalloc(allocSize);
 
@@ -892,7 +898,11 @@ nsresult nsDiscriminatedUnion::ToString(nsACString& aOutString) const {
 #undef CASE__SMPRINTF_NUMBER
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var4_has_pptr(pptr ? 1u : 0u) == 0u) {
+#else
   if (!pptr) {
+#endif
     return NS_ERROR_OUT_OF_MEMORY;
   }
   aOutString.Assign(pptr.get());
@@ -929,7 +939,11 @@ nsresult nsDiscriminatedUnion::ConvertToAString(nsAString& aResult) const {
     default: {
       nsAutoCString tempCString;
       nsresult rv = ToString(tempCString);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_var4_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+#else
       if (NS_FAILED(rv)) {
+#endif
         return rv;
       }
       CopyASCIItoUTF16(tempCString, aResult);
@@ -1158,7 +1172,11 @@ nsresult nsDiscriminatedUnion::ConvertToWStringWithSize(uint32_t* aSize,
       break;
     default:
       rv = ToString(tempCString);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_var4_rv_failed(static_cast<uint32_t>(rv)) != 0u) {
+#else
       if (NS_FAILED(rv)) {
+#endif
         return rv;
       }
       *aSize = tempCString.Length();
@@ -1166,14 +1184,24 @@ nsresult nsDiscriminatedUnion::ConvertToWStringWithSize(uint32_t* aSize,
       break;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_xpcom_var4_is_ok_str(*aStr ? 1u : 0u) != 0u
+             ? NS_OK
+             : NS_ERROR_OUT_OF_MEMORY;
+#else
   return *aStr ? NS_OK : NS_ERROR_OUT_OF_MEMORY;
+#endif
 }
 
 nsresult nsDiscriminatedUnion::ConvertToISupports(nsISupports** aResult) const {
   switch (mType) {
     case nsIDataType::VTYPE_INTERFACE:
     case nsIDataType::VTYPE_INTERFACE_IS:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_var4_has_iface(u.iface.mInterfaceValue ? 1u : 0u) != 0u) {
+#else
       if (u.iface.mInterfaceValue) {
+#endif
         return u.iface.mInterfaceValue->QueryInterface(NS_GET_IID(nsISupports),
                                                        (void**)aResult);
       } else {
@@ -1202,7 +1230,11 @@ nsresult nsDiscriminatedUnion::ConvertToInterface(nsIID** aIID,
 
   *aIID = piid->Clone();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var4_has_iface(u.iface.mInterfaceValue ? 1u : 0u) != 0u) {
+#else
   if (u.iface.mInterfaceValue) {
+#endif
     return u.iface.mInterfaceValue->QueryInterface(*piid, aInterface);
   }
 
@@ -1217,7 +1249,18 @@ nsresult nsDiscriminatedUnion::ConvertToArray(uint16_t* aType, nsIID* aIID,
   // types into an array containing one element of that type. We can leverage
   // CloneArray to do this if we want to support this.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_var4_is_array_type(mType, nsIDataType::VTYPE_ARRAY) != 0u) {
+    MOZ_ASSERT(fb_xpcom_var4_is_str_type(mType) == 0u);
+    MOZ_ASSERT(fb_xpcom_var4_is_float_type(mType) == 0u);
+    MOZ_ASSERT(fb_xpcom_var4_is_iface_type(mType) == 0u);
+    MOZ_ASSERT(fb_xpcom_var4_is_empty_type(mType) == 0u);
+    MOZ_ASSERT(fb_xpcom_var4_is_int_type(mType) == 0u);
+    MOZ_ASSERT(fb_xpcom_var4_is_bool_or_char(mType) == 0u);
+    MOZ_ASSERT(fb_xpcom_var4_is_id_type(mType) == 0u);
+#else
   if (mType == nsIDataType::VTYPE_ARRAY) {
+#endif
     return CloneArray(u.array.mArrayType, &u.array.mArrayInterfaceID,
                       u.array.mArrayCount, u.array.mArrayValue, aType, aIID,
                       aCount, aPtr);
