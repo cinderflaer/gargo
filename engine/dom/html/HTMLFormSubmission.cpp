@@ -745,7 +745,11 @@ nsresult EncodingFormSubmission::EncodeVal(const nsAString& aStr,
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hfs3_not_enc_fname(static_cast<uint32_t>(aEncodeType), static_cast<uint32_t>(EncodeType::eFilenameEncode)) != 0u) {
+#else
   if (aEncodeType != EncodeType::eFilenameEncode) {
+#endif
     // Normalize newlines
     int32_t convertedBufLength = 0;
     char* convertedBuf = nsLinebreakConverter::ConvertLineBreaks(
@@ -755,7 +759,11 @@ nsresult EncodingFormSubmission::EncodeVal(const nsAString& aStr,
     aOut.Adopt(convertedBuf, convertedBufLength);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_hfs3_not_enc_val(static_cast<uint32_t>(aEncodeType), static_cast<uint32_t>(EncodeType::eValueEncode)) != 0u) {
+#else
   if (aEncodeType != EncodeType::eValueEncode) {
+#endif
     // Percent-escape LF, CR and double quotes.
     int32_t offset = 0;
     while ((offset = aOut.FindCharInSet("\n\r\"", offset)) != kNotFound) {

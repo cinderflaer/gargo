@@ -449,7 +449,11 @@ JSObject* CommonStructuredCloneReadCallback(
   using StructuredCloneFile =
       typename StructuredCloneReadInfo::StructuredCloneFile;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_idbdb3_tag_filelist(static_cast<uint32_t>(aTag), static_cast<uint32_t>(SCTAG_DOM_FILELIST)) != 0u) {
+#else
   if (aTag == SCTAG_DOM_FILELIST) {
+#endif
     const auto& files = aCloneReadInfo->Files();
 
     uint32_t fileListLength = aData;
@@ -534,7 +538,11 @@ JSObject* CommonStructuredCloneReadCallback(
       aTag == SCTAG_DOM_MUTABLEFILE || aTag == SCTAG_DOM_WASM_MODULE) {
     JS::Rooted<JSObject*> result(aCx);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_idbdb3_tag_wasm(static_cast<uint32_t>(aTag), static_cast<uint32_t>(SCTAG_DOM_WASM_MODULE)) != 0u) {
+#else
     if (aTag == SCTAG_DOM_WASM_MODULE) {
+#endif
       WasmModuleData data(aData);
       if (NS_WARN_IF(!ReadWasmModule(aReader, &data))) {
         return nullptr;
@@ -567,7 +575,11 @@ JSObject* CommonStructuredCloneReadCallback(
 
     auto& file = aCloneReadInfo->MutableFile(aData);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_idbdb3_tag_mutfile(static_cast<uint32_t>(aTag), static_cast<uint32_t>(SCTAG_DOM_MUTABLEFILE)) != 0u) {
+#else
     if (aTag == SCTAG_DOM_MUTABLEFILE) {
+#endif
       MutableFileData data;
       if (NS_WARN_IF(!ReadFileHandle(aReader, &data))) {
         return nullptr;

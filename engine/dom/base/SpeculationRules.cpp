@@ -533,7 +533,11 @@ void SpeculationRules::HoverTimerFired(nsITimer* aTimer, void* aClosure) {
   if (nsCOMPtr<nsIURI> uri = link->GetHrefURI()) {
     speculationRules->EnactCandidates(uri, level);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_sr3_eager(static_cast<uint32_t>(level), static_cast<uint32_t>(Eagerness::Eager)) != 0u) {
+#else
     if (level == Eagerness::Eager) {
+#endif
       uint32_t eagerDelay =
           StaticPrefs::dom_speculation_rules_eager_hover_delay_ms();
       uint32_t moderateDelay =

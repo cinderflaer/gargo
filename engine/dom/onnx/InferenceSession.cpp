@@ -693,7 +693,11 @@ void InferenceSession::GetNames(nsTArray<nsCString>& aRetVal,
   }
   size_t nameCount = 0;
   AutoOrtStatus status;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_onnx3_dir_input_1(static_cast<uint32_t>(aDirection), static_cast<uint32_t>(NameDirection::Input)) != 0u) {
+#else
   if (aDirection == NameDirection::Input) {
+#endif
     status = sAPI->SessionGetInputCount(mSession, &nameCount);
   } else {
     status = sAPI->SessionGetOutputCount(mSession, &nameCount);
@@ -715,7 +719,11 @@ void InferenceSession::GetNames(nsTArray<nsCString>& aRetVal,
     // Allocated by onnxruntiem, must be freed by AllocatorFree
     char* name = nullptr;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_onnx3_dir_input_2(static_cast<uint32_t>(aDirection), static_cast<uint32_t>(NameDirection::Input)) != 0u) {
+#else
     if (aDirection == NameDirection::Input) {
+#endif
       status = sAPI->SessionGetInputName(mSession, i, allocator, &name);
     } else {
       status = sAPI->SessionGetOutputName(mSession, i, allocator, &name);

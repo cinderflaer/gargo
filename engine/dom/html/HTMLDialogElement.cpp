@@ -636,7 +636,11 @@ bool HTMLDialogElement::HandleCommandInternal(Element* aSource,
         button->GetValue(retValue.ref());
       }
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_hdlg3_cmd_close(static_cast<uint32_t>(aCommand), static_cast<uint32_t>(Command::Close)) != 0u) {
+#else
     if (aCommand == Command::Close) {
+#endif
       Close(aSource, retValue);
     } else {
       MOZ_ASSERT(aCommand == Command::RequestClose);

@@ -397,7 +397,11 @@ already_AddRefed<Promise> XRSession::RequestReferenceSpace(
     MOZ_ASSERT(aReferenceSpaceType == XRReferenceSpaceType::Viewer);
     nativeOrigin = new XRNativeOriginFixed(gfx::PointDouble3D());
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xrsess3_bounded_floor(static_cast<uint32_t>(aReferenceSpaceType), static_cast<uint32_t>(XRReferenceSpaceType::Bounded_floor)) != 0u) {
+#else
   if (aReferenceSpaceType == XRReferenceSpaceType::Bounded_floor) {
+#endif
     space = new XRBoundedReferenceSpace(GetParentObject(), this, nativeOrigin);
   } else {
     space = new XRReferenceSpace(GetParentObject(), this, nativeOrigin,

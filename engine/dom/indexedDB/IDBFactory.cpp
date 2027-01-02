@@ -294,7 +294,11 @@ nsresult IDBFactory::AllowedForWindowInternal(
   // the factory callsite records whether the browser is in private browsing.
   // and thus we don't have to respect that setting here. IndexedDB has no
   // concept of session-local storage, and thus ignores it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_idbf3_access_deny(static_cast<uint32_t>(access), static_cast<uint32_t>(StorageAccess::eDeny)) != 0u) {
+#else
   if (access == StorageAccess::eDeny) {
+#endif
     return NS_ERROR_DOM_SECURITY_ERR;
   }
 

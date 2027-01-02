@@ -617,7 +617,11 @@ void Event::InitEvent(const nsAString& aEventTypeArg,
 
   mEvent->mFlags.mBubbles = aCanBubbleArg == CanBubble::eYes;
   mEvent->mFlags.mCancelable = aCancelableArg == Cancelable::eYes;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ev3_not_composed_def(static_cast<uint32_t>(aComposedArg), static_cast<uint32_t>(Composed::eDefault)) != 0u) {
+#else
   if (aComposedArg != Composed::eDefault) {
+#endif
     mEvent->mFlags.mComposed = aComposedArg == Composed::eYes;
   }
 

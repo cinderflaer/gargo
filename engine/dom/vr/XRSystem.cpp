@@ -106,7 +106,11 @@ already_AddRefed<Promise> XRSystem::IsSessionSupported(XRSessionMode aMode,
   RefPtr<Promise> promise = Promise::Create(global, aRv);
   NS_ENSURE_TRUE(!aRv.Failed(), nullptr);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xrs3_mode_inline(static_cast<uint32_t>(aMode), static_cast<uint32_t>(XRSessionMode::Inline)) != 0u) {
+#else
   if (aMode == XRSessionMode::Inline) {
+#endif
     promise->MaybeResolve(true);
     return promise.forget();
   }
@@ -560,7 +564,11 @@ bool RequestSessionRequest::IsImmersive() const {
 bool RequestSessionRequest::WantsHardware() const {
   for (XRReferenceSpaceType type : mOptionalReferenceSpaceTypes) {
     // Any XRReferenceSpaceType other than Viewer requires hardware
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_xrs3_not_viewer(static_cast<uint32_t>(type), static_cast<uint32_t>(XRReferenceSpaceType::Viewer)) != 0u) {
+#else
     if (type != XRReferenceSpaceType::Viewer) {
+#endif
       return true;
     }
   }

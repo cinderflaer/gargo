@@ -583,7 +583,11 @@ void MathMLElement::MapGlobalMathMLAttributesInto(
           // Convert the index to an enum. We skip the "none" style thus the
           // + 1.
           StyleMathVariant value = (StyleMathVariant)(i + 1);
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_mml3_not_mv_normal(static_cast<uint32_t>(value), static_cast<uint32_t>(StyleMathVariant::Normal)) != 0u) {
+#else
           if (value != StyleMathVariant::Normal) {
+#endif
             // Warn about deprecated mathvariant attribute values. Strictly
             // speaking, we should also warn about mathvariant="normal" if the
             // element is not an <mi>. However this would require exposing the

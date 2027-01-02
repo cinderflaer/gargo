@@ -391,7 +391,11 @@ nsresult txEXSLTFunctionCall::evaluate(txIEvalContext* aContext,
       int32_t end = nodes1->indexOf(nodes2->get(0));
       if (end >= 0) {
         int32_t i = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_exslt3_trailing(static_cast<uint32_t>(mType), static_cast<uint32_t>(txEXSLTType::TRAILING)) != 0u) {
+#else
         if (mType == txEXSLTType::TRAILING) {
+#endif
           i = end + 1;
           end = nodes1->size();
         }
@@ -753,7 +757,11 @@ Expr::ResultType txEXSLTRegExFunctionCall::getReturnType() {
 }
 
 bool txEXSLTRegExFunctionCall::isSensitiveTo(ContextSensitivity aContext) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_exslt3_match(static_cast<uint32_t>(mType), static_cast<uint32_t>(txEXSLTType::MATCH)) != 0u) {
+#else
   if (mType == txEXSLTType::MATCH) {
+#endif
     return (aContext & PRIVATE_CONTEXT) || argsSensitiveTo(aContext);
   }
   return argsSensitiveTo(aContext);

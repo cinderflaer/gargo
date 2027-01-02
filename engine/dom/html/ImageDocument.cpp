@@ -371,7 +371,11 @@ void ImageDocument::NotifyPossibleTitleChange(bool aBoundTitleElement) {
 
 void ImageDocument::Notify(imgIRequest* aRequest, int32_t aType,
                            const nsIntRect* aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_id3_size_avail(static_cast<uint32_t>(aType), static_cast<uint32_t>(imgINotificationObserver::SIZE_AVAILABLE)) != 0u) {
+#else
   if (aType == imgINotificationObserver::SIZE_AVAILABLE) {
+#endif
     nsCOMPtr<imgIContainer> image;
     aRequest->GetImage(getter_AddRefs(image));
     return OnSizeAvailable(aRequest, image);
@@ -379,14 +383,22 @@ void ImageDocument::Notify(imgIRequest* aRequest, int32_t aType,
 
   // Run this using a script runner because HAS_TRANSPARENCY notifications can
   // come during painting and this will trigger invalidation.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_id3_has_transp(static_cast<uint32_t>(aType), static_cast<uint32_t>(imgINotificationObserver::HAS_TRANSPARENCY)) != 0u) {
+#else
   if (aType == imgINotificationObserver::HAS_TRANSPARENCY) {
+#endif
     nsCOMPtr<nsIRunnable> runnable =
         NewRunnableMethod("dom::ImageDocument::OnHasTransparency", this,
                           &ImageDocument::OnHasTransparency);
     nsContentUtils::AddScriptRunner(runnable);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_id3_load_complete(static_cast<uint32_t>(aType), static_cast<uint32_t>(imgINotificationObserver::LOAD_COMPLETE)) != 0u) {
+#else
   if (aType == imgINotificationObserver::LOAD_COMPLETE) {
+#endif
     uint32_t reqStatus;
     aRequest->GetImageStatus(&reqStatus);
     nsresult status =

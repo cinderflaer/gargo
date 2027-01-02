@@ -364,7 +364,11 @@ mozilla::UniquePtr<uint8_t[]> CanvasContext::GetImageBuffer(
   *out_imageSize = dataSurface->GetSize();
 
   nsRFPService::PotentiallyDumpImage(PrincipalOrNull(), dataSurface);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wgpuc3_ext_rand_1(static_cast<uint32_t>(aExtractionBehavior), static_cast<uint32_t>(CanvasUtils::ImageExtraction::Randomize)) != 0u) {
+#else
   if (aExtractionBehavior == CanvasUtils::ImageExtraction::Randomize) {
+#endif
     return gfxUtils::GetImageBufferWithRandomNoise(
         dataSurface,
         /* aIsAlphaPremultiplied */ true, GetCookieJarSettings(), &*out_format);
@@ -387,7 +391,11 @@ NS_IMETHODIMP CanvasContext::GetInputStream(
   RefPtr<gfx::DataSourceSurface> dataSurface = snapshot->GetDataSurface();
 
   nsRFPService::PotentiallyDumpImage(PrincipalOrNull(), dataSurface);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wgpuc3_ext_rand_2(static_cast<uint32_t>(aExtractionBehavior), static_cast<uint32_t>(CanvasUtils::ImageExtraction::Randomize)) != 0u) {
+#else
   if (aExtractionBehavior == CanvasUtils::ImageExtraction::Randomize) {
+#endif
     return gfxUtils::GetInputStreamWithRandomNoise(
         dataSurface, /* aIsAlphaPremultiplied */ true, aMimeType,
         aEncoderOptions, GetCookieJarSettings(), aStream);
@@ -413,7 +421,11 @@ already_AddRefed<gfx::SourceSurface> CanvasContext::GetSurfaceSnapshot(
     if (aOutAlphaType) {
       *aOutAlphaType = gfxAlphaType::Opaque;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wgpuc3_fmt_bgra(static_cast<uint32_t>(mGfxFormat), static_cast<uint32_t>(gfx::SurfaceFormat::B8G8R8A8)) != 0u) {
+#else
     if (mGfxFormat == gfx::SurfaceFormat::B8G8R8A8) {
+#endif
       snapshotFormat = gfx::SurfaceFormat::B8G8R8X8;
     } else if (mGfxFormat == gfx::SurfaceFormat::R8G8B8A8) {
       snapshotFormat = gfx::SurfaceFormat::R8G8B8X8;

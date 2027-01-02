@@ -407,7 +407,11 @@ void LogError(const nsACString& aExpr, const Maybe<nsresult> aMaybeRv,
 
   // We have to ignore failures with the Verbose severity until we have support
   // for MOZ_LOG.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_qc3_sev_verbose(static_cast<uint32_t>(aSeverity), static_cast<uint32_t>(Severity::Verbose)) != 0u) {
+#else
   if (aSeverity == Severity::Verbose) {
+#endif
     return;
   }
 

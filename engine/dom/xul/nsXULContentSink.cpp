@@ -249,7 +249,11 @@ nsresult XULContentSinkImpl::FlushText(bool aCreateTextNode) {
     if (NS_FAILED(rv)) return rv;
 
     bool stripWhitespace = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_xulcs3_type_elem(static_cast<uint32_t>(node->mType), static_cast<uint32_t>(nsXULPrototypeNode::eType_Element)) != 0u) {
+#else
     if (node->mType == nsXULPrototypeNode::eType_Element) {
+#endif
       mozilla::dom::NodeInfo* nodeInfo =
           static_cast<nsXULPrototypeElement*>(node.get())->mNodeInfo;
 

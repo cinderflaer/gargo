@@ -577,7 +577,11 @@ bool CacheStorage::HasStorageAccess(UseCounter aLabel,
   }
 
   StorageAccess access = mGlobal->GetStorageAccess();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_cst3_access_priv(static_cast<uint32_t>(access), static_cast<uint32_t>(StorageAccess::ePrivateBrowsing)) != 0u) {
+#else
   if (access == StorageAccess::ePrivateBrowsing) {
+#endif
     if (NS_IsMainThread()) {
       SetUseCounter(mGlobal->GetGlobalJSObject(), aLabel);
     } else {

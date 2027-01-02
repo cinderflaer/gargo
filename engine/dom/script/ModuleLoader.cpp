@@ -414,7 +414,11 @@ nsresult ModuleLoader::CompileJavaScriptOrWasmModule(
     JS::TranscodeRange range = aRequest->SerializedStencil();
     JS::TranscodeResult tr =
         JS::DecodeStencil(aCx, decodeOptions, range, getter_AddRefs(stencil));
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_ml3_not_transcode_ok(static_cast<uint32_t>(tr), static_cast<uint32_t>(JS::TranscodeResult::Ok)) != 0u) {
+#else
     if (tr != JS::TranscodeResult::Ok) {
+#endif
       return NS_ERROR_DOM_JS_DECODING_ERROR;
     }
   }

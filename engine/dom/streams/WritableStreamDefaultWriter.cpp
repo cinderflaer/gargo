@@ -343,7 +343,11 @@ already_AddRefed<Promise> WritableStreamDefaultWriterWrite(
 
   // Step 9. If state is "erroring", return a promise rejected with
   // stream.[[storedError]].
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wsdw3_state_erroring(static_cast<uint32_t>(state), static_cast<uint32_t>(WritableStream::WriterState::Erroring)) != 0u) {
+#else
   if (state == WritableStream::WriterState::Erroring) {
+#endif
     JS::Rooted<JS::Value> error(aCx);
     stream->GetStoredError(aCx, &error, aRv);
     if (aRv.Failed()) {

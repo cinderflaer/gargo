@@ -737,7 +737,11 @@ void PrefetchRecordParent::MarkCanceled() {
   // Spec:
   // https://wicg.github.io/nav-speculation/prefetch.html#prefetch-record-cancel-and-discard
   // Step 2: assert state is not "canceled" (enforced as an idempotent guard).
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_prp3_prefetch_canceled(static_cast<uint32_t>(mState), static_cast<uint32_t>(PrefetchState::Canceled)) != 0u) {
+#else
   if (mState == PrefetchState::Canceled) {
+#endif
     return;
   }
 

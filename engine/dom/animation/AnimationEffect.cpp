@@ -69,7 +69,11 @@ bool AnimationEffect::IsCurrent() const {
   }
 
   ComputedTiming computedTiming = GetComputedTiming();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_aeff3_phase_active(static_cast<uint32_t>(computedTiming.mPhase), static_cast<uint32_t>(ComputedTiming::AnimationPhase::Active)) != 0u) {
+#else
   if (computedTiming.mPhase == ComputedTiming::AnimationPhase::Active) {
+#endif
     return true;
   }
 

@@ -254,7 +254,11 @@ static bool AddOrAccumulate(SMILValue& aDest, const SMILValue& aValueToAdd,
     }
 
     RefPtr<StyleAnimationValue> result;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_smilc3_comp_add(static_cast<uint32_t>(aCompositeOp), static_cast<uint32_t>(CompositeOperation::Add)) != 0u) {
+#else
     if (aCompositeOp == CompositeOperation::Add) {
+#endif
       result = Servo_AnimationValues_Add(*destValue, *valueToAdd).Consume();
     } else {
       result = Servo_AnimationValues_Accumulate(*destValue, *valueToAdd, aCount)

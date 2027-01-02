@@ -291,7 +291,11 @@ bool WebGLContext::InitAndValidateGL(FailureReason* const out_failReason) {
   }
 
   GLenum error = gl->fGetError();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wglv3_not_no_err_1(static_cast<uint32_t>(error), static_cast<uint32_t>(LOCAL_GL_NO_ERROR)) != 0u) {
+#else
   if (error != LOCAL_GL_NO_ERROR) {
+#endif
     const nsPrintfCString reason(
         "GL error 0x%x occurred during OpenGL context"
         " initialization, before WebGL initialization!",
@@ -530,7 +534,11 @@ bool WebGLContext::InitAndValidateGL(FailureReason* const out_failReason) {
   // errors, but also to reset the error flags so that a subsequent WebGL
   // getError call will give the correct result.
   error = gl->fGetError();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wglv3_not_no_err_2(static_cast<uint32_t>(error), static_cast<uint32_t>(LOCAL_GL_NO_ERROR)) != 0u) {
+#else
   if (error != LOCAL_GL_NO_ERROR) {
+#endif
     const nsPrintfCString reason(
         "GL error 0x%x occurred during WebGL context"
         " initialization!",

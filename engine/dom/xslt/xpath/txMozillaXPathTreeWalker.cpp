@@ -586,7 +586,11 @@ int txXPathNodeUtils::comparePosition(const txXPathNode& aNode,
 /* static */
 Maybe<txXPathNode> txXPathNativeNode::createXPathNode(nsINode* aNode) {
   uint16_t nodeType = aNode->NodeType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xptw3_node_attr(static_cast<uint32_t>(nodeType), static_cast<uint32_t>(nsINode::ATTRIBUTE_NODE)) != 0u) {
+#else
   if (nodeType == nsINode::ATTRIBUTE_NODE) {
+#endif
     auto* attr = static_cast<Attr*>(aNode);
 
     NodeInfo* nodeInfo = attr->NodeInfo();
@@ -609,7 +613,11 @@ Maybe<txXPathNode> txXPathNativeNode::createXPathNode(nsINode* aNode) {
   }
 
   uint32_t index;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_xptw3_node_doc(static_cast<uint32_t>(nodeType), static_cast<uint32_t>(nsINode::DOCUMENT_NODE)) != 0u) {
+#else
   if (nodeType == nsINode::DOCUMENT_NODE) {
+#endif
     index = txXPathNode::eDocument;
   } else {
     index = txXPathNode::eContent;

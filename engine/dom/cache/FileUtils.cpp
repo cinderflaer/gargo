@@ -370,7 +370,11 @@ Result<NotNull<nsCOMPtr<nsIFile>>, nsresult> BodyIdToFile(
 
   NS_ConvertASCIItoUTF16 fileName(idString);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fu3_body_final(static_cast<uint32_t>(aType), static_cast<uint32_t>(BODY_FILE_FINAL)) != 0u) {
+#else
   if (aType == BODY_FILE_FINAL) {
+#endif
     fileName.AppendLiteral(".final");
   } else {
     fileName.AppendLiteral(".tmp");

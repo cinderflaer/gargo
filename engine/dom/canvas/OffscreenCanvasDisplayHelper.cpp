@@ -719,7 +719,11 @@ void OffscreenCanvasDisplayHelper::MaybeRandomizePixels(
                                      aSize.height,
                                      aSize.width * aSize.height * 4);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_ocdh3_ext_randomize(static_cast<uint32_t>(aExtractionBehavior), static_cast<uint32_t>(CanvasUtils::ImageExtraction::Randomize)) != 0u) {
+#else
   if (aExtractionBehavior == CanvasUtils::ImageExtraction::Randomize) {
+#endif
     nsRFPService::RandomizePixels(cookieJarSettings, aData, aSize.width,
                                   aSize.height, aSize.width * aSize.height * 4,
                                   gfx::SurfaceFormat::A8R8G8B8_UINT32);

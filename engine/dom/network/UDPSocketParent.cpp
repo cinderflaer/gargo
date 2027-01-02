@@ -308,7 +308,11 @@ nsresult UDPSocketParent::ConnectInternal(const nsCOMPtr<nsIUDPSocket>& aSocket,
   memset(&prAddr, 0, sizeof(prAddr));
   PR_InitializeNetAddr(PR_IpAddrAny, aPort, &prAddr);
   PRStatus status = PR_StringToNetAddr(aHost.get(), &prAddr);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_udpp3_not_pr_ok(static_cast<int32_t>(status), static_cast<int32_t>(PR_SUCCESS)) != 0u) {
+#else
   if (status != PR_SUCCESS) {
+#endif
     return NS_ERROR_FAILURE;
   }
 

@@ -386,12 +386,20 @@ already_AddRefed<KeyboardEvent> KeyboardEvent::ConstructorJS(
   internalEvent->mIsComposing = aParam.mIsComposing;
   internalEvent->mKeyNameIndex =
       WidgetKeyboardEvent::GetKeyNameIndex(aParam.mKey);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_kbev3_key_use_str(static_cast<uint32_t>(internalEvent->mKeyNameIndex), static_cast<uint32_t>(KEY_NAME_INDEX_USE_STRING)) != 0u) {
+#else
   if (internalEvent->mKeyNameIndex == KEY_NAME_INDEX_USE_STRING) {
+#endif
     internalEvent->mKeyValue = aParam.mKey;
   }
   internalEvent->mCodeNameIndex =
       WidgetKeyboardEvent::GetCodeNameIndex(aParam.mCode);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_kbev3_code_use_str(static_cast<uint32_t>(internalEvent->mCodeNameIndex), static_cast<uint32_t>(CODE_NAME_INDEX_USE_STRING)) != 0u) {
+#else
   if (internalEvent->mCodeNameIndex == CODE_NAME_INDEX_USE_STRING) {
+#endif
     internalEvent->mCodeValue = aParam.mCode;
   }
   internalEvent->mCharCode = aParam.mCharCode;

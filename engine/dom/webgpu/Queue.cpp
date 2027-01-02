@@ -158,7 +158,11 @@ void Queue::WriteBuffer(const Buffer& aBuffer, uint64_t aBufferOffset,
   size_t elementByteSize = 1;
   if (aData.IsArrayBufferView()) {
     auto type = aData.GetAsArrayBufferView().Type();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_wgpuq3_not_max_ta(static_cast<uint32_t>(type), static_cast<uint32_t>(JS::Scalar::MaxTypedArrayViewType)) != 0u) {
+#else
     if (type != JS::Scalar::MaxTypedArrayViewType) {
+#endif
       elementByteSize = byteSize(type);
     }
   }
@@ -418,7 +422,11 @@ void Queue::CopyExternalImageToTexture(
   }
 
   const auto dstFormat = ToWebGLTexelFormat(aDestination.mTexture->Format());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wgpuq3_dst_unsupp(static_cast<uint32_t>(dstFormat), static_cast<uint32_t>(WebGLTexelFormat::FormatNotSupportingAnyConversion)) != 0u) {
+#else
   if (dstFormat == WebGLTexelFormat::FormatNotSupportingAnyConversion) {
+#endif
     aRv.ThrowInvalidStateError("Unsupported destination format");
     return;
   }
@@ -514,7 +522,11 @@ void Queue::CopyExternalImageToTexture(
 
   const auto surfaceFormat = dataSurface->GetFormat();
   const auto srcFormat = ToWebGLTexelFormat(surfaceFormat);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_wgpuq3_src_unsupp(static_cast<uint32_t>(srcFormat), static_cast<uint32_t>(WebGLTexelFormat::FormatNotSupportingAnyConversion)) != 0u) {
+#else
   if (srcFormat == WebGLTexelFormat::FormatNotSupportingAnyConversion) {
+#endif
     gfxCriticalError() << "Unsupported surface format from source "
                        << surfaceFormat;
     MOZ_CRASH();

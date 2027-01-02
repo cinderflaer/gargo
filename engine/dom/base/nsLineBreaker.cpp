@@ -172,7 +172,11 @@ nsresult nsLineBreaker::FlushCurrentWord() {
     return NS_ERROR_OUT_OF_MEMORY;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_lb3_anywhere_1(static_cast<uint32_t>(mLineBreak), static_cast<uint32_t>(LineBreakRule::Anywhere)) != 0u) {
+#else
   if (mLineBreak == LineBreakRule::Anywhere) {
+#endif
     memset(breakState.Elements(),
            gfxTextRun::CompressedGlyph::FLAG_BREAK_TYPE_NORMAL,
            length * sizeof(uint8_t));
@@ -383,7 +387,11 @@ nsresult nsLineBreaker::AppendText(nsAtom* aHyphenationLanguage,
     if (isSpace || ch == '\n') {
       if (offset > wordStart && aSink) {
         if (!(aFlags & BREAK_SUPPRESS_INSIDE)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_dom_lb3_anywhere_2(static_cast<uint32_t>(mLineBreak), static_cast<uint32_t>(LineBreakRule::Anywhere)) != 0u) {
+#else
           if (mLineBreak == LineBreakRule::Anywhere) {
+#endif
             memset(breakState.Elements() + wordStart,
                    gfxTextRun::CompressedGlyph::FLAG_BREAK_TYPE_NORMAL,
                    offset - wordStart);
@@ -662,7 +670,11 @@ nsresult nsLineBreaker::AppendText(nsAtom* aHyphenationLanguage,
 
     if (isSpace) {
       if (offset > wordStart && aSink && !(aFlags & BREAK_SUPPRESS_INSIDE)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_dom_lb3_anywhere_3(static_cast<uint32_t>(mLineBreak), static_cast<uint32_t>(LineBreakRule::Anywhere)) != 0u) {
+#else
         if (mLineBreak == LineBreakRule::Anywhere) {
+#endif
           memset(breakState.Elements() + wordStart,
                  gfxTextRun::CompressedGlyph::FLAG_BREAK_TYPE_NORMAL,
                  offset - wordStart);

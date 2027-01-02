@@ -183,7 +183,11 @@ void ServiceWorkerUpdateJob::FailUpdateJob(ErrorResult& aRv) {
     // Some kinds of failures indicate there is something broken in the
     // currently installed registration.  In these cases we want to fully
     // unregister.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_swuj3_uninstall_1(static_cast<uint32_t>(mOnFailure), static_cast<uint32_t>(OnFailure::Uninstall)) != 0u) {
+#else
     if (mOnFailure == OnFailure::Uninstall) {
+#endif
       mRegistration->ClearAsCorrupt();
     }
 
@@ -200,7 +204,11 @@ void ServiceWorkerUpdateJob::FailUpdateJob(ErrorResult& aRv) {
 
       // Also clear the registration on disk if we are forcing uninstall
       // due to a particularly bad failure.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_dom_swuj3_uninstall_2(static_cast<uint32_t>(mOnFailure), static_cast<uint32_t>(OnFailure::Uninstall)) != 0u) {
+#else
       if (mOnFailure == OnFailure::Uninstall) {
+#endif
         swm->MaybeSendUnregister(mRegistration->Principal(),
                                  mRegistration->Scope());
       }
@@ -432,7 +440,11 @@ void ServiceWorkerUpdateJob::ComparisonResult(nsresult aStatus,
   // upgrade fails, then we want to make sure the upgrade takes effect
   // if it succeeds.  Therefore force the skip-waiting flag on to replace
   // the broken worker after install.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_swuj3_uninstall_3(static_cast<uint32_t>(aOnFailure), static_cast<uint32_t>(OnFailure::Uninstall)) != 0u) {
+#else
   if (aOnFailure == OnFailure::Uninstall) {
+#endif
     sw->SetSkipWaitingFlag();
   }
 

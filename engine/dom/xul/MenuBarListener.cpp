@@ -107,7 +107,11 @@ void MenuBarListener::ToggleMenuActiveState(ByKeyboard aByKeyboard) {
   if (menuBar->IsActive()) {
     menuBar->SetActive(false);
   } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_mbl3_by_kbd_yes(static_cast<uint32_t>(aByKeyboard), static_cast<uint32_t>(ByKeyboard::Yes)) != 0u) {
+#else
     if (aByKeyboard == ByKeyboard::Yes) {
+#endif
       menuBar->SetActiveByKeyboard();
     }
     // This will activate the menubar if needed.

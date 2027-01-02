@@ -450,7 +450,11 @@ nsresult txMozillaXMLOutput::startElementInternal(nsAtom* aPrefix,
   MOZ_TRY(closePrevious(true));
 
   // Push and init state
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_mxo3_max_reflow_depth(static_cast<uint32_t>(mTreeDepth), static_cast<uint32_t>(MAX_REFLOW_DEPTH)) != 0u) {
+#else
   if (mTreeDepth == MAX_REFLOW_DEPTH) {
+#endif
     // eCloseElement couldn't add the parent so we fail as well or we've
     // reached the limit of the depth of the tree that we allow.
     ++mBadChildLevel;
@@ -664,7 +668,11 @@ nsresult txMozillaXMLOutput::startHTMLElement(nsIContent* aElement,
 }
 
 void txMozillaXMLOutput::endHTMLElement(nsIContent* aElement) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_mxo3_added_tbody(static_cast<uint32_t>(mTableState), static_cast<uint32_t>(ADDED_TBODY)) != 0u) {
+#else
   if (mTableState == ADDED_TBODY) {
+#endif
     NS_ASSERTION(aElement->IsHTMLElement(nsGkAtoms::tbody),
                  "Element flagged as added tbody isn't a tbody");
     MOZ_ASSERT(!mCurrentNodeStack.IsEmpty(), "empty stack");

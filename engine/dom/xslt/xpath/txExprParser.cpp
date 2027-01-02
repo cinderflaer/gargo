@@ -525,7 +525,11 @@ nsresult txExprParser::createLocationStep(txExprLexer& lexer,
   if (!nodeTest) {
     tok = lexer.peek();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_txep3_tok_cname(static_cast<uint32_t>(tok->mType), static_cast<uint32_t>(Token::CNAME)) != 0u) {
+#else
     if (tok->mType == Token::CNAME) {
+#endif
       lexer.nextToken();
       // resolve QName
       RefPtr<nsAtom> prefix, lName;
@@ -617,7 +621,11 @@ nsresult txExprParser::createPathExpr(txExprLexer& lexer,
   Token* tok = lexer.peek();
 
   // is this a root expression?
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_txep3_tok_parent_op(static_cast<uint32_t>(tok->mType), static_cast<uint32_t>(Token::PARENT_OP)) != 0u) {
+#else
   if (tok->mType == Token::PARENT_OP) {
+#endif
     if (!isLocationStepToken(lexer.peekAhead())) {
       lexer.nextToken();
       *aResult = new RootExpr();

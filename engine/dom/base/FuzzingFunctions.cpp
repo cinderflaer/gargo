@@ -229,7 +229,11 @@ void FuzzingFunctions::SynthesizeKeyboardEvents(
   event.mKeyCode = aDict.mKeyCode;
   event.mCharCode = 0;  // Ignore.
   event.mKeyNameIndex = WidgetKeyboardEvent::GetKeyNameIndex(aKeyValue);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fuzz3_key_str_1(static_cast<uint32_t>(event.mKeyNameIndex), static_cast<uint32_t>(KEY_NAME_INDEX_USE_STRING)) != 0u) {
+#else
   if (event.mKeyNameIndex == KEY_NAME_INDEX_USE_STRING) {
+#endif
     event.mKeyValue = aKeyValue;
   }
   // code value should be empty string or one of valid code value.
@@ -296,8 +300,16 @@ void FuzzingFunctions::SynthesizeKeyboardEvents(
   // not specified as non-zero explicitly, let's assume that the caller
   // emulates US-English keyboard's behavior (because otherwise, caller
   // should set both values.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_fuzz3_key_str_2(static_cast<uint32_t>(event.mKeyNameIndex), static_cast<uint32_t>(KEY_NAME_INDEX_USE_STRING)) != 0u) {
+#else
   if (event.mKeyNameIndex == KEY_NAME_INDEX_USE_STRING) {
+#endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_dom_fuzz3_code_unk(static_cast<uint32_t>(event.mCodeNameIndex), static_cast<uint32_t>(CODE_NAME_INDEX_UNKNOWN)) != 0u) {
+#else
     if (event.mCodeNameIndex == CODE_NAME_INDEX_UNKNOWN) {
+#endif
       event.mCodeNameIndex =
           TextInputProcessor::GuessCodeNameIndexOfPrintableKeyInUSEnglishLayout(
               event.mKeyValue, maybeNonStandardLocation);
