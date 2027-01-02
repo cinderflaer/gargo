@@ -13,6 +13,9 @@
 #include "nsNetCID.h"
 #include "nsServiceManagerUtils.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::ipc;
 
@@ -44,7 +47,11 @@ void DNSRequestHandler::DoAsyncResolve(const nsACString& hostname,
     nsCOMPtr<nsIEventTarget> main = GetMainThreadSerialEventTarget();
     nsCOMPtr<nsICancelable> unused;
     RefPtr<DNSAdditionalInfo> info;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_dnsrp_need_addl_info(trrServer.Length(), port)) {
+#else
     if (!trrServer.IsEmpty() || port != -1) {
+#endif
       info = new DNSAdditionalInfo(trrServer, port);
     }
     rv = dns->AsyncResolveNative(
@@ -66,7 +73,11 @@ void DNSRequestHandler::OnRecvCancelDNSRequest(
   dns = mozilla::components::DNS::Service(&rv);
   if (NS_SUCCEEDED(rv)) {
     RefPtr<DNSAdditionalInfo> info;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_dnsrp_need_addl_info(aTrrServer.Length(), port)) {
+#else
     if (!aTrrServer.IsEmpty() || port != -1) {
+#endif
       info = new DNSAdditionalInfo(aTrrServer, port);
     }
     rv = dns->CancelAsyncResolveNative(
@@ -106,7 +117,12 @@ DNSRequestHandler::OnLookupComplete(nsICancelable* request,
     nsCOMPtr<nsIDNSAddrRecord> rec = do_QueryInterface(aRecord);
     MOZ_ASSERT(rec);
     nsAutoCString cname;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_dnsrp_want_canon(mFlags,
+                                nsIDNSService::RESOLVE_CANONICAL_NAME)) {
+#else
     if (mFlags & nsIDNSService::RESOLVE_CANONICAL_NAME) {
+#endif
       rec->GetCanonicalName(cname);
     }
 

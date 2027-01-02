@@ -10,9 +10,16 @@
 #include "nsIInputStream.h"
 #include "nsIOutputStream.h"
 #include "nsNetUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 nsDownloader::~nsDownloader() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_dl_cleanup_temp(mLocation ? 1u : 0u, mLocationIsTemp ? 1u : 0u)) {
+#else
   if (mLocation && mLocationIsTemp) {
+#endif
     // release the sink first since it may still hold an open file
     // descriptor to mLocation.  this needs to happen before the
     // file can be removed otherwise the Remove call will fail.

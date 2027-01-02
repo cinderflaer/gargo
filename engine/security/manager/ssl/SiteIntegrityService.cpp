@@ -11,6 +11,9 @@
 #include "nsIURI.h"
 #include "nsNetUtil.h"
 #include "prtime.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -130,9 +133,17 @@ nsresult SiteIntegrityService::GetStorageKeyFromURI(
   GetStorageKey(host, aOriginAttributes, storageKey);
   outStorageKey.Assign(storageKey);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *outStorageType = static_cast<nsIDataStorage::DataType>(
+      fb_sec_sis_storage_type(
+          aOriginAttributes.IsPrivateBrowsing() ? 1u : 0u,
+          static_cast<int32_t>(nsIDataStorage::DataType::Private),
+          static_cast<int32_t>(nsIDataStorage::DataType::Persistent)));
+#else
   *outStorageType = aOriginAttributes.IsPrivateBrowsing()
                         ? nsIDataStorage::DataType::Private
                         : nsIDataStorage::DataType::Persistent;
+#endif
 
   MOZ_LOG_FMT(gSiteIntegrityLog, LogLevel::Verbose,
               "Generated storage key: {} for host: {}", storageKey, host);
@@ -192,7 +203,11 @@ SiteIntegrityService::IsProtectedURI(nsIURI* aURI,
   }
 
   PRTime now = PR_Now();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_sis_is_expired(now, storedExpirationTime)) {
+#else
   if (now >= storedExpirationTime) {
+#endif
     MOZ_LOG_FMT(gSiteIntegrityLog, LogLevel::Debug,
                 "IsProtectedURI: Entry has expired (now: {}, expiration: {})",
                 now, storedExpirationTime);

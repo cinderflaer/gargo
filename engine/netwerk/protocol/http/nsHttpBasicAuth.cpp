@@ -10,6 +10,9 @@
 #include "mozilla/ClearOnShutdown.h"
 #include "nsCRT.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -74,8 +77,15 @@ nsHttpBasicAuth::GenerateCredentials(
   *aFlags = 0;
 
   // we only know how to deal with Basic auth for http.
+#ifdef MOZ_FIREBLOOD_GECKO
+  bool isBasicAuth =
+      fb_http_bauth_is_basic_prefix(
+          reinterpret_cast<const uint8_t*>(aChallenge.BeginReading()),
+          aChallenge.Length()) != 0;
+#else
   bool isBasicAuth = StringBeginsWith(aChallenge, "basic"_ns,
                                       nsCaseInsensitiveCStringComparator);
+#endif
   NS_ENSURE_TRUE(isBasicAuth, NS_ERROR_UNEXPECTED);
 
   // we work with UTF-8 around here

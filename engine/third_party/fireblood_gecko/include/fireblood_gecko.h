@@ -17845,6 +17845,127 @@ uint32_t fb_cache_iter_norm_close_status(
     uint32_t status,
     uint32_t unexpected);
 
+/* Wave 69: 24 exports across 10 netwerk & security/manager/ssl files */
+int32_t fb_http_bauth_is_basic_prefix(
+    const uint8_t* ptr,
+    size_t len);
+
+int32_t fb_http_st_param_kind(
+    const uint8_t* ptr,
+    size_t len);
+
+int32_t fb_http_st_both_found(
+    uint8_t found_dur,
+    uint8_t found_desc);
+
+int32_t fb_http_pti_is_active_usable(
+    uint8_t has_trans,
+    uint8_t is_null_trans,
+    uint8_t can_reuse);
+
+int32_t fb_http_pti_can_unclaim(
+    uint8_t has_conn,
+    uint8_t has_trans,
+    uint8_t is_null_trans);
+
+int32_t fb_http_ehs_rel_kind_u16(
+    const uint16_t* ptr,
+    size_t len);
+
+int32_t fb_http_ehs_should_reset(
+    uint32_t count);
+
+int32_t fb_net_dnsrp_need_addl_info(
+    size_t trr_len,
+    int32_t port);
+
+int32_t fb_net_dnsrp_want_canon(
+    uint32_t flags,
+    uint32_t canon_flag);
+
+uint32_t fb_sec_sbui_apply_https_only(
+    uint32_t state,
+    uint32_t status,
+    uint32_t f_uninit,
+    uint32_t f_exempt,
+    uint32_t f_upgraded_first,
+    uint8_t is_https,
+    uint32_t st_upgraded,
+    uint32_t st_first,
+    uint32_t st_failed);
+
+uint32_t fb_sec_sbui_apply_mixed(
+    uint32_t state,
+    uint8_t is_secure,
+    uint32_t mixed_mask,
+    uint32_t st_broken);
+
+int32_t fb_sec_sbui_is_ev_eligible(
+    uint32_t state,
+    uint32_t st_insecure,
+    uint8_t is_ev);
+
+int32_t fb_sec_sbui_has_flag(
+    uint32_t bits,
+    uint32_t mask);
+
+uint32_t fb_sec_sbui_merge_state(
+    uint32_t state,
+    uint32_t win_flags);
+
+int32_t fb_sec_sis_is_expired(
+    int64_t now_us,
+    int64_t exp_us);
+
+int32_t fb_sec_sis_storage_type(
+    uint8_t is_private,
+    int32_t private_val,
+    int32_t persist_val);
+
+int32_t fb_sec_pk11slot_status(
+    uint8_t is_disabled,
+    uint8_t is_present,
+    uint8_t need_login,
+    uint8_t need_user_init,
+    uint8_t is_logged_in);
+
+int32_t fb_sec_pk11slot_is_internal_crypto(
+    uint8_t is_internal,
+    uint8_t is_key_slot);
+
+int32_t fb_sec_pk11slot_series_changed(
+    int32_t cur_series,
+    int32_t cached_series);
+
+int32_t fb_net_addr_map_family(
+    uint16_t family,
+    uint16_t af_inet,
+    uint16_t af_inet6,
+    uint16_t af_local,
+    uint8_t has_unix);
+
+int32_t fb_net_addr_port_kind(
+    uint16_t family,
+    uint16_t af_inet,
+    uint16_t af_inet6,
+    uint16_t af_local,
+    uint8_t has_unix);
+
+int32_t fb_net_addr_v6_only_status(
+    uint16_t family,
+    uint16_t af_inet,
+    uint16_t af_inet6,
+    uint16_t af_local,
+    uint8_t has_unix);
+
+int32_t fb_net_addr_is_inet6(
+    uint16_t family,
+    uint16_t af_inet6);
+
+int32_t fb_net_dl_cleanup_temp(
+    uint8_t has_loc,
+    uint8_t is_temp);
+
 /* ---------- GARGO Wave 4: PLDHashTable / nsTArray / Props / WildCard ---------- */
 
 

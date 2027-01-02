@@ -7,6 +7,9 @@
 
 #include "HttpLog.h"
 #include "NullHttpTransaction.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 // Log on level :5, instead of default :4.
 #undef LOG
@@ -30,8 +33,18 @@ PendingTransactionInfo::~PendingTransactionInfo() {
     mConnectionAttempt = nullptr;
   } else if (mActiveConn) {
     RefPtr<HttpConnectionBase> activeConn = do_QueryReferent(mActiveConn);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_http_pti_can_unclaim(
+            activeConn ? 1u : 0u,
+            (activeConn && activeConn->Transaction()) ? 1u : 0u,
+            (activeConn && activeConn->Transaction() &&
+             activeConn->Transaction()->IsNullTransaction())
+                ? 1u
+                : 0u)) {
+#else
     if (activeConn && activeConn->Transaction() &&
         activeConn->Transaction()->IsNullTransaction()) {
+#endif
       NullHttpTransaction* nullTrans =
           activeConn->Transaction()->QueryNullTransaction();
       nullTrans->Unclaim();
@@ -82,10 +95,21 @@ bool PendingTransactionInfo::IsAlreadyClaimedInitializingConn() {
     // ReclaimConnection is dispatched). But if an error occurred the
     // connection will be closed, it will exist but CanReused will be
     // false.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (activeConn &&
+        fb_http_pti_is_active_usable(
+            activeConn->Transaction() ? 1u : 0u,
+            (activeConn->Transaction() &&
+             activeConn->Transaction()->IsNullTransaction())
+                ? 1u
+                : 0u,
+            (!activeConn->Transaction() && activeConn->CanReuse()) ? 1u : 0u)) {
+#else
     if (activeConn &&
         ((activeConn->Transaction() &&
           activeConn->Transaction()->IsNullTransaction()) ||
          (!activeConn->Transaction() && activeConn->CanReuse()))) {
+#endif
       alreadyDnsAndSockOrWaitingForTLS = true;
     } else {
       // If we have not found the connection, remove the pointer.

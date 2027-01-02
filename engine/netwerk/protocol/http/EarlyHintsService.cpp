@@ -16,6 +16,9 @@
 #include "nsIPrincipal.h"
 #include "nsNetUtil.h"
 #include "nsString.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::net {
 
@@ -85,29 +88,48 @@ void EarlyHintsService::EarlyHint(
   auto linkHeaders = ParseLinkHeader(NS_ConvertUTF8toUTF16(aLinkHeader));
 
   for (auto& linkHeader : linkHeaders) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    int32_t fbRel = fb_http_ehs_rel_kind_u16(
+        reinterpret_cast<const uint16_t*>(linkHeader.mRel.BeginReading()),
+        linkHeader.mRel.Length());
+    if (fbRel == 1) {
+#else
     if (linkHeader.mRel.LowerCaseEqualsLiteral("preconnect")) {
+#endif
       mLinkType |= dom::LinkStyle::ePRECONNECT;
       OriginAttributes originAttributes;
       StoragePrincipalHelper::GetOriginAttributesForNetworkState(
           aChannel, originAttributes);
       EarlyHintPreconnect::MaybePreconnect(linkHeader, aBaseURI,
                                            std::move(originAttributes));
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fbRel == 2) {
+#else
     } else if (linkHeader.mRel.LowerCaseEqualsLiteral("preload")) {
+#endif
       mLinkType |= dom::LinkStyle::ePRELOAD;
       EarlyHintPreloader::MaybeCreateAndInsertPreload(
           mOngoingEarlyHints, linkHeader, aBaseURI, principal,
           cookieJarSettings, aReferrerPolicy, aCSPHeader,
           aConnectionAllowlistHeader, loadInfo->GetBrowsingContextID(),
           aLoadingBrowsingContext, false);
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fbRel == 3) {
+#else
     } else if (linkHeader.mRel.LowerCaseEqualsLiteral("modulepreload")) {
+#endif
       mLinkType |= dom::LinkStyle::eMODULE_PRELOAD;
       EarlyHintPreloader::MaybeCreateAndInsertPreload(
           mOngoingEarlyHints, linkHeader, aBaseURI, principal,
           cookieJarSettings, aReferrerPolicy, aCSPHeader,
           aConnectionAllowlistHeader, loadInfo->GetBrowsingContextID(),
           aLoadingBrowsingContext, true);
+#ifdef MOZ_FIREBLOOD_GECKO
+    } else if (fbRel == 4) {
+#else
     } else if (linkHeader.mRel.LowerCaseEqualsLiteral(
                    "compression-dictionary")) {
+#endif
       mLinkType |= dom::LinkStyle::eCOMPRESSION_DICTIONARY;
       EarlyHintPreloader::MaybeCreateAndInsertPreload(
           mOngoingEarlyHints, linkHeader, aBaseURI, principal,
@@ -129,7 +151,11 @@ void EarlyHintsService::RegisterLinksAndGetConnectArgs(
 }
 
 void EarlyHintsService::Reset() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_http_ehs_should_reset(mEarlyHintsCount)) {
+#else
   if (mEarlyHintsCount == 0) {
+#endif
     return;
   }
   // Reset telemetry counters and timestamps.

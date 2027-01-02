@@ -10,6 +10,9 @@
 #include "mozilla/RefPtr.h"
 #include "nsComponentManagerUtils.h"
 #include "nsNSSCertHelper.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::psm;
@@ -19,8 +22,15 @@ NS_IMPL_ISUPPORTS(PKCS11Slot, nsIPKCS11Slot)
 PKCS11Slot::PKCS11Slot(PK11SlotInfo* slot) {
   MOZ_ASSERT(slot);
   mSlot.reset(PK11_ReferenceSlot(slot));
+#ifdef MOZ_FIREBLOOD_GECKO
+  mIsInternalCryptoSlot =
+      fb_sec_pk11slot_is_internal_crypto(
+          PK11_IsInternal(mSlot.get()) ? 1u : 0u,
+          PK11_IsInternalKeySlot(mSlot.get()) ? 1u : 0u) != 0;
+#else
   mIsInternalCryptoSlot =
       PK11_IsInternal(mSlot.get()) && !PK11_IsInternalKeySlot(mSlot.get());
+#endif
   mIsInternalKeySlot = PK11_IsInternalKeySlot(mSlot.get());
   mSeries = PK11_GetSlotSeries(slot);
   (void)refreshSlotInfo();
@@ -87,7 +97,12 @@ nsresult PKCS11Slot::refreshSlotInfo() {
 
 nsresult PKCS11Slot::GetAttributeHelper(const nsACString& attribute,
                                         /*out*/ nsACString& xpcomOutParam) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_pk11slot_series_changed(PK11_GetSlotSeries(mSlot.get()),
+                                     mSeries)) {
+#else
   if (PK11_GetSlotSeries(mSlot.get()) != mSeries) {
+#endif
     nsresult rv = refreshSlotInfo();
     if (NS_FAILED(rv)) {
       return rv;
@@ -152,7 +167,12 @@ PKCS11Slot::GetTokenName(/*out*/ nsACString& tokenName) {
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_pk11slot_series_changed(PK11_GetSlotSeries(mSlot.get()),
+                                     mSeries)) {
+#else
   if (PK11_GetSlotSeries(mSlot.get()) != mSeries) {
+#endif
     nsresult rv = refreshSlotInfo();
     if (NS_FAILED(rv)) {
       return rv;
@@ -176,6 +196,34 @@ PKCS11Slot::GetTokenName(/*out*/ nsACString& tokenName) {
 NS_IMETHODIMP
 PKCS11Slot::GetStatus(uint32_t* _retval) {
   NS_ENSURE_ARG_POINTER(_retval);
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t fbSt = fb_sec_pk11slot_status(
+      PK11_IsDisabled(mSlot.get()) ? 1u : 0u,
+      PK11_IsPresent(mSlot.get()) ? 1u : 0u,
+      PK11_NeedLogin(mSlot.get()) ? 1u : 0u,
+      PK11_NeedUserInit(mSlot.get()) ? 1u : 0u,
+      PK11_IsLoggedIn(mSlot.get(), nullptr) ? 1u : 0u);
+  switch (fbSt) {
+    case 0:
+      *_retval = SLOT_DISABLED;
+      break;
+    case 1:
+      *_retval = SLOT_NOT_PRESENT;
+      break;
+    case 2:
+      *_retval = SLOT_UNINITIALIZED;
+      break;
+    case 3:
+      *_retval = SLOT_NOT_LOGGED_IN;
+      break;
+    case 4:
+      *_retval = SLOT_LOGGED_IN;
+      break;
+    default:
+      *_retval = SLOT_READY;
+      break;
+  }
+#else
   if (PK11_IsDisabled(mSlot.get())) {
     *_retval = SLOT_DISABLED;
   } else if (!PK11_IsPresent(mSlot.get())) {
@@ -190,6 +238,7 @@ PKCS11Slot::GetStatus(uint32_t* _retval) {
   } else {
     *_retval = SLOT_READY;
   }
+#endif
   return NS_OK;
 }
 

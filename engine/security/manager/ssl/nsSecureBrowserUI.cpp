@@ -19,6 +19,9 @@
 #include "nsITransportSecurityInfo.h"
 #include "nsIWebProgress.h"
 #include "nsNetUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -77,7 +80,14 @@ void nsSecureBrowserUI::RecomputeSecurityFlags() {
                   ("  set mTopLevelSecurityInfo"));
           bool isEV;
           rv = securityInfo->GetIsExtendedValidation(&isEV);
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (NS_SUCCEEDED(rv) &&
+              fb_sec_sbui_is_ev_eligible(
+                  mState, nsIWebProgressListener::STATE_IS_INSECURE,
+                  isEV ? 1u : 0u)) {
+#else
           if (NS_SUCCEEDED(rv) && isEV) {
+#endif
             MOZ_LOG(gSecureBrowserUILog, LogLevel::Debug, ("  is EV"));
             mState |= nsIWebProgressListener::STATE_IDENTITY_EV_TOPLEVEL;
           }
@@ -91,6 +101,22 @@ void nsSecureBrowserUI::RecomputeSecurityFlags() {
   if (win) {
     // Check if top-level load has been upgraded
     uint32_t httpsOnlyStatus = win->HttpsOnlyStatus();
+#ifdef MOZ_FIREBLOOD_GECKO
+    bool isHttpsDoc =
+        fb_sec_sbui_has_flag(httpsOnlyStatus,
+                             nsILoadInfo::HTTPS_ONLY_UPGRADED_HTTPS_FIRST)
+            ? win->GetDocumentURI()->SchemeIs("https")
+            : false;
+    mState = fb_sec_sbui_apply_https_only(
+        mState, httpsOnlyStatus, nsILoadInfo::HTTPS_ONLY_UNINITIALIZED,
+        nsILoadInfo::HTTPS_ONLY_EXEMPT,
+        nsILoadInfo::HTTPS_ONLY_UPGRADED_HTTPS_FIRST, isHttpsDoc ? 1u : 0u,
+        nsIWebProgressListener::STATE_HTTPS_ONLY_MODE_UPGRADED,
+        nsIWebProgressListener::STATE_HTTPS_ONLY_MODE_UPGRADED_FIRST,
+        nsIWebProgressListener::STATE_HTTPS_ONLY_MODE_UPGRADE_FAILED);
+    // Add the secruity flags from the window
+    mState = fb_sec_sbui_merge_state(mState, win->GetSecurityFlags());
+#else
     if (!(httpsOnlyStatus & nsILoadInfo::HTTPS_ONLY_UNINITIALIZED) &&
         !(httpsOnlyStatus & nsILoadInfo::HTTPS_ONLY_EXEMPT)) {
       mState |= nsIWebProgressListener::STATE_HTTPS_ONLY_MODE_UPGRADED;
@@ -104,6 +130,7 @@ void nsSecureBrowserUI::RecomputeSecurityFlags() {
     }
     // Add the secruity flags from the window
     mState |= win->GetSecurityFlags();
+#endif
   }
 
   // If we have loaded mixed content and this is a secure page,
@@ -111,12 +138,18 @@ void nsSecureBrowserUI::RecomputeSecurityFlags() {
   static const uint32_t kLoadedMixedContentFlags =
       nsIWebProgressListener::STATE_LOADED_MIXED_DISPLAY_CONTENT |
       nsIWebProgressListener::STATE_LOADED_MIXED_ACTIVE_CONTENT;
+#ifdef MOZ_FIREBLOOD_GECKO
+  mState = fb_sec_sbui_apply_mixed(
+      mState, (win && win->GetIsSecure()) ? 1u : 0u, kLoadedMixedContentFlags,
+      nsIWebProgressListener::STATE_IS_BROKEN);
+#else
   if (win && win->GetIsSecure() && (mState & kLoadedMixedContentFlags)) {
     // reset state security flag
     mState = mState >> 4 << 4;
     // set state security flag to broken, since there is mixed content
     mState |= nsIWebProgressListener::STATE_IS_BROKEN;
   }
+#endif
 
   RefPtr<CanonicalBrowsingContext> ctx =
       CanonicalBrowsingContext::Get(mBrowsingContextId);

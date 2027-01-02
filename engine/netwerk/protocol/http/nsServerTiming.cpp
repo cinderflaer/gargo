@@ -5,6 +5,9 @@
 #include "nsServerTiming.h"
 
 #include "nsHttp.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 NS_IMPL_ISUPPORTS(nsServerTiming, nsIServerTiming)
 
@@ -82,6 +85,27 @@ void ServerTimingParser::Parse() {
       // occurrence of server-timing-param-name ("dur" and "desc").
       // This is true whether or not the value makes any sense (or, indeed, if
       // there even is a value).
+#ifdef MOZ_FIREBLOOD_GECKO
+      int32_t fbParam = fb_http_st_param_kind(
+          reinterpret_cast<const uint8_t*>(currentName.BeginReading()),
+          currentName.Length());
+      if (fbParam == 1 && !foundDuration) {
+        timingHeader->SetDuration(ParseDouble(currentValue));
+        foundDuration = true;
+      } else if (fbParam == 2 && !foundDescription) {
+        if (!currentValue.IsEmpty()) {
+          timingHeader->SetDescription(currentValue);
+        } else {
+          timingHeader->SetDescription(""_ns);
+        }
+        foundDescription = true;
+      }
+
+      if (fb_http_st_both_found(foundDuration ? 1u : 0u,
+                                foundDescription ? 1u : 0u)) {
+        break;
+      }
+#else
       if (currentName.LowerCaseEqualsASCII("dur") && !foundDuration) {
         timingHeader->SetDuration(ParseDouble(currentValue));
         foundDuration = true;
@@ -98,6 +122,7 @@ void ServerTimingParser::Parse() {
       if (foundDuration && foundDescription) {
         break;
       }
+#endif
     }
   }
 }
