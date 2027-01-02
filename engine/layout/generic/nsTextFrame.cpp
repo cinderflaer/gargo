@@ -1036,17 +1036,30 @@ static bool IsSelectionInlineWhitespace(const CharacterDataBuffer& aBuffer,
   NS_ASSERTION(aPos < aBuffer.GetLength(),
                "No text for IsSelectionInlineWhitespace!");
   char16_t ch = aBuffer.CharAt(aPos);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isTail =
+      (ch == ' ' || ch == CH_NBSP) &&
+      IsSpaceCombiningSequenceTail(aBuffer, aPos + 1);
+  return fb_gfx_txtf4_is_inline_ws_code(static_cast<uint32_t>(ch),
+                                       static_cast<uint32_t>(CH_NBSP),
+                                       isTail ? 1 : 0) != 0;
+#else
   if (ch == ' ' || ch == CH_NBSP) {
     return !IsSpaceCombiningSequenceTail(aBuffer, aPos + 1);
   }
   return ch == '\t' || ch == '\f';
+#endif
 }
 
 static bool IsSelectionNewline(const CharacterDataBuffer& aBuffer,
                                uint32_t aPos) {
   NS_ASSERTION(aPos < aBuffer.GetLength(), "No text for IsSelectionNewline!");
   char16_t ch = aBuffer.CharAt(aPos);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txtf4_is_selection_newline(static_cast<uint32_t>(ch)) != 0;
+#else
   return ch == '\n' || ch == '\r';
+#endif
 }
 
 // Count the amount of trimmable whitespace (as per CSS
@@ -1397,7 +1410,13 @@ static bool IsLineBreakingWhiteSpace(char16_t aChar) {
   // However, it does induce a line break or is converted to a regular
   // space, and either way it can be used to bound the region of text
   // that needs to be analyzed for line breaking.
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txtf4_is_line_break_ws(
+             nsLineBreaker::IsSpace(aChar) ? 1 : 0,
+             static_cast<uint32_t>(aChar)) != 0;
+#else
   return nsLineBreaker::IsSpace(aChar) || aChar == 0x0A;
+#endif
 }
 
 static bool TextContainsLineBreakerWhiteSpace(const void* aText,
@@ -4733,12 +4752,21 @@ nscoord nsTextFrame::PropertyProvider::TrimmableLetterSpacingAtEnd() const {
 
 uint32_t nsTextFrame::PropertyProvider::ExcludeTerminalNewline(
     uint32_t aEnd) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool nlSig =
+      aEnd > mStart.GetSkippedOffset() &&
+      mTextStyle->NewlineIsSignificant(mFrame);
+  const bool lastNl = nlSig && mTextRun->CharIsNewline(aEnd - 1);
+  return fb_gfx_txtf4_exclude_terminal_newline(
+      aEnd, mStart.GetSkippedOffset(), nlSig ? 1 : 0, lastNl ? 1 : 0);
+#else
   if (aEnd > mStart.GetSkippedOffset() &&
       mTextStyle->NewlineIsSignificant(mFrame) &&
       mTextRun->CharIsNewline(aEnd - 1)) {
     return aEnd - 1;
   }
   return aEnd;
+#endif
 }
 
 nscoord nsTextFrame::PropertyProvider::GetTrimmedLetterSpacingAtEnd(
@@ -5571,9 +5599,17 @@ bool nsTextFrame::PaintsNothing() {
   bool isTextTransparent =
       NS_GET_A(st->mWebkitTextFillColor.CalcColor(this)) == 0 &&
       NS_GET_A(st->mWebkitTextStrokeColor.CalcColor(this)) == 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txtf4_paints_nothing(
+             HasAnyStateBits(TEXT_NO_RENDERED_GLYPHS) ? 1 : 0,
+             isTextTransparent ? 1 : 0, st->HasTextShadow() ? 1 : 0,
+             IsInSVGTextSubtree() ? 1 : 0, IsSelected() ? 1 : 0,
+             HasDecorationLines() ? 1 : 0) != 0;
+#else
   return (HasAnyStateBits(TEXT_NO_RENDERED_GLYPHS) ||
           (isTextTransparent && !st->HasTextShadow())) &&
          !IsInSVGTextSubtree() && !IsSelected() && !HasDecorationLines();
+#endif
 }
 
 UniquePtr<SelectionDetails> nsTextFrame::GetSelectionDetails() {

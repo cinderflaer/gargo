@@ -1938,11 +1938,25 @@ bool nsIFrame::ChildrenHavePerspective() const {
 }
 
 bool nsIFrame::HasAnimationOfOpacity(EffectSet* aEffectSet) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isPrimary = nsLayoutUtils::IsPrimaryStyleFrame(this);
+  const bool firstContPrimary =
+      !isPrimary &&
+      nsLayoutUtils::FirstContinuationOrIBSplitSibling(this)->IsPrimaryFrame();
+  const bool hasAnim =
+      (isPrimary || firstContPrimary) &&
+      nsLayoutUtils::HasAnimationOfPropertySet(
+          this, nsCSSPropertyIDSet::OpacityProperties(), aEffectSet);
+  return fb_gfx_ifrm4_has_animation_opacity(
+             isPrimary ? 1 : 0, firstContPrimary ? 1 : 0,
+             hasAnim ? 1 : 0) != 0;
+#else
   return ((nsLayoutUtils::IsPrimaryStyleFrame(this) ||
            nsLayoutUtils::FirstContinuationOrIBSplitSibling(this)
                ->IsPrimaryFrame()) &&
           nsLayoutUtils::HasAnimationOfPropertySet(
               this, nsCSSPropertyIDSet::OpacityProperties(), aEffectSet));
+#endif
 }
 
 bool nsIFrame::HasOpacityInternal(float aThreshold,
@@ -5246,7 +5260,13 @@ bool nsIFrame::IsSelectable(StyleUserSelect* aSelectStyle) const {
   if (aSelectStyle) {
     *aSelectStyle = style;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ifrm4_is_selectable(
+             static_cast<int32_t>(style),
+             static_cast<int32_t>(StyleUserSelect::None)) != 0;
+#else
   return style != StyleUserSelect::None;
+#endif
 }
 
 bool nsIFrame::ShouldPaintNormalSelection() const {
@@ -8213,12 +8233,23 @@ nsIFrame* nsIFrame::GetClosestContentVisibilityAncestor(
 
 static bool IsClosedDetailsSlot(const Element* aElement) {
   const auto* slot = HTMLSlotElement::FromNodeOrNull(aElement);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool unnamedSlot = slot && !slot->HasName();
+  const auto* details =
+      unnamedSlot
+          ? HTMLDetailsElement::FromNodeOrNull(slot->GetContainingShadowHost())
+          : nullptr;
+  return fb_gfx_ifrm4_is_closed_details_slot(
+             unnamedSlot ? 1 : 0, details ? 1 : 0,
+             details && details->GetBoolAttr(nsGkAtoms::open) ? 1 : 0) != 0;
+#else
   if (!slot || slot->HasName()) {
     return false;
   }
   const auto* details =
       HTMLDetailsElement::FromNodeOrNull(slot->GetContainingShadowHost());
   return details && !details->GetBoolAttr(nsGkAtoms::open);
+#endif
 }
 
 bool nsIFrame::IsHiddenUntilFoundOrClosedDetails() const {
@@ -9395,9 +9426,20 @@ inline static bool FormControlShrinksForPercentSize(const nsIFrame* aFrame) {
 bool nsIFrame::IsPercentageResolvedAgainstZero(
     const StyleSize& aStyleSize, const StyleMaxSize& aStyleMaxSize) const {
   const bool sizeHasPercent = aStyleSize.HasPercent();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool maxHasPercent = !sizeHasPercent && aStyleMaxSize.HasPercent();
+  const bool hasReplaced =
+      (sizeHasPercent || maxHasPercent) && HasReplacedSizing();
+  const bool formShrinks =
+      sizeHasPercent && !hasReplaced && FormControlShrinksForPercentSize(this);
+  return fb_gfx_ifrm4_pct_resolved_against_zero(
+             sizeHasPercent ? 1 : 0, maxHasPercent ? 1 : 0,
+             hasReplaced ? 1 : 0, formShrinks ? 1 : 0) != 0;
+#else
   return ((sizeHasPercent || aStyleMaxSize.HasPercent()) &&
           HasReplacedSizing()) ||
          (sizeHasPercent && FormControlShrinksForPercentSize(this));
+#endif
 }
 
 // Summary of the Cyclic-Percentage Intrinsic Size Contribution Rules:
@@ -10579,7 +10621,15 @@ static bool IsMovingInFrameDirection(const nsIFrame* frame,
                                      nsDirection aDirection, bool aVisual) {
   bool isReverseDirection =
       aVisual && nsBidiPresUtils::IsReversedDirectionFrame(frame);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ifrm4_is_moving_in_frame_dir(
+             aVisual ? 1 : 0, isReverseDirection ? 1 : 0,
+             static_cast<int32_t>(aDirection),
+             static_cast<int32_t>(eDirPrevious),
+             static_cast<int32_t>(eDirNext)) != 0;
+#else
   return aDirection == (isReverseDirection ? eDirPrevious : eDirNext);
+#endif
 }
 
 // Determines "are we looking for a boundary between whitespace and

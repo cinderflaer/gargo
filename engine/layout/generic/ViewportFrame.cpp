@@ -119,8 +119,15 @@ void ViewportFrame::BuildDisplayList(nsDisplayListBuilder* aBuilder,
 // Returns whether we are going to put an element in the top layer for
 // fullscreen. This function should matches the CSS rules in ua.css and xul.css.
 static bool ShouldInTopLayerForFullscreen(dom::Element* aElement) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isRoot = aElement->IsRootElement();
+  return fb_gfx_vwpt3_should_top_layer_fs(
+             isRoot ? 1 : 0,
+             !isRoot && aElement->IsXULElement(nsGkAtoms::browser) ? 1 : 0) != 0;
+#else
   return !aElement->IsRootElement() &&
          !aElement->IsXULElement(nsGkAtoms::browser);
+#endif
 }
 #endif  // DEBUG
 

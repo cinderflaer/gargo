@@ -566,10 +566,20 @@ void nsBlockFrame::InvalidateFrameWithRect(const nsRect& aRect,
 
 nscoord nsBlockFrame::SynthesizeFallbackBaseline(
     WritingMode aWM, BaselineSharingGroup aBaselineGroup) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isBtn = IsButtonOrTextInput();
+  if (fb_gfx_blkf3_use_content_box_baseline(
+          isBtn ? 1 : 0,
+          isBtn && StyleDisplay()->IsInlineOutsideStyle() ? 1 : 0) != 0) {
+    return Baseline::SynthesizeBOffsetFromContentBox(this, aWM, aBaselineGroup);
+  }
+  return Baseline::SynthesizeBOffsetFromMarginBox(this, aWM, aBaselineGroup);
+#else
   if (IsButtonOrTextInput() && StyleDisplay()->IsInlineOutsideStyle()) {
     return Baseline::SynthesizeBOffsetFromContentBox(this, aWM, aBaselineGroup);
   }
   return Baseline::SynthesizeBOffsetFromMarginBox(this, aWM, aBaselineGroup);
+#endif
 }
 
 template <typename LineIteratorType>
@@ -9616,9 +9626,20 @@ bool nsBlockFrame::MarkerIsEmpty(const nsIFrame* aMarker) const {
                  aMarker == GetOutsideMarker(),
              "should only care about an outside ::marker");
   const nsStyleList* list = aMarker->StyleList();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool contentNone = aMarker->StyleContent()->mContent.IsNone();
+  const bool typeNone = !contentNone && list->mListStyleType.IsNone();
+  const bool imgNone = typeNone && list->mListStyleImage.IsNone();
+  const bool nonAltEmpty =
+      imgNone && aMarker->StyleContent()->NonAltContentItems().IsEmpty();
+  return fb_gfx_blkf3_marker_is_empty(contentNone ? 1 : 0, typeNone ? 1 : 0,
+                                      imgNone ? 1 : 0,
+                                      nonAltEmpty ? 1 : 0) != 0;
+#else
   return aMarker->StyleContent()->mContent.IsNone() ||
          (list->mListStyleType.IsNone() && list->mListStyleImage.IsNone() &&
           aMarker->StyleContent()->NonAltContentItems().IsEmpty());
+#endif
 }
 
 bool nsBlockFrame::HasOutsideMarker() const {

@@ -1553,7 +1553,15 @@ const StyleLockedCssRules* StyleSheet::ToShared(
 }
 
 bool StyleSheet::IsReadOnly() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool complete = IsComplete();
+  return fb_gfx_stsh3_is_read_only(
+             complete ? 1 : 0,
+             complete ? static_cast<int32_t>(GetOrigin()) : 0,
+             static_cast<int32_t>(StyleOrigin::UserAgent)) != 0;
+#else
   return IsComplete() && GetOrigin() == StyleOrigin::UserAgent;
+#endif
 }
 
 }  // namespace mozilla

@@ -409,10 +409,19 @@ nscoord SizeComputationInput::ComputeBSizeValue(
     nscoord aContainingBlockBSize, StyleBoxSizing aBoxSizing,
     const LengthPercentage& aSize) const {
   WritingMode wm = GetWritingMode();
+#ifdef MOZ_FIREBLOOD_GECKO
+  nscoord inside = fb_gfx_rfin3_box_sizing_inside(
+      static_cast<int32_t>(aBoxSizing),
+      static_cast<int32_t>(StyleBoxSizing::BorderBox),
+      aBoxSizing == StyleBoxSizing::BorderBox
+          ? ComputedLogicalBorderPadding(wm).BStartEnd(wm)
+          : 0);
+#else
   nscoord inside = 0;
   if (aBoxSizing == StyleBoxSizing::BorderBox) {
     inside = ComputedLogicalBorderPadding(wm).BStartEnd(wm);
   }
+#endif
   return nsLayoutUtils::ComputeBSizeValue(aContainingBlockBSize, inside, aSize);
 }
 
@@ -622,11 +631,19 @@ void ReflowInput::Init(nsPresContext* aPresContext,
 static bool MightBeContainingBlockFor(nsIFrame* aMaybeContainingBlock,
                                       nsIFrame* aFrame) {
   // Keep this in sync with nsIFrame::GetContainingBlock.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isAbs = aFrame->IsAbsolutelyPositioned();
+  const bool parentMatch = isAbs && aMaybeContainingBlock == aFrame->GetParent();
+  return fb_gfx_rfin3_might_be_cb(
+             isAbs ? 1 : 0, parentMatch ? 1 : 0,
+             parentMatch ? 0 : (aMaybeContainingBlock->IsBlockContainer() ? 1 : 0)) != 0;
+#else
   if (aFrame->IsAbsolutelyPositioned() &&
       aMaybeContainingBlock == aFrame->GetParent()) {
     return true;
   }
   return aMaybeContainingBlock->IsBlockContainer();
+#endif
 }
 
 void ReflowInput::InitCBReflowInput() {

@@ -141,12 +141,22 @@ bool Rule::IsReadOnly() const {
 }
 
 bool Rule::IsIncompleteImportRule() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isImport = Type() == StyleCssRuleType::Import;
+  auto* sheet =
+      isImport ? static_cast<const dom::CSSImportRule*>(this)->GetImportedSheet()
+               : nullptr;
+  return fb_gfx_rule3_is_incomplete_import(
+             isImport ? 1 : 0, sheet ? 1 : 0,
+             sheet && sheet->IsComplete() ? 1 : 0) != 0;
+#else
   if (Type() != StyleCssRuleType::Import) {
     return false;
   }
   auto* sheet =
       static_cast<const dom::CSSImportRule*>(this)->GetImportedSheet();
   return !sheet || !sheet->IsComplete();
+#endif
 }
 
 auto Rule::GetContainingRuleStateForParsing() const -> ContainingRuleState {

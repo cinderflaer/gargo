@@ -755,7 +755,14 @@ void FontFaceImpl::DisconnectFromRule() {
 }
 
 bool FontFaceImpl::HasFontData() const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_ffci3_has_font_data(
+             static_cast<int32_t>(mSourceType),
+             static_cast<int32_t>(eSourceType_Buffer),
+             mBufferSource ? 1 : 0) != 0;
+#else
   return mSourceType == eSourceType_Buffer && mBufferSource;
+#endif
 }
 
 already_AddRefed<gfxFontFaceBufferSource> FontFaceImpl::TakeBufferSource() {
@@ -764,10 +771,17 @@ already_AddRefed<gfxFontFaceBufferSource> FontFaceImpl::TakeBufferSource() {
 }
 
 bool FontFaceImpl::IsInFontFaceSet(FontFaceSetImpl* aFontFaceSet) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool samePrimary = mFontFaceSet == aFontFaceSet;
+  return fb_gfx_ffci3_in_font_face_set(
+             samePrimary ? 1 : 0, samePrimary && mInFontFaceSet ? 1 : 0,
+             !samePrimary && mOtherFontFaceSets.Contains(aFontFaceSet) ? 1 : 0) != 0;
+#else
   if (mFontFaceSet == aFontFaceSet) {
     return mInFontFaceSet;
   }
   return mOtherFontFaceSets.Contains(aFontFaceSet);
+#endif
 }
 
 void FontFaceImpl::AddFontFaceSet(FontFaceSetImpl* aFontFaceSet) {

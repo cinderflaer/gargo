@@ -162,9 +162,16 @@ struct EventRadiusPrefs {
 
 static bool HasMouseListener(const nsIContent* aContent) {
   if (EventListenerManager* elm = aContent->GetExistingListenerManager()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_gfx_pvet3_has_mouse_listener(
+               elm->HasListenersFor(nsGkAtoms::onclick) ? 1 : 0,
+               elm->HasListenersFor(nsGkAtoms::onmousedown) ? 1 : 0,
+               elm->HasListenersFor(nsGkAtoms::onmouseup) ? 1 : 0) != 0;
+#else
     return elm->HasListenersFor(nsGkAtoms::onclick) ||
            elm->HasListenersFor(nsGkAtoms::onmousedown) ||
            elm->HasListenersFor(nsGkAtoms::onmouseup);
+#endif
   }
 
   return false;
@@ -190,8 +197,14 @@ static bool HasPointerListener(const nsIContent* aContent) {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_pvet3_has_pointer_listener(
+             elm->HasListenersFor(nsGkAtoms::onpointerdown) ? 1 : 0,
+             elm->HasListenersFor(nsGkAtoms::onpointerup) ? 1 : 0) != 0;
+#else
   return elm->HasListenersFor(nsGkAtoms::onpointerdown) ||
          elm->HasListenersFor(nsGkAtoms::onpointerup);
+#endif
 }
 
 static bool IsDescendant(nsIFrame* aFrame, nsIContent* aAncestor,

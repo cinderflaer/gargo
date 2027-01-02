@@ -234,7 +234,14 @@ static inline bool IsAnonymousItem(const nsIFrame* aFrame) {
 // Returns true IFF the given nsIFrame is a nsFlexContainerFrame and represents
 // a -webkit-{inline-}box container.
 static inline bool IsFlexContainerForLegacyWebKitBox(const nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isFlex = aFrame->IsFlexContainerFrame();
+  return fb_gfx_cfc3_is_legacy_webkit_flex(
+             isFlex ? 1 : 0,
+             isFlex && aFrame->IsLegacyWebkitBox() ? 1 : 0) != 0;
+#else
   return aFrame->IsFlexContainerFrame() && aFrame->IsLegacyWebkitBox();
+#endif
 }
 
 static MOZ_ALWAYS_INLINE void AssertAnonymousFlexOrGridItemParent(
@@ -8263,9 +8270,19 @@ bool nsCSSFrameConstructor::ShouldHaveFirstLineStyle(
   bool hasFirstLine = nsLayoutUtils::HasPseudoStyle(
       aContent, aComputedStyle, PseudoStyleType::FirstLine,
       mPresShell->GetPresContext());
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_cfc3_should_have_first_line(
+             hasFirstLine ? 1 : 0,
+             hasFirstLine && aContent->IsAnyOfHTMLElements(
+                                 nsGkAtoms::fieldset, nsGkAtoms::input,
+                                 nsGkAtoms::textarea)
+                 ? 1
+                 : 0) != 0;
+#else
   return hasFirstLine &&
          !aContent->IsAnyOfHTMLElements(nsGkAtoms::fieldset, nsGkAtoms::input,
                                         nsGkAtoms::textarea);
+#endif
 }
 
 void nsCSSFrameConstructor::ShouldHaveSpecialBlockStyle(

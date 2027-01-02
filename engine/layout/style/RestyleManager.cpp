@@ -347,12 +347,21 @@ template <typename CharT>
 bool WhitespaceOnlyChangedOnAppend(const CharT* aBuffer, size_t aOldLength,
                                    size_t aNewLength) {
   MOZ_ASSERT(aOldLength <= aNewLength);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool oldWs = WhitespaceOnly(aBuffer, aOldLength);
+  return fb_gfx_rstm3_ws_only_changed_append(
+             oldWs ? 1 : 0,
+             oldWs && WhitespaceOnly(aBuffer + aOldLength, aNewLength - aOldLength)
+                 ? 1
+                 : 0) != 0;
+#else
   if (!WhitespaceOnly(aBuffer, aOldLength)) {
     // The old text was already not whitespace-only.
     return false;
   }
 
   return !WhitespaceOnly(aBuffer + aOldLength, aNewLength - aOldLength);
+#endif
 }
 
 static bool HasAnySignificantSibling(Element* aContainer, nsIContent* aChild) {
@@ -2163,11 +2172,20 @@ static bool IsDisplayNoneRoot(const Element* aElement,
                               const PseudoStyleRequest& aPseudoRequest) {
   MOZ_ASSERT(aElement);
   // TODO(Bug 2061595): support pseudo-element cases.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool notPseudo = aPseudoRequest.IsNotPseudo();
+  const bool anims = notPseudo && StaticPrefs::layout_css_display_animations_enabled();
+  const bool hasData = anims && aElement->HasServoData();
+  return fb_gfx_rstm3_is_display_none_root(
+             notPseudo ? 1 : 0, anims ? 1 : 0, hasData ? 1 : 0,
+             hasData && Servo_Element_IsDisplayNone(aElement) ? 1 : 0) != 0;
+#else
   if (!aPseudoRequest.IsNotPseudo() ||
       !StaticPrefs::layout_css_display_animations_enabled()) {
     return false;
   }
   return aElement->HasServoData() && Servo_Element_IsDisplayNone(aElement);
+#endif
 }
 
 void RestyleManager::AnimationsWithDestroyedFrame::

@@ -498,7 +498,14 @@ void OldItemInfo::Discard(RetainedDisplayListBuilder* aBuilder,
 }
 
 bool OldItemInfo::IsChanged() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasItem = mItem != nullptr;
+  return fb_gfx_rdlb3_old_item_changed(
+             hasItem ? 1 : 0, hasItem && mItem->CanBeReused() ? 1 : 0,
+             hasItem && mItem->HasDeletedFrame() ? 1 : 0) != 0;
+#else
   return !mItem || !mItem->CanBeReused() || mItem->HasDeletedFrame();
+#endif
 }
 
 /**
@@ -969,11 +976,22 @@ static bool IsInPreserve3DContext(const nsIFrame* aFrame) {
 // 2) Modified frames will be visited during a partial display list build.
 static bool CanStoreDisplayListBuildingRect(nsDisplayListBuilder* aBuilder,
                                             nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool notRoot = aFrame != aBuilder->RootReferenceFrame();
+  const bool stacking = notRoot && aFrame->IsStackingContext();
+  const bool fixedCB = stacking && aFrame->IsFixedPosContainingBlock();
+  const bool noPrev = fixedCB && !aFrame->GetPrevContinuation();
+  const bool noNext = noPrev && !aFrame->GetNextContinuation();
+  return fb_gfx_rdlb3_can_store_dl_rect(
+             notRoot ? 1 : 0, stacking ? 1 : 0, fixedCB ? 1 : 0,
+             noPrev ? 1 : 0, noNext ? 1 : 0) != 0;
+#else
   return aFrame != aBuilder->RootReferenceFrame() &&
          aFrame->IsStackingContext() && aFrame->IsFixedPosContainingBlock() &&
          // Split frames might have placeholders for modified frames in their
          // unmodified continuation frame.
          !aFrame->GetPrevContinuation() && !aFrame->GetNextContinuation();
+#endif
 }
 
 static bool ProcessFrameInternal(nsIFrame* aFrame,

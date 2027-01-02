@@ -66,9 +66,18 @@ bool nsMathMLmoFrame::IsFrameInSelection(nsIFrame* aFrame) {
 }
 
 bool nsMathMLmoFrame::UseMathMLChar() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_mmlo3_use_mathml_char(
+             mFlags.Form() != OperatorForm::Unknown ? 1 : 0,
+             mFlags.Booleans().contains(OperatorBoolean::Mutable) ? 1 : 0,
+             mFlags.Booleans().contains(OperatorBoolean::ForcesMathMLChar)
+                 ? 1
+                 : 0) != 0;
+#else
   return (mFlags.Form() != OperatorForm::Unknown &&
           mFlags.Booleans().contains(OperatorBoolean::Mutable)) ||
          mFlags.Booleans().contains(OperatorBoolean::ForcesMathMLChar);
+#endif
 }
 
 void nsMathMLmoFrame::BuildDisplayList(nsDisplayListBuilder* aBuilder,

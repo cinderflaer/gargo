@@ -2150,7 +2150,13 @@ static bool UrlValuesEqual(const StyleImage& aImage,
                            const StyleImage& aOtherImage) {
   const auto* url = aImage.GetImageRequestURLValue();
   const auto* other = aOtherImage.GetImageRequestURLValue();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t cmp = fb_gfx_stys3_url_values_equal_ptrs(
+      reinterpret_cast<uintptr_t>(url), reinterpret_cast<uintptr_t>(other));
+  return cmp == 1 || (cmp == 2 && *url == *other);
+#else
   return url == other || (url && other && *url == *other);
+#endif
 }
 
 nsChangeHint nsStyleImageLayers::Layer::CalcDifference(

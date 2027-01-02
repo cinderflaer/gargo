@@ -1182,12 +1182,26 @@ void gfxPlatformFontList::UpdateFontList(bool aFullRebuild) {
 
 bool gfxPlatformFontList::IsVisibleToCSS(const gfxFontFamily& aFamily,
                                          FontVisibility aVisibility) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gpfl3_is_visible_to_css(
+             static_cast<int32_t>(aFamily.Visibility()),
+             static_cast<int32_t>(aVisibility),
+             IsFontFamilyWhitelistActive() ? 1 : 0) != 0;
+#else
   return aFamily.Visibility() <= aVisibility || IsFontFamilyWhitelistActive();
+#endif
 }
 
 bool gfxPlatformFontList::IsVisibleToCSS(const fontlist::Family& aFamily,
                                          FontVisibility aVisibility) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_gpfl3_is_visible_to_css(
+             static_cast<int32_t>(aFamily.Visibility()),
+             static_cast<int32_t>(aVisibility),
+             IsFontFamilyWhitelistActive() ? 1 : 0) != 0;
+#else
   return aFamily.Visibility() <= aVisibility || IsFontFamilyWhitelistActive();
+#endif
 }
 
 void gfxPlatformFontList::GetFontList(nsAtom* aLangGroup,

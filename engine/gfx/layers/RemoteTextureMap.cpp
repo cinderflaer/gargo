@@ -868,9 +868,16 @@ void RemoteTextureTxnScheduler::NotifyTxn(RemoteTextureTxnId aTxnId) {
 bool RemoteTextureTxnScheduler::WaitForTxn(const MonitorAutoLock& aProofOfLock,
                                            RemoteTextureOwnerId aOwnerId,
                                            RemoteTextureTxnId aTxnId) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_gfx_rtmp3_should_wait_for_txn(static_cast<uint64_t>(aTxnId),
+                                       static_cast<uint64_t>(mLastTxnId)) == 0) {
+    return false;
+  }
+#else
   if (aTxnId <= mLastTxnId) {
     return false;
   }
+#endif
   mWaits.insert(std::upper_bound(mWaits.begin(), mWaits.end(), aTxnId),
                 Wait{aOwnerId, aTxnId});
   return true;
@@ -1544,11 +1551,22 @@ RemoteTextureMap::TextureOwner* RemoteTextureMap::GetTextureOwner(
 bool RemoteTextureMap::IsTextureOwnerGone(const MonitorAutoLock& aProofOfLock,
                                           const RemoteTextureOwnerId aOwnerId,
                                           const GeckoChildID aForChildID) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasOwner = GetTextureOwner(aProofOfLock, aOwnerId, aForChildID) != nullptr;
+  if (hasOwner) {
+    return false;
+  }
+  auto it = mTextureOwnerConsumers.find(std::pair(aForChildID, aOwnerId));
+  const bool found = it != mTextureOwnerConsumers.end();
+  return fb_gfx_rtmp3_is_owner_gone(
+             0, found ? 1 : 0, found && it->second.mWasRegistered ? 1 : 0) != 0;
+#else
   if (GetTextureOwner(aProofOfLock, aOwnerId, aForChildID)) {
     return false;
   }
   auto it = mTextureOwnerConsumers.find(std::pair(aForChildID, aOwnerId));
   return it != mTextureOwnerConsumers.end() && it->second.mWasRegistered;
+#endif
 }
 
 RemoteTextureMap::TextureDataHolder::TextureDataHolder(

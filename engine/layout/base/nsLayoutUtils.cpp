@@ -2321,6 +2321,17 @@ const nsIFrame* nsLayoutUtils::FindNearestCommonAncestorFrameWithinBlock(
 
 bool nsLayoutUtils::AuthorOrUserSpecifiedBorderBackgroundDisablesTheming(
     StyleAppearance aAppearance) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_lytu3_appearance_disables_theming(
+             static_cast<int32_t>(aAppearance),
+             static_cast<int32_t>(StyleAppearance::NumberInput),
+             static_cast<int32_t>(StyleAppearance::PasswordInput),
+             static_cast<int32_t>(StyleAppearance::Button),
+             static_cast<int32_t>(StyleAppearance::Textfield),
+             static_cast<int32_t>(StyleAppearance::Textarea),
+             static_cast<int32_t>(StyleAppearance::Listbox),
+             static_cast<int32_t>(StyleAppearance::Menulist)) != 0;
+#else
   return aAppearance == StyleAppearance::NumberInput ||
          aAppearance == StyleAppearance::PasswordInput ||
          aAppearance == StyleAppearance::Button ||
@@ -2328,6 +2339,7 @@ bool nsLayoutUtils::AuthorOrUserSpecifiedBorderBackgroundDisablesTheming(
          aAppearance == StyleAppearance::Textarea ||
          aAppearance == StyleAppearance::Listbox ||
          aAppearance == StyleAppearance::Menulist;
+#endif
 }
 
 static SVGTextFrame* GetContainingSVGTextFrame(const nsIFrame* aFrame) {
@@ -10173,7 +10185,14 @@ void nsLayoutUtils::ComputeSystemFont(nsFont* aSystemFont,
 /* static */
 bool nsLayoutUtils::ShouldHandleMetaViewport(const Document* aDocument) {
   BrowsingContext* bc = aDocument->GetBrowsingContext();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool pref = StaticPrefs::dom_meta_viewport_enabled();
+  return fb_gfx_lytu3_should_handle_meta_viewport(
+             pref ? 1 : 0, bc ? 1 : 0,
+             !pref && bc && bc->InRDMPane() ? 1 : 0) != 0;
+#else
   return StaticPrefs::dom_meta_viewport_enabled() || (bc && bc->InRDMPane());
+#endif
 }
 
 static nsIContent* GetOriginatingElementForScrollbarPart(
@@ -10343,11 +10362,19 @@ bool nsLayoutUtils::FrameRectIsScrolledOutOfViewInCrossProcess(
     const nsIFrame* aFrame, const nsRect& aFrameRect) {
   auto [visibleRect, framePosition] =
       GetFrameRectVisibleRectOnScreen(aFrame, aFrameRect);
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool hasVis = visibleRect.isSome();
+  return fb_gfx_lytu3_frame_rect_scrolled_out(
+             hasVis ? 1 : 0, hasVis && visibleRect->IsEmpty() ? 1 : 0,
+             static_cast<int32_t>(framePosition),
+             static_cast<int32_t>(FramePosition::InView)) != 0;
+#else
   if (visibleRect.isNothing()) {
     return false;
   }
 
   return visibleRect->IsEmpty() && framePosition != FramePosition::InView;
+#endif
 }
 
 // static

@@ -264,7 +264,14 @@ bool ActiveScrolledRoot::IsAncestor(const ActiveScrolledRoot* aAncestor,
 bool ActiveScrolledRoot::IsProperAncestor(
     const ActiveScrolledRoot* aAncestor,
     const ActiveScrolledRoot* aDescendant) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isAnc = aAncestor != aDescendant && IsAncestor(aAncestor, aDescendant);
+  return fb_gfx_dspl4_is_proper_ancestor(
+             reinterpret_cast<uintptr_t>(aAncestor),
+             reinterpret_cast<uintptr_t>(aDescendant), isAnc ? 1 : 0) != 0;
+#else
   return aAncestor != aDescendant && IsAncestor(aAncestor, aDescendant);
+#endif
 }
 
 /* static */
@@ -5661,9 +5668,19 @@ bool nsDisplayOwnLayer::IsScrollbarLayerForRoot() const {
 /* static */
 bool nsDisplayOwnLayer::IsScrollbarLayerForRoot(nsIFrame* aFrame,
                                                 ViewID aTargetViewId) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isRoot = aFrame->PresContext()->IsRootContentDocumentCrossProcess();
+  return fb_gfx_dspl4_is_scrollbar_root(
+             isRoot ? 1 : 0, static_cast<uint64_t>(aTargetViewId),
+             isRoot ? static_cast<uint64_t>(
+                          nsLayoutUtils::ScrollIdForRootScrollFrame(
+                              aFrame->PresContext()))
+                    : 0) != 0;
+#else
   return aFrame->PresContext()->IsRootContentDocumentCrossProcess() &&
          aTargetViewId ==
              nsLayoutUtils::ScrollIdForRootScrollFrame(aFrame->PresContext());
+#endif
 }
 
 /* static */
@@ -5713,6 +5730,13 @@ bool nsDisplayOwnLayer::IsStickyPositionLayer() const {
 
 /* static */
 bool nsDisplayOwnLayer::HasDynamicToolbar(nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isRoot = aFrame->PresContext()->IsRootContentDocumentCrossProcess();
+  return fb_gfx_dspl4_has_dynamic_toolbar(
+             isRoot ? 1 : 0,
+             isRoot && aFrame->PresContext()->HasDynamicToolbar() ? 1 : 0,
+             isRoot && StaticPrefs::apz_fixed_margin_override_enabled() ? 1 : 0) != 0;
+#else
   if (!aFrame->PresContext()->IsRootContentDocumentCrossProcess()) {
     return false;
   }
@@ -5720,6 +5744,7 @@ bool nsDisplayOwnLayer::HasDynamicToolbar(nsIFrame* aFrame) {
          // For tests on Android, this pref is set to simulate the dynamic
          // toolbar
          StaticPrefs::apz_fixed_margin_override_enabled();
+#endif
 }
 
 bool nsDisplayOwnLayer::HasDynamicToolbar() const {
@@ -7091,6 +7116,13 @@ auto nsDisplayTransform::ShouldPrerenderTransformedContent(
 /* If the matrix is singular, or a hidden backface is shown, the frame won't be
  * visible or hit. */
 static bool IsFrameVisible(nsIFrame* aFrame, const Matrix4x4& aMatrix) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool singular = aMatrix.IsSingular();
+  const bool bfHidden = !singular && aFrame->BackfaceIsHidden();
+  return fb_gfx_dspl4_is_frame_visible(
+             singular ? 1 : 0, bfHidden ? 1 : 0,
+             bfHidden && aMatrix.IsBackfaceVisible() ? 1 : 0) != 0;
+#else
   if (aMatrix.IsSingular()) {
     return false;
   }
@@ -7098,6 +7130,7 @@ static bool IsFrameVisible(nsIFrame* aFrame, const Matrix4x4& aMatrix) {
     return false;
   }
   return true;
+#endif
 }
 
 const Matrix4x4Flagged& nsDisplayTransform::GetTransform() const {
@@ -7367,8 +7400,15 @@ bool nsDisplayTransform::UpdateScrollData(
 
 bool nsDisplayTransform::ShouldSkipTransform(
     nsDisplayListBuilder* aBuilder) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_dspl4_should_skip_transform(
+             reinterpret_cast<uintptr_t>(aBuilder->RootReferenceFrame()),
+             reinterpret_cast<uintptr_t>(mFrame),
+             aBuilder->IsForGenerateGlyphMask() ? 1 : 0) != 0;
+#else
   return (aBuilder->RootReferenceFrame() == mFrame) &&
          aBuilder->IsForGenerateGlyphMask();
+#endif
 }
 
 void nsDisplayTransform::Collect3DTransformLeaves(

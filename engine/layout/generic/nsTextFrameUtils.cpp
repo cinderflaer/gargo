@@ -26,10 +26,19 @@ using namespace mozilla::unicode;
 // static
 bool nsTextFrameUtils::IsSpaceCombiningSequenceTail(const char16_t* aChars,
                                                     int32_t aLength) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isExt = aLength > 0 && IsClusterExtenderExcludingJoiners(aChars[0]);
+  const bool isBidi = aLength > 0 && !isExt && IsBidiControl(aChars[0]);
+  const int32_t step = fb_gfx_txtu3_space_comb_tail_step(
+      aLength, isExt ? 1 : 0, isBidi ? 1 : 0);
+  return step == 1 ||
+         (step == 2 && IsSpaceCombiningSequenceTail(aChars + 1, aLength - 1));
+#else
   return aLength > 0 &&
          (IsClusterExtenderExcludingJoiners(aChars[0]) ||
           (IsBidiControl(aChars[0]) &&
            IsSpaceCombiningSequenceTail(aChars + 1, aLength - 1)));
+#endif
 }
 
 static bool IsDiscardable(char16_t ch, nsTextFrameUtils::Flags* aFlags) {
@@ -75,8 +84,14 @@ static bool IsSpaceOrTabOrSegmentBreak(char16_t aCh) {
 template <typename CharT>
 /* static */
 bool nsTextFrameUtils::IsSkippableCharacterForTransformText(CharT aChar) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_txtu3_is_skippable_char(
+             static_cast<uint32_t>(aChar), static_cast<uint32_t>(CH_SHY),
+             aChar > 0xFF && IsBidiControl(aChar) ? 1 : 0) != 0;
+#else
   return aChar == ' ' || aChar == '\t' || aChar == '\n' || aChar == CH_SHY ||
          (aChar > 0xFF && IsBidiControl(aChar));
+#endif
 }
 
 #ifdef DEBUG

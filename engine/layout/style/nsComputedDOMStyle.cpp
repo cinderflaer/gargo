@@ -539,7 +539,13 @@ static bool MustReresolveStyle(const ComputedStyle* aStyle) {
 
   // TODO(emilio): We may want to avoid re-resolving pseudo-element styles
   // more often.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool inFL = aStyle->IsInFirstLineSubtree();
+  return fb_gfx_cdms3_must_reresolve_style(
+             inFL ? 1 : 0, inFL && aStyle->IsPseudoElement() ? 1 : 0) != 0;
+#else
   return aStyle->IsInFirstLineSubtree() && !aStyle->IsPseudoElement();
+#endif
 }
 
 static bool IsInFlatTree(const Element& aElement) {
@@ -934,8 +940,15 @@ static Side SideForPaddingOrMarginOrInsetProperty(
 
 static bool PaddingNeedsUsedValue(const LengthPercentage& aValue,
                                   const ComputedStyle& aStyle) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool conv = aValue.ConvertsToLength();
+  return fb_gfx_cdms3_padding_needs_used_val(
+             conv ? 1 : 0,
+             conv && aStyle.StyleDisplay()->HasNativeAppearance() ? 1 : 0) != 0;
+#else
   return !aValue.ConvertsToLength() ||
          aStyle.StyleDisplay()->HasNativeAppearance();
+#endif
 }
 
 static bool HasPositionFallbacks(nsIFrame* aFrame) {

@@ -266,7 +266,14 @@ void nsSplitterFrame::Init(nsIContent* aContent, nsContainerFrame* aParent,
 }
 
 static bool IsValidParentBox(nsIFrame* aFrame) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool isFlex = aFrame->IsFlexContainerFrame();
+  return fb_gfx_splt3_is_valid_parent_box(
+             isFlex ? 1 : 0,
+             !isFlex && aFrame->IsGridContainerFrame() ? 1 : 0) != 0;
+#else
   return aFrame->IsFlexContainerFrame() || aFrame->IsGridContainerFrame();
+#endif
 }
 
 static nsIFrame* GetValidParentBox(nsIFrame* aChild) {

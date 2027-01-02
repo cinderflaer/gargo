@@ -329,8 +329,15 @@ static bool HaveSpecifiedSize(const nsStylePosition* aStylePosition,
   // check the width and height values in the reflow input's style struct
   // - if width and height are specified as either coord or percentage, then
   //   the size of the image frame is constrained
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool wLp = aStylePosition->GetWidth(aParams)->IsLengthPercentage();
+  return fb_gfx_imfr3_have_specified_size(
+             wLp ? 1 : 0,
+             wLp && aStylePosition->GetHeight(aParams)->IsLengthPercentage() ? 1 : 0) != 0;
+#else
   return aStylePosition->GetWidth(aParams)->IsLengthPercentage() &&
          aStylePosition->GetHeight(aParams)->IsLengthPercentage();
+#endif
 }
 
 template <typename SizeOrMaxSize>
@@ -393,7 +400,13 @@ static bool ShouldCreateImageFrameForContentProperty(
     const ComputedStyle& aStyle) {
   Span<const StyleContentItem> items =
       aStyle.StyleContent()->NonAltContentItems();
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint64_t len = static_cast<uint64_t>(items.Length());
+  return fb_gfx_imfr3_should_create_for_content(
+             len, len == 1 && items[0].IsImage() ? 1 : 0) != 0;
+#else
   return items.Length() == 1 && items[0].IsImage();
+#endif
 }
 
 nsIFrame* NS_NewXULImageFrame(PresShell* aPresShell, ComputedStyle* aStyle) {

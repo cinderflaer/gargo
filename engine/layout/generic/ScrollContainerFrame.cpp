@@ -932,12 +932,25 @@ bool ScrollContainerFrame::TryLayout(ScrollReflowInput& aState,
 
 bool ScrollContainerFrame::ScrolledContentDependsOnBSize(
     const ScrollReflowInput& aState) const {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_scrl3_depends_on_bsize(
+             mScrolledFrame->HasAnyStateBits(
+                 NS_FRAME_CONTAINS_RELATIVE_BSIZE |
+                 NS_FRAME_DESCENDANT_INTRINSIC_ISIZE_DEPENDS_ON_BSIZE)
+                 ? 1
+                 : 0,
+             aState.mReflowInput.ComputedBSize(),
+             aState.mReflowInput.ComputedMinBSize(),
+             aState.mReflowInput.ComputedMaxBSize(),
+             NS_UNCONSTRAINEDSIZE) != 0;
+#else
   return mScrolledFrame->HasAnyStateBits(
              NS_FRAME_CONTAINS_RELATIVE_BSIZE |
              NS_FRAME_DESCENDANT_INTRINSIC_ISIZE_DEPENDS_ON_BSIZE) ||
          aState.mReflowInput.ComputedBSize() != NS_UNCONSTRAINEDSIZE ||
          aState.mReflowInput.ComputedMinBSize() > 0 ||
          aState.mReflowInput.ComputedMaxBSize() != NS_UNCONSTRAINEDSIZE;
+#endif
 }
 
 void ScrollContainerFrame::ReflowScrolledFrame(ScrollReflowInput& aState,
@@ -1503,12 +1516,21 @@ BaselineSharingGroup ScrollContainerFrame::GetDefaultBaselineSharingGroup()
 nscoord ScrollContainerFrame::SynthesizeFallbackBaseline(
     mozilla::WritingMode aWM, BaselineSharingGroup aBaselineGroup) const {
   // Margin-end even for central baselines.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const bool inverted = aWM.IsLineInverted();
+  const bool isFirst = aBaselineGroup == BaselineSharingGroup::First;
+  const auto margin = GetLogicalUsedMargin(aWM);
+  return fb_gfx_scrl3_fallback_baseline(
+      inverted ? 1 : 0, isFirst ? 1 : 0, (!inverted && isFirst) ? BSize(aWM) : 0,
+      inverted ? margin.BStart(aWM) : 0, inverted ? 0 : margin.BEnd(aWM));
+#else
   if (aWM.IsLineInverted()) {
     return -GetLogicalUsedMargin(aWM).BStart(aWM);
   }
   return aBaselineGroup == BaselineSharingGroup::First
              ? BSize(aWM) + GetLogicalUsedMargin(aWM).BEnd(aWM)
              : -GetLogicalUsedMargin(aWM).BEnd(aWM);
+#endif
 }
 
 Maybe<nscoord> ScrollContainerFrame::GetNaturalBaselineBOffset(
@@ -7254,12 +7276,17 @@ static void ReduceRadii(nscoord aXBorder, nscoord aYBorder, nsSize& aRadius) {
 // aBorder: border width on the side the curve starts from
 static bool ScrollbarReachesCorner(bool aHasScrollbar, nscoord aInset,
                                    nscoord aRadius, nscoord aBorder) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_scrl3_scrollbar_reaches_corner(
+             aHasScrollbar ? 1 : 0, aInset, aRadius, aBorder) != 0;
+#else
   if (!aHasScrollbar) {
     return false;
   }
   // Subtracting aBorder because ReduceRadii only squares the border's inner
   // edge; that also matches its early-out when the border swallows the radius.
   return aInset < aRadius - aBorder;
+#endif
 }
 
 /**
