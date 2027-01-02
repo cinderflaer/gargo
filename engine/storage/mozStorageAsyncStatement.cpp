@@ -19,6 +19,9 @@
 #include "mozStorageStatement.h"
 
 #include "mozilla/Logging.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 extern mozilla::LazyLogModule gStorageLog;
 
@@ -249,7 +252,11 @@ int AsyncStatement::getAsyncStatement(sqlite3_stmt** _stmt) {
   if (!mAsyncStatement) {
     int rc = mDBConnection->prepareStatement(mNativeConnection, mSQLString,
                                              &mAsyncStatement);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_mod_astmt_sqlite_ok(rc, SQLITE_OK)) {
+#else
     if (rc != SQLITE_OK) {
+#endif
       MOZ_LOG(gStorageLog, LogLevel::Error,
               ("Sqlite statement prepare error: %d '%s'", rc,
                ::sqlite3_errmsg(mNativeConnection)));
@@ -331,10 +338,15 @@ AsyncStatement::BindParameters(mozIStorageBindingParamsArray* aParameters) {
 
 NS_IMETHODIMP
 AsyncStatement::GetState(int32_t* _state) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  *_state = fb_mod_astmt_state(mFinalized ? 1 : 0, MOZ_STORAGE_STATEMENT_INVALID,
+                               MOZ_STORAGE_STATEMENT_READY);
+#else
   if (mFinalized)
     *_state = MOZ_STORAGE_STATEMENT_INVALID;
   else
     *_state = MOZ_STORAGE_STATEMENT_READY;
+#endif
 
   return NS_OK;
 }

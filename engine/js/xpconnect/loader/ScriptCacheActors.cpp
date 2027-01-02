@@ -8,6 +8,9 @@
 #include "mozilla/ScriptPreloader.h"
 
 #include "ScriptPreloader-inl.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace loader {
@@ -42,7 +45,12 @@ void ScriptCacheChild::SendScriptsAndFinalize(
 
   nsTArray<ScriptData> dataArray;
   for (auto& script : IterHash(scripts, matcher)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_scriptcache_needs_xdr(static_cast<uint64_t>(script->mSize)) &&
+        !script->XDREncode(fc)) {
+#else
     if (!script->mSize && !script->XDREncode(fc)) {
+#endif
       continue;
     }
 
@@ -70,7 +78,12 @@ void ScriptCacheChild::ActorDestroy(ActorDestroyReason aWhy) {
 }
 
 IPCResult ScriptCacheParent::Recv__delete__(nsTArray<ScriptData>&& scripts) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_scriptcache_unexpected(mWantCacheData ? 1 : 0,
+                                    static_cast<uint64_t>(scripts.Length()))) {
+#else
   if (!mWantCacheData && scripts.Length()) {
+#endif
     return IPC_FAIL(this, "UnexpectedScriptData");
   }
 

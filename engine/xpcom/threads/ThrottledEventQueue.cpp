@@ -10,6 +10,9 @@
 #include "mozilla/MaybeLeakRefPtr.h"
 #include "mozilla/Mutex.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -268,7 +271,11 @@ class ThrottledEventQueue::Inner final : public nsISupports {
 
   bool IsEmpty() const {
     // Any thread
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_mod_teq2_is_empty(Length()) != 0;
+#else
     return Length() == 0;
+#endif
   }
 
   uint32_t Length() const {
@@ -314,7 +321,12 @@ class ThrottledEventQueue::Inner final : public nsISupports {
     // If we will be unpaused, and we have events in our queue, make sure we
     // have an executor queued on the base event target to run them. Do this
     // before we actually change mIsPaused, since this is fallible.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_teq2_should_ensure_exec(
+            aIsPaused ? 1 : 0, mEventQueue.IsEmpty(lock) ? 1 : 0)) {
+#else
     if (!aIsPaused && !mEventQueue.IsEmpty(lock)) {
+#endif
       nsresult rv = EnsureExecutor(lock);
       if (NS_FAILED(rv)) {
         return rv;

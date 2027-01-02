@@ -22,6 +22,9 @@
 #include "nsXULAppAPI.h"
 #include "prenv.h"
 #include "prio.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 #if defined(PROCESSMODEL_WINAPI)
 #  include "mozilla/AssembleCmdLine.h"
@@ -205,7 +208,11 @@ void nsProcess::ProcessComplete() {
   const char* topic;
   {
     MutexAutoLock lock(mLock);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_mod_proc_exit_is_ok(mExitValue)) {
+#else
     if (mExitValue != 0) {
+#endif
       topic = "process-failed";
     } else {
       topic = "process-finished";

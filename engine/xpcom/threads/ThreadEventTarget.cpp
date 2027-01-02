@@ -15,6 +15,9 @@
 #include "nsThreadManager.h"
 #include "nsThreadSyncDispatch.h"
 #include "nsThreadUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -77,7 +80,14 @@ ThreadEventTarget::Dispatch(already_AddRefed<nsIRunnable> aEvent,
           (aFlags & NS_DISPATCH_FALLIBLE),
       "Infallible dispatch to non-main thread after xpcom-shutdown-threads");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tet_is_blocked(mBlockDispatch ? 1 : 0,
+                            static_cast<uint32_t>(aFlags),
+                            static_cast<uint32_t>(
+                                NS_DISPATCH_IGNORE_BLOCK_DISPATCH))) {
+#else
   if (mBlockDispatch && !(aFlags & NS_DISPATCH_IGNORE_BLOCK_DISPATCH)) {
+#endif
     MOZ_DIAGNOSTIC_ASSERT(
         aFlags & NS_DISPATCH_FALLIBLE,
         "Attempt to dispatch to thread which does not usually process "
@@ -100,7 +110,11 @@ NS_IMETHODIMP
 ThreadEventTarget::DelayedDispatch(already_AddRefed<nsIRunnable> aEvent,
                                    uint32_t aDelayMs) {
   nsCOMPtr<nsIRunnable> event = aEvent;
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_TRUE(fb_mod_tet_delay_valid(aDelayMs) != 0, NS_ERROR_UNEXPECTED);
+#else
   NS_ENSURE_TRUE(!!aDelayMs, NS_ERROR_UNEXPECTED);
+#endif
 
   RefPtr r =
       MakeRefPtr<DelayedRunnable>(do_AddRef(this), event.forget(), aDelayMs);

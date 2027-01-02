@@ -12,6 +12,9 @@
 #include "nsThreadManager.h"
 #include "nsXPCOM.h"
 #include "nsXULAppAPI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 static uint64_t sIdleRequestCounter = 0;
 
@@ -199,7 +202,11 @@ void IdlePeriodState::SetIdleToken(uint64_t aId, TimeDuration aDuration) {
 
   // We check the request ID.  It's possible that the server may be granting
   // an ealier request that the client has since cancelled and re-requested.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_idle_id_matches(mIdleRequestId, aId)) {
+#else
   if (mIdleRequestId == aId) {
+#endif
     mIdleToken = TimeStamp::Now() + aDuration;
   }
 }
@@ -248,8 +255,17 @@ void IdlePeriodState::ClearIdleToken() {
 }
 
 bool IdlePeriodState::ShouldGetIdleToken() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return dom::ContentChild::GetSingleton() &&
+         fb_mod_idle_priority_ok(
+             static_cast<int32_t>(
+                 dom::ContentChild::GetSingleton()->GetProcessPriority()),
+             static_cast<int32_t>(
+                 hal::ProcessPriority::PROCESS_PRIORITY_FOREGROUND)) != 0;
+#else
   return dom::ContentChild::GetSingleton() &&
          dom::ContentChild::GetSingleton()->GetProcessPriority() <
              hal::ProcessPriority::PROCESS_PRIORITY_FOREGROUND;
+#endif
 }
 }  // namespace mozilla

@@ -11,6 +11,9 @@
 #include "mozStoragePrivateHelpers.h"
 #include "mozStorageBindingParams.h"
 #include "Variant.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla::storage {
 
@@ -180,12 +183,23 @@ already_AddRefed<mozIStorageError> AsyncBindingParams::bind(
       return err.forget();
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t idx = fb_mod_bparams_idx_sub1(oneIdx);
+    if (fb_mod_bparams_needs_grow(static_cast<uint64_t>(mParameters.Length()),
+                                  static_cast<uint64_t>(idx))) {
+      mParameters.SetLength(idx);
+      mParameters.AppendElement(entry.GetRawPtr());
+    } else {
+      mParameters.ReplaceElementAt(idx, entry.GetRawPtr());
+    }
+#else
     if (mParameters.Length() <= static_cast<uint32_t>(oneIdx - 1)) {
       mParameters.SetLength(oneIdx - 1);
       mParameters.AppendElement(entry.GetRawPtr());
     } else {
       mParameters.ReplaceElementAt(oneIdx - 1, entry.GetRawPtr());
     }
+#endif
   }
 
   // Now bind using the super class.
@@ -371,7 +385,12 @@ BindingParams::BindByIndex(uint32_t aIndex, nsIVariant* aValue) {
   // Store the variant for later use.
   RefPtr<Variant_base> variant = convertVariantToStorageVariant(aValue);
   if (!variant) return NS_ERROR_UNEXPECTED;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bparams_needs_grow(static_cast<uint64_t>(mParameters.Length()),
+                                static_cast<uint64_t>(aIndex))) {
+#else
   if (mParameters.Length() <= aIndex) {
+#endif
     (void)mParameters.SetLength(aIndex);
     (void)mParameters.AppendElement(variant);
   } else {
@@ -388,7 +407,12 @@ AsyncBindingParams::BindByIndex(uint32_t aIndex, nsIVariant* aValue) {
 
   RefPtr<Variant_base> variant = convertVariantToStorageVariant(aValue);
   if (!variant) return NS_ERROR_UNEXPECTED;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_bparams_needs_grow(static_cast<uint64_t>(mParameters.Length()),
+                                static_cast<uint64_t>(aIndex))) {
+#else
   if (mParameters.Length() <= aIndex) {
+#endif
     mParameters.SetLength(aIndex);
     mParameters.AppendElement(variant);
   } else {

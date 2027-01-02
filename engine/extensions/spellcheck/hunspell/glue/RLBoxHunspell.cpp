@@ -9,6 +9,9 @@
 #include "mozHunspellRLBoxGlue.h"
 #include "mozHunspellRLBoxHost.h"
 #include "nsThread.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace rlbox;
 using namespace mozilla;
@@ -165,7 +168,12 @@ int RLBoxHunspell::spell(const std::string& stdWord) {
 
   const int ok = 1;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_rlbox_word_too_long(static_cast<uint64_t>(stdWord.length()),
+                                 static_cast<uint64_t>(gWordSizeLimit))) {
+#else
   if (stdWord.length() >= gWordSizeLimit) {
+#endif
     // Fail gracefully assuming the word is spelt correctly
     return ok;
   }
@@ -197,7 +205,12 @@ const std::string& RLBoxHunspell::get_dict_encoding() const {
 std::vector<std::string> RLBoxHunspell::suggest(const std::string& stdWord) {
   MOZ_DIAGNOSTIC_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_rlbox_word_too_long(static_cast<uint64_t>(stdWord.length()),
+                                 static_cast<uint64_t>(gWordSizeLimit))) {
+#else
   if (stdWord.length() >= gWordSizeLimit) {
+#endif
     return {};
   }
 

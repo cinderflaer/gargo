@@ -21,6 +21,9 @@
 #include "PoisonIOInterposer.h"
 #include "nsXULAppAPI.h"
 #include "prenv.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace {
 
@@ -293,7 +296,12 @@ class SourceList {
   }
 
   void Update(PerThreadData& aPtd) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ioi_gen_matches(static_cast<uint32_t>(mCurrentGeneration),
+                               aPtd.GetCurrentGeneration())) {
+#else
     if (mCurrentGeneration == aPtd.GetCurrentGeneration()) {
+#endif
       return;
     }
     // If the generation counts don't match then we need to update the current
@@ -307,7 +315,14 @@ class SourceList {
     // the observers are in sync with this. That is acceptable; it is not a
     // problem if we occasionally report more or less IO than is actually
     // occurring.
+#ifdef MOZ_FIREBLOOD_GECKO
+    return fb_mod_ioi_is_observed(
+               mIsEnabled ? 1 : 0,
+               static_cast<uint32_t>(mObservedOperations),
+               static_cast<uint32_t>(aOp)) != 0;
+#else
     return mIsEnabled && !!(mObservedOperations & aOp);
+#endif
   }
 
  private:

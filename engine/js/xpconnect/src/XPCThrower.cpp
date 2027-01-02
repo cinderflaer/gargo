@@ -14,6 +14,9 @@
 
 #include "js/CharacterEncoding.h"
 #include "js/Printf.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -54,7 +57,12 @@ bool XPCThrower::CheckForPendingException(nsresult result, JSContext* cx) {
   }
   XPCJSContext::Get()->SetPendingException(nullptr);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_xpcthrow_rv_eq(static_cast<uint32_t>(e->GetResult()),
+                             static_cast<uint32_t>(result))) {
+#else
   if (e->GetResult() != result) {
+#endif
     return false;
   }
 

@@ -5,6 +5,9 @@
 #include "mozilla/devtools/DominatorTree.h"
 #include "mozilla/dom/DominatorTreeBinding.h"
 #include "mozilla/ErrorResult.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace devtools {
@@ -44,7 +47,12 @@ struct NodeAndRetainedSize {
     static bool LessThan(const NodeAndRetainedSize& aLhs,
                          const NodeAndRetainedSize& aRhs) {
       // Use > because we want to sort from greatest to least retained size.
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_mod_domtree_size_gt(static_cast<uint64_t>(aLhs.mSize),
+                                    static_cast<uint64_t>(aRhs.mSize)) != 0;
+#else
       return aLhs.mSize > aRhs.mSize;
+#endif
     }
   };
 };
@@ -104,7 +112,14 @@ dom::Nullable<uint64_t> DominatorTree::GetImmediateDominator(
   if (node.isNothing()) return dom::Nullable<uint64_t>();
 
   JS::ubi::Node dominator = mDominatorTree.getImmediateDominator(*node);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_domtree_is_self_dom(dominator ? 1 : 0,
+                                 dominator == *node ? 1 : 0)) {
+    return dom::Nullable<uint64_t>();
+  }
+#else
   if (!dominator || dominator == *node) return dom::Nullable<uint64_t>();
+#endif
 
   return dom::Nullable<uint64_t>(dominator.identifier());
 }

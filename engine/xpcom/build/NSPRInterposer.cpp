@@ -11,6 +11,9 @@
 #include "nscore.h"
 #include "prio.h"
 #include "private/pprio.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 #ifdef XP_MACOSX
 #  include <fcntl.h>
 #else
@@ -43,7 +46,11 @@ static int32_t GetPathFromFd(int32_t aFd, char* aBuf, size_t aBufSize) {
   }
 
   int32_t ret = readlink(procPath, aBuf, aBufSize - 1);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_nsprio_readlink_ok(ret)) {
+#else
   if (ret > -1) {
+#endif
     aBuf[ret] = '\0';
   }
 

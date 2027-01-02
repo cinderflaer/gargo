@@ -10,6 +10,9 @@
 #include "VsyncTaskManager.h"
 #include "mozilla/FlowMarkers.h"
 #include "nsIRunnable.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::detail;
@@ -58,7 +61,12 @@ void EventQueueInternal<ItemsPerPage>::PutEvent(
 
   if (profiler_thread_is_being_profiled(ThreadProfilingFeatures::Sampling)) {
     // check to see if the profiler has been enabled since the last PutEvent
+#ifdef MOZ_FIREBLOOD_GECKO
+    while (fb_mod_eq_needs_pad(static_cast<uint64_t>(mDispatchTimes.Count()),
+                               static_cast<uint64_t>(mQueue.Count()))) {
+#else
     while (mDispatchTimes.Count() < mQueue.Count()) {
+#endif
       mDispatchTimes.Push(TimeStamp());
     }
     mDispatchTimes.Push(aDelay ? TimeStamp::Now() - *aDelay : TimeStamp::Now());

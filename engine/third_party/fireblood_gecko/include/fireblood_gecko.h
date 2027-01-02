@@ -13689,6 +13689,37 @@ uint32_t fb_mod_sasl_wrap_rv(int32_t succeeded, uint32_t finished_rv, uint32_t o
 int32_t fb_mod_sasl_is_finished_rv(uint32_t rv, uint32_t finished_rv);
 uint64_t fb_mod_sasl_msg_sub1(uint64_t msg_len);
 int32_t fb_mod_heapsnap_has_parent(int32_t is_nothing);
+/* Wave 74: 20 new unhooked FINAL_LIBRARY="xul" files (+30 exports) */
+int32_t fb_mod_scriptcache_unexpected(int32_t want_data, uint64_t len);
+int32_t fb_mod_scriptcache_needs_xdr(uint64_t size);
+int32_t fb_mod_astmt_state(int32_t finalized, int32_t invalid_state, int32_t ready_state);
+int32_t fb_mod_astmt_sqlite_ok(int32_t rc, int32_t ok_rc);
+int32_t fb_mod_domtree_size_gt(uint64_t lhs, uint64_t rhs);
+int32_t fb_mod_domtree_is_self_dom(int32_t has_dom, int32_t is_same);
+int32_t fb_mod_eq_needs_pad(uint64_t dispatch_count, uint64_t queue_count);
+int32_t fb_mod_tet_is_blocked(int32_t block_dispatch, uint32_t flags, uint32_t ignore_flag);
+int32_t fb_mod_tet_delay_valid(uint32_t delay_ms);
+int32_t fb_mod_idle_id_matches(uint64_t req_id, uint64_t grant_id);
+int32_t fb_mod_idle_priority_ok(int32_t prio, int32_t fg_prio);
+int32_t fb_mod_teq2_should_ensure_exec(int32_t is_paused, int32_t is_empty);
+int32_t fb_mod_teq2_is_empty(uint32_t len);
+int32_t fb_mod_ioi_gen_matches(uint32_t cur_gen, uint32_t thread_gen);
+int32_t fb_mod_ioi_is_observed(int32_t enabled, uint32_t ops_mask, uint32_t op);
+int32_t fb_mod_nsprio_readlink_ok(int32_t ret);
+int32_t fb_mod_autoconf_priv(int32_t sandbox_enabled, int32_t is_priv);
+int32_t fb_mod_rlbox_word_too_long(uint64_t len, uint64_t limit);
+int32_t fb_mod_perfstats_bit_set(uint64_t mask, uint32_t bit_idx);
+uint64_t fb_mod_perfstats_bit_mask(uint32_t bit_idx);
+int32_t fb_mod_bparams_needs_grow(uint64_t cur_len, uint64_t idx);
+uint32_t fb_mod_bparams_idx_sub1(int32_t one_idx);
+int32_t fb_mod_proc_exit_is_ok(int32_t exit_val);
+int32_t fb_mod_jssvc_has_extra_ifaces(uint64_t len);
+int32_t fb_mod_xpcthrow_rv_eq(uint32_t a, uint32_t b);
+int32_t fb_mod_xpcwrap_argc_is_one(uint32_t argc);
+int32_t fb_mod_stopgap_has_target(int32_t is_set);
+int32_t fb_mod_winenum_is_same_ptr(uint64_t a, uint64_t b);
+int32_t fb_mod_winenum_has_pos(uint64_t ptr);
+int32_t fb_mod_jsiter_is_done(int32_t done);
 
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 

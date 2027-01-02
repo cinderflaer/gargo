@@ -8,6 +8,9 @@
 #include "mozilla/Try.h"
 
 #include "xpcprivate.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -46,7 +49,11 @@ nsresult XPCWrappedJSIterator::HasMoreElements(bool* aRetVal) {
       return NS_ERROR_FAILURE;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_mod_jsiter_is_done(result.mDone ? 1 : 0)) {
+#else
     if (!result.mDone) {
+#endif
       if (result.mValue.isObject()) {
         JS::RootedObject obj(cx, &result.mValue.toObject());
 

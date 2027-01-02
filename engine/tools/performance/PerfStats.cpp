@@ -14,6 +14,9 @@
 #include "mozilla/gfx/GPUChild.h"
 #include "mozilla/gfx/GPUProcessManager.h"
 #include "mozilla/JSONStringWriteFuncs.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla::dom;
 using namespace mozilla::gfx;
@@ -72,7 +75,12 @@ void PerfStats::StorePerfStats(dom::ContentParent* aParent,
 PerfStats::MetricMask PerfStats::GetFeatureMask(const char* aMetricName) {
   for (int i = 0; i < static_cast<int>(Metric::Max); i++) {
     if (std::string_view(aMetricName) == std::string_view(sMetricNames[i])) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return static_cast<MetricMask>(
+          fb_mod_perfstats_bit_mask(static_cast<uint32_t>(i)));
+#else
       return 1ULL << i;
+#endif
     }
   }
 
@@ -158,7 +166,12 @@ struct PerfStatsCollector {
 
 void PerfStats::ResetCollection() {
   for (MetricMask i = 0; i < static_cast<MetricMask>(Metric::Max); i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_mod_perfstats_bit_set(detail::sPerfStatsCollectionMask,
+                                  static_cast<uint32_t>(i))) {
+#else
     if (!(detail::sPerfStatsCollectionMask & MetricMask(1) << i)) {
+#endif
       continue;
     }
 
@@ -269,7 +282,12 @@ std::string PerfStats::CollectLocalPerfStatsJSONInternal() {
     w.StartArrayProperty("metrics");
     {
       for (MetricMask i = 0; i < static_cast<MetricMask>(Metric::Max); i++) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (!fb_mod_perfstats_bit_set(detail::sPerfStatsCollectionMask,
+                                      static_cast<uint32_t>(i))) {
+#else
         if (!(detail::sPerfStatsCollectionMask & (MetricMask(1) << i))) {
+#endif
           continue;
         }
 

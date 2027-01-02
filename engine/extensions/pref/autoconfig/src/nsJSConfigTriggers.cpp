@@ -18,6 +18,9 @@
 #include "js/PropertyAndElement.h"  // JS_DefineProperty
 #include "js/Wrapper.h"
 #include "mozilla/Utf8.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 extern mozilla::LazyLogModule MCD;
 using mozilla::AutoSafeJSContext;
@@ -95,9 +98,14 @@ nsresult EvaluateAdminConfigScript(const char* js_buffer, size_t length,
                                    const char* filename, bool globalContext,
                                    bool callbacks, bool skipFirstLine,
                                    bool isPrivileged) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  isPrivileged =
+      fb_mod_autoconf_priv(sandboxEnabled ? 1 : 0, isPrivileged ? 1 : 0) != 0;
+#else
   if (!sandboxEnabled) {
     isPrivileged = true;
   }
+#endif
   return EvaluateAdminConfigScript(
       isPrivileged ? autoconfigSystemSb : autoconfigSb, js_buffer, length,
       filename, globalContext, callbacks, skipFirstLine);

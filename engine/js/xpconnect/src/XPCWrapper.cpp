@@ -9,6 +9,9 @@
 #include "xpcprivate.h"
 
 #include "js/PropertyAndElement.h"  // JS_DefineFunction
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace xpc;
 using namespace mozilla;
@@ -24,7 +27,11 @@ static inline bool ThrowException(nsresult ex, JSContext* cx) {
 
 static bool UnwrapNW(JSContext* cx, unsigned argc, Value* vp) {
   JS::CallArgs args = JS::CallArgsFromVp(argc, vp);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_mod_xpcwrap_argc_is_one(args.length())) {
+#else
   if (args.length() != 1) {
+#endif
     return ThrowException(NS_ERROR_XPC_NOT_ENOUGH_ARGS, cx);
   }
 

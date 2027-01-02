@@ -5,6 +5,9 @@
 #include "StopGapEventTarget.h"
 
 #include "nsITargetShutdownTask.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 NS_IMPL_ISUPPORTS(StopGapEventTarget, nsISerialEventTarget, nsIEventTarget)
@@ -37,7 +40,11 @@ NS_IMETHODIMP StopGapEventTarget::Dispatch(
     already_AddRefed<nsIRunnable> aEvent,
     nsIEventTarget::DispatchFlags aFlags) {
   MutexAutoLock lock(mMutex);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_stopgap_has_target(mRealEventTarget ? 1 : 0)) {
+#else
   if (mRealEventTarget) {
+#endif
     return mRealEventTarget->Dispatch(std::move(aEvent), aFlags);
   }
 

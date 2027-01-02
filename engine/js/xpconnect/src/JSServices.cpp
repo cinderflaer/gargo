@@ -12,6 +12,9 @@
 #include "js/Debug.h"               // JS::dbg::ShouldAvoidSideEffects
 #include "js/PropertyAndElement.h"  // JS_DefineProperty, JS_DefinePropertyById
 #include "js/String.h"              // JS::LinearStringHasLatin1Chars
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace JS;
@@ -104,7 +107,11 @@ static bool GetServiceImpl(JSContext* cx, const xpcom::JSServiceEntry& service,
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jssvc_has_extra_ifaces(static_cast<uint64_t>(ifaces.Length()))) {
+#else
   if (ifaces.Length() > 1) {
+#endif
     auto* wn = XPCWrappedNative::Get(&val.toObject());
     for (const nsIID* iid : Span(ifaces).From(1)) {
       // Ignore any supplemental interfaces that aren't implemented. Tests do

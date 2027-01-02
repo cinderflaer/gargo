@@ -13,6 +13,10 @@
 #include "mozilla/dom/Element.h"
 
 #include "nsWindowMediator.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include <cstdint>
+#  include "fireblood_gecko.h"
+#endif
 
 using mozilla::dom::Document;
 using mozilla::dom::Element;
@@ -150,13 +154,26 @@ void nsAppShellWindowEnumerator::AdjustInitialPosition() {
 NS_IMETHODIMP nsAppShellWindowEnumerator::HasMoreElements(bool* retval) {
   if (!retval) return NS_ERROR_INVALID_ARG;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  *retval = fb_mod_winenum_has_pos(static_cast<uint64_t>(
+                reinterpret_cast<uintptr_t>(mCurrentPosition))) != 0;
+#else
   *retval = mCurrentPosition ? true : false;
+#endif
   return NS_OK;
 }
 
 // if a window is being removed adjust the iterator's current position
 void nsAppShellWindowEnumerator::WindowRemoved(nsWindowInfo* inInfo) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_winenum_is_same_ptr(
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(mCurrentPosition)),
+          static_cast<uint64_t>(reinterpret_cast<uintptr_t>(inInfo)))) {
+    mCurrentPosition = FindNext();
+  }
+#else
   if (mCurrentPosition == inInfo) mCurrentPosition = FindNext();
+#endif
 }
 
 //
