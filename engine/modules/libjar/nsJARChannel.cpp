@@ -804,7 +804,13 @@ bool nsJARChannel::GetContentTypeGuess(nsACString& aResult) const {
 
   // Not a directory, take a guess by its extension
   for (int32_t i = len - 1; i >= 0; i--) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jarc2_is_dot_char(
+            static_cast<int32_t>(static_cast<unsigned char>(fileName[i]))) !=
+        0) {
+#else
     if (fileName[i] == '.') {
+#endif
       ext = &fileName[i + 1];
       break;
     }
@@ -926,7 +932,14 @@ static void RecordZeroLengthEvent(bool aIsSync, const nsCString& aSpec,
   // its own channel instead of linking up with the parent one (common for
   // about: documents). This is expected and not a real zero-byte-load failure,
   // so don't report it.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jarc2_is_no_parent_err(
+          static_cast<uint32_t>(aStatus),
+          static_cast<uint32_t>(
+              NS_ERROR_DOCUMENT_LOAD_LISTENER_NO_PARENT_CHANNEL)) != 0) {
+#else
   if (aStatus == NS_ERROR_DOCUMENT_LOAD_LISTENER_NO_PARENT_CHANNEL) {
+#endif
     return;
   }
 
@@ -994,7 +1007,13 @@ static void RecordZeroLengthEvent(bool aIsSync, const nsCString& aSpec,
     // Also, Fluent is resilient to empty loads, so even if any
     // of the errors are real errors, they don't cause YSOD.
     // We can investigate them separately.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jarc2_skip_ftl_not_found(
+            isTest ? 1 : 0, static_cast<uint32_t>(aStatus),
+            static_cast<uint32_t>(NS_ERROR_FILE_NOT_FOUND)) != 0) {
+#else
     if (!isTest && aStatus == NS_ERROR_FILE_NOT_FOUND) {
+#endif
       return;
     }
 
@@ -1052,7 +1071,11 @@ static void RecordZeroLengthEvent(bool aIsSync, const nsCString& aSpec,
     // We're going to skip reporting telemetry on JS loads
     // coming not from omni.ja.
     // See Bug 1693711 for investigation into those empty loads.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jarc2_skip_js_non_omni(isTest ? 1 : 0, isOmniJa ? 1 : 0) != 0) {
+#else
     if (!isTest && !isOmniJa) {
+#endif
       return;
     }
 
@@ -1084,7 +1107,13 @@ static void RecordZeroLengthEvent(bool aIsSync, const nsCString& aSpec,
 #endif
     // This error seems to be very common and is not strongly
     // correlated to YSOD.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jarc2_is_parsed_cached(
+            static_cast<uint32_t>(aStatus),
+            static_cast<uint32_t>(NS_ERROR_PARSED_DATA_CACHED)) != 0) {
+#else
     if (aStatus == NS_ERROR_PARSED_DATA_CACHED) {
+#endif
       return;
     }
 
@@ -1113,7 +1142,13 @@ static void RecordZeroLengthEvent(bool aIsSync, const nsCString& aSpec,
 
     // Bug 1702937: Filter css/NS_ERROR_CORRUPTED_CONTENT that is coming from
     // outside of omni.ja.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jarc2_skip_css_corrupt(
+            isOmniJa ? 1 : 0, static_cast<uint32_t>(aStatus),
+            static_cast<uint32_t>(NS_ERROR_CORRUPTED_CONTENT)) != 0) {
+#else
     if (!isOmniJa && aStatus == NS_ERROR_CORRUPTED_CONTENT) {
+#endif
       return;
     }
 
@@ -1135,7 +1170,13 @@ static void RecordZeroLengthEvent(bool aIsSync, const nsCString& aSpec,
     // Also, Fluent is resilient to empty loads, so even if any
     // of the errors are real errors, they don't cause YSOD.
     // We can investigate them separately.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jarc2_skip_json_not_found(
+            isTest ? 1 : 0, static_cast<uint32_t>(aStatus),
+            static_cast<uint32_t>(NS_ERROR_FILE_NOT_FOUND)) != 0) {
+#else
     if (!isTest && aStatus == NS_ERROR_FILE_NOT_FOUND) {
+#endif
       return;
     }
 
@@ -1185,7 +1226,13 @@ static void RecordZeroLengthEvent(bool aIsSync, const nsCString& aSpec,
 #endif
     // See bug 1695560.
     // Bug 1702937: Filter out svg+'css'+'png'/NS_BINDING_ABORTED combo.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jarc2_skip_png_abort(
+            isOmniJa ? 1 : 0, static_cast<uint32_t>(aStatus),
+            static_cast<uint32_t>(NS_BINDING_ABORTED)) != 0) {
+#else
     if (!isOmniJa || aStatus == NS_BINDING_ABORTED) {
+#endif
       return;
     }
 
@@ -1404,7 +1451,13 @@ nsJARChannel::EnsureCached(bool* aIsCached) {
   }
 
   rv = jarCache->GetZipIfCached(jarFile, getter_AddRefs(mPreCachedJarReader));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_jarc2_is_cache_miss(
+          static_cast<uint32_t>(rv),
+          static_cast<uint32_t>(NS_ERROR_CACHE_KEY_NOT_FOUND)) != 0) {
+#else
   if (rv == NS_ERROR_CACHE_KEY_NOT_FOUND) {
+#endif
     return NS_OK;
   }
   NS_ENSURE_SUCCESS(rv, rv);

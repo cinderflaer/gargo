@@ -36,7 +36,11 @@ class StaticTimersStats {
     // Using unsigned long long for computations and printfs.
     using ULL = unsigned long long;
     ULL n = static_cast<ULL>(mCount);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_tt2_is_zero_count(static_cast<uint64_t>(n)) != 0) {
+#else
     if (n == 0) {
+#endif
       printf("[%d] Timers stats `%s`: (nothing)\n",
              int(profiler_current_process_id().ToNumber()), mName);
     } else if (ULL sumNs = static_cast<ULL>(mSumDurationsNs); sumNs == 0) {
@@ -1075,7 +1079,12 @@ TimeStamp TimerThread::FindNextFireTimeForCurrentThread(TimeStamp aDefault,
   for (const Entry& entry : mTimers) {
     const nsTimerImpl* timer = entry.mTimerImpl;
     if (timer) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_tt2_timeout_after_default(entry.mTimeout > aDefault ? 1 : 0) !=
+          0) {
+#else
       if (entry.mTimeout > aDefault) {
+#endif
         return aDefault;
       }
 
@@ -1145,7 +1154,13 @@ void TimerThread::AddTimerInternal(nsTimerImpl& aTimer) {
   Entry toBeAdded{aTimer};
   size_t insertAt = mTimers.IndexOfFirstElementGt(toBeAdded);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tt2_can_reuse_canceled(
+          static_cast<uint64_t>(insertAt),
+          insertAt > 0 ? (mTimers[insertAt - 1].mTimerImpl ? 1 : 0) : 0) != 0) {
+#else
   if (insertAt > 0 && !mTimers[insertAt - 1].mTimerImpl) {
+#endif
     // Very common scenario in practice: The timer just before the insertion
     // point is canceled, overwrite it.
     // Note: This is most likely common because we often cancel and re-add the
@@ -1195,7 +1210,13 @@ bool TimerThread::RemoveTimerInternal(nsTimerImpl& aTimer) {
   }
 
   size_t removeAt = mTimers.BinaryIndexOf(EntryKey{aTimer});
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tt2_found_remove_slot(
+          static_cast<uint64_t>(removeAt),
+          static_cast<uint64_t>(nsTArray<Entry>::NoIndex)) != 0) {
+#else
   if (removeAt != nsTArray<Entry>::NoIndex) {
+#endif
     MOZ_ASSERT(mTimers[removeAt].mTimerImpl == &aTimer);
     // Mark the timer as canceled, defer the removal to the timer thread.
     mTimers[removeAt].mTimerImpl = nullptr;

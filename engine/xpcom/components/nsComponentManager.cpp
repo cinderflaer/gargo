@@ -70,29 +70,62 @@ using ProcessSelector = Module::ProcessSelector;
 // Module.h.
 bool ProcessSelectorMatches(ProcessSelector aSelector) {
   GeckoProcessType type = XRE_GetProcessType();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_cm2_is_gpu(static_cast<int32_t>(type),
+                        static_cast<int32_t>(GeckoProcessType_GPU)) != 0) {
+#else
   if (type == GeckoProcessType_GPU) {
+#endif
     return !!(aSelector & Module::ALLOW_IN_GPU_PROCESS);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_cm2_is_rdd(static_cast<int32_t>(type),
+                        static_cast<int32_t>(GeckoProcessType_RDD)) != 0) {
+#else
   if (type == GeckoProcessType_RDD) {
+#endif
     return !!(aSelector & Module::ALLOW_IN_RDD_PROCESS);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_cm2_is_vr(static_cast<int32_t>(type),
+                       static_cast<int32_t>(GeckoProcessType_VR)) != 0) {
+#else
   if (type == GeckoProcessType_VR) {
+#endif
     return !!(aSelector & Module::ALLOW_IN_VR_PROCESS);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_cm2_is_utility(
+          static_cast<int32_t>(type),
+          static_cast<int32_t>(GeckoProcessType_Utility)) != 0) {
+#else
   if (type == GeckoProcessType_Utility) {
+#endif
     return !!(aSelector & Module::ALLOW_IN_UTILITY_PROCESS);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_cm2_is_gmplugin(
+          static_cast<int32_t>(type),
+          static_cast<int32_t>(GeckoProcessType_GMPlugin)) != 0) {
+#else
   if (type == GeckoProcessType_GMPlugin) {
+#endif
     return !!(aSelector & Module::ALLOW_IN_GMPLUGIN_PROCESS);
   }
 
   // Only allow XPCOM modules which can be loaded in all processes to be loaded
   // in the IPDLUnitTest process.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_cm2_is_ipdl_test(
+          static_cast<int32_t>(type),
+          static_cast<int32_t>(GeckoProcessType_IPDLUnitTest)) != 0) {
+#else
   if (type == GeckoProcessType_IPDLUnitTest) {
+#endif
     return size_t(aSelector) == Module::kMaxProcessSelector;
   }
 
@@ -1067,7 +1100,12 @@ nsComponentManagerImpl::UnregisterFactory(const nsCID& aClass,
     MonitorAutoLock lock(mLock);
     auto entry = mFactories.Lookup(&aClass);
     nsFactoryEntry* f = entry ? entry.Data() : nullptr;
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_cm2_factory_mismatch(
+            f ? 1 : 0, f ? (f->mFactory == aFactory ? 1 : 0) : 0) != 0) {
+#else
     if (!f || f->mFactory != aFactory) {
+#endif
       // Note: We do not support unregistering static factories.
       return NS_ERROR_FACTORY_NOT_REGISTERED;
     }

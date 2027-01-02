@@ -14214,6 +14214,58 @@ int32_t fb_mod_heap2_not_first_edge(int32_t is_first);
 int32_t fb_mod_heap2_exclude_edges(int32_t policy, int32_t exclude_val);
 int32_t fb_mod_heap2_resp_is_nsresult(int32_t resp_type, int32_t nsres_type);
 
+/* Historic Milestone Wave 86: +50 O(1) helpers across 8 core xul files (1001 fb_mod_*) */
+int32_t fb_mod_cm2_is_gpu(int32_t proc_type, int32_t gpu_type);
+int32_t fb_mod_cm2_is_rdd(int32_t proc_type, int32_t rdd_type);
+int32_t fb_mod_cm2_is_vr(int32_t proc_type, int32_t vr_type);
+int32_t fb_mod_cm2_is_utility(int32_t proc_type, int32_t util_type);
+int32_t fb_mod_cm2_is_gmplugin(int32_t proc_type, int32_t gmp_type);
+int32_t fb_mod_cm2_is_ipdl_test(int32_t proc_type, int32_t ipdl_type);
+int32_t fb_mod_cm2_factory_mismatch(int32_t has_entry, int32_t factory_eq);
+int32_t fb_mod_tp2_qos_changed(int32_t thread_pri, int32_t pool_pri);
+int32_t fb_mod_tp2_qos_changed_loop(int32_t thread_pri, int32_t pool_pri);
+int32_t fb_mod_tp2_has_timeout_ms(int32_t timeout_ms);
+uint32_t fb_mod_tp2_clamp_idle_limit(uint32_t idle_limit, uint32_t thread_limit);
+uint32_t fb_mod_tp2_clamp_idle_limit_set(uint32_t idle_limit, uint32_t thread_limit);
+int32_t fb_mod_tp2_is_infinite_timeout(uint32_t val);
+int32_t fb_mod_thr2_no_shutdown_phase(int32_t phase, int32_t none_val);
+int32_t fb_mod_thr2_wait_hang_monitor(int32_t use_mon, int32_t really_wait);
+int32_t fb_mod_thr2_map_pr_priority(int32_t pri, int32_t highest, int32_t normal);
+int32_t fb_mod_tt2_is_zero_count(uint64_t n);
+int32_t fb_mod_tt2_timeout_after_default(int32_t is_gt);
+int32_t fb_mod_tt2_can_reuse_canceled(uint64_t insert_at, int32_t prev_has_timer);
+int32_t fb_mod_tt2_found_remove_slot(uint64_t idx, uint64_t no_index);
+int32_t fb_mod_jarc2_is_dot_char(int32_t ch);
+int32_t fb_mod_jarc2_is_no_parent_err(uint32_t status, uint32_t target);
+int32_t fb_mod_jarc2_skip_ftl_not_found(int32_t is_test, uint32_t status, uint32_t not_found);
+int32_t fb_mod_jarc2_skip_js_non_omni(int32_t is_test, int32_t is_omni);
+int32_t fb_mod_jarc2_is_parsed_cached(uint32_t status, uint32_t cached_err);
+int32_t fb_mod_jarc2_skip_css_corrupt(int32_t is_omni, uint32_t status, uint32_t corrupt_err);
+int32_t fb_mod_jarc2_skip_json_not_found(int32_t is_test, uint32_t status, uint32_t not_found);
+int32_t fb_mod_jarc2_skip_png_abort(int32_t is_omni, uint32_t status, uint32_t aborted);
+int32_t fb_mod_jarc2_is_cache_miss(uint32_t rv, uint32_t miss_err);
+int32_t fb_mod_ssm2_nested_domain_origin(int32_t depth);
+int32_t fb_mod_ssm2_ignore_sandbox(int32_t ignore_sandbox, int32_t force_inherit);
+int32_t fb_mod_ssm2_is_js_code_kind(int32_t kind, int32_t js_kind);
+int32_t fb_mod_ssm2_neither_nested(int32_t has_a, int32_t has_b);
+int32_t fb_mod_ssm2_one_nested(int32_t has_a, int32_t has_b);
+int32_t fb_mod_ssm2_has_inner_win_id(uint64_t win_id);
+int32_t fb_mod_ssm2_is_bad_uri(uint32_t rv, uint32_t bad_uri);
+int32_t fb_mod_wn2_parent_changed(int32_t same_parent);
+uint32_t fb_mod_wn2_adjust_dispatch_idx(uint32_t idx, uint32_t jscx_idx, uint32_t opt_idx);
+int32_t fb_mod_wn2_is_qi_vtable(uint32_t vtable_idx);
+int32_t fb_mod_wn2_len_fits_u32(uint64_t len);
+int32_t fb_mod_wn2_has_param_arg(uint32_t param_idx, uint32_t argc);
+int32_t fb_mod_wn2_qi_missing_args(uint32_t argc);
+int32_t fb_mod_wn2_check_opt_or_short(uint32_t argc, uint32_t req_args, int32_t wants_opt);
+int32_t fb_mod_wn2_missing_req_args(uint32_t argc, uint32_t req_args);
+int32_t fb_mod_isc2_is_ime_insert(int32_t action, int32_t ime_action);
+int32_t fb_mod_isc2_cmp_neg(int32_t cmp_res);
+int32_t fb_mod_isc2_has_both_nodes(int32_t has_start, int32_t has_end);
+int32_t fb_mod_isc2_anchor_to_caret(int32_t mode, int32_t yes_mode);
+int32_t fb_mod_isc2_num_pending_started(int32_t old_num, int32_t new_num);
+int32_t fb_mod_isc2_range_contained(int32_t cmp_start, int32_t cmp_end);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

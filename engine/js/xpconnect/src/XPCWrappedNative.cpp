@@ -368,7 +368,11 @@ nsresult XPCWrappedNative::GetNewOrUsed(JSContext* cx, xpcObjectHelper& helper,
 
     ar.emplace(static_cast<JSContext*>(cx), parent);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wn2_parent_changed(parent == plannedParent ? 1 : 0) != 0) {
+#else
     if (parent != plannedParent) {
+#endif
       XPCWrappedNativeScope* betterScope = ObjectScope(parent);
       MOZ_ASSERT(betterScope != Scope,
                  "How can we have the same scope for two different globals?");
@@ -1104,12 +1108,19 @@ class MOZ_STACK_CLASS CallMethodHelper final {
   MOZ_ALWAYS_INLINE bool QueryInterfaceFastPath();
 
   nsXPTCVariant* GetDispatchParam(uint8_t paramIndex) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    paramIndex = static_cast<uint8_t>(fb_mod_wn2_adjust_dispatch_idx(
+        static_cast<uint32_t>(paramIndex),
+        static_cast<uint32_t>(mJSContextIndex),
+        static_cast<uint32_t>(mOptArgcIndex)));
+#else
     if (paramIndex >= mJSContextIndex) {
       paramIndex += 1;
     }
     if (paramIndex >= mOptArgcIndex) {
       paramIndex += 1;
     }
+#endif
     return &mDispatchParams[paramIndex];
   }
   const nsXPTCVariant* GetDispatchParam(uint8_t paramIndex) const {
@@ -1170,7 +1181,11 @@ bool CallMethodHelper::Call() {
   mCallContext.GetContext()->SetPendingException(nullptr);
 
   using Flags = js::ProfilingStackFrame::Flags;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wn2_is_qi_vtable(static_cast<uint32_t>(mVTableIndex)) != 0) {
+#else
   if (mVTableIndex == 0) {
+#endif
     AUTO_PROFILER_LABEL_DYNAMIC_FAST(mIFaceInfo->Name(), "QueryInterface", DOM,
                                      mCallContext.GetJSContext(),
                                      uint32_t(Flags::STRING_TEMPLATE_METHOD) |
@@ -1270,7 +1285,11 @@ bool CallMethodHelper::GetArraySizeFromParam(const nsXPTType& type,
       ok = JS::GetArrayLength(mCallContext, arrayOrNull, lengthp);
     } else if (JS_IsTypedArrayObject(&maybeArray.toObject())) {
       size_t len = JS_GetTypedArrayLength(&maybeArray.toObject());
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_wn2_len_fits_u32(static_cast<uint64_t>(len)) != 0) {
+#else
       if (len <= UINT32_MAX) {
+#endif
         *lengthp = len;
         ok = true;
       }
@@ -1327,7 +1346,12 @@ bool CallMethodHelper::GetOutParamSource(uint8_t paramIndex,
     MOZ_ASSERT(paramIndex < mArgc || paramInfo.IsOptional(),
                "Expected either enough arguments or an optional argument");
     Value arg = paramIndex < mArgc ? mArgv[paramIndex] : JS::NullValue();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wn2_has_param_arg(static_cast<uint32_t>(paramIndex),
+                                 static_cast<uint32_t>(mArgc)) != 0) {
+#else
     if (paramIndex < mArgc) {
+#endif
       RootedObject obj(mCallContext);
       if (!arg.isPrimitive()) {
         obj = &arg.toObject();
@@ -1394,7 +1418,11 @@ bool CallMethodHelper::QueryInterfaceFastPath() {
   MOZ_ASSERT(mVTableIndex == 0,
              "Using the QI fast-path for a method other than QueryInterface");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wn2_qi_missing_args(static_cast<uint32_t>(mArgc)) != 0) {
+#else
   if (mArgc < 1) {
+#endif
     Throw(NS_ERROR_XPC_NOT_ENOUGH_ARGS, mCallContext);
     return false;
   }
@@ -1446,7 +1474,13 @@ bool CallMethodHelper::InitializeDispatchParams() {
     requiredArgs--;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_wn2_check_opt_or_short(static_cast<uint32_t>(mArgc),
+                                    static_cast<uint32_t>(requiredArgs),
+                                    wantsOptArgc ? 1 : 0) != 0) {
+#else
   if (mArgc < requiredArgs || wantsOptArgc) {
+#endif
     if (wantsOptArgc) {
       // The implicit JSContext*, if we have one, comes first.
       mOptArgcIndex = requiredArgs + wantsJSContext;
@@ -1457,7 +1491,12 @@ bool CallMethodHelper::InitializeDispatchParams() {
       requiredArgs--;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_wn2_missing_req_args(static_cast<uint32_t>(mArgc),
+                                    static_cast<uint32_t>(requiredArgs)) != 0) {
+#else
     if (mArgc < requiredArgs) {
+#endif
       Throw(NS_ERROR_XPC_NOT_ENOUGH_ARGS, mCallContext);
       return false;
     }

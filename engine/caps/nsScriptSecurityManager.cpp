@@ -102,7 +102,14 @@ static nsresult GetOriginFromURI(nsIURI* aURI, nsACString& aOrigin) {
   if (!aURI) {
     return NS_ERROR_NULL_POINTER;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssm2_nested_domain_origin(
+          static_cast<int32_t>(
+              nsAutoInPrincipalDomainOriginSetter::sInPrincipalDomainOrigin)) !=
+      0) {
+#else
   if (nsAutoInPrincipalDomainOriginSetter::sInPrincipalDomainOrigin > 1) {
+#endif
     // Allow a single recursive call to GetPrincipalDomainOrigin, since that
     // might be happening on a different principal from the first call.  But
     // after that, cut off the recursion; it just indicates that something
@@ -286,7 +293,12 @@ nsresult nsScriptSecurityManager::GetChannelResultPrincipal(
   }
 
   bool forceInherit = loadInfo->GetForceInheritPrincipal();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssm2_ignore_sandbox(aIgnoreSandboxing ? 1 : 0,
+                                 forceInherit ? 1 : 0) != 0) {
+#else
   if (aIgnoreSandboxing && !forceInherit) {
+#endif
     // Check if SEC_FORCE_INHERIT_PRINCIPAL was dropped because of
     // sandboxing:
     if (loadInfo->GetLoadingSandboxed() &&
@@ -472,7 +484,13 @@ bool nsScriptSecurityManager::ContentSecurityPolicyPermitsJSAction(
 
   bool evalOK = true;
   bool reportViolation = false;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssm2_is_js_code_kind(
+          static_cast<int32_t>(aKind),
+          static_cast<int32_t>(JS::RuntimeCode::JS)) != 0) {
+#else
   if (aKind == JS::RuntimeCode::JS) {
+#endif
     nsresult rv = csp->GetAllowsEval(&reportViolation, &evalOK);
     if (NS_FAILED(rv)) {
       NS_WARNING("CSP: failed to get allowsEval");
@@ -946,11 +964,21 @@ nsScriptSecurityManager::CheckLoadURIWithPrincipal(nsIPrincipal* aPrincipal,
     nsCOMPtr<nsINestedURI> nestedOtherURI = do_QueryInterface(currentOtherURI);
 
     // If schemes match and neither URI is nested further, we're OK.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ssm2_neither_nested(nestedURI ? 1 : 0,
+                                   nestedOtherURI ? 1 : 0) != 0) {
+#else
     if (!nestedURI && !nestedOtherURI) {
+#endif
       return NS_OK;
     }
     // If one is nested and the other isn't, something is wrong.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_ssm2_one_nested(nestedURI ? 1 : 0, nestedOtherURI ? 1 : 0) !=
+        0) {
+#else
     if (!nestedURI != !nestedOtherURI) {
+#endif
       return NS_ERROR_DOM_BAD_URI;
     }
     // Otherwise, both should be nested and we'll go through the loop again.
@@ -1223,7 +1251,11 @@ nsresult nsScriptSecurityManager::ReportError(const nsACString& aL10nId,
   NS_ENSURE_TRUE(error, NS_ERROR_FAILURE);
 
   // using category of "SOP" so we can link to MDN
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssm2_has_inner_win_id(aInnerWindowID) != 0) {
+#else
   if (aInnerWindowID != 0) {
+#endif
     rv = error->InitWithWindowID(
         message, ""_ns, 0, 0, nsIScriptError::errorFlag, "SOP"_ns,
         aInnerWindowID, true /* From chrome context */);
@@ -1266,7 +1298,13 @@ nsScriptSecurityManager::CheckLoadURIStrWithPrincipal(
   NS_ENSURE_SUCCESS(rv, rv);
 
   rv = CheckLoadURIWithPrincipal(aPrincipal, target, aFlags, 0);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_ssm2_is_bad_uri(static_cast<uint32_t>(rv),
+                             static_cast<uint32_t>(NS_ERROR_DOM_BAD_URI)) !=
+      0) {
+#else
   if (rv == NS_ERROR_DOM_BAD_URI) {
+#endif
     // Don't warn because NS_ERROR_DOM_BAD_URI is one of the expected
     // return values.
     return rv;

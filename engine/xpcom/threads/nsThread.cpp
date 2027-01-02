@@ -1023,7 +1023,13 @@ nsThread::CollectShutdownHandshakes() {
       return Nothing();
     }
     for (auto* thread : tm.ThreadList()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_thr2_no_shutdown_phase(
+              static_cast<int32_t>(thread->mShutdownAnnotationPhase),
+              static_cast<int32_t>(ShutdownAnnotationPhase::None)) != 0) {
+#else
       if (thread->mShutdownAnnotationPhase == ShutdownAnnotationPhase::None) {
+#endif
         continue;
       }
       ShutdownHandshakeInfo& info = *entries.AppendElement();
@@ -1256,7 +1262,12 @@ nsThread::ProcessNextEvent(bool aMayWait, bool* aResult) {
 
   Maybe<dom::AutoNoJSAPI> noJSAPI;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_thr2_wait_hang_monitor(mUseHangMonitor ? 1 : 0,
+                                    reallyWait ? 1 : 0) != 0) {
+#else
   if (mUseHangMonitor && reallyWait) {
+#endif
     BackgroundHangMonitor().NotifyWait();
   }
 
@@ -1436,6 +1447,23 @@ nsThread::SetPriority(int32_t aPriority) {
   mPriority = aPriority;
 
   PRThreadPriority pri;
+#ifdef MOZ_FIREBLOOD_GECKO
+  switch (fb_mod_thr2_map_pr_priority(mPriority, PRIORITY_HIGHEST,
+                                      PRIORITY_NORMAL)) {
+    case 3:
+      pri = PR_PRIORITY_URGENT;
+      break;
+    case 2:
+      pri = PR_PRIORITY_HIGH;
+      break;
+    case 0:
+      pri = PR_PRIORITY_LOW;
+      break;
+    default:
+      pri = PR_PRIORITY_NORMAL;
+      break;
+  }
+#else
   if (mPriority <= PRIORITY_HIGHEST) {
     pri = PR_PRIORITY_URGENT;
   } else if (mPriority < PRIORITY_NORMAL) {
@@ -1445,6 +1473,7 @@ nsThread::SetPriority(int32_t aPriority) {
   } else {
     pri = PR_PRIORITY_NORMAL;
   }
+#endif
   // If chaos mode is active, retain the randomly chosen priority
   if (!ChaosMode::isActive(ChaosFeature::ThreadScheduling)) {
     PR_SetThreadPriority(mThread, pri);

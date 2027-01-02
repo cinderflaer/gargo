@@ -315,7 +315,12 @@ nsThreadPool::Run() {
 
     // Go ahead and check for thread priority. If priority is normal, do nothing
     // because threads are created with default priority.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_tp2_qos_changed(static_cast<int32_t>(threadPriority),
+                               static_cast<int32_t>(mQoSPriority)) != 0) {
+#else
     if (threadPriority != mQoSPriority) {
+#endif
       current->SetThreadQoS(threadPriority);
       threadPriority = mQoSPriority;
     }
@@ -340,7 +345,13 @@ nsThreadPool::Run() {
 #endif
 
       // Before getting the next event, we can adjust priority as needed.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_tp2_qos_changed_loop(static_cast<int32_t>(threadPriority),
+                                      static_cast<int32_t>(mQoSPriority)) !=
+          0) {
+#else
       if (threadPriority != mQoSPriority) {
+#endif
         current->SetThreadQoS(threadPriority);
         threadPriority = mQoSPriority;
       }
@@ -589,7 +600,11 @@ nsThreadPool::ShutdownWithTimeout(int32_t aTimeoutMs) {
   // Start a timer which will stop waiting & leak the thread, forcing
   // onCompletion to be called when it expires.
   nsCOMPtr<nsITimer> timer;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tp2_has_timeout_ms(aTimeoutMs) != 0) {
+#else
   if (aTimeoutMs >= 0) {
+#endif
     NS_NewTimerWithCallback(
         getter_AddRefs(timer),
         [&](nsITimer*) {
@@ -647,9 +662,13 @@ nsThreadPool::SetThreadLimit(uint32_t aValue) {
   MutexAutoLock lock(mMutex);
   LOG(("THRD-P(%p) thread limit [%u]\n", this, aValue));
   mThreadLimit = aValue;
+#ifdef MOZ_FIREBLOOD_GECKO
+  mIdleThreadLimit = fb_mod_tp2_clamp_idle_limit(mIdleThreadLimit, mThreadLimit);
+#else
   if (mIdleThreadLimit > mThreadLimit) {
     mIdleThreadLimit = mThreadLimit;
   }
+#endif
   NotifyChangeToAllIdleThreads();
   return NS_OK;
 }
@@ -666,9 +685,14 @@ nsThreadPool::SetIdleThreadLimit(uint32_t aValue) {
   MutexAutoLock lock(mMutex);
   LOG(("THRD-P(%p) idle thread limit [%u]\n", this, aValue));
   mIdleThreadLimit = aValue;
+#ifdef MOZ_FIREBLOOD_GECKO
+  mIdleThreadLimit =
+      fb_mod_tp2_clamp_idle_limit_set(mIdleThreadLimit, mThreadLimit);
+#else
   if (mIdleThreadLimit > mThreadLimit) {
     mIdleThreadLimit = mThreadLimit;
   }
+#endif
   NotifyChangeToAllIdleThreads();
   return NS_OK;
 }
@@ -720,7 +744,11 @@ NS_IMETHODIMP
 nsThreadPool::SetIdleThreadMaximumTimeout(uint32_t aValue) {
   MutexAutoLock lock(mMutex);
   TimeDuration oldTimeout = mIdleThreadMaxTimeout;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_tp2_is_infinite_timeout(aValue) != 0) {
+#else
   if (aValue == UINT32_MAX) {
+#endif
     mIdleThreadMaxTimeout = TimeDuration::Forever();
   } else {
     mIdleThreadMaxTimeout = TimeDuration::FromMilliseconds(aValue);

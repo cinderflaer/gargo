@@ -133,7 +133,13 @@ mozInlineSpellStatus::CreateForEditorChange(
   }
 
   bool deleted = aEditSubAction == EditSubAction::eDeleteSelectedContent;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_isc2_is_ime_insert(
+          static_cast<int32_t>(aEditSubAction),
+          static_cast<int32_t>(EditSubAction::eInsertTextComingFromIME)) != 0) {
+#else
   if (aEditSubAction == EditSubAction::eInsertTextComingFromIME) {
+#endif
     // IME may remove the previous node if it cancels composition when
     // there is no text around the composition.
     deleted = !aPreviousNode->IsInComposedDoc();
@@ -176,7 +182,11 @@ mozInlineSpellStatus::CreateForEditorChange(
     return Err(errorResult.StealNSResult());
   }
   nsresult rv;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_isc2_cmp_neg(cmpResult) != 0) {
+#else
   if (cmpResult < 0) {
+#endif
     // previous anchor node is before the current anchor
     rv = status->mRange->SetStartAndEnd(aPreviousNode, aPreviousOffset,
                                         aAnchorNode, aAnchorOffset);
@@ -193,7 +203,11 @@ mozInlineSpellStatus::CreateForEditorChange(
   }
 
   // if we were given a range, we need to expand our range to encompass it
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_isc2_has_both_nodes(aStartNode ? 1 : 0, aEndNode ? 1 : 0) != 0) {
+#else
   if (aStartNode && aEndNode) {
+#endif
     cmpResult =
         status->mRange->ComparePoint(*aStartNode, aStartOffset, errorResult);
     if (NS_WARN_IF(errorResult.Failed())) {
@@ -337,7 +351,13 @@ nsresult mozInlineSpellStatus::FinishInitOnEvent(
                                             getter_AddRefs(mRange));
     NS_ENSURE_SUCCESS(rv, rv);
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_isc2_anchor_to_caret(
+          static_cast<int32_t>(mSetAnchorToCaret),
+          static_cast<int32_t>(SetAnchorToCaret::Yes)) != 0) {
+#else
   if (mSetAnchorToCaret == SetAnchorToCaret::Yes) {
+#endif
     // Set anchor range to caret position - we do this now instead of when
     // creating the status in case the web app moved the selection in the
     // meantime (especially likely for EditContext).
@@ -861,7 +881,12 @@ void mozInlineSpellChecker::ChangeNumPendingSpellChecks(
   mNumPendingSpellChecks += aDelta;
   MOZ_ASSERT(mNumPendingSpellChecks >= 0,
              "Unbalanced ChangeNumPendingSpellChecks calls!");
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_isc2_num_pending_started(oldNumPending, mNumPendingSpellChecks) !=
+      0) {
+#else
   if (oldNumPending == 0 && mNumPendingSpellChecks > 0) {
+#endif
     NotifyObservers(INLINESPELL_STARTED_TOPIC, aEditorBase);
   } else if (oldNumPending > 0 && mNumPendingSpellChecks == 0) {
     NotifyObservers(INLINESPELL_ENDED_TOPIC, aEditorBase);
@@ -966,7 +991,11 @@ nsresult mozInlineSpellChecker::SpellCheckNodesIgnoringWordAtCaret(
         nsContentUtils::ComparePoints<TreeKind::DOM>(
             end, mPendingDOMMutationRange->EndRef());
     if (compareStart.isSome() && compareEnd.isSome()) [[likely]] {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_mod_isc2_range_contained(*compareStart, *compareEnd) != 0) {
+#else
       if (*compareStart >= 0 && *compareEnd <= 0) {
+#endif
         // The new range is contained in the pending range, we need to do
         // nothing.
         return NS_OK;
