@@ -8433,10 +8433,23 @@ Result<CreateElementResult, nsresult> HTMLEditor::AlignNodesAndDescendants(
 
     // Need to make a div to put things in if we haven't already, or if this
     // node doesn't go in div we used earlier.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa4_align_need_new_div(createdDivElement ? 1 : 0,
+                                           transitionList[i] ? 1 : 0)) {
+#else
     if (!createdDivElement || transitionList[i]) {
+#endif
       // First, check that our element can contain a div.
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (!fb_widget_hesa4_align_can_contain_div(
+              HTMLEditUtils::CanNodeContain(*atContent.GetContainer(),
+                                            *nsGkAtoms::div)
+                  ? 1
+                  : 0)) {
+#else
       if (!HTMLEditUtils::CanNodeContain(*atContent.GetContainer(),
                                          *nsGkAtoms::div)) {
+#endif
         // XXX Why do we return "OK" here rather than returning error or
         //     doing continue?
         return latestCreatedDivElement
@@ -8469,14 +8482,26 @@ Result<CreateElementResult, nsresult> HTMLEditor::AlignNodesAndDescendants(
           SetBlockElementAlign(*createdDivElement, aAlignType,
                                EditTarget::OnlyDescendantsExceptTable);
       if (MOZ_UNLIKELY(pointToPutCaretOrError.isErr())) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (NS_WARN_IF(fb_widget_hesa4_align_div_err_destroyed(
+                static_cast<int32_t>(pointToPutCaretOrError.inspectErr()),
+                static_cast<int32_t>(NS_ERROR_EDITOR_DESTROYED)))) {
+#else
         if (NS_WARN_IF(pointToPutCaretOrError.inspectErr() ==
                        NS_ERROR_EDITOR_DESTROYED)) {
+#endif
           return pointToPutCaretOrError.propagateErr();
         }
         NS_WARNING(
             "HTMLEditor::SetBlockElementAlign(EditTarget::"
             "OnlyDescendantsExceptTable) failed, but ignored");
-      } else if (pointToPutCaretOrError.inspect().IsSet()) {
+      }
+#ifdef MOZ_FIREBLOOD_GECKO
+      else if (fb_widget_hesa4_align_div_take_caret(
+                   pointToPutCaretOrError.inspect().IsSet() ? 1 : 0)) {
+#else
+      else if (pointToPutCaretOrError.inspect().IsSet()) {
+#endif
         pointToPutCaret = pointToPutCaretOrError.unwrap();
       }
       latestCreatedDivElement = createdDivElement;
@@ -8486,6 +8511,16 @@ Result<CreateElementResult, nsresult> HTMLEditor::AlignNodesAndDescendants(
       nsIContent* lastContent = content;
       for (; i + 1 < aArrayOfContents.Length(); i++) {
         const OwningNonNull<nsIContent>& nextContent = aArrayOfContents[i + 1];
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_hesa4_align_break_sib_loop(
+                lastContent->GetNextSibling() == nextContent ? 1 : 0,
+                EditorUtils::IsEditableContent(content, EditorType::HTML) ? 1
+                                                                          : 0,
+                HTMLEditUtils::IsAlignAttrSupported(nextContent) ? 1 : 0,
+                HTMLEditUtils::IsListItemElement(*nextContent) ? 1 : 0,
+                HTMLEditUtils::IsListElement(*nextContent) ? 1 : 0,
+                transitionList[i + 1] ? 1 : 0)) {
+#else
         if (lastContent->GetNextSibling() != nextContent ||
             !EditorUtils::IsEditableContent(content, EditorType::HTML) ||
             !HTMLEditUtils::IsAlignAttrSupported(nextContent) ||
@@ -8504,6 +8539,7 @@ Result<CreateElementResult, nsresult> HTMLEditor::AlignNodesAndDescendants(
             // Similarly, if the sibling is in the transitionList, we need to
             // handle it separately.
             transitionList[i + 1]) {
+#endif
           break;
         }
         lastContent = nextContent;
@@ -8522,7 +8558,12 @@ Result<CreateElementResult, nsresult> HTMLEditor::AlignNodesAndDescendants(
       return moveNodeResult.propagateErr();
     }
     MoveNodeResult unwrappedMoveNodeResult = moveNodeResult.unwrap();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa4_align_move_take_caret(
+            unwrappedMoveNodeResult.HasCaretPointSuggestion() ? 1 : 0)) {
+#else
     if (unwrappedMoveNodeResult.HasCaretPointSuggestion()) {
+#endif
       pointToPutCaret = unwrappedMoveNodeResult.UnwrapCaretPoint();
     }
   }
@@ -8544,8 +8585,14 @@ HTMLEditor::AlignContentsInAllTableCellsAndListItems(
   iter.AppendNodesToArray(
       +[](nsINode& aNode, void*) -> bool {
         MOZ_ASSERT(Element::FromNode(&aNode));
+#ifdef MOZ_FIREBLOOD_GECKO
+        return fb_widget_hesa4_align_cell_is_cell_or_li(
+            HTMLEditUtils::IsTableCellElement(*aNode.AsElement()) ? 1 : 0,
+            HTMLEditUtils::IsListItemElement(*aNode.AsElement()) ? 1 : 0);
+#else
         return HTMLEditUtils::IsTableCellElement(*aNode.AsElement()) ||
                HTMLEditUtils::IsListItemElement(*aNode.AsElement());
+#endif
       },
       arrayOfTableCellsAndListItems);
 
@@ -8561,7 +8608,12 @@ HTMLEditor::AlignContentsInAllTableCellsAndListItems(
       NS_WARNING("HTMLEditor::AlignBlockContentsWithDivElement() failed");
       return pointToPutCaretOrError;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa4_align_cell_take_caret(
+            pointToPutCaretOrError.inspect().IsSet() ? 1 : 0)) {
+#else
     if (pointToPutCaretOrError.inspect().IsSet()) {
+#endif
       pointToPutCaret = pointToPutCaretOrError.unwrap();
     }
   }
@@ -8594,8 +8646,14 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::AlignBlockContentsWithDivElement(
   const nsCOMPtr<nsIContent> lastEditableContent = HTMLEditUtils::GetLastChild(
       aBlockElement, {LeafNodeOption::IgnoreNonEditableNode},
       BlockInlineCheck::UseComputedDisplayOutsideStyle);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa4_align_blk_single_div(
+          firstEditableContent == lastEditableContent ? 1 : 0,
+          firstEditableContent->IsHTMLElement(nsGkAtoms::div) ? 1 : 0)) {
+#else
   if (firstEditableContent == lastEditableContent &&
       firstEditableContent->IsHTMLElement(nsGkAtoms::div)) {
+#endif
     // XXX Chrome uses `style="text-align: foo"` instead of the legacy `align`
     // attribute.  That does not allow to align the child blocks center and they
     // put the style to every blocks in the selection range. So, it requires a
@@ -8636,7 +8694,12 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::AlignBlockContentsWithDivElement(
                   "\"...\", false) failed");
               return rv;
             }
+#ifdef MOZ_FIREBLOOD_GECKO
+            if (fb_widget_hesa4_align_blk_no_children(
+                    aBlockElement.HasChildren() ? 1 : 0)) {
+#else
             if (!aBlockElement.HasChildren()) {
+#endif
               return NS_OK;
             }
             // FIXME: This will move non-editable children between
@@ -8674,7 +8737,12 @@ HTMLEditor::GetRangeExtendedToHardLineEdgesForBlockEditAction(
   // breaks or block boundaries unless something editable beyond that boundary
   // is also selected.  This adjustment makes it much easier for the various
   // block operations to determine what nodes to act on.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hesa4_ext_hard_range_bad(
+          aRange ? 1 : 0, (aRange && aRange->IsPositioned()) ? 1 : 0))) {
+#else
   if (NS_WARN_IF(!aRange) || NS_WARN_IF(!aRange->IsPositioned())) {
+#endif
     return Err(NS_ERROR_FAILURE);
   }
 
@@ -8709,7 +8777,13 @@ HTMLEditor::GetRangeExtendedToHardLineEdgesForBlockEditAction(
           "WSRunScanner::ScanPreviousVisibleNodeOrBlockBoundary() failed");
       return Err(NS_ERROR_FAILURE);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa4_ext_hard_prev_nontext(
+            prevVisibleThingOfEndPoint.ReachedSomethingNonTextContent() ? 1
+                                                                        : 0)) {
+#else
     if (prevVisibleThingOfEndPoint.ReachedSomethingNonTextContent()) {
+#endif
       // eThisBlock and eOtherBlock conveniently distinguish cases
       // of going "down" into a block and "up" out of a block.
       if (prevVisibleThingOfEndPoint.ReachedOtherBlockElement()) {
@@ -8721,9 +8795,21 @@ HTMLEditor::GetRangeExtendedToHardLineEdgesForBlockEditAction(
           newRange.SetEnd(EditorRawDOMPoint::After(*child));
         }
         // else block is empty - we can leave selection alone here, i think.
-      } else if (prevVisibleThingOfEndPoint.ReachedCurrentBlockBoundary() ||
-                 prevVisibleThingOfEndPoint
-                     .ReachedInlineEditingHostBoundary()) {
+      }
+#ifdef MOZ_FIREBLOOD_GECKO
+      else if (fb_widget_hesa4_ext_hard_prev_cur_or_host(
+                   prevVisibleThingOfEndPoint.ReachedCurrentBlockBoundary()
+                       ? 1
+                       : 0,
+                   prevVisibleThingOfEndPoint
+                           .ReachedInlineEditingHostBoundary()
+                       ? 1
+                       : 0)) {
+#else
+      else if (prevVisibleThingOfEndPoint.ReachedCurrentBlockBoundary() ||
+               prevVisibleThingOfEndPoint
+                   .ReachedInlineEditingHostBoundary()) {
+#endif
         // endpoint is just after start of this block
         if (nsIContent* const child = HTMLEditUtils::GetPreviousLeafContent(
                 endPoint, {LeafNodeOption::IgnoreNonEditableNode},
@@ -8750,7 +8836,14 @@ HTMLEditor::GetRangeExtendedToHardLineEdgesForBlockEditAction(
           "WSRunScanner::ScanInclusiveNextVisibleNodeOrBlockBoundary() failed");
       return Err(NS_ERROR_FAILURE);
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa4_ext_hard_next_nontext(
+            nextVisibleThingOfStartPoint.ReachedSomethingNonTextContent()
+                ? 1
+                : 0)) {
+#else
     if (nextVisibleThingOfStartPoint.ReachedSomethingNonTextContent()) {
+#endif
       // eThisBlock and eOtherBlock conveniently distinguish cases
       // of going "down" into a block and "up" out of a block.
       if (nextVisibleThingOfStartPoint.ReachedOtherBlockElement()) {
@@ -8762,9 +8855,21 @@ HTMLEditor::GetRangeExtendedToHardLineEdgesForBlockEditAction(
           newRange.SetStart(EditorRawDOMPoint(child));
         }
         // else block is empty - we can leave selection alone here, i think.
-      } else if (nextVisibleThingOfStartPoint.ReachedCurrentBlockBoundary() ||
-                 nextVisibleThingOfStartPoint
-                     .ReachedInlineEditingHostBoundary()) {
+      }
+#ifdef MOZ_FIREBLOOD_GECKO
+      else if (fb_widget_hesa4_ext_hard_next_cur_or_host(
+                   nextVisibleThingOfStartPoint.ReachedCurrentBlockBoundary()
+                       ? 1
+                       : 0,
+                   nextVisibleThingOfStartPoint
+                           .ReachedInlineEditingHostBoundary()
+                       ? 1
+                       : 0)) {
+#else
+      else if (nextVisibleThingOfStartPoint.ReachedCurrentBlockBoundary() ||
+               nextVisibleThingOfStartPoint
+                   .ReachedInlineEditingHostBoundary()) {
+#endif
         // startpoint is just before end of this block
         if (nsIContent* const child = HTMLEditUtils::GetNextLeafContent(
                 startPoint, {LeafNodeOption::IgnoreNonEditableNode},
@@ -8802,7 +8907,11 @@ HTMLEditor::GetRangeExtendedToHardLineEdgesForBlockEditAction(
     return Err(NS_ERROR_FAILURE);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa4_ext_hard_cmp_crossed(*comp)) {
+#else
   if (*comp == 1) {
+#endif
     return EditorRawDOMRange();  // New end before old start.
   }
 
@@ -8837,7 +8946,12 @@ HTMLEditor::CreateRangeIncludingAdjuscentWhiteSpaces(
   MOZ_DIAGNOSTIC_ASSERT(!aStartPoint.IsInNativeAnonymousSubtree());
   MOZ_DIAGNOSTIC_ASSERT(!aEndPoint.IsInNativeAnonymousSubtree());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa4_adj_ws_bad_input(aStartPoint.IsInContentNode() ? 1 : 0,
+                                       aEndPoint.IsInContentNode() ? 1 : 0)) {
+#else
   if (!aStartPoint.IsInContentNode() || !aEndPoint.IsInContentNode()) {
+#endif
     NS_WARNING_ASSERTION(aStartPoint.IsSet(), "aStartPoint was not set");
     NS_WARNING_ASSERTION(aEndPoint.IsSet(), "aEndPoint was not set");
     return nullptr;
@@ -8854,8 +8968,14 @@ HTMLEditor::CreateRangeIncludingAdjuscentWhiteSpaces(
       UpdatePointsToSelectAllChildrenIfCollapsedInEmptyBlockElement(
           startPoint, endPoint, *editingHost);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hesa4_adj_ws_bad_after_update(
+          startPoint.IsInContentNode() ? 1 : 0,
+          endPoint.IsInContentNode() ? 1 : 0))) {
+#else
   if (NS_WARN_IF(!startPoint.IsInContentNode()) ||
       NS_WARN_IF(!endPoint.IsInContentNode())) {
+#endif
     NS_WARNING(
         "AutoClonedRangeArray::"
         "UpdatePointsToSelectAllChildrenIfCollapsedInEmptyBlockElement() "
@@ -8878,9 +8998,19 @@ HTMLEditor::CreateRangeIncludingAdjuscentWhiteSpaces(
       MOZ_ALWAYS_TRUE(startPoint.RewindOffset());
     }
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa4_adj_ws_start_outside(
+          startPoint.GetChildOrContainerIfDataNode() ? 1 : 0,
+          (startPoint.GetChildOrContainerIfDataNode() &&
+           startPoint.GetChildOrContainerIfDataNode()->IsInclusiveDescendantOf(
+               editingHost))
+              ? 1
+              : 0)) {
+#else
   if (!startPoint.GetChildOrContainerIfDataNode() ||
       !startPoint.GetChildOrContainerIfDataNode()->IsInclusiveDescendantOf(
           editingHost)) {
+#endif
     return nullptr;
   }
   if (endPoint.IsInTextNode()) {
@@ -8895,9 +9025,19 @@ HTMLEditor::CreateRangeIncludingAdjuscentWhiteSpaces(
   if (!lastRawPoint.IsStartOfContainer()) {
     lastRawPoint.RewindOffset();
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa4_adj_ws_end_outside(
+          lastRawPoint.GetChildOrContainerIfDataNode() ? 1 : 0,
+          (lastRawPoint.GetChildOrContainerIfDataNode() &&
+           lastRawPoint.GetChildOrContainerIfDataNode()
+               ->IsInclusiveDescendantOf(editingHost))
+              ? 1
+              : 0)) {
+#else
   if (!lastRawPoint.GetChildOrContainerIfDataNode() ||
       !lastRawPoint.GetChildOrContainerIfDataNode()->IsInclusiveDescendantOf(
           editingHost)) {
+#endif
     return nullptr;
   }
 
@@ -8925,9 +9065,19 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::MaybeSplitElementsAtEveryBRElement(
       EditorDOMPoint pointToPutCaret;
       for (size_t index : Reversed(IntegerRange(aArrayOfContents.Length()))) {
         OwningNonNull<nsIContent>& content = aArrayOfContents[index];
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_hesa4_split_br_is_inline_elem(
+                HTMLEditUtils::IsInlineContent(
+                    content, BlockInlineCheck::UseHTMLDefaultStyle)
+                    ? 1
+                    : 0,
+                HTMLEditUtils::IsContainerNode(content) ? 1 : 0,
+                content->IsText() ? 1 : 0)) {
+#else
         if (HTMLEditUtils::IsInlineContent(
                 content, BlockInlineCheck::UseHTMLDefaultStyle) &&
             HTMLEditUtils::IsContainerNode(content) && !content->IsText()) {
+#endif
           AutoTArray<OwningNonNull<nsIContent>, 24> arrayOfInlineContents;
           // MOZ_KnownLive because 'aArrayOfContents' is guaranteed to keep it
           // alive.
@@ -8938,7 +9088,12 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::MaybeSplitElementsAtEveryBRElement(
             NS_WARNING("HTMLEditor::SplitElementsAtEveryBRElement() failed");
             return splitResult;
           }
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_widget_hesa4_split_br_take_caret(
+                  splitResult.inspect().IsSet() ? 1 : 0)) {
+#else
           if (splitResult.inspect().IsSet()) {
+#endif
             pointToPutCaret = splitResult.unwrap();
           }
           // Put these nodes in aArrayOfContents, replacing the current node
@@ -8961,8 +9116,16 @@ HTMLEditor::SplitInlineAncestorsAtRangeBoundaries(
   MOZ_ASSERT(IsEditActionDataAvailable());
 
   EditorDOMPoint pointToPutCaret;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa4_split_inline_end_ok(
+          aRangeItem.Collapsed() ? 1 : 0, aRangeItem.mEndContainer ? 1 : 0,
+          (aRangeItem.mEndContainer && aRangeItem.mEndContainer->IsContent())
+              ? 1
+              : 0)) {
+#else
   if (!aRangeItem.Collapsed() && aRangeItem.mEndContainer &&
       aRangeItem.mEndContainer->IsContent()) {
+#endif
     nsCOMPtr<nsIContent> mostAncestorInlineContentAtEnd =
         HTMLEditUtils::GetMostDistantAncestorInlineElement(
             *aRangeItem.mEndContainer->AsContent(), aBlockInlineCheck,
@@ -8983,10 +9146,21 @@ HTMLEditor::SplitInlineAncestorsAtRangeBoundaries(
           splitEndInlineResult.unwrap();
       unwrappedSplitEndInlineResult.MoveCaretPointTo(
           pointToPutCaret, {SuggestCaret::OnlyIfHasSuggestion});
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (MOZ_UNLIKELY(fb_widget_hesa4_split_inline_host_changed(
+              pointToPutCaret.IsInContentNode() ? 1 : 0,
+              (pointToPutCaret.IsInContentNode() &&
+               &aEditingHost ==
+                   ComputeEditingHost(
+                       *pointToPutCaret.ContainerAs<nsIContent>()))
+                  ? 1
+                  : 0))) {
+#else
       if (pointToPutCaret.IsInContentNode() &&
           MOZ_UNLIKELY(
               &aEditingHost !=
               ComputeEditingHost(*pointToPutCaret.ContainerAs<nsIContent>()))) {
+#endif
         NS_WARNING(
             "HTMLEditor::SplitNodeDeepWithTransaction(SplitAtEdges::"
             "eDoNotCreateEmptyContainer) caused changing editing host");
@@ -9005,7 +9179,16 @@ HTMLEditor::SplitInlineAncestorsAtRangeBoundaries(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa4_split_inline_start_bad(
+          aRangeItem.mStartContainer ? 1 : 0,
+          (aRangeItem.mStartContainer &&
+           aRangeItem.mStartContainer->IsContent())
+              ? 1
+              : 0)) {
+#else
   if (!aRangeItem.mStartContainer || !aRangeItem.mStartContainer->IsContent()) {
+#endif
     return pointToPutCaret;
   }
 
@@ -9059,7 +9242,12 @@ Result<EditorDOMPoint, nsresult> HTMLEditor::SplitElementsAtEveryBRElement(
   iter.AppendAllNodesToArray(arrayOfBRElements);
 
   // If there aren't any breaks, just put inNode itself in the array
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa4_split_every_br_empty(arrayOfBRElements.IsEmpty() ? 1
+                                                                       : 0)) {
+#else
   if (arrayOfBRElements.IsEmpty()) {
+#endif
     aOutArrayOfContents.AppendElement(aMostAncestorToBeSplit);
     return EditorDOMPoint();
   }
@@ -9145,9 +9333,18 @@ HTMLEditor::WrapContentsInBlockquoteElementsWithTransaction(
     const OwningNonNull<nsIContent>& content = aArrayOfContents[i];
 
     const auto IsNewBlockRequired = [](const nsIContent& aContent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_widget_hesa4_bq_wrap_req_new_blk(
+          HTMLEditUtils::IsAnyTableElementExceptTableElementAndColumElement(
+              aContent)
+              ? 1
+              : 0,
+          HTMLEditUtils::IsListItemElement(aContent) ? 1 : 0);
+#else
       return HTMLEditUtils::IsAnyTableElementExceptTableElementAndColumElement(
                  aContent) ||
              HTMLEditUtils::IsListItemElement(aContent);
+#endif
     };
 
     if (IsNewBlockRequired(content)) {
@@ -9179,7 +9376,12 @@ HTMLEditor::WrapContentsInBlockquoteElementsWithTransaction(
     // If the node has different parent than previous node, further nodes in a
     // new parent
     if (prevParent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hesa4_bq_wrap_parent_changed(
+              prevParent == content->GetParentNode() ? 1 : 0)) {
+#else
       if (prevParent != content->GetParentNode()) {
+#endif
         // Forget any previous blockquote node we were using
         curBlock = nullptr;
         prevParent = content->GetParentNode();
@@ -9189,7 +9391,11 @@ HTMLEditor::WrapContentsInBlockquoteElementsWithTransaction(
     }
 
     // If no curBlock, make one
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa4_bq_wrap_need_cur_blk(curBlock ? 1 : 0)) {
+#else
     if (!curBlock) {
+#endif
       Result<CreateElementResult, nsresult> createNewBlockquoteElementResult =
           InsertElementWithSplittingAncestorsWithTransaction(
               *nsGkAtoms::blockquote, EditorDOMPoint(content),
@@ -9214,8 +9420,14 @@ HTMLEditor::WrapContentsInBlockquoteElementsWithTransaction(
       nsIContent* lastContent = content;
       for (; i + 1 < aArrayOfContents.Length(); i++) {
         const OwningNonNull<nsIContent>& nextContent = aArrayOfContents[i + 1];
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_hesa4_bq_wrap_break_sib(
+                lastContent->GetNextSibling() == nextContent ? 1 : 0,
+                IsNewBlockRequired(nextContent) ? 1 : 0)) {
+#else
         if (lastContent->GetNextSibling() == nextContent ||
             !IsNewBlockRequired(nextContent)) {
+#endif
           break;
         }
         lastContent = nextContent;
@@ -9256,7 +9468,14 @@ HTMLEditor::RemoveBlockContainerElementsWithTransaction(
   EditorDOMPoint pointToPutCaret;
   for (const auto& content : aArrayOfContents) {
     // If the current node is a format element, remove it.
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa4_rm_blk_is_format_elem(
+            HTMLEditUtils::IsFormatElementForParagraphStateCommand(content)
+                ? 1
+                : 0)) {
+#else
     if (HTMLEditUtils::IsFormatElementForParagraphStateCommand(content)) {
+#endif
       // Process any partial progress saved
       if (blockElement) {
         Result<SplitRangeOffFromNodeResult, nsresult> unwrapBlockElementResult =
@@ -9290,10 +9509,21 @@ HTMLEditor::RemoveBlockContainerElementsWithTransaction(
     }
 
     // XXX How about, <th>, <thead>, <tfoot>, <dt>, <dl>?
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa4_rm_blk_is_table_or_list(
+            content->IsAnyOfHTMLElements(nsGkAtoms::table, nsGkAtoms::tr,
+                                         nsGkAtoms::tbody, nsGkAtoms::td,
+                                         nsGkAtoms::li, nsGkAtoms::blockquote,
+                                         nsGkAtoms::div)
+                ? 1
+                : 0,
+            HTMLEditUtils::IsListElement(*content) ? 1 : 0)) {
+#else
     if (content->IsAnyOfHTMLElements(
             nsGkAtoms::table, nsGkAtoms::tr, nsGkAtoms::tbody, nsGkAtoms::td,
             nsGkAtoms::li, nsGkAtoms::blockquote, nsGkAtoms::div) ||
         HTMLEditUtils::IsListElement(*content)) {
+#endif
       // Process any partial progress saved
       if (blockElement) {
         Result<SplitRangeOffFromNodeResult, nsresult> unwrapBlockElementResult =
@@ -9332,7 +9562,12 @@ HTMLEditor::RemoveBlockContainerElementsWithTransaction(
     if (HTMLEditUtils::IsInlineContent(content, aBlockInlineCheck)) {
       if (blockElement) {
         // If so, is this node a descendant?
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_hesa4_rm_blk_inline_desc(
+                EditorUtils::IsDescendantOf(*content, *blockElement) ? 1 : 0)) {
+#else
         if (EditorUtils::IsDescendantOf(*content, *blockElement)) {
+#endif
           // Then we don't need to do anything different for this node
           lastContent = content;
           continue;
@@ -9357,10 +9592,23 @@ HTMLEditor::RemoveBlockContainerElementsWithTransaction(
       blockElement = HTMLEditUtils::GetAncestorElement(
           content, HTMLEditUtils::ClosestEditableBlockElement,
           aBlockInlineCheck);
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hesa4_rm_blk_inline_not_removable(
+              blockElement ? 1 : 0,
+              (blockElement &&
+               HTMLEditUtils::IsFormatElementForParagraphStateCommand(
+                   *blockElement))
+                  ? 1
+                  : 0,
+              (blockElement && HTMLEditUtils::IsRemovableNode(*blockElement))
+                  ? 1
+                  : 0)) {
+#else
       if (!blockElement ||
           !HTMLEditUtils::IsFormatElementForParagraphStateCommand(
               *blockElement) ||
           !HTMLEditUtils::IsRemovableNode(*blockElement)) {
+#endif
         // Not a block kind that we care about.
         blockElement = nullptr;
       } else {
@@ -9436,41 +9684,88 @@ HTMLEditor::CreateOrChangeFormatContainerElement(
 
     const auto IsSameFormatBlockOrNonEditableBlock =
         [&aNewFormatTagName](const nsIContent& aContent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          return fb_widget_hesa4_chg_fmt_same_or_non_ed(
+              aContent.IsHTMLElement(&aNewFormatTagName) ? 1 : 0,
+              EditorUtils::IsEditableContent(aContent, EditorType::HTML) ? 1
+                                                                         : 0,
+              HTMLEditUtils::IsBlockElement(
+                  aContent, BlockInlineCheck::UseHTMLDefaultStyle)
+                  ? 1
+                  : 0);
+#else
           return aContent.IsHTMLElement(&aNewFormatTagName) ||
                  (!EditorUtils::IsEditableContent(aContent, EditorType::HTML) &&
                   HTMLEditUtils::IsBlockElement(
                       aContent, BlockInlineCheck::UseHTMLDefaultStyle));
+#endif
         };
 
     const auto IsMozDivOrFormatBlock =
         [&aFormatBlockMode](const nsIContent& aContent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          return fb_widget_hesa4_chg_fmt_moz_div_or_fmt(
+              HTMLEditUtils::IsMozDivElement(aContent) ? 1 : 0,
+              HTMLEditor::IsFormatElement(aFormatBlockMode, aContent) ? 1 : 0);
+#else
           return HTMLEditUtils::IsMozDivElement(aContent) ||
                  HTMLEditor::IsFormatElement(aFormatBlockMode, aContent);
+#endif
         };
 
     const auto IsNewFormatBlockRequired = [](const nsIContent& aContent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_widget_hesa4_chg_fmt_new_blk_req(
+          aContent.IsHTMLElement(nsGkAtoms::table) ? 1 : 0,
+          HTMLEditUtils::IsListElement(aContent) ? 1 : 0,
+          aContent.IsAnyOfHTMLElements(nsGkAtoms::tbody, nsGkAtoms::tr,
+                                       nsGkAtoms::td, nsGkAtoms::li,
+                                       nsGkAtoms::blockquote, nsGkAtoms::div)
+              ? 1
+              : 0);
+#else
       return aContent.IsHTMLElement(nsGkAtoms::table) ||
              HTMLEditUtils::IsListElement(aContent) ||
              aContent.IsAnyOfHTMLElements(
                  nsGkAtoms::tbody, nsGkAtoms::tr, nsGkAtoms::td, nsGkAtoms::li,
                  nsGkAtoms::blockquote, nsGkAtoms::div);
+#endif
     };
 
     const auto IsMovableInlineContent = [&aNewFormatTagName](
                                             const nsIContent& aContent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_widget_hesa4_chg_fmt_movable_inline(
+          HTMLEditUtils::IsInlineContent(aContent,
+                                         BlockInlineCheck::UseHTMLDefaultStyle)
+              ? 1
+              : 0,
+          &aNewFormatTagName == nsGkAtoms::pre ? 1 : 0,
+          EditorUtils::IsEditableContent(aContent, EditorType::HTML) ? 1 : 0);
+#else
       return HTMLEditUtils::IsInlineContent(
                  aContent, BlockInlineCheck::UseHTMLDefaultStyle) &&
              // If content is a non editable, drop it if we are going to <pre>.
              !(&aNewFormatTagName == nsGkAtoms::pre &&
                !EditorUtils::IsEditableContent(aContent, EditorType::HTML));
+#endif
     };
 
     const auto IsMovableInlineContentSibling = [&](const nsIContent& aContent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      return fb_widget_hesa4_chg_fmt_movable_sib(
+          IsSameFormatBlockOrNonEditableBlock(aContent) ? 1 : 0,
+          IsMozDivOrFormatBlock(aContent) ? 1 : 0,
+          IsNewFormatBlockRequired(aContent) ? 1 : 0,
+          aContent.IsHTMLElement(nsGkAtoms::br) ? 1 : 0,
+          IsMovableInlineContent(aContent) ? 1 : 0);
+#else
       return !IsSameFormatBlockOrNonEditableBlock(aContent) &&
              !IsMozDivOrFormatBlock(aContent) &&
              !IsNewFormatBlockRequired(aContent) &&
              !aContent.IsHTMLElement(nsGkAtoms::br) &&
              IsMovableInlineContent(aContent);
+#endif
     };
 
     // Is it already the right kind of block, or an uneditable block?
@@ -9490,9 +9785,19 @@ HTMLEditor::CreateOrChangeFormatContainerElement(
       curBlock = nullptr;
       pendingBRElementToMoveCurBlock = nullptr;
       RefPtr<Element> expectedContainerOfNewBlock =
+#ifdef MOZ_FIREBLOOD_GECKO
+          fb_widget_hesa4_chg_fmt_is_dl_splittable(
+              atContent.IsContainerHTMLElement(nsGkAtoms::dl) ? 1 : 0,
+              (atContent.IsContainerHTMLElement(nsGkAtoms::dl) &&
+               HTMLEditUtils::IsSplittableNode(
+                   *atContent.ContainerAs<Element>()))
+                  ? 1
+                  : 0)
+#else
           atContent.IsContainerHTMLElement(nsGkAtoms::dl) &&
                   HTMLEditUtils::IsSplittableNode(
                       *atContent.ContainerAs<Element>())
+#endif
               ? atContent.GetContainerParentAs<Element>()
               : atContent.GetContainerAs<Element>();
       Result<CreateElementResult, nsresult> replaceWithNewBlockElementResult =
@@ -9574,7 +9879,14 @@ HTMLEditor::CreateOrChangeFormatContainerElement(
 
     if (content->IsHTMLElement(nsGkAtoms::br)) {
       if (curBlock) {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_hesa4_chg_fmt_br_is_xul(
+                static_cast<int32_t>(aFormatBlockMode),
+                static_cast<int32_t>(
+                    FormatBlockMode::XULParagraphStateCommand))) {
+#else
         if (aFormatBlockMode == FormatBlockMode::XULParagraphStateCommand) {
+#endif
           // If the node is a break, we honor it by putting further nodes in a
           // new parent.
 
@@ -9688,8 +10000,14 @@ HTMLEditor::CreateOrChangeFormatContainerElement(
       nsIContent* lastContent = content;
       for (; i + 1 < aArrayOfContents.Length(); i++) {
         const OwningNonNull<nsIContent>& nextContent = aArrayOfContents[i + 1];
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_widget_hesa4_chg_fmt_break_sib(
+                lastContent->GetNextSibling() == nextContent ? 1 : 0,
+                IsMovableInlineContentSibling(nextContent) ? 1 : 0)) {
+#else
         if (lastContent->GetNextSibling() != nextContent ||
             !IsMovableInlineContentSibling(nextContent)) {
+#endif
           break;
         }
         lastContent = nextContent;
@@ -9753,7 +10071,15 @@ HTMLEditor::MaybeSplitAncestorsForInsertWithTransaction(
   // If the point itself can contain the tag, we don't need to split any
   // ancestor nodes.  In this case, we should return the given split point
   // as is.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa4_split_anc_same_container(
+          pointToInsert.GetContainer() ==
+                  aStartOfDeepestRightNode.GetContainer()
+              ? 1
+              : 0)) {
+#else
   if (pointToInsert.GetContainer() == aStartOfDeepestRightNode.GetContainer()) {
+#endif
     return SplitNodeResult::NotHandled(aStartOfDeepestRightNode);
   }
 
@@ -9795,16 +10121,34 @@ HTMLEditor::InsertElementWithSplittingAncestorsWithTransaction(
   // mutation event listener when we need to do something more for it,
   // we should stop handling this action since we cannot handle each
   // edge case.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_widget_hesa4_ins_anc_child_moved(
+          childAtPointToInsert ? 1 : 0,
+          (childAtPointToInsert &&
+           childAtPointToInsert->IsInclusiveDescendantOf(
+               unwrappedSplitNodeResult.DidSplit()
+                   ? unwrappedSplitNodeResult.GetNextContent()
+                   : aPointToInsert.GetContainer()))
+              ? 1
+              : 0))) {
+#else
   if (childAtPointToInsert &&
       NS_WARN_IF(!childAtPointToInsert->IsInclusiveDescendantOf(
           unwrappedSplitNodeResult.DidSplit()
               ? unwrappedSplitNodeResult.GetNextContent()
               : aPointToInsert.GetContainer()))) {
+#endif
     return Err(NS_ERROR_EDITOR_UNEXPECTED_DOM_TREE);
   }
 
   auto splitPoint = unwrappedSplitNodeResult.AtSplitPoint<EditorDOMPoint>();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa4_ins_anc_del_br_mode(
+          static_cast<int32_t>(aBRElementNextToSplitPoint),
+          static_cast<int32_t>(BRElementNextToSplitPoint::Delete))) {
+#else
   if (aBRElementNextToSplitPoint == BRElementNextToSplitPoint::Delete) {
+#endif
     // Consume a trailing br, if any.  This is to keep an alignment from
     // creating extra lines, if possible.
     if (nsCOMPtr<nsIContent> maybeBRContent =
@@ -9814,8 +10158,14 @@ HTMLEditor::InsertElementWithSplittingAncestorsWithTransaction(
                  LeafNodeOption::TreatChildBlockAsLeafNode},
                 BlockInlineCheck::UseComputedDisplayOutsideStyle,
                 &aEditingHost)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_widget_hesa4_ins_anc_br_with_child(
+              maybeBRContent->IsHTMLElement(nsGkAtoms::br) ? 1 : 0,
+              splitPoint.GetChild() ? 1 : 0)) {
+#else
       if (maybeBRContent->IsHTMLElement(nsGkAtoms::br) &&
           splitPoint.GetChild()) {
+#endif
         // Making use of html structure... if next node after where we are
         // putting our div is not a block, then the br we found is in same
         // block we are, so it's safe to consume it.
@@ -9896,7 +10246,13 @@ nsresult HTMLEditor::JoinNearestEditableNodesWithTransaction(
   }
 
   // Separate join rules for differing blocks
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa4_join_near_shallow(
+          HTMLEditUtils::IsListElement(aNodeLeft) ? 1 : 0,
+          aNodeLeft.IsText() ? 1 : 0)) {
+#else
   if (HTMLEditUtils::IsListElement(aNodeLeft) || aNodeLeft.IsText()) {
+#endif
     // For lists, merge shallow (wouldn't want to combine list items)
     Result<JoinNodesResult, nsresult> joinNodesResult =
         JoinNodesWithTransaction(aNodeLeft, aNodeRight);
@@ -9934,10 +10290,20 @@ nsresult HTMLEditor::JoinNearestEditableNodesWithTransaction(
     return joinNodesResult.unwrapErr();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa4_join_near_can_join(
+          lastEditableChildOfLeftContent->IsText() ? 1 : 0,
+          lastEditableChildOfLeftContent->IsElement() ? 1 : 0,
+          HTMLEditUtils::CanContentsBeJoined(*lastEditableChildOfLeftContent,
+                                             *firstEditableChildOfRightContent)
+              ? 1
+              : 0)) {
+#else
   if ((lastEditableChildOfLeftContent->IsText() ||
        lastEditableChildOfLeftContent->IsElement()) &&
       HTMLEditUtils::CanContentsBeJoined(*lastEditableChildOfLeftContent,
                                          *firstEditableChildOfRightContent)) {
+#endif
     nsresult rv = JoinNearestEditableNodesWithTransaction(
         *lastEditableChildOfLeftContent, *firstEditableChildOfRightContent,
         aNewFirstChildOfRightNode);
@@ -9956,8 +10322,15 @@ Element* HTMLEditor::GetMostDistantAncestorMailCiteElement(
   Element* mailCiteElement = nullptr;
   const bool isPlaintextEditor = IsPlaintextMailComposer();
   for (Element* element : aNode.InclusiveAncestorsOfType<Element>()) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_widget_hesa4_mail_cite_match(
+            isPlaintextEditor ? 1 : 0,
+            element->IsHTMLElement(nsGkAtoms::pre) ? 1 : 0,
+            HTMLEditUtils::IsMailCiteElement(*element) ? 1 : 0)) {
+#else
     if ((isPlaintextEditor && element->IsHTMLElement(nsGkAtoms::pre)) ||
         HTMLEditUtils::IsMailCiteElement(*element)) {
+#endif
       mailCiteElement = element;
       continue;
     }
@@ -9983,7 +10356,11 @@ nsresult HTMLEditor::GetInlineStyles(
   MOZ_ASSERT(IsEditActionDataAvailable());
   MOZ_ASSERT(aPendingStyleCacheArray.IsEmpty());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_widget_hesa4_inline_styles_is_html_mode(IsCSSEnabled() ? 1 : 0)) {
+#else
   if (!IsCSSEnabled()) {
+#endif
     // In the HTML styling mode, we should preserve the order of inline styles
     // specified with HTML elements, then, we can keep same order as original
     // one when we create new elements to apply the styles at new place.
