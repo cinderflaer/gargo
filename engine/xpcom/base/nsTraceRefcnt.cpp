@@ -960,7 +960,11 @@ static void DoInitTraceLog(const char* aProcType) {
 }
 
 static void InitTraceLog() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tr5_is_inited(gInitialized ? 1u : 0u) != 0u) {
+#else
   if (gInitialized) {
+#endif
     return;
   }
   gInitialized = true;
@@ -978,13 +982,22 @@ static void EnsureWrite(FILE* aStream, const char* aBuf, size_t aLen) {
 #else
   int fd = fileno(aStream);
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_xpcom_tr5_has_len(static_cast<uint64_t>(aLen)) != 0u) {
+#else
   while (aLen > 0) {
+#endif
 #ifdef XP_WIN
     auto written = _write(fd, aBuf, aLen);
 #else
     auto written = write(fd, aBuf, aLen);
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_tr5_write_loop_done(static_cast<int64_t>(written),
+                                     static_cast<uint64_t>(aLen)) != 0u) {
+#else
     if (written <= 0 || size_t(written) > aLen) {
+#endif
       break;
     }
     aBuf += written;
@@ -999,7 +1012,11 @@ static void PrintStackFrameCached(uint32_t aFrameNumber, void* aPC, void* aSP,
   char buf[buflen + 5] = "    ";  // 5 for leading "    " and trailing '\n'
   int len =
       gCodeAddressService->GetLocation(aFrameNumber, aPC, buf + 4, buflen);
+#ifdef MOZ_FIREBLOOD_GECKO
+  len = fb_xpcom_tr5_clamp_frame_len(len, buflen);
+#else
   len = std::min(len, buflen + 1 - 2) + 4;
+#endif
   buf[len++] = '\n';
   buf[len] = '\0';
   fflush(stream);
@@ -1022,7 +1039,11 @@ static void RecordStackFrame(uint32_t /*aFrameNumber*/, void* aPC,
  * logging which walk the stack extremely frequently.
  */
 static void WalkTheStackCached(FILE* aStream, const void* aFirstFramePC) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tr5_no_addr_svc(gCodeAddressService ? 1u : 0u) != 0u) {
+#else
   if (!gCodeAddressService) {
+#endif
     gCodeAddressService = new CodeAddressService<>();
   }
   MozStackWalk(PrintStackFrameCached, aFirstFramePC, /* maxFrames */ 0,
@@ -1093,7 +1114,13 @@ namespace mozilla {
 void LogTerm() {
   NS_ASSERTION(gInitCount > 0, "NS_LogTerm without matching NS_LogInit");
 
-  if (--gInitCount == 0) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_xpcom_tr5_is_init_cnt_zero(--gInitCount) != 0u
+#else
+      --gInitCount == 0
+#endif
+  ) {
 #ifdef DEBUG
     /* FIXME bug 491977: This is only going to operate on the
      * BlockingResourceBase which is compiled into
@@ -1133,15 +1160,35 @@ NS_LogAddRef(void* aPtr, nsrefcnt aRefcnt, const char* aClass,
   if (!gInitialized) {
     InitTraceLog();
   }
-  if (gLogging == NoLogging) {
+  if (
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_xpcom_tr5_is_no_logging(static_cast<int32_t>(gLogging),
+                                 static_cast<int32_t>(NoLogging)) != 0u
+#else
+      gLogging == NoLogging
+#endif
+  ) {
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tr5_should_log_addref(static_cast<uint64_t>(aRefcnt),
+                                     static_cast<int32_t>(gLogging),
+                                     static_cast<int32_t>(FullLogging)) != 0u) {
+#else
   if (aRefcnt == 1 || gLogging == FullLogging) {
+#endif
     AutoTraceLogLock lock(gTraceLog);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_tr5_is_refcnt_one(static_cast<uint64_t>(aRefcnt)) != 0u &&
+        fb_xpcom_tr5_has_bloat_log(gBloatLog ? 1u : 0u) != 0u) {
+      BloatEntry* entry = GetBloatEntry(aClass, aClassSize);
+      if (fb_xpcom_tr5_has_entry(entry ? 1u : 0u) != 0u) {
+#else
     if (aRefcnt == 1 && gBloatLog) {
       BloatEntry* entry = GetBloatEntry(aClass, aClassSize);
       if (entry) {
+#endif
         entry->Ctor();
       }
     }
@@ -1189,10 +1236,22 @@ NS_LogRelease(void* aPtr, nsrefcnt aRefcnt, const char* aClass) {
   if (gLogging == NoLogging) {
     return;
   }
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tr5_should_log_release(static_cast<uint64_t>(aRefcnt),
+                                      static_cast<int32_t>(gLogging),
+                                      static_cast<int32_t>(FullLogging)) !=
+      0u) {
+#else
   if (aRefcnt == 0 || gLogging == FullLogging) {
+#endif
     AutoTraceLogLock lock(gTraceLog);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_tr5_is_refcnt_zero(static_cast<uint64_t>(aRefcnt)) != 0u &&
+        fb_xpcom_tr5_has_bloat_log(gBloatLog ? 1u : 0u) != 0u) {
+#else
     if (aRefcnt == 0 && gBloatLog) {
+#endif
       BloatEntry* entry = GetBloatEntry(aClass, 0);
       if (entry) {
         entry->Dtor();
@@ -1407,7 +1466,12 @@ static void ClearLogs(bool aKeepCounters) {
 void nsTraceRefcnt::Shutdown() { ClearLogs(false); }
 
 void nsTraceRefcnt::SetActivityIsLegal(bool aLegal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tr5_is_bad_tls(static_cast<uint32_t>(gActivityTLS),
+                              static_cast<uint32_t>(BAD_TLS_INDEX)) != 0u) {
+#else
   if (gActivityTLS == BAD_TLS_INDEX) {
+#endif
     PR_NewThreadPrivateIndex(&gActivityTLS, nullptr);
   }
 
@@ -1417,7 +1481,14 @@ void nsTraceRefcnt::SetActivityIsLegal(bool aLegal) {
 void nsTraceRefcnt::StartLoggingClass(const char* aClass) {
   gLogging = FullLogging;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_xpcom_tr5_is_full_logging(static_cast<int32_t>(gLogging),
+                                          static_cast<int32_t>(FullLogging)) !=
+             0u);
+  if (fb_xpcom_tr5_no_types_log(gTypesToLog ? 1u : 0u) != 0u) {
+#else
   if (!gTypesToLog) {
+#endif
     gTypesToLog = new CharPtrSet(256);
   }
 
@@ -1436,7 +1507,11 @@ void nsTraceRefcnt::StartLoggingClass(const char* aClass) {
 #  define ENVVAR(x) x
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_tr5_no_refcnts_log(gRefcntsLog ? 1u : 0u) != 0u) {
+#else
   if (!gRefcntsLog) {
+#endif
     InitLog(ENVVAR("XPCOM_MEM_LATE_REFCNT_LOG"), "refcounts", &gRefcntsLog,
             XRE_GetProcessTypeString());
   }

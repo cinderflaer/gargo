@@ -38131,6 +38131,60 @@ int32_t fb_media_dsh7_should_update_orientation_lock(int32_t is_active, int32_t 
 int32_t fb_media_dsh7_timing_state_code(int32_t is_active);
 int32_t fb_media_dsh7_visibility_action(int32_t is_visible);
 
+/* GARGO XPCOM/Parser/Intl Wave 69 (Logging lg4_*, nsTraceRefcnt tr5_*, nsParser prs3_*): */
+uint8_t fb_xpcom_lg4_no_ts_no_start(uint8_t add_ts, uint8_t has_start);
+uint8_t fb_xpcom_lg4_is_not_raw(uint8_t is_raw);
+uint8_t fb_xpcom_lg4_has_start(uint8_t has_ptr);
+uint8_t fb_xpcom_lg4_is_sync(uint8_t flag);
+uint8_t fb_xpcom_lg4_can_rotate(int32_t rotate, uint8_t has_file);
+uint8_t fb_xpcom_lg4_size_over_rotate(int32_t file_size, int32_t rotate);
+uint32_t fb_xpcom_lg4_next_file_num(uint32_t cur, uint32_t max_files);
+uint8_t fb_xpcom_lg4_should_release_file(uint32_t entry_cnt, uint8_t has_release);
+uint8_t fb_xpcom_lg4_has_double_colon(uint8_t found);
+uint8_t fb_xpcom_lg4_is_otel_module(int32_t eq_zero);
+uint8_t fb_xpcom_lg4_has_manager(uint8_t has_ptr);
+int32_t fb_xpcom_lg4_month_one_based(int32_t tm_month);
+uint32_t fb_xpcom_lg4_rotate_max(uint32_t max_files);
+uint8_t fb_xpcom_lg4_has_out_file(uint8_t has_ptr);
+uint8_t fb_xpcom_lg4_cas_ok(uint8_t flag);
+uint8_t fb_xpcom_lg4_is_zero_cnt(uint32_t cnt);
+uint8_t fb_xpcom_lg4_has_log_test(uint8_t flag);
+
+uint8_t fb_xpcom_tr5_write_loop_done(int64_t written, uint64_t rem_len);
+uint8_t fb_xpcom_tr5_has_len(uint64_t len);
+int32_t fb_xpcom_tr5_clamp_frame_len(int32_t len, int32_t buflen);
+uint8_t fb_xpcom_tr5_is_inited(uint8_t flag);
+uint8_t fb_xpcom_tr5_no_addr_svc(uint8_t has_ptr);
+uint8_t fb_xpcom_tr5_is_no_logging(int32_t mode, int32_t no_log);
+uint8_t fb_xpcom_tr5_is_full_logging(int32_t mode, int32_t full_log);
+uint8_t fb_xpcom_tr5_is_refcnt_one(uint64_t cnt);
+uint8_t fb_xpcom_tr5_is_refcnt_zero(uint64_t cnt);
+uint8_t fb_xpcom_tr5_should_log_addref(uint64_t cnt, int32_t mode, int32_t full_log);
+uint8_t fb_xpcom_tr5_should_log_release(uint64_t cnt, int32_t mode, int32_t full_log);
+uint8_t fb_xpcom_tr5_has_bloat_log(uint8_t has_ptr);
+uint8_t fb_xpcom_tr5_has_entry(uint8_t has_ptr);
+uint8_t fb_xpcom_tr5_is_bad_tls(uint32_t tls, uint32_t bad_tls);
+uint8_t fb_xpcom_tr5_no_types_log(uint8_t has_ptr);
+uint8_t fb_xpcom_tr5_no_refcnts_log(uint8_t has_ptr);
+uint8_t fb_xpcom_tr5_is_init_cnt_zero(int32_t cnt);
+
+uint8_t fb_xpcom_prs3_is_oom(uint32_t state, uint32_t oom);
+uint8_t fb_xpcom_prs3_is_stop_parsing(uint32_t state, uint32_t stop);
+uint8_t fb_xpcom_prs3_has_url(uint8_t has_ptr);
+uint8_t fb_xpcom_prs3_skip_empty_buf(uint8_t last_call, uint8_t is_empty);
+uint8_t fb_xpcom_prs3_no_ctx(uint8_t has_ptr);
+uint8_t fb_xpcom_prs3_is_cnt_zero(uint32_t cnt);
+uint8_t fb_xpcom_prs3_rv_failed(uint32_t rv);
+uint8_t fb_xpcom_prs3_has_sink(uint8_t has_ptr);
+uint8_t fb_xpcom_prs3_is_eof_idx(int32_t idx);
+uint8_t fb_xpcom_prs3_can_resume(uint32_t blocked, uint32_t state, uint32_t stop);
+uint8_t fb_xpcom_prs3_has_expat(uint8_t has_ptr);
+uint8_t fb_xpcom_prs3_is_aborted(uint32_t status, uint32_t aborted);
+uint8_t fb_xpcom_prs3_is_script_exec(uint8_t flag);
+uint8_t fb_xpcom_prs3_not_processing_net(uint8_t flag);
+uint8_t fb_xpcom_prs3_has_channel(uint8_t has_ptr);
+uint8_t fb_xpcom_prs3_has_pws(uint8_t has_ptr);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

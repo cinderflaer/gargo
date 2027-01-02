@@ -674,13 +674,23 @@ NS_IMETHODIMP
 nsParser::Parse(nsIURI* aURL) {
   MOZ_ASSERT(aURL, "Error: Null URL given");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_prs3_is_oom(static_cast<uint32_t>(mInternalState),
+                           static_cast<uint32_t>(NS_ERROR_OUT_OF_MEMORY)) !=
+      0u) {
+#else
   if (mInternalState == NS_ERROR_OUT_OF_MEMORY) {
+#endif
     // Checking NS_ERROR_OUT_OF_MEMORY instead of NS_FAILED
     // to avoid introducing unintentional changes to behavior.
     return mInternalState;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_prs3_has_url(aURL ? 1u : 0u) == 0u) {
+#else
   if (!aURL) {
+#endif
     return NS_ERROR_HTMLPARSER_BADURL;
   }
 
@@ -704,11 +714,22 @@ nsresult nsParser::Parse(const nsAString& aSourceBuffer, bool aLastCall) {
   }
 
   // Don't bother if we're never going to parse this.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_prs3_is_stop_parsing(
+          static_cast<uint32_t>(mInternalState),
+          static_cast<uint32_t>(NS_ERROR_HTMLPARSER_STOPPARSING)) != 0u) {
+#else
   if (mInternalState == NS_ERROR_HTMLPARSER_STOPPARSING) {
+#endif
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_prs3_skip_empty_buf(aLastCall ? 1u : 0u,
+                                   aSourceBuffer.IsEmpty() ? 1u : 0u) != 0u) {
+#else
   if (!aLastCall && aSourceBuffer.IsEmpty()) {
+#endif
     // Nothing is being passed to the parser so return
     // immediately. mUnusedInput will get processed when
     // some data is actually passed in.
@@ -721,7 +742,11 @@ nsresult nsParser::Parse(const nsAString& aSourceBuffer, bool aLastCall) {
   // till we're completely done.
   nsCOMPtr<nsIParser> kungFuDeathGrip(this);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_prs3_no_ctx(mParserContext ? 1u : 0u) != 0u) {
+#else
   if (!mParserContext) {
+#endif
     // Only make a new context if we don't have one.
     mParserContext =
         std::make_unique<CParserContext>(mUnusedInput, mCommand, aLastCall);
@@ -757,7 +782,11 @@ nsresult nsParser::ParseFragment(const nsAString& aSourceBuffer,
     theContext.Append('>');
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_prs3_is_cnt_zero(theCount) != 0u) {
+#else
   if (theCount == 0) {
+#endif
     // Ensure that the buffer is not empty. Because none of the DTDs care
     // about leading whitespace, this doesn't change the result.
     theContext.Assign(' ');
@@ -766,11 +795,19 @@ nsresult nsParser::ParseFragment(const nsAString& aSourceBuffer,
   // First, parse the context to build up the DTD's tag stack. Note that we
   // pass false for the aLastCall parameter.
   result = Parse(theContext, false);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_prs3_rv_failed(static_cast<uint32_t>(result)) != 0u) {
+#else
   if (NS_FAILED(result)) {
+#endif
     return result;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_prs3_has_sink(mSink ? 1u : 0u) == 0u) {
+#else
   if (!mSink) {
+#endif
     // Parse must have failed in the XML case and so the sink was killed.
     return NS_ERROR_HTMLPARSER_STOPPARSING;
   }
@@ -803,7 +840,11 @@ nsresult nsParser::ParseFragment(const nsAString& aSourceBuffer,
         nsString& thisTag = aTagStack[theIndex];
         // was there an xmlns=?
         int32_t endOfTag = thisTag.FindChar(char16_t(' '));
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_prs3_is_eof_idx(endOfTag) != 0u) {
+#else
         if (endOfTag == -1) {
+#endif
           endContext.Append(thisTag);
         } else {
           endContext.Append(Substring(thisTag, 0, endOfTag));
@@ -853,14 +894,24 @@ nsresult nsParser::ResumeParse(bool allowIteration, bool aIsFinalChunk,
 
   nsresult result = NS_OK;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_prs3_can_resume(
+          static_cast<uint32_t>(mBlocked), static_cast<uint32_t>(mInternalState),
+          static_cast<uint32_t>(NS_ERROR_HTMLPARSER_STOPPARSING)) != 0u) {
+#else
   if (!mBlocked && mInternalState != NS_ERROR_HTMLPARSER_STOPPARSING) {
+#endif
     result = WillBuildModel();
     if (NS_FAILED(result)) {
       mFlags &= ~NS_PARSER_FLAG_CAN_TOKENIZE;
       return result;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_prs3_has_expat(mExpatDriver ? 1u : 0u) != 0u) {
+#else
     if (mExpatDriver) {
+#endif
       mSink->WillResume();
       bool theIterationIsOk = true;
 
@@ -975,7 +1026,11 @@ nsresult nsParser::OnStartRequest(nsIRequest* request) {
   nsresult rv;
   nsAutoCString contentType;
   nsCOMPtr<nsIChannel> channel = do_QueryInterface(request);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_prs3_has_channel(channel ? 1u : 0u) != 0u) {
+#else
   if (channel) {
+#endif
     rv = channel->GetContentType(contentType);
     if (NS_SUCCEEDED(rv)) {
       mParserContext->SetMimeType(contentType);
@@ -1103,7 +1158,11 @@ static nsresult ParserWriteFunc(nsIInputStream* in, void* closure,
       reinterpret_cast<const unsigned char*>(fromRawSegment);
   uint32_t theNumRead = count;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_prs3_has_pws(pws ? 1u : 0u) == 0u) {
+#else
   if (!pws) {
+#endif
     return NS_ERROR_FAILURE;
   }
 
@@ -1233,20 +1292,36 @@ nsresult nsParser::OnStopRequest(nsIRequest* request, nsresult status) {
   // If the load was aborted (because we were removed from the DOM tree for
   // instance) we should abort the parser and terminate early. Resuming the
   // parse may trigger synchronous script execution here.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_prs3_is_aborted(static_cast<uint32_t>(status),
+                               static_cast<uint32_t>(NS_BINDING_ABORTED)) !=
+      0u) {
+#else
   if (status == NS_BINDING_ABORTED) {
+#endif
     return Terminate();
   }
 
   // If there are scripts executing, this is probably due to a synchronous
   // XMLHttpRequest, see bug 460706 and 1938290.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_prs3_is_script_exec(IsScriptExecuting() ? 1u : 0u) != 0u) {
+#else
   if (IsScriptExecuting()) {
+#endif
     // We'll have to handle this later
     mOnStopPending = true;
     ContinueParsingDocumentAfterCurrentScript();
     return rv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_prs3_not_processing_net(mProcessingNetworkData ? 1u : 0u) !=
+          0u &&
+      NS_SUCCEEDED(rv)) {
+#else
   if (!mProcessingNetworkData && NS_SUCCEEDED(rv)) {
+#endif
     if (mParserContext->mRequest == request) {
       mParserContext->mStreamListenerState = eOnStop;
       mParserContext->mScanner.SetIncremental(false);

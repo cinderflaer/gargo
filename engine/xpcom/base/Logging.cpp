@@ -1116,8 +1116,14 @@ class LogModuleManager {
       currentThreadName = noNameThread;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lg4_no_ts_no_start(mAddTimestamp ? 1u : 0u,
+                                    aStart ? 1u : 0u) != 0u) {
+      if (fb_xpcom_lg4_is_not_raw(mIsRaw ? 1u : 0u) != 0u) {
+#else
     if (!mAddTimestamp && !aStart) {
       if (!mIsRaw) {
+#endif
         fprintf_stderr(out, "%s[%s %ld: %s]: %s/%s %s%s", aPrepend,
                        nsDebugImpl::GetMultiprocessMode(), pid,
                        currentThreadName, ToLogStr(aLevel), aName, aLogMessage,
@@ -1126,7 +1132,11 @@ class LogModuleManager {
         fprintf_stderr(out, "%s%s%s", aPrepend, aLogMessage, newline);
       }
     } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_xpcom_lg4_has_start(aStart ? 1u : 0u) != 0u) {
+#else
       if (aStart) {
+#endif
         // XXX is there a reasonable way to convert one to the other?  this is
         // bad
         PRTime prnow = PR_Now();
@@ -1143,7 +1153,13 @@ class LogModuleManager {
             out,
             "%s%04d-%02d-%02d %02d:%02d:%02d.%06d -> %02d:%02d:%02d.%06d UTC "
             "(%.1gms)- [%s %ld: %s]: %s/%s %s%s",
-            aPrepend, now.tm_year, now.tm_month + 1, start.tm_mday,
+            aPrepend, now.tm_year,
+#ifdef MOZ_FIREBLOOD_GECKO
+            fb_xpcom_lg4_month_one_based(now.tm_month),
+#else
+            now.tm_month + 1,
+#endif
+            start.tm_mday,
             start.tm_hour, start.tm_min, start.tm_sec, start.tm_usec,
             now.tm_hour, now.tm_min, now.tm_sec, now.tm_usec,
             duration.ToMilliseconds(), nsDebugImpl::GetMultiprocessMode(), pid,
@@ -1154,7 +1170,13 @@ class LogModuleManager {
         fprintf_stderr(out,
                        "%s%04d-%02d-%02d %02d:%02d:%02d.%06d UTC - [%s %ld: "
                        "%s]: %s/%s %s%s",
-                       aPrepend, now.tm_year, now.tm_month + 1, now.tm_mday,
+                       aPrepend, now.tm_year,
+#ifdef MOZ_FIREBLOOD_GECKO
+                       fb_xpcom_lg4_month_one_based(now.tm_month),
+#else
+                       now.tm_month + 1,
+#endif
+                       now.tm_mday,
                        now.tm_hour, now.tm_min, now.tm_sec, now.tm_usec,
                        nsDebugImpl::GetMultiprocessMode(), pid,
                        currentThreadName, ToLogStr(aLevel), aName, aLogMessage,
@@ -1162,10 +1184,23 @@ class LogModuleManager {
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lg4_is_sync(mIsSync ? 1u : 0u) != 0u) {
+#else
     if (mIsSync) {
+#endif
       fflush(out);
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lg4_can_rotate(
+            mRotate, fb_xpcom_lg4_has_out_file(outFile ? 1u : 0u)) != 0u) {
+      int32_t fileSize = ftell(out);
+      if (fb_xpcom_lg4_size_over_rotate(fileSize, mRotate) != 0u) {
+        uint32_t fileNum = outFile->Num();
+        uint32_t nextFileNum = fb_xpcom_lg4_next_file_num(
+            fileNum, fb_xpcom_lg4_rotate_max(kRotateFilesNumber));
+#else
     if (mRotate > 0 && outFile) {
       int32_t fileSize = ftell(out);
       if (fileSize > mRotate) {
@@ -1175,11 +1210,18 @@ class LogModuleManager {
         if (nextFileNum >= kRotateFilesNumber) {
           nextFileNum = 0;
         }
+#endif
 
         // And here is the trick.  The current out-file remembers its order
         // number.  When no other thread shifted the global file number yet,
         // we are the thread to open the next file.
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_xpcom_lg4_cas_ok(
+                mOutFileNum.compareExchange(fileNum, nextFileNum) ? 1u : 0u) !=
+            0u) {
+#else
         if (mOutFileNum.compareExchange(fileNum, nextFileNum)) {
+#endif
           // We can work with mToReleaseFile because we are sure the
           // mPrintEntryCount can't drop to zero now - the condition
           // to actually delete what's stored in that member.
@@ -1195,7 +1237,13 @@ class LogModuleManager {
       }
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_xpcom_lg4_should_release_file(
+            fb_xpcom_lg4_is_zero_cnt(--mPrintEntryCount) != 0u ? 0u : 1u,
+            mToReleaseFile ? 1u : 0u) != 0u) {
+#else
     if (--mPrintEntryCount == 0 && mToReleaseFile) {
+#endif
       // We were the last Print() entered, if there is a file to release
       // do it now.  exchange() is atomic and makes sure we release the file
       // only once on one thread.
@@ -1285,14 +1333,22 @@ void LogModule::SetLevel(LogLevel level) {
   // If the log module contains `::` it is likely a rust module, so we
   // pass the level into the rust code so it will know to forward the logging
   // to Gecko.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lg4_has_double_colon(strstr(mName, "::") ? 1u : 0u) != 0u) {
+#else
   if (strstr(mName, "::")) {
+#endif
     set_rust_log_level(mName, static_cast<uint8_t>(level));
   }
 
   // The following enables the propagation of runtime-set log levels (for
   // example configured via `about:logging`) from the Mozilla logging system to
   // OpenTelemetry's internal logging mechanism.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lg4_is_otel_module(strcmp(mName, "opentelemetry")) != 0u) {
+#else
   if (strcmp(mName, "opentelemetry") == 0) {
+#endif
     gecko_trace::SetOpenTelemetryInternalLogLevel(level);
   }
 }
@@ -1302,7 +1358,11 @@ void LogModule::Init(int argc, char* argv[]) {
   //     in startup prior to any other threads being run.
   MOZ_DIAGNOSTIC_ASSERT(NS_IsMainThread());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lg4_has_manager(sLogModuleManager ? 1u : 0u) != 0u) {
+#else
   if (sLogModuleManager) {
+#endif
     // Already initialized.
     return;
   }
@@ -1353,7 +1413,11 @@ void ExternMozLog(const char* aModule, mozilla::LogLevel aLevel,
 
   mozilla::LogModule* m =
       mozilla::sLogModuleManager->CreateOrGetModule(aModule);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_xpcom_lg4_has_log_test(MOZ_LOG_TEST(m, aLevel) ? 1u : 0u) != 0u) {
+#else
   if (MOZ_LOG_TEST(m, aLevel)) {
+#endif
     mozilla::detail::log_print(m, aLevel, "%s", aMsg);
   }
 }
