@@ -12,27 +12,55 @@
 #include "nsIPrincipal.h"
 #include "nsXULAppAPI.h"
 #include "prtime.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
 /* static */
 void ContentBlockingUserInteraction::Observe(nsIPrincipal* aPrincipal) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbui_bad_principal(
+          aPrincipal ? 1 : 0,
+          (aPrincipal && aPrincipal->IsSystemPrincipal()) ? 1 : 0) != 0) {
+#else
   if (!aPrincipal || aPrincipal->IsSystemPrincipal()) {
+#endif
     // The content process may have sent us garbage data.
     return;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_cbui_is_parent(XRE_IsParentProcess() ? 1 : 0) != 0) {
+#else
   if (XRE_IsParentProcess()) {
+#endif
     LOG_PRIN(("Saving the userInteraction for %s", _spec), aPrincipal);
 
     RefPtr<PermissionManager> permManager = PermissionManager::GetInstance();
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (NS_WARN_IF(fb_media_cbui_no_perm_mgr(permManager ? 1 : 0) != 0)) {
+#else
     if (NS_WARN_IF(!permManager)) {
+#endif
       LOG(("Permission manager is null, bailing out early"));
       return;
     }
 
     // Remember that this pref is stored in seconds!
     uint32_t expirationType = nsIPermissionManager::EXPIRE_TIME;
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t expirationTime =
+        fb_media_cbui_exp_ms(StaticPrefs::privacy_userInteraction_expiration());
+    int64_t when =
+        fb_media_cbui_when_ms(PR_Now() / PR_USEC_PER_MSEC, expirationTime);
+
+    uint32_t privateBrowsingId = 0;
+    nsresult rv = aPrincipal->GetPrivateBrowsingId(&privateBrowsingId);
+    if (fb_media_cbui_is_private(NS_SUCCEEDED(rv) ? 1 : 0, privateBrowsingId) !=
+        0) {
+#else
     uint32_t expirationTime =
         StaticPrefs::privacy_userInteraction_expiration() * 1000;
     int64_t when = (PR_Now() / PR_USEC_PER_MSEC) + expirationTime;
@@ -40,6 +68,7 @@ void ContentBlockingUserInteraction::Observe(nsIPrincipal* aPrincipal) {
     uint32_t privateBrowsingId = 0;
     nsresult rv = aPrincipal->GetPrivateBrowsingId(&privateBrowsingId);
     if (!NS_WARN_IF(NS_FAILED(rv)) && privateBrowsingId > 0) {
+#endif
       // If we are coming from a private window, make sure to store a
       // session-only permission which won't get persisted to disk.
       expirationType = nsIPermissionManager::EXPIRE_SESSION;
@@ -82,7 +111,12 @@ bool ContentBlockingUserInteraction::Exists(nsIPrincipal* aPrincipal) {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_cbui_is_allowed(result, nsIPermissionManager::ALLOW_ACTION) !=
+         0;
+#else
   return result == nsIPermissionManager::ALLOW_ACTION;
+#endif
 }
 
 }  // namespace mozilla

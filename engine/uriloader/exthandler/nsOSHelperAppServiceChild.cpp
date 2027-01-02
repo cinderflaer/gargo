@@ -18,6 +18,9 @@
 #include "nsCExternalHandlerService.h"
 #include "nsCRT.h"
 #include "nsEmbedCID.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #undef LOG
 #define LOG(...)                                                     \
@@ -36,6 +39,20 @@ nsresult nsOSHelperAppServiceChild::ExternalProtocolHandlerExists(
   nsresult rv;
   nsCOMPtr<nsIHandlerService> handlerSvc =
       do_GetService(NS_HANDLERSERVICE_CONTRACTID, &rv);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_WARN_IF(fb_media_oshc_rv_failed(NS_FAILED(rv) ? 1 : 0) != 0) ||
+      fb_media_oshc_has_svc(handlerSvc ? 1 : 0) == 0) {
+    LOG_ERR("nsOSHelperAppServiceChild error: no handler service");
+    return rv;
+  }
+
+  nsAutoCString scheme(aProtocolScheme);
+  *aHandlerExists = fb_media_oshc_init_false() != 0;
+  rv = handlerSvc->ExistsForProtocol(scheme, aHandlerExists);
+  MOZ_ASSERT(fb_media_oshc_has_scheme(aProtocolScheme ? 1 : 0) != 0 ||
+             fb_media_oshc_rv_ok(static_cast<uint32_t>(rv),
+                                 static_cast<uint32_t>(NS_OK)) == 0);
+#else
   if (NS_WARN_IF(NS_FAILED(rv))) {
     LOG_ERR("nsOSHelperAppServiceChild error: no handler service");
     return rv;
@@ -44,6 +61,7 @@ nsresult nsOSHelperAppServiceChild::ExternalProtocolHandlerExists(
   nsAutoCString scheme(aProtocolScheme);
   *aHandlerExists = false;
   rv = handlerSvc->ExistsForProtocol(scheme, aHandlerExists);
+#endif
   LOG("nsOSHelperAppServiceChild::ExternalProtocolHandlerExists(): "
       "protocol: %s, result: %" PRId32,
       aProtocolScheme, static_cast<uint32_t>(rv));
@@ -55,6 +73,11 @@ nsresult nsOSHelperAppServiceChild::OSProtocolHandlerExists(const char* aScheme,
                                                             bool* aExists) {
   // Use ExternalProtocolHandlerExists() which includes the
   // OS-level check and remotes the call to the parent process.
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_media_oshc_not_impl_ok(
+                 static_cast<uint32_t>(NS_ERROR_NOT_IMPLEMENTED),
+                 static_cast<uint32_t>(NS_ERROR_NOT_IMPLEMENTED)) != 0);
+#endif
   return NS_ERROR_NOT_IMPLEMENTED;
 }
 

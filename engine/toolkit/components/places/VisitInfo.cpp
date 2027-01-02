@@ -4,6 +4,9 @@
 
 #include "VisitInfo.h"
 #include "nsIURI.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace places {
@@ -26,25 +29,42 @@ VisitInfo::~VisitInfo() = default;
 
 NS_IMETHODIMP
 VisitInfo::GetVisitId(int64_t* _visitId) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_media_vi_id_ok(mVisitId) != 0);
+#endif
   *_visitId = mVisitId;
   return NS_OK;
 }
 
 NS_IMETHODIMP
 VisitInfo::GetVisitDate(PRTime* _visitDate) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_media_vi_date_valid(mVisitDate) != 0);
+#endif
   *_visitDate = mVisitDate;
   return NS_OK;
 }
 
 NS_IMETHODIMP
 VisitInfo::GetTransitionType(uint32_t* _transitionType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_media_vi_trans_nonzero(mTransitionType) != 0);
+#endif
   *_transitionType = mTransitionType;
   return NS_OK;
 }
 
 NS_IMETHODIMP
 VisitInfo::GetReferrerURI(nsIURI** _referrer) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_vi_has_ref(mReferrer ? 1 : 0) != 0) {
+    NS_ADDREF(*_referrer = mReferrer);
+  } else {
+    *_referrer = nullptr;
+  }
+#else
   NS_IF_ADDREF(*_referrer = mReferrer);
+#endif
   return NS_OK;
 }
 

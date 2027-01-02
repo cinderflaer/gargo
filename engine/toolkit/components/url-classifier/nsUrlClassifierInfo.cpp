@@ -5,16 +5,27 @@
 #include "nsComponentManagerUtils.h"
 #include "nsIMutableArray.h"
 #include "nsUrlClassifierInfo.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 NS_IMPL_ISUPPORTS(nsUrlClassifierPositiveCacheEntry,
                   nsIUrlClassifierPositiveCacheEntry)
 
 nsUrlClassifierPositiveCacheEntry::nsUrlClassifierPositiveCacheEntry()
+#ifdef MOZ_FIREBLOOD_GECKO
+    : expirySec(fb_media_uci_default_expiry()) {}
+#else
     : expirySec(-1) {}
+#endif
 
 NS_IMETHODIMP
 nsUrlClassifierPositiveCacheEntry::GetExpiry(int64_t* aExpiry) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_uci_no_out_ptr(aExpiry ? 1 : 0) != 0) {
+#else
   if (!aExpiry) {
+#endif
     return NS_ERROR_NULL_POINTER;
   }
 
@@ -56,7 +67,14 @@ nsUrlClassifierCacheEntry::GetMatches(nsIArray** aMatches) {
 
   nsCOMPtr<nsIMutableArray> array(do_CreateInstance(NS_ARRAY_CONTRACTID));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  for (uint32_t i = 0;
+       fb_media_uci_has_match_idx(i, static_cast<uint64_t>(matches.Length())) !=
+       0;
+       i = fb_media_uci_next_idx(i)) {
+#else
   for (uint32_t i = 0; i < matches.Length(); i++) {
+#endif
     array->AppendElement(matches[i]);
   }
 
@@ -83,7 +101,14 @@ nsUrlClassifierCacheInfo::GetEntries(nsIArray** aEntries) {
 
   nsCOMPtr<nsIMutableArray> array(do_CreateInstance(NS_ARRAY_CONTRACTID));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  for (uint32_t i = 0;
+       fb_media_uci_has_entry_idx(i, static_cast<uint64_t>(entries.Length())) !=
+       0;
+       i = fb_media_uci_next_idx(i)) {
+#else
   for (uint32_t i = 0; i < entries.Length(); i++) {
+#endif
     array->AppendElement(entries[i]);
   }
 
