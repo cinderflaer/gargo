@@ -11869,6 +11869,80 @@ int32_t fb_mod_bp_is_allowlist_scheme(
     const uint8_t *ptr,
     uint64_t len);
 
+int32_t fb_mod_jar_is_wildcard_special(
+    uint8_t ch);
+
+uint64_t fb_mod_jar_escape_wildcard_len(
+    const uint8_t *ptr,
+    uint64_t len);
+
+int32_t fb_mod_jar_find_eocdr(
+    const uint8_t *ptr,
+    uint64_t len,
+    uint64_t eocdr_size,
+    uint32_t sig,
+    uint64_t *out_pos);
+
+int32_t fb_mod_zip_read_eocdr_fields(
+    const uint8_t *ptr,
+    uint64_t len,
+    uint64_t pos,
+    uint16_t *out_entries,
+    uint32_t *out_cds_off,
+    uint16_t *out_comment_len);
+
+int32_t fb_mod_zip_dos_to_ymd_hms(
+    uint16_t dos_date,
+    uint16_t dos_time,
+    int32_t *out_year,
+    int32_t *out_month0,
+    int32_t *out_mday,
+    int32_t *out_hour,
+    int32_t *out_min,
+    int32_t *out_sec);
+
+int32_t fb_mod_zip_ymd_hms_to_dos(
+    int32_t year,
+    int32_t month0,
+    int32_t mday,
+    int32_t hour,
+    int32_t min,
+    int32_t sec,
+    uint16_t *out_date,
+    uint16_t *out_time);
+
+uint32_t fb_mod_zip_header_len(
+    uint32_t fixed_size,
+    uint32_t name_len,
+    uint32_t extra_len,
+    uint32_t comment_len);
+
+int32_t fb_mod_zip_check_central_diff(
+    uint16_t namelen,
+    uint16_t extralen,
+    uint16_t commentlen,
+    uint32_t max_name_len,
+    uint64_t avail,
+    uint32_t fixed_size,
+    uint32_t *out_diff);
+
+uint16_t fb_mod_zip_compress_method(
+    int32_t compression_level);
+
+int32_t fb_mod_zip_write_le32_at(
+    uint8_t *buf_ptr,
+    uint32_t buf_cap,
+    uint32_t off,
+    uint32_t val);
+
+int32_t fb_mod_storage_page_size_valid(
+    int32_t page_size);
+
+int32_t fb_mod_storage_vacuum_due(
+    int32_t now_sec,
+    int32_t last_sec,
+    int32_t interval_sec);
+
 /* ---------- GARGO Wave 1: gfx/, image/, layout/ (FINAL_LIBRARY = "xul") ---------- */
 
 #define FB_GFX_MIME_NONE 0

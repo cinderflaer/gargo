@@ -89,6 +89,11 @@ NS_IMETHODIMP nsZipHeader::GetLastModifiedTime(PRTime* aLastModifiedTime) {
 
   time.tm_usec = 0;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  fb_mod_zip_dos_to_ymd_hms(mDate, mTime, &time.tm_year, &time.tm_month,
+                            &time.tm_mday, &time.tm_hour, &time.tm_min,
+                            &time.tm_sec);
+#else
   time.tm_hour = (mTime >> 11) & 0x1F;
   time.tm_min = (mTime >> 5) & 0x3F;
   time.tm_sec = (mTime & 0x1F) * 2;
@@ -96,6 +101,7 @@ NS_IMETHODIMP nsZipHeader::GetLastModifiedTime(PRTime* aLastModifiedTime) {
   time.tm_year = (mDate >> 9) + 1980;
   time.tm_month = ((mDate >> 5) & 0x0F) - 1;
   time.tm_mday = mDate & 0x1F;
+#endif
 
   time.tm_params.tp_gmt_offset = 0;
   time.tm_params.tp_dst_offset = 0;
@@ -136,6 +142,13 @@ nsresult nsZipHeader::Init(const nsACString& aPath, PRTime aDate,
 
   PRExplodedTime time;
   PR_ExplodeTime(aDate, PR_LocalTimeParameters, &time);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_zip_ymd_hms_to_dos(time.tm_year, time.tm_month, time.tm_mday,
+                                time.tm_hour, time.tm_min, time.tm_sec, &mDate,
+                                &mTime) == 0) {
+    return NS_ERROR_INVALID_ARG;
+  }
+#else
   if (time.tm_year < 1980) {
     return NS_ERROR_INVALID_ARG;
   }
@@ -143,6 +156,7 @@ nsresult nsZipHeader::Init(const nsACString& aPath, PRTime aDate,
   mTime = time.tm_sec / 2 + (time.tm_min << 5) + (time.tm_hour << 11);
   mDate =
       time.tm_mday + ((time.tm_month + 1) << 5) + ((time.tm_year - 1980) << 9);
+#endif
 
   // Store modification timestamp as extra field
   // First fill CDS extra field
@@ -177,7 +191,12 @@ nsresult nsZipHeader::Init(const nsACString& aPath, PRTime aDate,
 }
 
 uint32_t nsZipHeader::GetFileHeaderLength() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_zip_header_len(ZIP_FILE_HEADER_SIZE, mName.Length(),
+                               mLocalFieldLength, 0);
+#else
   return ZIP_FILE_HEADER_SIZE + mName.Length() + mLocalFieldLength;
+#endif
 }
 
 nsresult nsZipHeader::WriteFileHeader(nsIOutputStream* aStream) {
@@ -185,7 +204,15 @@ nsresult nsZipHeader::WriteFileHeader(nsIOutputStream* aStream) {
 
   uint8_t buf[ZIP_FILE_HEADER_SIZE];
   uint32_t pos = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_zip_write_le32_at(buf, sizeof(buf), pos,
+                               ZIP_FILE_HEADER_SIGNATURE) == 0) {
+    return NS_ERROR_FAILURE;
+  }
+  pos += 4;
+#else
   WRITE32(buf, &pos, ZIP_FILE_HEADER_SIGNATURE);
+#endif
   WRITE16(buf, &pos, mVersionNeeded);
   WRITE16(buf, &pos, mFlags);
   WRITE16(buf, &pos, mMethod);
@@ -213,8 +240,13 @@ nsresult nsZipHeader::WriteFileHeader(nsIOutputStream* aStream) {
 }
 
 uint32_t nsZipHeader::GetCDSHeaderLength() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_mod_zip_header_len(ZIP_CDS_HEADER_SIZE, mName.Length(),
+                               mFieldLength, mComment.Length());
+#else
   return ZIP_CDS_HEADER_SIZE + mName.Length() + mComment.Length() +
          mFieldLength;
+#endif
 }
 
 nsresult nsZipHeader::WriteCDSHeader(nsIOutputStream* aStream) {
@@ -222,7 +254,15 @@ nsresult nsZipHeader::WriteCDSHeader(nsIOutputStream* aStream) {
 
   uint8_t buf[ZIP_CDS_HEADER_SIZE];
   uint32_t pos = 0;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_mod_zip_write_le32_at(buf, sizeof(buf), pos,
+                               ZIP_CDS_HEADER_SIGNATURE) == 0) {
+    return NS_ERROR_FAILURE;
+  }
+  pos += 4;
+#else
   WRITE32(buf, &pos, ZIP_CDS_HEADER_SIGNATURE);
+#endif
   WRITE16(buf, &pos, mVersionMade);
   WRITE16(buf, &pos, mVersionNeeded);
   WRITE16(buf, &pos, mFlags);

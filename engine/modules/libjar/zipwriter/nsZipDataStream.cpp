@@ -13,6 +13,9 @@
 #include "nsComponentManagerUtils.h"
 #include "nsThreadUtils.h"
 #include "mozilla/Try.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define ZIP_METHOD_STORE 0
 #define ZIP_METHOD_DEFLATE 8
@@ -85,6 +88,20 @@ nsresult nsZipDataStream::Init(nsZipWriter* aWriter, nsIOutputStream* aStream,
 
   mOutputStreamListener = new ZipDataSink(aStream);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  mHeader->mMethod = fb_mod_zip_compress_method(aCompression);
+  if (mHeader->mMethod == ZIP_METHOD_DEFLATE) {
+    nsCOMPtr<nsIStreamConverter> converter =
+        new nsDeflateConverter(aCompression);
+    NS_ENSURE_TRUE(converter, NS_ERROR_OUT_OF_MEMORY);
+
+    nsresult rv = converter->AsyncConvertData("uncompressed", "rawdeflate",
+                                              mOutputStreamListener, nullptr);
+    NS_ENSURE_SUCCESS(rv, rv);
+
+    mOutputStreamListener = converter;
+  }
+#else
   if (aCompression > 0) {
     mHeader->mMethod = ZIP_METHOD_DEFLATE;
     nsCOMPtr<nsIStreamConverter> converter =
@@ -99,6 +116,7 @@ nsresult nsZipDataStream::Init(nsZipWriter* aWriter, nsIOutputStream* aStream,
   } else {
     mHeader->mMethod = ZIP_METHOD_STORE;
   }
+#endif
 
   return NS_OK;
 }

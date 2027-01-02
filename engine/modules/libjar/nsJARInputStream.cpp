@@ -13,6 +13,9 @@
 
 #include "nsEscape.h"
 #include "nsDebug.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 #include <algorithm>
 #include <limits>
 #if defined(XP_WIN)
@@ -98,9 +101,20 @@ nsresult nsJARInputStream::InitDirectory(nsJAR* aJar, const char* aDir) {
   // which are special at the "top" level of the regexp so FindEntries
   // works correctly
   nsAutoCString escDirName;
+#ifdef MOZ_FIREBLOOD_GECKO
+  escDirName.SetCapacity(static_cast<uint32_t>(fb_mod_jar_escape_wildcard_len(
+      reinterpret_cast<const uint8_t*>(dirName.BeginReading()),
+      static_cast<uint64_t>(dirName.Length()))));
+#endif
   const char* curr = dirName.BeginReading();
   const char* end = dirName.EndReading();
   while (curr != end) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_mod_jar_is_wildcard_special(static_cast<uint8_t>(*curr)) != 0) {
+      escDirName.Append('\\');
+    }
+    escDirName.Append(*curr);
+#else
     switch (*curr) {
       case '*':
       case '?':
@@ -117,6 +131,7 @@ nsresult nsJARInputStream::InitDirectory(nsJAR* aJar, const char* aDir) {
       default:
         escDirName.Append(*curr);
     }
+#endif
     ++curr;
   }
   nsAutoCString pattern = escDirName + "?*~"_ns + escDirName + "?*/?*"_ns;

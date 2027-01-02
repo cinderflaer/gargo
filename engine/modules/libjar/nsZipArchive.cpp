@@ -693,12 +693,21 @@ nsresult nsZipArchive::BuildFileList(
     uint32_t readaheadLength = std::min(xtolong(startp), mFd->mLen);
     mozilla::PrefetchMemory(const_cast<uint8_t*>(startp), readaheadLength);
   } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint64_t fb_eocdr_pos = 0;
+    if (fb_mod_jar_find_eocdr(startp, static_cast<uint64_t>(endp - startp),
+                              ZIPEND_SIZE, ENDSIG, &fb_eocdr_pos) != 0 &&
+        fb_eocdr_pos > 0) {
+      centralOffset = xtolong(((ZipEnd*)(startp + fb_eocdr_pos))->offset_central_dir);
+    }
+#else
     for (buf = endp - ZIPEND_SIZE; buf > startp; buf--) {
       if (xtolong(buf) == ENDSIG) {
         centralOffset = xtolong(((ZipEnd*)buf)->offset_central_dir);
         break;
       }
     }
+#endif
   }
 
   if (!centralOffset) {
@@ -728,6 +737,14 @@ nsresult nsZipArchive::BuildFileList(
     uint16_t namelen = xtoint(central->filename_len);
     uint16_t extralen = xtoint(central->extrafield_len);
     uint16_t commentlen = xtoint(central->commentfield_len);
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t diff = 0;
+    if (fb_mod_zip_check_central_diff(
+            namelen, extralen, commentlen, kMaxNameLength,
+            static_cast<uint64_t>(endp - buf), ZIPCENTRAL_SIZE, &diff) == 0) {
+      return NS_ERROR_FILE_CORRUPTED;
+    }
+#else
     uint32_t diff = ZIPCENTRAL_SIZE + namelen + extralen + commentlen;
 
     // Sanity check variable sizes and refuse to deal with
@@ -739,6 +756,7 @@ nsresult nsZipArchive::BuildFileList(
         buf >= endp - diff) {
       return NS_ERROR_FILE_CORRUPTED;
     }
+#endif
 
     // Point to the next item at the top of loop
     buf += diff;
@@ -1079,6 +1097,11 @@ static PRTime GetModTime(uint16_t aDate, uint16_t aTime) {
 
   time.tm_usec = 0;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  fb_mod_zip_dos_to_ymd_hms(aDate, aTime, &time.tm_year, &time.tm_month,
+                            &time.tm_mday, &time.tm_hour, &time.tm_min,
+                            &time.tm_sec);
+#else
   time.tm_hour = (aTime >> 11) & 0x1F;
   time.tm_min = (aTime >> 5) & 0x3F;
   time.tm_sec = (aTime & 0x1F) * 2;
@@ -1086,6 +1109,7 @@ static PRTime GetModTime(uint16_t aDate, uint16_t aTime) {
   time.tm_year = (aDate >> 9) + 1980;
   time.tm_month = ((aDate >> 5) & 0x0F) - 1;
   time.tm_mday = aDate & 0x1F;
+#endif
 
   time.tm_params.tp_gmt_offset = 0;
   time.tm_params.tp_dst_offset = 0;

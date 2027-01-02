@@ -20,6 +20,9 @@
 #include "nsIChannel.h"
 #include "nsIFile.h"
 #include "prio.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define ZIP_EOCDR_HEADER_SIZE 22
 #define ZIP_EOCDR_HEADER_SIGNATURE 0x06054b50
@@ -128,6 +131,22 @@ nsresult nsZipWriter::ReadFile(nsIFile* aFile) {
      * CDS signature
      */
     // We know it's at least this far from the end
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint64_t fb_pos = 0;
+    if (fb_mod_jar_find_eocdr(buf, static_cast<uint64_t>(length),
+                              ZIP_EOCDR_HEADER_SIZE, ZIP_EOCDR_HEADER_SIGNATURE,
+                              &fb_pos) != 0) {
+      uint32_t pos = static_cast<uint32_t>(fb_pos);
+      uint16_t entries16 = 0, commentlen16 = 0;
+      uint32_t cdsOff = 0;
+      if (fb_mod_zip_read_eocdr_fields(buf, static_cast<uint64_t>(length),
+                                       fb_pos, &entries16, &cdsOff,
+                                       &commentlen16) != 0) {
+        pos += ZIP_EOCDR_HEADER_SIZE;
+        uint32_t entries = entries16;
+        mCDSOffset = cdsOff;
+        uint32_t commentlen = commentlen16;
+#else
     for (uint32_t pos = length - ZIP_EOCDR_HEADER_SIZE; (int32_t)pos >= 0;
          pos--) {
       uint32_t sig = PEEK32(buf + pos);
@@ -139,6 +158,7 @@ nsresult nsZipWriter::ReadFile(nsIFile* aFile) {
         pos += 4;
         mCDSOffset = READ32(buf, &pos);
         uint32_t commentlen = READ16(buf, &pos);
+#endif
 
         if (commentlen == 0)
           mComment.Truncate();

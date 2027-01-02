@@ -21,6 +21,9 @@
 #include "mozIStorageCompletionCallback.h"
 #include "nsXULAppAPI.h"
 #include "xpcpublic.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #define OBSERVER_TOPIC_IDLE_DAILY "idle-daily"
 
@@ -106,7 +109,13 @@ bool Vacuumer::execute() {
   nsAutoCString prefName(PREF_VACUUM_BRANCH);
   prefName += mDBFilename;
   rv = Preferences::GetInt(prefName.get(), &lastVacuum);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_SUCCEEDED(rv) &&
+      fb_mod_storage_vacuum_due(now, lastVacuum, VACUUM_INTERVAL_SECONDS) ==
+          0) {
+#else
   if (NS_SUCCEEDED(rv) && (now - lastVacuum) < VACUUM_INTERVAL_SECONDS) {
+#endif
     // This database was vacuumed recently, skip it.
     if (inAutomation && os) {
       (void)os->NotifyObservers(nullptr, OBSERVER_TOPIC_VACUUM_SKIP,
@@ -134,7 +143,11 @@ bool Vacuumer::execute() {
   // TODO Bug 634374: figure out a strategy to fix page size with WAL.
   int32_t expectedPageSize = 0;
   rv = mParticipant->GetExpectedDatabasePageSize(&expectedPageSize);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (NS_FAILED(rv) || fb_mod_storage_page_size_valid(expectedPageSize) == 0) {
+#else
   if (NS_FAILED(rv) || !Service::pageSizeIsValid(expectedPageSize)) {
+#endif
     NS_WARNING("Invalid page size requested for database, won't set it. ");
     NS_WARNING(mDBFilename.get());
     expectedPageSize = 0;
