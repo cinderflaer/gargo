@@ -15,6 +15,9 @@
 #include "Logging.h"
 #include "Tools.h"
 #include "mozilla/PodOperations.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 // #define DEBUG_DUMP_SURFACES
 
@@ -44,10 +47,18 @@ class PowCache {
       mNumPowTablePreSquares = -1;
       return;
     }
+#ifdef MOZ_FIREBLOOD_GECKO
+    int numPreSquares = fb_gfx_filter_pow_cache_pre_squares(aExponent);
+    if (numPreSquares < 0) {
+      mNumPowTablePreSquares = -1;
+      return;
+    }
+#else
     int numPreSquares = 0;
     while (numPreSquares < 5 && aExponent > (1 << (numPreSquares + 2))) {
       numPreSquares++;
     }
+#endif
     mNumPowTablePreSquares = numPreSquares;
     for (size_t i = 0; i < sCacheSize; i++) {
       // sCacheSize is chosen in such a way that a takes values
@@ -78,11 +89,15 @@ class PowCache {
     MOZ_ASSERT(aBase <= (1 << sInputIntPrecisionBits),
                "aBase needs to be between 0 and 1!");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    uint32_t i = fb_gfx_filter_pow_cache_index(aBase, mNumPowTablePreSquares);
+#else
     uint32_t a = aBase;
     for (int j = 0; j < mNumPowTablePreSquares; j++) {
       a = a * a >> sInputIntPrecisionBits;
     }
     uint32_t i = a >> (sInputIntPrecisionBits - sCacheIndexPrecisionBits);
+#endif
     MOZ_ASSERT(i < sCacheSize, "out-of-bounds mPowTable access");
     return mPowTable[i];
   }
@@ -177,7 +192,11 @@ class SpecularLightingSoftware {
 
 // from xpcom/ds/nsMathUtils.h
 static int32_t NS_lround(double x) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_filter_ns_lround(x);
+#else
   return x >= 0.0 ? int32_t(x + 0.5) : int32_t(x - 0.5);
+#endif
 }
 
 static already_AddRefed<DataSourceSurface> CloneAligned(
@@ -1550,10 +1569,16 @@ static uint32_t ColorToBGRA(const DeviceColor& aColor) {
 }
 
 static SurfaceFormat FormatForColor(DeviceColor aColor) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_filter_format_is_a8(aColor.r, aColor.g, aColor.b)
+             ? SurfaceFormat::A8
+             : SurfaceFormat::B8G8R8A8;
+#else
   if (aColor.r == 0 && aColor.g == 0 && aColor.b == 0) {
     return SurfaceFormat::A8;
   }
   return SurfaceFormat::B8G8R8A8;
+#endif
 }
 
 already_AddRefed<DataSourceSurface> FilterNodeFloodSoftware::Render(
@@ -2235,6 +2260,12 @@ void FilterNodeConvolveMatrixSoftware::SetAttribute(
       // the x value. The second number is the y value. If the value is not
       // specified, it defaults to the same value as x.
       mKernelUnitLength = aKernelUnitLength;
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_gfx_filter_kernel_unit_len(mKernelUnitLength.width,
+                                    mKernelUnitLength.height,
+                                    &mKernelUnitLength.width,
+                                    &mKernelUnitLength.height);
+#else
       if (mKernelUnitLength.width <= 0.0f ||
           !std::isfinite(mKernelUnitLength.width)) {
         mKernelUnitLength.width = 1.0f;
@@ -2243,6 +2274,7 @@ void FilterNodeConvolveMatrixSoftware::SetAttribute(
           !std::isfinite(mKernelUnitLength.height)) {
         mKernelUnitLength.height = mKernelUnitLength.width;
       }
+#endif
       break;
     default:
       MOZ_CRASH("GFX: FilterNodeConvolveMatrixSoftware::SetAttribute");
@@ -2334,7 +2366,13 @@ static inline uint8_t ColorComponentAtPoint(
          (f * f);
 }
 
-static int32_t ClampToNonZero(int32_t a) { return a * (a >= 0); }
+static int32_t ClampToNonZero(int32_t a) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_filter_clamp_non_neg(a);
+#else
+  return a * (a >= 0);
+#endif
+}
 
 template <typename CoordType>
 static void ConvolvePixel(const uint8_t* aSourceData, uint8_t* aTargetData,
@@ -2390,18 +2428,27 @@ already_AddRefed<DataSourceSurface> FilterNodeConvolveMatrixSoftware::Render(
 }
 
 static Float MaxResultAbs(const std::vector<Float>& aVector, Float aBias) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_filter_max_result_abs(aVector.data(), aVector.size(), aBias);
+#else
   std::array results{aBias, -aBias};
 
   for (const auto& value : aVector) {
     results[std::signbit(value)] += std::abs(value);
   }
   return std::max(results[0], results[1]);
+#endif
 }
 
 // Returns shiftL and shiftR in such a way that
 // a << shiftL >> shiftR is roughly a * aFloat.
 static void TranslateDoubleToShifts(double aDouble, int32_t& aShiftL,
                                     int32_t& aShiftR) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_gfx_filter_translate_double_to_shifts(aDouble, &aShiftL, &aShiftR)) {
+    MOZ_CRASH("GFX: TranslateDoubleToShifts");
+  }
+#else
   aShiftL = 0;
   aShiftR = 0;
   if (aDouble <= 0) {
@@ -2416,6 +2463,7 @@ static void TranslateDoubleToShifts(double aDouble, int32_t& aShiftL,
       aShiftL++;
     }
   }
+#endif
 }
 
 template <typename CoordType>
@@ -3081,7 +3129,12 @@ FilterNodeGaussianBlurSoftware::FilterNodeGaussianBlurSoftware()
     : mStdDeviation(0) {}
 
 static float ClampStdDeviation(float aStdDeviation) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_filter_clamp_std_dev(aStdDeviation,
+                                     GaussianBlur::kMaxSoftwareStdDeviation);
+#else
   return std::clamp(aStdDeviation, 0.f, GaussianBlur::kMaxSoftwareStdDeviation);
+#endif
 }
 
 void FilterNodeGaussianBlurSoftware::SetAttribute(uint32_t aIndex,
@@ -3326,10 +3379,18 @@ bool SpotLightSoftware::SetAttribute(uint32_t aIndex, const Point3D& aPoint) {
 bool SpotLightSoftware::SetAttribute(uint32_t aIndex, Float aValue) {
   switch (aIndex) {
     case ATT_SPOT_LIGHT_LIMITING_CONE_ANGLE:
+#ifdef MOZ_FIREBLOOD_GECKO
+      mLimitingConeAngle = fb_gfx_filter_spot_cone_angle(aValue);
+#else
       mLimitingConeAngle = std::clamp(aValue, -90.0f, 90.0f);
+#endif
       break;
     case ATT_SPOT_LIGHT_FOCUS:
+#ifdef MOZ_FIREBLOOD_GECKO
+      mSpecularFocus = fb_gfx_filter_spot_specular_focus(aValue);
+#else
       mSpecularFocus = std::clamp(aValue, 0.0f, 200.0f);
+#endif
       break;
     default:
       return false;
@@ -3340,12 +3401,16 @@ bool SpotLightSoftware::SetAttribute(uint32_t aIndex, Float aValue) {
 DistantLightSoftware::DistantLightSoftware() : mAzimuth(0), mElevation(0) {}
 
 static Float NormalizeAngle(Float aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_filter_normalize_angle(aValue);
+#else
   if (aValue < 0.0f) {
     return std::fmod(aValue, 360.f) + 360.f;
   } else if (aValue > 360.f) {
     return std::fmod(aValue, 360.f);
   }
   return aValue;
+#endif
 }
 
 bool DistantLightSoftware::SetAttribute(uint32_t aIndex, Float aValue) {
@@ -3434,6 +3499,12 @@ void FilterNodeLightingSoftware<LightType, LightingType>::SetAttribute(
       // intermediate image offscreen bitmap, which is a pixel-based coordinate
       // system, and thus potentially not scalable. If a negative or zero value
       // is specified the default value will be used instead.
+#ifdef MOZ_FIREBLOOD_GECKO
+      fb_gfx_filter_kernel_unit_len(mKernelUnitLength.width,
+                                    mKernelUnitLength.height,
+                                    &mKernelUnitLength.width,
+                                    &mKernelUnitLength.height);
+#else
       if (mKernelUnitLength.width <= 0.0f ||
           !std::isfinite(mKernelUnitLength.width)) {
         mKernelUnitLength.width = 1.0f;
@@ -3442,6 +3513,7 @@ void FilterNodeLightingSoftware<LightType, LightingType>::SetAttribute(
           !std::isfinite(mKernelUnitLength.height)) {
         mKernelUnitLength.height = mKernelUnitLength.width;
       }
+#endif
       break;
     default:
       MOZ_CRASH("GFX: FilterNodeLightingSoftware::SetAttribute size");
@@ -3735,13 +3807,26 @@ bool DiffuseLightingSoftware::SetAttribute(uint32_t aIndex, Float aValue) {
 uint32_t DiffuseLightingSoftware::LightPixel(const Point3D& aNormal,
                                              const Point3D& aVectorToLight,
                                              uint32_t aColor) {
-  Float dotNL = std::max(0.0f, aNormal.DotProduct(aVectorToLight));
-  Float diffuseNL = mDiffuseConstant * dotNL;
-
   union {
     uint32_t bgra;
     uint8_t components[4];
   } color = {aColor};
+#ifdef MOZ_FIREBLOOD_GECKO
+  fb_gfx_filter_diffuse_light_rgb(
+      aNormal.x, aNormal.y, aNormal.z, aVectorToLight.x, aVectorToLight.y,
+      aVectorToLight.z, mDiffuseConstant,
+      color.components[B8G8R8A8_COMPONENT_BYTEOFFSET_R],
+      color.components[B8G8R8A8_COMPONENT_BYTEOFFSET_G],
+      color.components[B8G8R8A8_COMPONENT_BYTEOFFSET_B],
+      &color.components[B8G8R8A8_COMPONENT_BYTEOFFSET_R],
+      &color.components[B8G8R8A8_COMPONENT_BYTEOFFSET_G],
+      &color.components[B8G8R8A8_COMPONENT_BYTEOFFSET_B]);
+  color.components[B8G8R8A8_COMPONENT_BYTEOFFSET_A] = 255;
+  return color.bgra;
+#else
+  Float dotNL = std::max(0.0f, aNormal.DotProduct(aVectorToLight));
+  Float diffuseNL = mDiffuseConstant * dotNL;
+
   color.components[B8G8R8A8_COMPONENT_BYTEOFFSET_B] = umin(
       uint32_t(diffuseNL * color.components[B8G8R8A8_COMPONENT_BYTEOFFSET_B]),
       255U);
@@ -3753,6 +3838,7 @@ uint32_t DiffuseLightingSoftware::LightPixel(const Point3D& aNormal,
       255U);
   color.components[B8G8R8A8_COMPONENT_BYTEOFFSET_A] = 255;
   return color.bgra;
+#endif
 }
 
 SpecularLightingSoftware::SpecularLightingSoftware()

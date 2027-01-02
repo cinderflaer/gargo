@@ -13574,6 +13574,61 @@ int32_t fb_gfx_block_available_space_shrunk(
     int32_t old_isize,
     int32_t new_istart,
     int32_t new_isize);
+
+/* Wave 12 gfx/layout zero-alloc Pure-Blood replacements */
+int32_t fb_gfx_filter_ns_lround(double x);
+
+int32_t fb_gfx_filter_format_is_a8(float r, float g, float b);
+
+float fb_gfx_filter_clamp_std_dev(float sigma, float max_sigma);
+
+int32_t fb_gfx_filter_clamp_non_neg(int32_t a);
+
+float fb_gfx_filter_max_result_abs(const float *data, uint64_t len, float bias);
+
+int32_t fb_gfx_filter_translate_double_to_shifts(
+    double val,
+    int32_t *out_l,
+    int32_t *out_r);
+
+float fb_gfx_filter_normalize_angle(float angle);
+
+int32_t fb_gfx_filter_pow_cache_pre_squares(float exponent);
+
+uint32_t fb_gfx_filter_pow_cache_index(uint16_t base_q15, int32_t pre_squares);
+
+float fb_gfx_filter_spot_cone_angle(float val);
+
+float fb_gfx_filter_spot_specular_focus(float val);
+
+void fb_gfx_filter_diffuse_light_rgb(
+    float nx,
+    float ny,
+    float nz,
+    float lx,
+    float ly,
+    float lz,
+    float diffuse_const,
+    uint8_t r_in,
+    uint8_t g_in,
+    uint8_t b_in,
+    uint8_t *out_r,
+    uint8_t *out_g,
+    uint8_t *out_b);
+
+void fb_gfx_filter_kernel_unit_len(
+    float in_w,
+    float in_h,
+    float *out_w,
+    float *out_h);
+
+int32_t fb_gfx_css_is_custom_prop_name(const uint8_t *data, uint64_t len);
+
+int32_t fb_gfx_apz_fuzzy_equals_coord(
+    float v1,
+    float v2,
+    float add_eps,
+    float mul_eps);
 /* Wave 5 widget/accessible/ipc zero-alloc Pure-Blood replacements */
 uint8_t fb_widget_rotate_rect(
     int32_t x,

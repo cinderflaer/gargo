@@ -24,6 +24,9 @@
 #include "nsLayoutUtils.h"
 #include "nsString.h"
 #include "nsStyleConsts.h"  // For system widget appearance types
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -103,8 +106,15 @@ void nsCSSProps::Init() {
 
 /* static */
 bool nsCSSProps::IsCustomPropertyName(const nsACString& aProperty) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  static_assert(CSS_CUSTOM_NAME_PREFIX_LENGTH == 2);
+  return fb_gfx_css_is_custom_prop_name(
+             reinterpret_cast<const uint8_t*>(aProperty.BeginReading()),
+             aProperty.Length()) != 0;
+#else
   return aProperty.Length() >= CSS_CUSTOM_NAME_PREFIX_LENGTH &&
          StringBeginsWith(aProperty, "--"_ns);
+#endif
 }
 
 NonCustomCSSPropertyId nsCSSProps::LookupPropertyByIDLName(

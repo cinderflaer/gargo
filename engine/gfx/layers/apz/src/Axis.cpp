@@ -20,6 +20,9 @@
 #include "nsPrintfCString.h"                // for nsPrintfCString
 #include "nsThreadUtils.h"                  // for NS_DispatchToMainThread, etc
 #include "nscore.h"                         // for NS_IMETHOD
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 static mozilla::LazyLogModule sApzAxsLog("apz.axis");
 #define AXIS_LOG(...) MOZ_LOG(sApzAxsLog, LogLevel::Debug, (__VA_ARGS__))
@@ -28,8 +31,14 @@ namespace mozilla {
 namespace layers {
 
 bool FuzzyEqualsCoordinate(CSSCoord aValue1, CSSCoord aValue2) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_gfx_apz_fuzzy_equals_coord(
+             aValue1, aValue2, COORDINATE_EPSILON,
+             mozilla::detail::FuzzyEqualsEpsilon<float>::value()) != 0;
+#else
   return FuzzyEqualsAdditive(aValue1, aValue2, COORDINATE_EPSILON) ||
          FuzzyEqualsMultiplicative(aValue1, aValue2);
+#endif
 }
 
 bool FuzzyEqualsPoint(const CSSPoint& aValue1, const CSSPoint& aValue2) {
