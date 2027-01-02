@@ -2892,6 +2892,40 @@ nsresult CacheFileIOManager::DoomFileInternal(
 
   CacheIOThread::Cancelable cancelable(!aHandle->IsSpecialFile());
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t doomAct = fb_net_cfio4_doom_pinning_action(
+      static_cast<uint32_t>(aPinningDoomRestriction),
+      static_cast<uint32_t>(aHandle->mPinning),
+      static_cast<uint32_t>(NO_RESTRICTION),
+      static_cast<uint32_t>(DOOM_WHEN_NON_PINNED),
+      static_cast<uint32_t>(DOOM_WHEN_PINNED),
+      static_cast<uint32_t>(CacheFileHandle::PinningStatus::NON_PINNED),
+      static_cast<uint32_t>(CacheFileHandle::PinningStatus::PINNED));
+  if (doomAct == 1u) {
+    LOG(("  not dooming, it's a non-pinned handle"));
+    return NS_OK;
+  }
+  if (doomAct == 2u) {
+    LOG(("  not dooming, it's a pinned handle"));
+    return NS_OK;
+  }
+  if (doomAct == 3u) {
+    LOG(("  doom when non-pinned set"));
+    aHandle->mDoomWhenFoundNonPinned = true;
+    LOG(("  pinning status not known, deferring doom decision"));
+    return NS_OK;
+  }
+  if (doomAct == 4u) {
+    LOG(("  doom when pinned set"));
+    aHandle->mDoomWhenFoundPinned = true;
+    LOG(("  pinning status not known, deferring doom decision"));
+    return NS_OK;
+  }
+  if (doomAct == 0u) {
+    LOG(("  pinning status not known, deferring doom decision"));
+    return NS_OK;
+  }
+#else
   if (aPinningDoomRestriction > NO_RESTRICTION) {
     switch (aHandle->mPinning) {
       case CacheFileHandle::PinningStatus::NON_PINNED:
@@ -2923,6 +2957,7 @@ nsresult CacheFileIOManager::DoomFileInternal(
         return NS_OK;
     }
   }
+#endif
 
   if (aHandle->mFileExists) {
     // we need to move the current file to the doomed directory
@@ -2943,7 +2978,13 @@ nsresult CacheFileIOManager::DoomFileInternal(
     NS_ENSURE_SUCCESS(rv, rv);
 
     rv = aHandle->mFile->MoveToNative(parentDir, leafName);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cfio4_doom_move_not_found(
+            static_cast<uint32_t>(rv),
+            static_cast<uint32_t>(NS_ERROR_FILE_NOT_FOUND)) != 0) {
+#else
     if (NS_ERROR_FILE_NOT_FOUND == rv) {
+#endif
       LOG(("  file already removed under our hands"));
       aHandle->mFileExists = false;
       rv = NS_OK;
@@ -3016,6 +3057,16 @@ nsresult CacheFileIOManager::DoomFileByKeyInternal(const SHA1Sum::Hash* aHash) {
 
   nsresult rv;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t dbkGuard = fb_net_cfio4_doom_by_key_guard(
+      mShuttingDown ? 1u : 0u, mCacheDirectory ? 1u : 0u);
+  if (dbkGuard == 1u) {
+    return NS_ERROR_NOT_INITIALIZED;
+  }
+  if (dbkGuard == 2u) {
+    return NS_ERROR_FILE_INVALID_PATH;
+  }
+#else
   if (mShuttingDown) {
     return NS_ERROR_NOT_INITIALIZED;
   }
@@ -3023,6 +3074,7 @@ nsresult CacheFileIOManager::DoomFileByKeyInternal(const SHA1Sum::Hash* aHash) {
   if (!mCacheDirectory) {
     return NS_ERROR_FILE_INVALID_PATH;
   }
+#endif
 
   // Find active handle
   RefPtr<CacheFileHandle> handle;
@@ -3117,13 +3169,25 @@ nsresult CacheFileIOManager::MaybeReleaseNSPRHandleInternal(
 
   // Leak invalid (w/o metadata) and doomed handles immediately after shutdown.
   // Leak other handles when past the shutdown time maximum lag.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio4_release_handle_leak(
+#  ifndef DEBUG
+          aHandle->mInvalid ? 1u : 0u, aHandle->mIsDoomed ? 1u : 0u,
+          CacheObserver::ShuttingDown() ? 1u : 0u,
+#  else
+          0u, 0u, 0u,
+#  endif
+          aIgnoreShutdownLag ? 1u : 0u,
+          CacheObserver::IsPastShutdownIOLag() ? 1u : 0u) != 0) {
+#else
   if (
-#ifndef DEBUG
+#  ifndef DEBUG
       ((aHandle->mInvalid || aHandle->mIsDoomed) &&
        MOZ_UNLIKELY(CacheObserver::ShuttingDown())) ||
-#endif
+#  endif
       MOZ_UNLIKELY(!aIgnoreShutdownLag &&
                    CacheObserver::IsPastShutdownIOLag())) {
+#endif
     // Don't bother closing this file.  Return a failure code from here will
     // cause any following IO operation on the file (mainly removal) to be
     // bypassed, which is what we want.
@@ -3185,7 +3249,13 @@ nsresult CacheFileIOManager::TruncateSeekSetEOF(
        "EOFPos=%" PRId64 ", listener=%p]",
        aHandle, aTruncatePos, aEOFPos, aCallback));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio4_truncate_closed_or_killed(
+          aHandle->IsClosed() ? 1u : 0u, aCallback ? 1u : 0u,
+          (aCallback && aCallback->IsKilled()) ? 1u : 0u) != 0) {
+#else
   if (aHandle->IsClosed() || (aCallback && aCallback->IsKilled())) {
+#endif
     return NS_ERROR_NOT_INITIALIZED;
   }
 
@@ -3210,7 +3280,12 @@ void CacheFileIOManager::GetCacheDirectory(nsIFile** result) {
   *result = nullptr;
 
   RefPtr<CacheFileIOManager> ioMan = GetInstance();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio4_cache_dir_ready(
+          ioMan ? 1u : 0u, (ioMan && ioMan->mCacheDirectory) ? 1u : 0u) == 0) {
+#else
   if (!ioMan || !ioMan->mCacheDirectory) {
+#endif
     return;
   }
 
@@ -3304,9 +3379,16 @@ nsresult CacheFileIOManager::GetEntryInfo(
       metadata->GetElement(CacheFileUtils::kAltDataKey);
   if (altDataElement) {
     int64_t altDataOffset = std::numeric_limits<int64_t>::max();
+#ifdef MOZ_FIREBLOOD_GECKO
+    const nsresult parseAltRv = CacheFileUtils::ParseAlternativeDataInfo(
+        altDataElement, &altDataOffset, nullptr);
+    if (fb_net_cfio4_entry_info_alt_valid(NS_SUCCEEDED(parseAltRv) ? 1u : 0u,
+                                          altDataOffset, dataSize) != 0) {
+#else
     if (NS_SUCCEEDED(CacheFileUtils::ParseAlternativeDataInfo(
             altDataElement, &altDataOffset, nullptr)) &&
         altDataOffset < dataSize) {
+#endif
       dataSize = altDataOffset;
       altDataSize = metadata->Offset() - altDataOffset;
     } else {
@@ -3337,7 +3419,12 @@ nsresult CacheFileIOManager::TruncateSeekSetEOFInternal(
     return NS_OK;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cfio4_truncate_skip_shutdown(CacheObserver::ShuttingDown() ? 1u : 0u,
+                                          aHandle->mFD ? 1u : 0u) != 0) {
+#else
   if (CacheObserver::ShuttingDown() && !aHandle->mFD) {
+#endif
     aHandle->mKilled = true;
     LOG(("  killing the handle, file not truncated"));
     return NS_OK;
@@ -3365,7 +3452,13 @@ nsresult CacheFileIOManager::TruncateSeekSetEOFInternal(
   // When this operation would increase cache size, check whether the cache size
   // reached the hard limit and whether it would cause critical low disk space.
   if (aHandle->mFileSize < aEOFPos) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_cfio4_truncate_hard_limit(mOverLimitEvicting ? 1u : 0u,
+                                         mCacheSizeOnHardLimit ? 1u : 0u) !=
+        0) {
+#else
     if (mOverLimitEvicting && mCacheSizeOnHardLimit) {
+#endif
       LOG(
           ("CacheFileIOManager::TruncateSeekSetEOFInternal() - failing because "
            "cache size reached hard limit!"));
@@ -3384,7 +3477,13 @@ nsresult CacheFileIOManager::TruncateSeekSetEOFInternal(
       freeSpace >>= 10;  // bytes to kilobytes
       uint32_t limit = CacheObserver::DiskFreeSpaceHardLimit();
       // Convert to KiB for comparison
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_cfio4_truncate_free_space_low(
+              freeSpace, aEOFPos, aHandle->mFileSize,
+              static_cast<int64_t>(limit)) != 0) {
+#else
       if (freeSpace - ((aEOFPos - aHandle->mFileSize) >> 10) < limit) {
+#endif
         LOG(
             ("CacheFileIOManager::TruncateSeekSetEOFInternal() - Low free space"
              ", refusing to write! [freeSpace=%" PRId64 "kB, limit=%ukB]",

@@ -3576,8 +3576,15 @@ void CacheIndex::ChangeState(EState aNewState,
   // Try to evict entries over limit everytime we're leaving state READING,
   // BUILDING or UPDATING, but not during shutdown or when removing all
   // entries.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cidx4_change_state_evict(
+          mShuttingDown ? 1u : 0u, mRemovingAll ? 1u : 0u,
+          aNewState == SHUTDOWN ? 1u : 0u, mState == READING ? 1u : 0u,
+          mState == BUILDING ? 1u : 0u, mState == UPDATING ? 1u : 0u) != 0) {
+#else
   if (!mShuttingDown && !mRemovingAll && aNewState != SHUTDOWN &&
       (mState == READING || mState == BUILDING || mState == UPDATING)) {
+#endif
     CacheFileIOManager::EvictIfOverLimit();
   }
 
@@ -3591,8 +3598,15 @@ void CacheIndex::ChangeState(EState aNewState,
 }
 
 void CacheIndex::NotifyAsyncGetDiskConsumptionCallbacks() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cidx4_notify_consumption_ok(
+          mState == READY ? 1u : 0u, mState == WRITING ? 1u : 0u,
+          mAsyncGetDiskConsumptionBlocked ? 1u : 0u,
+          static_cast<uint32_t>(mDiskConsumptionObservers.Length())) != 0) {
+#else
   if ((mState == READY || mState == WRITING) &&
       !mAsyncGetDiskConsumptionBlocked && mDiskConsumptionObservers.Length()) {
+#endif
     for (uint32_t i = 0; i < mDiskConsumptionObservers.Length(); ++i) {
       DiskConsumptionObserver* o = mDiskConsumptionObservers[i];
       // Safe to call under the lock.  We always post to the main thread.
@@ -3608,9 +3622,13 @@ void CacheIndex::AllocBuffer() {
     case WRITING:
       mRWBufSize = sizeof(CacheIndexHeader) + sizeof(CacheHash::Hash32_t) +
                    mProcessEntries * sizeof(CacheIndexRecord);
+#ifdef MOZ_FIREBLOOD_GECKO
+      mRWBufSize = fb_net_cidx4_buf_size_clamp(mRWBufSize, kMaxBufSize);
+#else
       if (mRWBufSize > kMaxBufSize) {
         mRWBufSize = kMaxBufSize;
       }
+#endif
       break;
     case READING:
       mRWBufSize = kMaxBufSize;
@@ -3625,7 +3643,12 @@ void CacheIndex::AllocBuffer() {
 void CacheIndex::ReleaseBuffer() {
   sLock.AssertCurrentThreadOwns();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cidx4_release_buf_skip(mRWBuf ? 1u : 0u, mRWPending ? 1u : 0u) !=
+      0) {
+#else
   if (!mRWBuf || mRWPending) {
+#endif
     return;
   }
 
@@ -3742,7 +3765,12 @@ nsresult CacheIndex::Run() {
     return NS_ERROR_NOT_AVAILABLE;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cidx4_run_shutdown_noop(mState == READY ? 1u : 0u,
+                                     mShuttingDown ? 1u : 0u) != 0) {
+#else
   if (mState == READY && mShuttingDown) {
+#endif
     return NS_OK;
   }
 
@@ -3802,7 +3830,11 @@ void CacheIndex::OnFileOpenedInternal(FileOpenHelper* aOpener,
         mIndexFileOpener = nullptr;
 
         if (NS_SUCCEEDED(aResult)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+          if (fb_net_cidx4_index_file_empty(aHandle->FileSize()) != 0) {
+#else
           if (aHandle->FileSize() == 0) {
+#endif
             FinishRead(false, aProofOfLock);
             CacheFileIOManager::DoomFile(aHandle, nullptr);
             break;
@@ -3822,7 +3854,13 @@ void CacheIndex::OnFileOpenedInternal(FileOpenHelper* aOpener,
         MOZ_ASSERT(false, "Unexpected state!");
       }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_cidx4_open_any_pending(
+              mIndexFileOpener ? 1u : 0u, mJournalFileOpener ? 1u : 0u,
+              mTmpFileOpener ? 1u : 0u) != 0) {
+#else
       if (mIndexFileOpener || mJournalFileOpener || mTmpFileOpener) {
+#endif
         // Some opener still didn't finish
         break;
       }
@@ -3898,7 +3936,12 @@ nsresult CacheIndex::OnDataWritten(CacheFileHandle* aHandle, const char* aBuf,
       if (NS_FAILED(aResult)) {
         FinishWrite(false, lock);
       } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_cidx4_data_written_done(mSkipEntries, mProcessEntries) !=
+            0) {
+#else
         if (mSkipEntries == mProcessEntries) {
+#endif
           rv = CacheFileIOManager::RenameFile(
               mIndexHandle, nsLiteralCString(INDEX_NAME), this);
           if (NS_FAILED(rv)) {
@@ -3945,11 +3988,20 @@ nsresult CacheIndex::OnDataRead(CacheFileHandle* aHandle, char* aBuf,
       if (NS_FAILED(aResult)) {
         FinishRead(false, lock);
       } else {
+#ifdef MOZ_FIREBLOOD_GECKO
+        if (fb_net_cidx4_parse_select_journal(mIndexOnDiskIsValid ? 1u : 0u) ==
+            0) {
+          ParseRecords(lock);
+        } else {
+          ParseJournal(lock);
+        }
+#else
         if (!mIndexOnDiskIsValid) {
           ParseRecords(lock);
         } else {
           ParseJournal(lock);
         }
+#endif
       }
       break;
     default:
@@ -4095,9 +4147,17 @@ void CacheIndex::UpdateTotalBytesWritten(uint32_t aBytesWritten) {
   // Do telemetry report if enough data has been written and the index is
   // in READY state. The data is available also in WRITING state, but we would
   // need to deal with pending updates.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_cidx4_telemetry_ready(
+          index->mTotalBytesWritten, kTelemetryReportBytesLimit,
+          index->mState == READY ? 1u : 0u,
+          index->mIndexNeedsUpdate ? 1u : 0u,
+          index->mShuttingDown ? 1u : 0u) != 0) {
+#else
   if (index->mTotalBytesWritten >= kTelemetryReportBytesLimit &&
       index->mState == READY && !index->mIndexNeedsUpdate &&
       !index->mShuttingDown) {
+#endif
     index->DoTelemetryReport();
     index->mTotalBytesWritten = 0;
     return;

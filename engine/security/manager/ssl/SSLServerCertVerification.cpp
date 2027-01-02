@@ -404,14 +404,26 @@ static nsresult OverrideAllowedForHost(
   }
 #endif
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  aOverrideAllowed =
+      fb_sec_scv_override_allowed_combine(
+          strictTransportSecurityEnabled ? 1u : 0u,
+          isStaticallyPinned ? 1u : 0u) != 0;
+#else
   aOverrideAllowed = !strictTransportSecurityEnabled && !isStaticallyPinned;
+#endif
   return NS_OK;
 }
 
 // Refuses a change of server certificate during renegotiation.
 static SECStatus BlockServerCertChangeOnRenegotiation(
     NSSSocketControl* socketControl, const nsTArray<uint8_t>& serverCertDER) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_scv_reneg_check_needed(
+          socketControl->IsHandshakeCompleted() ? 1u : 0u) == 0) {
+#else
   if (!socketControl->IsHandshakeCompleted()) {
+#endif
     // first handshake on this connection, not a
     // renegotiation.
     return SECSuccess;
@@ -441,6 +453,12 @@ static SECStatus BlockServerCertChangeOnRenegotiation(
 
 void GatherTelemetryForSingleSCT(const ct::VerifiedSCT& verifiedSct) {
   // See scts_verification_status in metrics.yaml.
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t verificationStatus = fb_sec_scv_sct_log_state_status(
+      static_cast<uint32_t>(verifiedSct.logState),
+      static_cast<uint32_t>(ct::CTLogState::Admissible),
+      static_cast<uint32_t>(ct::CTLogState::Retired));
+#else
   uint32_t verificationStatus = 0;
   switch (verifiedSct.logState) {
     case ct::CTLogState::Admissible:
@@ -450,6 +468,7 @@ void GatherTelemetryForSingleSCT(const ct::VerifiedSCT& verifiedSct) {
       verificationStatus = 5;
       break;
   }
+#endif
   glean::ssl::scts_verification_status.AccumulateSingleSample(
       verificationStatus);
 }
@@ -511,10 +530,21 @@ void GatherCertificateTransparencyTelemetry(
       sctsFromTiledLogs);
 
   // Report CT Policy compliance by CA.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_scv_ct_non_compliant_report(
+          info.policyCompliance.isSome() ? 1u : 0u,
+          (info.policyCompliance.isSome() &&
+           *info.policyCompliance == ct::CTPolicyCompliance::Compliant)
+              ? 1u
+              : 0u) != 0) {
+    int32_t binId = RootCABinNumber(rootCert);
+    if (fb_sec_scv_root_bin_valid(binId, ROOT_CERTIFICATE_HASH_FAILURE) != 0) {
+#else
   if (info.policyCompliance.isSome() &&
       *info.policyCompliance != ct::CTPolicyCompliance::Compliant) {
     int32_t binId = RootCABinNumber(rootCert);
     if (binId != ROOT_CERTIFICATE_HASH_FAILURE) {
+#endif
       glean::ssl::ct_policy_non_compliant_connections_by_ca_2
           .AccumulateSingleSample(binId);
     }
@@ -663,9 +693,15 @@ static void CollectCertTelemetry(
     const nsTArray<nsTArray<uint8_t>>& aBuiltCertChain,
     const CertificateTransparencyInfo& aCertificateTransparencyInfo,
     const IssuerSources& issuerSources) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t evStatus = fb_sec_scv_ev_status_bucket(
+      aCertVerificationResult == Success ? 1u : 0u,
+      aEVStatus == EVStatus::EV ? 1u : 0u);
+#else
   uint32_t evStatus = (aCertVerificationResult != Success) ? 0  // 0 = Failure
                       : (aEVStatus != EVStatus::EV)        ? 1  // 1 = DV
                                                            : 2;        // 2 = EV
+#endif
   glean::cert::ev_status.AccumulateSingleSample(evStatus);
 
   if (aOcspStaplingStatus != CertVerifier::OCSP_STAPLING_NEVER_CHECKED) {
@@ -706,7 +742,13 @@ static void CollectCertTelemetry(
     }
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_scv_chain_success_non_empty(
+          aCertVerificationResult == Success ? 1u : 0u,
+          static_cast<uint64_t>(aBuiltCertChain.Length())) != 0) {
+#else
   if (aCertVerificationResult == Success && aBuiltCertChain.Length() > 0) {
+#endif
     const nsTArray<uint8_t>& rootCert = aBuiltCertChain.LastElement();
     int32_t binId = RootCABinNumber(rootCert);
     if (binId != ROOT_CERTIFICATE_HASH_FAILURE) {
@@ -783,10 +825,20 @@ static void CollectCertTelemetry(
     trustDomain.UpdateTelemetry();
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_scv_collect_ct_telemetry(
+          aCertVerificationResult == Success ? 1u : 0u,
+          aCertVerificationResult ==
+                  Result::ERROR_INSUFFICIENT_CERTIFICATE_TRANSPARENCY
+              ? 1u
+              : 0u,
+          static_cast<uint64_t>(aBuiltCertChain.Length())) != 0) {
+#else
   if ((aCertVerificationResult == Success ||
        aCertVerificationResult ==
            Result::ERROR_INSUFFICIENT_CERTIFICATE_TRANSPARENCY) &&
       aBuiltCertChain.Length() > 0) {
+#endif
     const nsTArray<uint8_t>& rootCert = aBuiltCertChain.LastElement();
     GatherCertificateTransparencyTelemetry(rootCert,
                                            aCertificateTransparencyInfo);
@@ -921,7 +973,12 @@ SECStatus SSLServerCertVerificationJob::Dispatch(
     Maybe<DelegatedCredentialInfo>& dcInfo, uint32_t providerFlags, Time time,
     uint32_t certVerifierFlags, SSLServerCertVerificationResult* aResultTask) {
   // Runs on the socket transport thread
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_scv_dispatch_args_valid(aResultTask ? 1u : 0u,
+                                     peerCertChain.IsEmpty() ? 1u : 0u) == 0) {
+#else
   if (!aResultTask || peerCertChain.IsEmpty()) {
+#endif
     MOZ_ASSERT_UNREACHABLE(
         "must have result task and non-empty peer cert chain");
     PR_SetError(SEC_ERROR_LIBRARY_FAILURE, 0);
@@ -946,8 +1003,16 @@ SECStatus SSLServerCertVerificationJob::Dispatch(
     // this point. However, we can set an error with PR_SetError and return
     // SECFailure, and the correct thing will happen (the error will be
     // propagated and this connection will be terminated).
+#ifdef MOZ_FIREBLOOD_GECKO
+    PRErrorCode error = fb_sec_scv_dispatch_is_oom(
+                            static_cast<uint32_t>(nrv),
+                            static_cast<uint32_t>(NS_ERROR_OUT_OF_MEMORY)) != 0
+                            ? PR_OUT_OF_MEMORY_ERROR
+                            : PR_INVALID_STATE_ERROR;
+#else
     PRErrorCode error = nrv == NS_ERROR_OUT_OF_MEMORY ? PR_OUT_OF_MEMORY_ERROR
                                                       : PR_INVALID_STATE_ERROR;
+#endif
     PR_SetError(error, 0);
     return SECFailure;
   }

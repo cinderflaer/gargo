@@ -896,6 +896,17 @@ nsNSSCertificateDB::IsCertTrusted(nsIX509Cert* cert, uint32_t certType,
     }
 #endif
   } else if (certType == nsIX509Cert::SERVER_CERT) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    const uint32_t srvMatch = fb_sec_ndb2_is_trusted_peer_flag(
+        trustType, nsIX509CertDB::TRUSTED_SSL, nsIX509CertDB::TRUSTED_EMAIL);
+    if (srvMatch == 1u) {
+      *_isTrusted = trust.HasTrustedPeer(true, false);
+    } else if (srvMatch == 2u) {
+      *_isTrusted = trust.HasTrustedPeer(false, true);
+    } else {
+      return NS_ERROR_FAILURE;
+    }
+#else
     if (trustType & nsIX509CertDB::TRUSTED_SSL) {
       *_isTrusted = trust.HasTrustedPeer(true, false);
     } else if (trustType & nsIX509CertDB::TRUSTED_EMAIL) {
@@ -903,6 +914,7 @@ nsNSSCertificateDB::IsCertTrusted(nsIX509Cert* cert, uint32_t certType,
     } else {
       return NS_ERROR_FAILURE;
     }
+#endif
   } else if (certType == nsIX509Cert::EMAIL_CERT) {
     if (trustType & nsIX509CertDB::TRUSTED_SSL) {
       *_isTrusted = trust.HasTrustedPeer(true, false);
@@ -991,7 +1003,12 @@ nsNSSCertificateDB::ImportPKCS12File(nsIFile* aFile, const nsAString& aPassword,
   rv = blob.ImportFromFile(aFile, aPassword, *aError);
   nsCOMPtr<nsIObserverService> observerService =
       mozilla::services::GetObserverService();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ndb2_p12_notify_added(NS_SUCCEEDED(rv) ? 1u : 0u,
+                                   observerService ? 1u : 0u) != 0) {
+#else
   if (NS_SUCCEEDED(rv) && observerService) {
+#endif
     observerService->NotifyObservers(nullptr, "psm:user-certificate-added",
                                      nullptr);
   }
@@ -1012,7 +1029,11 @@ nsNSSCertificateDB::ExportPKCS12File(
   }
 
   NS_ENSURE_ARG(aFile);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ndb2_export_p12_empty(aCerts.IsEmpty() ? 1u : 0u) != 0) {
+#else
   if (aCerts.IsEmpty()) {
+#endif
     return NS_OK;
   }
   nsPKCS12Blob blob;
@@ -1029,7 +1050,12 @@ nsNSSCertificateDB::ConstructX509FromBase64(const nsACString& base64,
   // Base64Decode() doesn't consider a zero length input as an error, and just
   // returns the empty string. We don't want this behavior, so the below check
   // catches this case.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ndb2_base64_non_empty(static_cast<uint64_t>(base64.Length())) ==
+      0) {
+#else
   if (base64.Length() < 1) {
+#endif
     return NS_ERROR_ILLEGAL_VALUE;
   }
 
@@ -1055,7 +1081,14 @@ nsresult nsNSSCertificateDB::ConstructX509FromSpan(
     return NS_ERROR_INVALID_POINTER;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ndb2_span_len_valid(
+          static_cast<uint64_t>(aInputSpan.Length()),
+          static_cast<uint64_t>(std::numeric_limits<unsigned int>::max())) ==
+      0) {
+#else
   if (aInputSpan.Length() > std::numeric_limits<unsigned int>::max()) {
+#endif
     return NS_ERROR_ILLEGAL_VALUE;
   }
 
@@ -1131,7 +1164,11 @@ void nsNSSCertificateDB::get_default_nickname(CERTCertificate* cert,
 
   int count = 1;
   while (true) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_sec_ndb2_nickname_append_num(count) != 0) {
+#else
     if (count > 1) {
+#endif
       nsAutoCString tmp;
       tmp.AppendPrintf("%s #%d", baseName.get(), count);
       if (tmp.IsEmpty()) {
@@ -1265,7 +1302,11 @@ nsNSSCertificateDB::SetCertTrustFromString(nsIX509Cert* cert,
 
 NS_IMETHODIMP nsNSSCertificateDB::AsPKCS7Blob(
     const nsTArray<RefPtr<nsIX509Cert>>& certList, nsACString& _retval) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ndb2_pkcs7_empty(certList.IsEmpty() ? 1u : 0u) != 0) {
+#else
   if (certList.IsEmpty()) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -1425,7 +1466,12 @@ nsresult VerifyCertAtTime(nsIX509Cert* aCert, nsIX509CertDB::VerifyUsage aUsage,
   NS_ENSURE_ARG_POINTER(aHasEVPolicy);
   NS_ENSURE_ARG_POINTER(_retval);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ndb2_verify_chain_non_empty(aVerifiedChain.IsEmpty() ? 1u : 0u) !=
+      0) {
+#else
   if (!aVerifiedChain.IsEmpty()) {
+#endif
     return NS_ERROR_INVALID_ARG;
   }
 
@@ -1445,7 +1491,13 @@ nsresult VerifyCertAtTime(nsIX509Cert* aCert, nsIX509CertDB::VerifyUsage aUsage,
     return nsrv;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_sec_ndb2_verify_use_ssl_server(
+          aHostname.IsVoid() ? 1u : 0u, static_cast<uint32_t>(aUsage),
+          static_cast<uint32_t>(nsIX509CertDB::verifyUsageTLSServer)) != 0) {
+#else
   if (!aHostname.IsVoid() && aUsage == nsIX509CertDB::verifyUsageTLSServer) {
+#endif
     result =
         certVerifier->VerifySSLServerCert(certBytes, aTime,
                                           nullptr,  // Assume no context
@@ -1474,7 +1526,12 @@ nsresult VerifyCertAtTime(nsIX509Cert* aCert, nsIX509CertDB::VerifyUsage aUsage,
       aVerifiedChain.AppendElement(std::move(cert));
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_sec_ndb2_verify_is_ev(static_cast<uint32_t>(evStatus),
+                                 static_cast<uint32_t>(EVStatus::EV)) != 0) {
+#else
     if (evStatus == EVStatus::EV) {
+#endif
       *aHasEVPolicy = true;
     }
   }

@@ -4033,7 +4033,11 @@ WebSocketChannel::OnTransportAvailable(nsISocketTransport* aTransport,
   if (NS_WARN_IF(NS_FAILED(rv))) return rv;
 
   mRecvdHttpUpgradeTransport = 1;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wsc5_transport_got_upgrade(mGotUpgradeOK ? 1u : 0u) != 0) {
+#else
   if (mGotUpgradeOK) {
+#endif
     // We're now done CONNECTING, which means we can now open another,
     // perhaps parallel, connection to the same host if one
     // is pending
@@ -4054,12 +4058,17 @@ WebSocketChannel::OnTransportAvailable(nsISocketTransport* aTransport,
           serverNoContextTakeover, clientMaxWindowBits, serverMaxWindowBits);
       MOZ_RELEASE_ASSERT(NS_SUCCEEDED(rv), "illegal value provided by server");
 
+#ifdef MOZ_FIREBLOOD_GECKO
+      clientMaxWindowBits = fb_net_wsc5_ext_win_default(clientMaxWindowBits);
+      serverMaxWindowBits = fb_net_wsc5_ext_win_default(serverMaxWindowBits);
+#else
       if (clientMaxWindowBits == -1) {
         clientMaxWindowBits = 15;
       }
       if (serverMaxWindowBits == -1) {
         serverMaxWindowBits = 15;
       }
+#endif
 
       if (InitPMCECompressor(serverNoContextTakeover, serverMaxWindowBits,
                              clientMaxWindowBits)) {
@@ -4157,10 +4166,15 @@ WebSocketChannel::OnStartRequest(nsIRequest* aRequest) {
       do_QueryInterface(mHttpChannel);
   uint32_t versionMajor, versionMinor;
   rv = internalChannel->GetResponseVersion(&versionMajor, &versionMinor);
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wsc5_response_version_ok(NS_FAILED(rv) ? 1u : 0u, versionMajor,
+                                      versionMinor, status) == 0) {
+#else
   if (NS_FAILED(rv) ||
       !((versionMajor == 1 && versionMinor != 0) || versionMajor == 2) ||
       (versionMajor == 1 && status != 101) ||
       (versionMajor == 2 && status != 200)) {
+#endif
     AbortSession(NS_ERROR_WEBSOCKET_CONNECTION_REFUSED);
     return NS_ERROR_WEBSOCKET_CONNECTION_REFUSED;
   }
@@ -4218,8 +4232,14 @@ WebSocketChannel::OnStartRequest(nsIRequest* aRequest) {
     nsAutoCString respAccept;
     rv = mHttpChannel->GetResponseHeader("Sec-WebSocket-Accept"_ns, respAccept);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_wsc5_accept_invalid(
+            NS_FAILED(rv) ? 1u : 0u, respAccept.IsEmpty() ? 1u : 0u,
+            respAccept.Equals(mHashedSecret) ? 1u : 0u) != 0) {
+#else
     if (NS_FAILED(rv) || respAccept.IsEmpty() ||
         !respAccept.Equals(mHashedSecret)) {
+#endif
       LOG(
           ("WebSocketChannel::OnStartRequest: "
            "HTTP response header Sec-WebSocket-Accept check failed\n"));
@@ -4297,7 +4317,12 @@ WebSocketChannel::OnStartRequest(nsIRequest* aRequest) {
   CopyUTF8toUTF16(spec, mEffectiveURL);
 
   mGotUpgradeOK = 1;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wsc5_upgrade_ready_start(mRecvdHttpUpgradeTransport ? 1u : 0u) !=
+      0) {
+#else
   if (mRecvdHttpUpgradeTransport) {
+#endif
     // We're now done CONNECTING, which means we can now open another,
     // perhaps parallel, connection to the same host if one
     // is pending
@@ -4317,7 +4342,13 @@ WebSocketChannel::OnStopRequest(nsIRequest* aRequest, nsresult aStatusCode) {
 
   // OnTransportAvailable won't be called if the request is stopped with
   // an error. Abort the session now instead of waiting for timeout.
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_net_wsc5_stop_abort_needed(
+          NS_FAILED(aStatusCode) ? 1u : 0u,
+          mRecvdHttpUpgradeTransport ? 1u : 0u) != 0) {
+#else
   if (NS_FAILED(aStatusCode) && !mRecvdHttpUpgradeTransport) {
+#endif
     AbortSession(aStatusCode);
   }
 
@@ -4366,7 +4397,11 @@ WebSocketChannel::OnInputStreamReady(nsIAsyncInputStream* aStream) {
       return rv;
     }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_net_wsc5_input_is_closed(count) != 0) {
+#else
     if (count == 0) {
+#endif
       AbortSession(NS_BASE_STREAM_CLOSED);
       return NS_OK;
     }
@@ -4395,7 +4430,12 @@ WebSocketChannel::OnOutputStreamReady(nsIAsyncOutputStream* aStream) {
 
   if (!mCurrentOut) PrimeNewOutgoingMessage();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  while (fb_net_wsc5_output_loop_continue(mCurrentOut ? 1u : 0u,
+                                          mSocketOut ? 1u : 0u) != 0) {
+#else
   while (mCurrentOut && mSocketOut) {
+#endif
     const char* sndBuf;
     uint32_t toSend;
     uint32_t amtSent;
@@ -4409,7 +4449,12 @@ WebSocketChannel::OnOutputStreamReady(nsIAsyncOutputStream* aStream) {
            toSend));
     } else {
       sndBuf = (char*)mCurrentOut->BeginReading() + mCurrentOutSent;
+#ifdef MOZ_FIREBLOOD_GECKO
+      toSend = fb_net_wsc5_output_to_send(
+          static_cast<uint32_t>(mCurrentOut->Length()), mCurrentOutSent);
+#else
       toSend = mCurrentOut->Length() - mCurrentOutSent;
+#endif
       if (toSend > 0) {
         LOG(
             ("WebSocketChannel::OnOutputStreamReady [%p]: "
@@ -4438,7 +4483,11 @@ WebSocketChannel::OnOutputStreamReady(nsIAsyncOutputStream* aStream) {
     }
 
     if (mHdrOut) {
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (fb_net_wsc5_output_done(amtSent, toSend) != 0) {
+#else
       if (amtSent == toSend) {
+#endif
         mHdrOut = nullptr;
         mHdrOutToSend = 0;
       } else {
