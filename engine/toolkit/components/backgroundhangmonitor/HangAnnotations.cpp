@@ -8,6 +8,9 @@
 #include "mozilla/DebugOnly.h"
 #include "nsXULAppAPI.h"
 #include "mozilla/BackgroundHangMonitor.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -38,7 +41,11 @@ void BackgroundHangAnnotations::AddAnnotation(const nsString& aName,
 
 void BackgroundHangAnnotations::AddAnnotation(const nsString& aName,
                                               const bool aData) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_han_bool_flag(aData)) {
+#else
   if (aData) {
+#endif
     AppendElement(HangAnnotation(aName, u"true"_ns));
   } else {
     AppendElement(HangAnnotation(aName, u"false"_ns));
@@ -51,22 +58,35 @@ BackgroundHangAnnotators::BackgroundHangAnnotators()
 }
 
 BackgroundHangAnnotators::~BackgroundHangAnnotators() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_media_han_is_empty(mAnnotators.empty()));
+#else
   MOZ_ASSERT(mAnnotators.empty());
+#endif
   MOZ_COUNT_DTOR(BackgroundHangAnnotators);
 }
 
 bool BackgroundHangAnnotators::Register(BackgroundHangAnnotator& aAnnotator) {
   MutexAutoLock lock(mMutex);
   auto result = mAnnotators.insert(&aAnnotator);
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_han_inserted(result.second) != 0;
+#else
   return result.second;
+#endif
 }
 
 bool BackgroundHangAnnotators::Unregister(BackgroundHangAnnotator& aAnnotator) {
   MutexAutoLock lock(mMutex);
   DebugOnly<std::set<BackgroundHangAnnotator*>::size_type> numErased;
   numErased = mAnnotators.erase(&aAnnotator);
+#ifdef MOZ_FIREBLOOD_GECKO
+  MOZ_ASSERT(fb_media_han_erased_one(static_cast<uint64_t>(numErased == 1)));
+  return !fb_media_han_has_annotators(mAnnotators.empty());
+#else
   MOZ_ASSERT(numErased == 1);
   return mAnnotators.empty();
+#endif
 }
 
 BackgroundHangAnnotations BackgroundHangAnnotators::GatherAnnotations() {

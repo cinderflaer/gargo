@@ -4,6 +4,9 @@
 
 #include "nsString.h"
 #include "mozilla/uniffi/OwnedRustBuffer.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::uniffi {
 
@@ -21,12 +24,19 @@ OwnedRustBuffer OwnedRustBuffer::FromArrayBuffer(
         RustCallStatus status{};
         RustBuffer buf =
             uniffi_rustbuffer_alloc(static_cast<uint64_t>(bufLen), &status);
+#ifdef MOZ_FIREBLOOD_GECKO
+        buf.len = fb_media_orb_copy_len(bufLen);
+
+        MOZ_RELEASE_ASSERT(fb_media_orb_alloc_ok(status.code),
+                           "uniffi_rustbuffer_alloc cannot fail in Gecko");
+#else
         buf.len = bufLen;
 
         // uniffi_rustbuffer_alloc cannot fail within gecko as we build with
         // `panic=abort`, and allocations default to infallible.
         MOZ_RELEASE_ASSERT(status.code == 0,
                            "uniffi_rustbuffer_alloc cannot fail in Gecko");
+#endif
         memcpy(buf.data, aData.Elements(), bufLen);
         return OwnedRustBuffer(buf);
       });
@@ -37,7 +47,11 @@ OwnedRustBuffer::OwnedRustBuffer(OwnedRustBuffer&& aOther) : mBuf(aOther.mBuf) {
 }
 
 OwnedRustBuffer& OwnedRustBuffer::operator=(OwnedRustBuffer&& aOther) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_orb_should_free_other(&aOther == this)) {
+#else
   if (&aOther != this) {
+#endif
     FreeData();
   }
   mBuf = aOther.mBuf;
@@ -46,11 +60,19 @@ OwnedRustBuffer& OwnedRustBuffer::operator=(OwnedRustBuffer&& aOther) {
 }
 
 void OwnedRustBuffer::FreeData() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_orb_should_free_data(IsValid())) {
+    RustCallStatus status{};
+    uniffi_rustbuffer_free(mBuf, &status);
+    MOZ_RELEASE_ASSERT(fb_media_orb_free_ok(status.code),
+                       "Freeing a rustbuffer should never fail");
+#else
   if (IsValid()) {
     RustCallStatus status{};
     uniffi_rustbuffer_free(mBuf, &status);
     MOZ_RELEASE_ASSERT(status.code == 0,
                        "Freeing a rustbuffer should never fail");
+#endif
     mBuf = {0};
   }
 }
@@ -74,7 +96,11 @@ void OwnedRustBuffer::IntoArrayBuffer(JSContext* aCx,
 
   JS::Rooted<JSObject*> obj(
       aCx, JS::NewExternalArrayBuffer(aCx, len, std::move(dataPtr)));
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_orb_has_obj(obj != nullptr)) {
+#else
   if (!obj) {
+#endif
     aError.NoteJSContextException(aCx);
     return;
   }

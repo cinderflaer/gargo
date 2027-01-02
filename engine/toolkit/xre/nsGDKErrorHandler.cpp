@@ -19,6 +19,9 @@
 #endif
 
 #include "prenv.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 /* See https://bugzilla.gnome.org/show_bug.cgi?id=629608#c8
  *
@@ -30,7 +33,12 @@
 static void GdkErrorHandler(const gchar* log_domain, GLogLevelFlags log_level,
                             const gchar* message, gpointer user_data) {
 #ifdef MOZ_X11
+#  ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_gdkh_is_x11_msg(
+          strstr(message, "X Window System error") != nullptr)) {
+#  else
   if (strstr(message, "X Window System error")) {
+#  endif
     XErrorEvent event;
     nsDependentCString buffer(message);
     char* endptr;
@@ -41,20 +49,33 @@ static void GdkErrorHandler(const gchar* log_domain, GLogLevelFlags log_level,
      */
     constexpr auto serialString = "(Details: serial "_ns;
     int32_t start = buffer.Find(serialString);
+#  ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_media_gdkh_found_offset(start, kNotFound)) {
+#  else
     if (start == kNotFound) {
+#  endif
       MOZ_CRASH_UNSAFE(message);
     }
 
     start += serialString.Length();
     errno = 0;
     event.serial = strtol(buffer.BeginReading() + start, &endptr, 10);
+#  ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_gdkh_has_errno(errno)) {
+#  else
     if (errno) {
+#  endif
       MOZ_CRASH_UNSAFE(message);
     }
 
     constexpr auto errorCodeString = " error_code "_ns;
+#  ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_media_gdkh_has_prefix(StringBeginsWith(
+            Substring(endptr, buffer.EndReading()), errorCodeString))) {
+#  else
     if (!StringBeginsWith(Substring(endptr, buffer.EndReading()),
                           errorCodeString)) {
+#  endif
       MOZ_CRASH_UNSAFE(message);
     }
 
@@ -109,7 +130,11 @@ void InstallGdkErrorHandler() {
                                      G_LOG_FLAG_RECURSION),
                     GdkErrorHandler, nullptr);
 #ifdef MOZ_X11
+#  ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_gdkh_has_sync_env(PR_GetEnv("MOZ_X_SYNC") != nullptr)) {
+#  else
   if (PR_GetEnv("MOZ_X_SYNC")) {
+#  endif
     XSynchronize(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()), X11True);
   }
 #endif

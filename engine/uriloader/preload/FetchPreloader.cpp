@@ -25,6 +25,9 @@
 #include "nsNetUtil.h"
 #include "nsStringStream.h"
 #include "nsIDocShell.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 
@@ -60,7 +63,11 @@ nsresult FetchPreloader::OpenChannel(const PreloadHashKey& aKey, nsIURI* aURI,
   nsCOMPtr<nsILoadGroup> loadGroup = aDocument->GetDocumentLoadGroup();
   nsCOMPtr<nsPIDOMWindowOuter> window = aDocument->GetWindow();
   nsCOMPtr<nsIInterfaceRequestor> prompter;
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_fprl_has_window(window != nullptr)) {
+#else
   if (window) {
+#endif
     nsIDocShell* docshell = window->GetDocShell();
     prompter = do_QueryInterface(docshell);
   }
@@ -125,7 +132,11 @@ nsresult FetchPreloader::CreateChannel(
   }
 
   if (nsCOMPtr<nsITimedChannel> timedChannel = do_QueryInterface(channel)) {
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_fprl_has_early_hints(aEarlyHintPreloaderId)) {
+#else
     if (aEarlyHintPreloaderId) {
+#endif
       timedChannel->SetInitiatorType(u"early-hints"_ns);
     } else {
       timedChannel->SetInitiatorType(u"link"_ns);
@@ -147,7 +158,11 @@ void FetchPreloader::AdjustPriority(nsIChannel* aChannel,
 
 nsresult FetchPreloader::CheckContentPolicy(nsIURI* aURI,
                                             dom::Document* aDocument) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_fprl_has_document(aDocument != nullptr)) {
+#else
   if (!aDocument) {
+#endif
     return NS_OK;
   }
 
@@ -158,7 +173,12 @@ nsresult FetchPreloader::CheckContentPolicy(nsIURI* aURI,
   int16_t shouldLoad = nsIContentPolicy::ACCEPT;
   nsresult rv = NS_CheckContentLoadPolicy(aURI, secCheckLoadInfo, &shouldLoad,
                                           nsContentUtils::GetContentPolicy());
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_fprl_policy_accepted(NS_SUCCEEDED(rv),
+                                    NS_CP_ACCEPTED(shouldLoad))) {
+#else
   if (NS_SUCCEEDED(rv) && NS_CP_ACCEPTED(shouldLoad)) {
+#endif
     return NS_OK;
   }
 
@@ -168,7 +188,11 @@ nsresult FetchPreloader::CheckContentPolicy(nsIURI* aURI,
 // PreloaderBase
 
 nsresult FetchPreloader::AsyncConsume(nsIStreamListener* aListener) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_fprl_can_consume(NS_FAILED(mAsyncConsumeResult))) {
+#else
   if (NS_FAILED(mAsyncConsumeResult)) {
+#endif
     // Already being consumed or failed to open.
     return mAsyncConsumeResult;
   }
@@ -176,7 +200,11 @@ nsresult FetchPreloader::AsyncConsume(nsIStreamListener* aListener) {
   // Prevent duplicate calls.
   mAsyncConsumeResult = NS_ERROR_NOT_AVAILABLE;
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_fprl_has_listener(mConsumeListener != nullptr)) {
+#else
   if (!mConsumeListener) {
+#endif
     // Called before we are getting response from the channel.
     mConsumeListener = aListener;
   } else {
@@ -226,7 +254,11 @@ NS_IMETHODIMP FetchPreloader::OnStopRequest(nsIRequest* request,
   if (nsCOMPtr<nsIHttpChannel> httpChannel = do_QueryInterface(request)) {
     uint32_t responseStatus = 0;
     (void)httpChannel->GetResponseStatus(&responseStatus);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (!fb_media_fprl_is_2xx_status(responseStatus)) {
+#else
     if (responseStatus / 100 != 2) {
+#endif
       status = NS_ERROR_FAILURE;
     }
   }

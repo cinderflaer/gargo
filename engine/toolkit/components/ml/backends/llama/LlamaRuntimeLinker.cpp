@@ -11,6 +11,9 @@
 #include "nsXPCOMPrivate.h"
 #include "nsXULAppAPI.h"
 #include "prlink.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #if defined(XP_MACOSX) && defined(__x86_64__)
 #  include "nsCocoaFeatures.h"
@@ -36,6 +39,22 @@ Atomic<LlamaRuntimeLinker::LinkStatus> LlamaRuntimeLinker::sLinkStatus{
 // here rather than by each backend instance from its own thread.
 static void LlamaLogCallback(ggml_log_level aLevel, const char* aText,
                              void* /* aUserData */) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  uint32_t cls = fb_media_lrl_log_level_class(static_cast<uint32_t>(aLevel));
+  if (cls == GGML_LOG_LEVEL_NONE) {
+    MOZ_LOG(gLlamaBackendLog, LogLevel::Disabled, ("%s", aText));
+  } else if (cls == GGML_LOG_LEVEL_DEBUG) {
+    MOZ_LOG(gLlamaBackendLog, LogLevel::Debug, ("%s", aText));
+  } else if (cls == GGML_LOG_LEVEL_INFO) {
+    MOZ_LOG(gLlamaBackendLog, LogLevel::Info, ("%s", aText));
+  } else if (cls == GGML_LOG_LEVEL_WARN) {
+    MOZ_LOG(gLlamaBackendLog, LogLevel::Warning, ("%s", aText));
+  } else if (cls == GGML_LOG_LEVEL_ERROR) {
+    MOZ_LOG(gLlamaBackendLog, LogLevel::Error, ("%s", aText));
+  } else {
+    MOZ_LOG(gLlamaBackendLog, LogLevel::Verbose, ("%s", aText));
+  }
+#else
   switch (aLevel) {
     case GGML_LOG_LEVEL_NONE:
       MOZ_LOG(gLlamaBackendLog, LogLevel::Disabled, ("%s", aText));
@@ -57,6 +76,7 @@ static void LlamaLogCallback(ggml_log_level aLevel, const char* aText,
       MOZ_LOG(gLlamaBackendLog, LogLevel::Verbose, ("%s", aText));
       break;
   }
+#endif
 }
 
 static PRLibrary* LoadLlamaLib(nsIFile* aFile) {
@@ -101,7 +121,11 @@ static PRLibrary* LoadLlamaLib(nsIFile* aFile) {
 }
 
 LlamaLibWrapper::LinkResult LlamaLibWrapper::Link() {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_lrl_has_lib(mLlamaLib != nullptr)) {
+#else
   if (!mLlamaLib) {
+#endif
     Unlink();
     return LinkResult::NoProvidedLib;
   }
@@ -141,12 +165,25 @@ bool LlamaRuntimeLinker::Init() {
   static StaticMutex sInitMutex MOZ_UNANNOTATED;
   StaticMutexAutoLock lock(sInitMutex);
   // Quick return if already initialized
+#ifdef MOZ_FIREBLOOD_GECKO
+  int32_t st = fb_media_lrl_link_status_state(
+      static_cast<uint32_t>(sLinkStatus),
+      static_cast<uint32_t>(LinkStatus_SUCCEEDED),
+      static_cast<uint32_t>(LinkStatus_FAILED));
+  if (st == 1) {
+    return true;
+  }
+  if (st == -1) {
+    return false;
+  }
+#else
   if (sLinkStatus == LinkStatus_SUCCEEDED) {
     return true;
   }
   if (sLinkStatus == LinkStatus_FAILED) {
     return false;
   }
+#endif
 
   LOG(LogLevel::Debug, "Initializing llama runtime linker");
 
@@ -160,7 +197,11 @@ bool LlamaRuntimeLinker::Init() {
   PathString path =
       GetLibraryFilePathname(XUL_DLL, (PRFuncPtr)&LlamaRuntimeLinker::Init);
 #endif
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_lrl_has_path(static_cast<uint64_t>(path.Length()))) {
+#else
   if (path.IsEmpty()) {
+#endif
     LOG(LogLevel::Error, "Failed to get library path");
     return false;
   }
@@ -203,7 +244,13 @@ bool LlamaRuntimeLinker::Init() {
   }
 
   LlamaLibWrapper::LinkResult res = sLlamaLib.Link();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_lrl_link_succeeded(
+          static_cast<uint32_t>(res),
+          static_cast<uint32_t>(LlamaLibWrapper::LinkResult::Success))) {
+#else
   if (res != LlamaLibWrapper::LinkResult::Success) {
+#endif
     LOG(LogLevel::Error, "Failed to link llama library: %d", (int)res);
     return false;
   }
@@ -219,11 +266,19 @@ bool LlamaRuntimeLinker::Init() {
   bool disableMetal = XRE_IsContentProcess();
 #  if defined(__x86_64__)
   // ggml Metal kernels assume SIMD widths that Intel Mac GPUs do not guarantee.
-  disableMetal = disableMetal || !nsCocoaFeatures::ProcessIsRosettaTranslated();
+  bool rosettaFlag = !nsCocoaFeatures::ProcessIsRosettaTranslated();
+#  else
+  bool rosettaFlag = false;
 #  endif
-  if (disableMetal) {
+#  ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_media_lrl_should_disable_metal(disableMetal, rosettaFlag)) {
     sLlamaLib.ggml_backend_metal_disable();
   }
+#  else
+  if (disableMetal || rosettaFlag) {
+    sLlamaLib.ggml_backend_metal_disable();
+  }
+#  endif
 #endif
 
   sLinkStatus = LinkStatus_SUCCEEDED;

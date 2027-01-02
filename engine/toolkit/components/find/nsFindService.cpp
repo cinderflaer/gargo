@@ -9,12 +9,22 @@
  */
 
 #include "nsFindService.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 nsFindService::nsFindService()
+#ifdef MOZ_FIREBLOOD_GECKO
+    : mFindBackwards(fb_media_fns_default_backwards() != 0),
+      mWrapFind(fb_media_fns_default_wrap() != 0),
+      mEntireWord(fb_media_fns_default_entire_word() != 0),
+      mMatchCase(fb_media_fns_default_match_case() != 0) {}
+#else
     : mFindBackwards(false),
       mWrapFind(true),
       mEntireWord(false),
       mMatchCase(false) {}
+#endif
 
 nsFindService::~nsFindService() = default;
 
@@ -40,8 +50,15 @@ NS_IMETHODIMP nsFindService::SetReplaceString(const nsAString& aReplaceString) {
 }
 
 NS_IMETHODIMP nsFindService::GetFindBackwards(bool* aFindBackwards) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  NS_ENSURE_ARG_POINTER(fb_media_fns_has_out_ptr(aFindBackwards != nullptr)
+                            ? aFindBackwards
+                            : nullptr);
+  *aFindBackwards = fb_media_fns_bool_val(mFindBackwards) != 0;
+#else
   NS_ENSURE_ARG_POINTER(aFindBackwards);
   *aFindBackwards = mFindBackwards;
+#endif
   return NS_OK;
 }
 NS_IMETHODIMP nsFindService::SetFindBackwards(bool aFindBackwards) {

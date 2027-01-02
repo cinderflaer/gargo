@@ -8,6 +8,9 @@
 #include "mozilla/UniquePtr.h"
 
 #include "RemoteUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #ifdef IS_BIG_ENDIAN
 #  define TO_LITTLE_ENDIAN32(x)                               \
@@ -40,7 +43,13 @@ mozilla::UniquePtr<char[]> ConstructCommandLine(int32_t argc, const char** argv,
                                                 const char* aStartupToken,
                                                 int* aCommandLineLength) {
   char cwdbuf[MAX_PATH];
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!fb_media_rmu_has_cwd(getcwd(cwdbuf, MAX_PATH) != nullptr)) {
+    return nullptr;
+  }
+#else
   if (!getcwd(cwdbuf, MAX_PATH)) return nullptr;
+#endif
 
   // the commandline property is constructed as an array of int32_t
   // followed by a series of null-terminated strings:
@@ -53,17 +62,33 @@ mozilla::UniquePtr<char[]> ConstructCommandLine(int32_t argc, const char** argv,
   int32_t argvlen = strlen(cwdbuf);
   for (int i = 0; i < argc; ++i) {
     int32_t len = strlen(argv[i]);
+#ifdef MOZ_FIREBLOOD_GECKO
+    if (fb_media_rmu_need_startup_token(i, aStartupToken != nullptr)) {
+#else
     if (i == 0 && aStartupToken) {
+#endif
       len += sizeof(startupTokenPrefix) - 1 + strlen(aStartupToken);
     }
     argvlen += len;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  size_t allocBytes = static_cast<size_t>(fb_media_rmu_calc_buf_size(
+      static_cast<uint64_t>(argvlen), static_cast<uint64_t>(argc)));
+  auto buffer = std::make_unique<char[]>(allocBytes);
+#else
   auto buffer = std::make_unique<char[]>(argvlen + argc + 1 +
                                          sizeof(int32_t) * (argc + 1));
+#endif
 
   int32_t* bufferInt = reinterpret_cast<int32_t*>(buffer.get());
+#ifdef MOZ_FIREBLOOD_GECKO
+  bufferInt[0] = fb_media_rmu_has_args(argc)
+                     ? TO_LITTLE_ENDIAN32(fb_media_rmu_to_le32(argc))
+                     : 0;
+#else
   bufferInt[0] = TO_LITTLE_ENDIAN32(argc);
+#endif
 
   char* bufend = reinterpret_cast<char*>(bufferInt + argc + 1);
 
