@@ -3271,6 +3271,13 @@ void nsRFPService::GetMediaDeviceGroup(nsString& aGroup,
 uint16_t nsRFPService::ViewportSizeToAngle(int32_t aWidth, int32_t aHeight) {
   // Note that, if screen is square, we return portrait-primary.
   // That's why we use > on non-android and >= on Android.
+#ifdef MOZ_FIREBLOOD_GECKO
+#  ifdef MOZ_WIDGET_ANDROID
+  return fb_media_rfp_viewport_size_to_angle(aWidth, aHeight, 1);
+#  else
+  return fb_media_rfp_viewport_size_to_angle(aWidth, aHeight, 0);
+#  endif
+#else
 #ifdef MOZ_WIDGET_ANDROID
   bool neutral = aHeight >= aWidth;
 #else
@@ -3280,6 +3287,7 @@ uint16_t nsRFPService::ViewportSizeToAngle(int32_t aWidth, int32_t aHeight) {
     return 0;
   }
   return 90;
+#endif
 }
 
 /* static */
@@ -3439,6 +3447,9 @@ bool nsRFPService::IsWebCodecsRFPTargetEnabled(JSContext* aCx) {
 }
 
 uint32_t nsRFPService::CollapseMaxTouchPoints(uint32_t aMaxTouchPoints) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_rfp_collapse_max_touch_points(aMaxTouchPoints);
+#else
   if (aMaxTouchPoints <= 1) {
     return aMaxTouchPoints;
   }
@@ -3446,6 +3457,7 @@ uint32_t nsRFPService::CollapseMaxTouchPoints(uint32_t aMaxTouchPoints) {
   // collapse them all to 5. A minority of devices (mostly desktop devices)
   // will report uncommon values like 2, 3, 8, etc
   return 5;
+#endif
 }
 
 /* static */

@@ -12,6 +12,9 @@
 #endif
 
 #include "prenv.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 #include "nsIAppShell.h"
 #include "nsIToolkitProfile.h"
@@ -212,6 +215,21 @@ namespace {
 
 int GetDebugChildPauseTime() {
   auto pauseStr = PR_GetEnv("MOZ_DEBUG_CHILD_PAUSE");
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t hasEnv = (pauseStr && *pauseStr) ? 1 : 0;
+  const int32_t parsedPause = hasEnv ? atoi(pauseStr) : 0;
+#  if defined(XP_WIN)
+  const int32_t isWin = 1;
+#  else
+  const int32_t isWin = 0;
+#  endif
+#  ifdef XP_UNIX
+  const int32_t isUnix = 1;
+#  else
+  const int32_t isUnix = 0;
+#  endif
+  return fb_media_xre_normalize_child_pause(hasEnv, parsedPause, isWin, isUnix);
+#else
   if (pauseStr && *pauseStr) {
     int pause = atoi(pauseStr);
     if (pause != 1) {  // must be !=1 since =1 enables the default pause time
@@ -227,6 +245,7 @@ int GetDebugChildPauseTime() {
   return 10000;  // milliseconds
 #else
   return 0;
+#endif
 #endif
 }
 

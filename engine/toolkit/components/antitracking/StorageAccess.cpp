@@ -29,6 +29,9 @@
 #include "AntiTrackingLog.h"
 #include "ContentBlockingAllowList.h"
 #include "mozIThirdPartyUtil.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 using namespace mozilla::dom;
@@ -382,11 +385,29 @@ StorageAccess StorageAllowedForServiceWorker(
 }
 
 bool ShouldPartitionStorage(StorageAccess aAccess) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_at_should_partition_access(
+             static_cast<int32_t>(aAccess),
+             static_cast<int32_t>(StorageAccess::ePartitionTrackersOrDeny),
+             static_cast<int32_t>(StorageAccess::ePartitionForeignOrDeny)) != 0;
+#else
   return aAccess == StorageAccess::ePartitionTrackersOrDeny ||
          aAccess == StorageAccess::ePartitionForeignOrDeny;
+#endif
 }
 
 bool ShouldPartitionStorage(uint32_t aRejectedReason) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_at_should_partition_reason(
+             aRejectedReason,
+             static_cast<uint32_t>(
+                 nsIWebProgressListener::STATE_COOKIES_BLOCKED_TRACKER),
+             static_cast<uint32_t>(
+                 nsIWebProgressListener::STATE_COOKIES_BLOCKED_SOCIALTRACKER),
+             static_cast<uint32_t>(
+                 nsIWebProgressListener::STATE_COOKIES_PARTITIONED_FOREIGN)) !=
+         0;
+#else
   return aRejectedReason ==
              static_cast<uint32_t>(
                  nsIWebProgressListener::STATE_COOKIES_BLOCKED_TRACKER) ||
@@ -396,6 +417,7 @@ bool ShouldPartitionStorage(uint32_t aRejectedReason) {
          aRejectedReason ==
              static_cast<uint32_t>(
                  nsIWebProgressListener::STATE_COOKIES_PARTITIONED_FOREIGN);
+#endif
 }
 
 bool StoragePartitioningEnabled(StorageAccess aAccess,

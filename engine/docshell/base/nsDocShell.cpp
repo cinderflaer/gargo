@@ -13089,8 +13089,15 @@ bool nsDocShell::HasUnloadedParent() {
 
 /* static */
 bool nsDocShell::ShouldUpdateGlobalHistory(uint32_t aLoadType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_ds_should_update_global_history(
+             aLoadType, static_cast<uint32_t>(LOAD_BYPASS_HISTORY),
+             static_cast<uint32_t>(LOAD_ERROR_PAGE),
+             static_cast<uint32_t>(LOAD_CMD_HISTORY)) != 0;
+#else
   return !(aLoadType == LOAD_BYPASS_HISTORY || aLoadType == LOAD_ERROR_PAGE ||
            aLoadType & LOAD_CMD_HISTORY);
+#endif
 }
 
 void nsDocShell::UpdateGlobalHistoryTitle(nsIURI* aURI) {

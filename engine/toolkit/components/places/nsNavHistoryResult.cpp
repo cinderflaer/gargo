@@ -293,14 +293,23 @@ bool isQuerySearchTermsMatching(const RefPtr<nsNavHistoryQuery>& aQuery,
 
 // Emulate string comparison (used for sorting) for PRTime and int.
 inline int32_t ComparePRTime(PRTime a, PRTime b) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_places_compare_prtime(static_cast<int64_t>(a),
+                                        static_cast<int64_t>(b));
+#else
   if (a == b) {
     return 0;
   }
   return a < b ? -1 : 1;
+#endif
 }
 inline int32_t CompareIntegers(uint32_t a, uint32_t b) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_places_compare_u32(a, b);
+#else
   // These are unlikely to overflow, so just cast for now.
   return static_cast<int32_t>(a) - static_cast<int32_t>(b);
+#endif
 }
 
 }  // anonymous namespace

@@ -18,6 +18,9 @@
 #include "mozilla/dom/ProcessIsolation.h"
 #include "nsFocusManager.h"
 #include "nsTHashMap.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla::dom {
 
@@ -75,14 +78,22 @@ static uint64_t GenerateBrowsingContextGroupId(uint64_t aFlags) {
   uint64_t id = sNextBrowsingContextGroupId++;
   MOZ_RELEASE_ASSERT(id < (uint64_t(1) << kBrowsingContextGroupIdBits));
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_bcg_pack_id(childId, id, aFlags);
+#else
   return (childId << (kBrowsingContextGroupIdBits +
                       kBrowsingContextGroupIdFlagBits)) |
          (id << kBrowsingContextGroupIdFlagBits) | aFlags;
+#endif
 }
 
 // Extract flags from the given ID.
 static uint64_t GetBrowsingContextGroupIdFlags(uint64_t aId) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_bcg_id_flags(aId);
+#else
   return aId & ((uint64_t(1) << kBrowsingContextGroupIdFlagBits) - 1);
+#endif
 }
 
 uint64_t BrowsingContextGroup::CreateId(bool aPotentiallyCrossOriginIsolated) {

@@ -180,6 +180,13 @@ static ClientInfo* CreateClientInfo() {
 static bool IsAllowedOnCurrentPlatform(uint32_t aThreatType) {
   PlatformType platform = GetPlatformType();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_uc_is_allowed_on_platform(
+             aThreatType, platform == ANDROID_PLATFORM ? 1 : 0,
+             static_cast<uint32_t>(POTENTIALLY_HARMFUL_APPLICATION),
+             static_cast<uint32_t>(MALICIOUS_BINARY),
+             static_cast<uint32_t>(CSD_DOWNLOAD_WHITELIST)) != 0;
+#else
   switch (aThreatType) {
     case POTENTIALLY_HARMFUL_APPLICATION:
       // Bug 1388582 - Google server would respond 404 error if the request
@@ -193,6 +200,7 @@ static bool IsAllowedOnCurrentPlatform(uint32_t aThreatType) {
   }
   // We allow every threat type not listed in the switch cases.
   return true;
+#endif
 }
 
 }  // end of namespace safebrowsing.

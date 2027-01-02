@@ -27,6 +27,9 @@
 #include "mozilla/dom/PlacesBookmarkTitle.h"
 #include "mozilla/dom/PlacesObservers.h"
 #include "mozilla/dom/PlacesVisit.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 using namespace mozilla;
 
@@ -52,11 +55,24 @@ namespace {
 
 // Returns the sync change counter increment for a change source constant.
 inline int64_t DetermineSyncChangeDelta(uint16_t aSource) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_places_sync_change_delta(
+      aSource, static_cast<uint16_t>(nsINavBookmarksService::SOURCE_SYNC));
+#else
   return aSource == nsINavBookmarksService::SOURCE_SYNC ? 0 : 1;
+#endif
 }
 
 // Returns the sync status for a new item inserted by a change source.
 inline int32_t DetermineInitialSyncStatus(uint16_t aSource) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_media_places_initial_sync_status(
+      aSource, static_cast<uint16_t>(nsINavBookmarksService::SOURCE_SYNC),
+      static_cast<uint16_t>(nsINavBookmarksService::SOURCE_RESTORE_ON_STARTUP),
+      static_cast<int32_t>(nsINavBookmarksService::SYNC_STATUS_NORMAL),
+      static_cast<int32_t>(nsINavBookmarksService::SYNC_STATUS_UNKNOWN),
+      static_cast<int32_t>(nsINavBookmarksService::SYNC_STATUS_NEW));
+#else
   if (aSource == nsINavBookmarksService::SOURCE_SYNC) {
     return nsINavBookmarksService::SYNC_STATUS_NORMAL;
   }
@@ -64,6 +80,7 @@ inline int32_t DetermineInitialSyncStatus(uint16_t aSource) {
     return nsINavBookmarksService::SYNC_STATUS_UNKNOWN;
   }
   return nsINavBookmarksService::SYNC_STATUS_NEW;
+#endif
 }
 
 // Indicates whether an item has been uploaded to the server and

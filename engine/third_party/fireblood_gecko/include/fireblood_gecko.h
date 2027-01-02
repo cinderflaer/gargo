@@ -18967,6 +18967,56 @@ uint32_t fb_dom_anim_keyframe_prop_kind_u16(const uint16_t* src_ptr, uint64_t sr
 uint32_t fb_dom_anim_is_auto_u8(const uint8_t* src_ptr, uint64_t src_len);
 uint32_t fb_dom_xpath_node_type_u16(const uint16_t* src_ptr, uint64_t src_len);
 
+/* Wave 21: pure numeric/value/bitwise media/toolkit/docshell helpers */
+uint64_t fb_media_bcg_pack_id(uint64_t child_id, uint64_t id, uint64_t flags);
+uint64_t fb_media_bcg_id_flags(uint64_t id);
+int64_t fb_media_places_sync_change_delta(uint16_t source, uint16_t source_sync);
+int32_t fb_media_places_initial_sync_status(
+    uint16_t source,
+    uint16_t source_sync,
+    uint16_t source_restore,
+    int32_t status_normal,
+    int32_t status_unknown,
+    int32_t status_new);
+int32_t fb_media_places_compare_prtime(int64_t a, int64_t b);
+int32_t fb_media_places_compare_u32(uint32_t a, uint32_t b);
+int32_t fb_media_at_should_partition_access(
+    int32_t access,
+    int32_t part_trackers,
+    int32_t part_foreign);
+int32_t fb_media_at_should_partition_reason(
+    uint32_t reason,
+    uint32_t r_tracker,
+    uint32_t r_social,
+    uint32_t r_foreign);
+int32_t fb_media_uc_is_allowed_on_platform(
+    uint32_t threat_type,
+    int32_t is_android,
+    uint32_t pha,
+    uint32_t malicious,
+    uint32_t csd_whitelist);
+int32_t fb_media_xre_normalize_child_pause(
+    int32_t has_env,
+    int32_t parsed_pause,
+    int32_t is_win,
+    int32_t is_unix);
+int32_t fb_media_ds_should_update_session_history(
+    uint32_t load_type,
+    uint32_t cmd_reload,
+    int32_t is_force_reload,
+    int32_t is_subframe,
+    int32_t should_update_global);
+int32_t fb_media_ds_should_update_global_history(
+    uint32_t load_type,
+    uint32_t bypass_history,
+    uint32_t error_page,
+    uint32_t cmd_history);
+uint16_t fb_media_rfp_viewport_size_to_angle(
+    int32_t width,
+    int32_t height,
+    int32_t is_android);
+uint32_t fb_media_rfp_collapse_max_touch_points(uint32_t max_touch_points);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

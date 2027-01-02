@@ -4655,9 +4655,23 @@ void BrowsingContext::SetChildSHistory(ChildSHistory* aChildSHistory) {
 bool BrowsingContext::ShouldUpdateSessionHistory(uint32_t aLoadType) {
   // We don't update session history on reload unless we're loading
   // an iframe in shift-reload case.
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t shouldGlobal =
+      nsDocShell::ShouldUpdateGlobalHistory(aLoadType) ? 1 : 0;
+  const int32_t isForce =
+      (shouldGlobal && (aLoadType & nsIDocShell::LOAD_CMD_RELOAD) &&
+       IsForceReloadType(aLoadType))
+          ? 1
+          : 0;
+  const int32_t isSub = (isForce && IsSubframe()) ? 1 : 0;
+  return fb_media_ds_should_update_session_history(
+             aLoadType, static_cast<uint32_t>(nsIDocShell::LOAD_CMD_RELOAD),
+             isForce, isSub, shouldGlobal) != 0;
+#else
   return nsDocShell::ShouldUpdateGlobalHistory(aLoadType) &&
          (!(aLoadType & nsIDocShell::LOAD_CMD_RELOAD) ||
           (IsForceReloadType(aLoadType) && IsSubframe()));
+#endif
 }
 
 bool BrowsingContext::CheckNavigationRateLimit(CallerType aCallerType) {
