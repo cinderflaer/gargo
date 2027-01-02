@@ -779,6 +779,12 @@ bool nsHttpResponseHead::MustValidate() {
 
   // Some response codes are cacheable, but the rest are not. This switch should
   // stay in sync with the list in nsHttpChannel::ContinueProcessResponse3
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_http_status_must_validate(mStatus) == 1) {
+    LOG(("Must validate since response is an uncacheable error page\n"));
+    return true;
+  }
+#else
   switch (mStatus) {
       // Success codes
     case 200:
@@ -809,6 +815,7 @@ bool nsHttpResponseHead::MustValidate() {
       LOG(("Must validate since response is an uncacheable error page\n"));
       return true;
   }
+#endif
 
   // The no-cache response header indicates that we must validate this
   // cached response before reusing.
@@ -853,6 +860,12 @@ bool nsHttpResponseHead::StaleWhileRevalidate(uint32_t now,
                                               uint32_t expiration) {
   RecursiveMutexAutoLock monitor(mRecursiveMutex);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_http_stale_while_revalidate(
+             now, expiration,
+             mCacheControlStaleWhileRevalidateSet ? 1u : 0u,
+             mCacheControlStaleWhileRevalidate) == 1;
+#else
   if (expiration <= 0 || !mCacheControlStaleWhileRevalidateSet) {
     return false;
   }
@@ -867,6 +880,7 @@ bool nsHttpResponseHead::StaleWhileRevalidate(uint32_t now,
   }
 
   return now <= stallValidUntil.value();
+#endif
 }
 
 bool nsHttpResponseHead::IsResumable() {

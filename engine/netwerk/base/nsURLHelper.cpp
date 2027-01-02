@@ -1650,6 +1650,31 @@ void URLParams::ParseInput(const nsACString& aInput) {
 }
 
 void URLParams::SerializeString(const nsACString& aInput, nsACString& aValue) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const size_t srcLen = aInput.Length();
+    if (srcLen == 0) {
+      return;
+    }
+    if (srcLen <= 4096) {
+      const size_t baseLen = aValue.Length();
+      const size_t cap = srcLen * 3;
+      if (aValue.SetLength(baseLen + cap, mozilla::fallible)) {
+        uint64_t outLen = 0;
+        if (fb_url_form_encode(
+                reinterpret_cast<const uint8_t*>(aInput.BeginReading()),
+                static_cast<uint64_t>(srcLen),
+                reinterpret_cast<uint8_t*>(aValue.BeginWriting() + baseLen),
+                static_cast<uint64_t>(cap), &outLen) == 0 &&
+            outLen <= static_cast<uint64_t>(cap)) {
+          aValue.SetLength(baseLen + static_cast<size_t>(outLen));
+          return;
+        }
+        aValue.SetLength(baseLen);
+      }
+    }
+  }
+#endif
   const unsigned char* p = (const unsigned char*)aInput.BeginReading();
   const unsigned char* end = p + aInput.Length();
 

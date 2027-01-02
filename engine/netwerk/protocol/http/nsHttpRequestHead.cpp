@@ -396,6 +396,16 @@ bool nsHttpRequestHead::IsSafeMethod() const {
     return false;
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_is_safe_method(
+        reinterpret_cast<const uint8_t*>(mMethod.BeginReading()),
+        static_cast<uint64_t>(mMethod.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
   return (!strcmp(mMethod.get(), "PROPFIND") ||
           !strcmp(mMethod.get(), "REPORT") || !strcmp(mMethod.get(), "SEARCH"));
 }

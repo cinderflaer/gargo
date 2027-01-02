@@ -977,15 +977,27 @@ static constexpr auto kSanitizedHeaderValue = "******"_ns;
 
 static bool ShouldSanitizeHeaderValue(const nsACString& aName,
                                       const nsACString& aValue) {
-  return StaticPrefs::network_http_sanitize_headers_in_logs() &&
-         !aValue.IsEmpty() &&
-         (aName.LowerCaseEqualsLiteral("cookie") ||
-          aName.LowerCaseEqualsLiteral("set-cookie") ||
-          aName.LowerCaseEqualsLiteral("set-cookie2") ||
-          aName.LowerCaseEqualsLiteral("authorization") ||
-          aName.LowerCaseEqualsLiteral("proxy-authorization") ||
-          aName.LowerCaseEqualsLiteral("www-authenticate") ||
-          aName.LowerCaseEqualsLiteral("proxy-authenticate"));
+  if (!StaticPrefs::network_http_sanitize_headers_in_logs() ||
+      aValue.IsEmpty()) {
+    return false;
+  }
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_should_sanitize_header(
+        reinterpret_cast<const uint8_t*>(aName.BeginReading()),
+        static_cast<uint64_t>(aName.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
+  return aName.LowerCaseEqualsLiteral("cookie") ||
+         aName.LowerCaseEqualsLiteral("set-cookie") ||
+         aName.LowerCaseEqualsLiteral("set-cookie2") ||
+         aName.LowerCaseEqualsLiteral("authorization") ||
+         aName.LowerCaseEqualsLiteral("proxy-authorization") ||
+         aName.LowerCaseEqualsLiteral("www-authenticate") ||
+         aName.LowerCaseEqualsLiteral("proxy-authenticate");
 }
 
 const nsACString& SanitizeHeaderValueForLog(const nsACString& aName,
@@ -998,6 +1010,26 @@ const nsACString& SanitizeHeaderValueForLog(const nsACString& aName,
 
 const nsACString& SanitizeHeaderLineForLog(const nsACString& aLine,
                                            nsACString& aBuffer) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (!StaticPrefs::network_http_sanitize_headers_in_logs()) {
+    return aLine;
+  }
+  {
+    uint64_t fbNameEnd = 0;
+    const int32_t fbRc = fb_http_sanitize_header_line_name_end(
+        reinterpret_cast<const uint8_t*>(aLine.BeginReading()),
+        static_cast<uint64_t>(aLine.Length()), &fbNameEnd);
+    if (fbRc == 0) {
+      return aLine;
+    }
+    if (fbRc == 1 && fbNameEnd <= static_cast<uint64_t>(aLine.Length())) {
+      aBuffer.Assign(Substring(aLine, 0, static_cast<size_t>(fbNameEnd)));
+      aBuffer.AppendLiteral(": ");
+      aBuffer.Append(kSanitizedHeaderValue);
+      return aBuffer;
+    }
+  }
+#endif
   int32_t colon = aLine.FindChar(':');
   if (colon == kNotFound) {
     return aLine;

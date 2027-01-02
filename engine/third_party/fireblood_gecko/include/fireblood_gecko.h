@@ -10783,6 +10783,54 @@ uint32_t fb_http_compute_current_age(
     uint32_t age_value,
     uint8_t has_age);
 
+int32_t fb_http_auth_matches_base_uri(
+    const uint8_t *scheme_ptr,
+    uint64_t scheme_len,
+    const uint8_t *host_ptr,
+    uint64_t host_len,
+    int32_t match_port,
+    const uint8_t *url_ptr,
+    uint64_t url_len);
+
+int32_t fb_http_should_sanitize_header(
+    const uint8_t *name_ptr,
+    uint64_t name_len);
+
+int32_t fb_http_sanitize_header_line_name_end(
+    const uint8_t *line_ptr,
+    uint64_t line_len,
+    uint64_t *out_name_end);
+
+int32_t fb_http_is_safe_method(
+    const uint8_t *method_ptr,
+    uint64_t method_len);
+
+int32_t fb_http_status_must_validate(
+    uint16_t status);
+
+int32_t fb_http_stale_while_revalidate(
+    uint32_t now_secs,
+    uint32_t expiration,
+    uint8_t swr_set,
+    uint32_t swr_val);
+
+int64_t fb_cookie_cap_expiry(
+    int64_t now_ms,
+    int64_t expiry_ms,
+    int64_t max_age_cap_sec);
+
+int64_t fb_cookie_cap_max_age(
+    int64_t now_ms,
+    int64_t max_age_sec,
+    int64_t max_age_cap_sec);
+
+int32_t fb_url_form_encode(
+    const uint8_t *src_ptr,
+    uint64_t src_len,
+    uint8_t *dst_ptr,
+    uint64_t dst_cap,
+    uint64_t *out_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

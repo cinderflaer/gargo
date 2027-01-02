@@ -10,6 +10,9 @@
 #include "nsIURI.h"
 #include "nsNetUtil.h"
 #include "nsUnicharUtils.h"
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
 
 namespace mozilla {
 namespace net {
@@ -20,6 +23,20 @@ namespace detail {
 bool MatchesBaseURI(const nsACString& matchScheme, const nsACString& matchHost,
                     int32_t matchPort, nsDependentCSubstring const& url) {
   // check if scheme://host:port matches baseURI
+#ifdef MOZ_FIREBLOOD_GECKO
+  {
+    const int32_t fbRc = fb_http_auth_matches_base_uri(
+        reinterpret_cast<const uint8_t*>(matchScheme.BeginReading()),
+        static_cast<uint64_t>(matchScheme.Length()),
+        reinterpret_cast<const uint8_t*>(matchHost.BeginReading()),
+        static_cast<uint64_t>(matchHost.Length()), matchPort,
+        reinterpret_cast<const uint8_t*>(url.BeginReading()),
+        static_cast<uint64_t>(url.Length()));
+    if (fbRc == 0 || fbRc == 1) {
+      return fbRc == 1;
+    }
+  }
+#endif
 
   // parse the base URI
   mozilla::Tokenizer t(url);

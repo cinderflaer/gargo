@@ -1052,22 +1052,30 @@ int64_t CookieCommons::MaybeCapExpiry(int64_t aCurrentTimeInMSec,
                                       int64_t aExpiryInMSec) {
   const int64_t maxageCap = StaticPrefs::network_cookie_maxageCap();
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_cookie_cap_expiry(aCurrentTimeInMSec, aExpiryInMSec, maxageCap);
+#else
   if (maxageCap) {
     aExpiryInMSec =
         std::min(aExpiryInMSec, aCurrentTimeInMSec + maxageCap * 1000);
   }
 
   return aExpiryInMSec;
+#endif
 }
 
 int64_t CookieCommons::MaybeCapMaxAge(int64_t aCurrentTimeInMSec,
                                       int64_t aMaxAgeInSec) {
   const int64_t maxageCap = StaticPrefs::network_cookie_maxageCap();
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_cookie_cap_max_age(aCurrentTimeInMSec, aMaxAgeInSec, maxageCap);
+#else
   CheckedInt<int64_t> value(aCurrentTimeInMSec);
 
   value +=
       (maxageCap ? std::min(aMaxAgeInSec, maxageCap) : aMaxAgeInSec) * 1000;
   return value.isValid() ? value.value() : INT64_MAX;
+#endif
 }
 
 // static
