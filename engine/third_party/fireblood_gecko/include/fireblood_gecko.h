@@ -16296,6 +16296,58 @@ uint8_t fb_xpcom_ini_line_kind(uint8_t first_byte);
 int64_t fb_xpcom_usec_to_msec(int64_t usec);
 uint8_t fb_xpcom_observer_has_more(int32_t idx, int32_t count);
 
+/* Wave 13: dom/events/{PointerEvent,DataTransfer},
+ *          dom/base/{DOMImplementation,nsContentUtils,Document} */
+uint16_t fb_dom_pointer_type_from_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len,
+    uint32_t trusted);
+
+int32_t fb_dom_dt_drop_effect_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_dt_effect_allowed_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_dt_is_cursor_default_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_dom_dt_real_format_kind_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+uint32_t fb_dom_impl_doc_ns_kind_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_cu_is_json_mime_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_cu_is_autocomplete_off_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_cu_is_about_error_name_u8(
+    const uint8_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_doc_is_design_mode_toggle_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len,
+    uint32_t editable);
+
+int32_t fb_dom_doc_is_content_readonly_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
+int32_t fb_dom_doc_is_insert_br_u16(
+    const uint16_t *src_ptr,
+    uint64_t src_len);
+
 #if defined(__cplusplus) && (__cplusplus >= 201103L || (defined(_MSVC_LANG) && _MSVC_LANG >= 201103L))
 static_assert(sizeof(FbSurfaceStats) == 80 && alignof(FbSurfaceStats) == 8, "FbSurfaceStats ABI mismatch");
 static_assert(sizeof(FbCacheStats) == 64 && alignof(FbCacheStats) == 8, "FbCacheStats ABI mismatch");

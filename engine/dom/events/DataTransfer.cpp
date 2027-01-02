@@ -4,6 +4,10 @@
 
 #include "DataTransfer.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "js/PropertyAndElement.h"
 #include "js/PropertyDescriptor.h"
 #include "js/Proxy.h"
@@ -398,6 +402,14 @@ DataTransfer::WaitForClipboardDataSnapshotAndCreate(
 }
 
 void DataTransfer::SetDropEffect(const nsAString& aDropEffect) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  const int32_t eff = fb_dom_dt_drop_effect_u16(
+      reinterpret_cast<const uint16_t*>(aDropEffect.BeginReading()),
+      aDropEffect.Length());
+  if (eff >= 0) {
+    mDropEffect = static_cast<uint32_t>(eff);
+  }
+#else
   // the drop effect can only be 'none', 'copy', 'move' or 'link'.
   for (uint32_t e = 0; e <= nsIDragService::DRAGDROP_ACTION_LINK; e++) {
     if (aDropEffect.EqualsASCII(sEffects[e])) {
@@ -409,9 +421,28 @@ void DataTransfer::SetDropEffect(const nsAString& aDropEffect) {
       break;
     }
   }
+#endif
 }
 
 void DataTransfer::SetEffectAllowed(const nsAString& aEffectAllowed) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  static_assert(nsIDragService::DRAGDROP_ACTION_NONE == 0,
+                "DRAGDROP_ACTION_NONE constant is wrong");
+  static_assert(nsIDragService::DRAGDROP_ACTION_COPY == 1,
+                "DRAGDROP_ACTION_COPY constant is wrong");
+  static_assert(nsIDragService::DRAGDROP_ACTION_MOVE == 2,
+                "DRAGDROP_ACTION_MOVE constant is wrong");
+  static_assert(nsIDragService::DRAGDROP_ACTION_LINK == 4,
+                "DRAGDROP_ACTION_LINK constant is wrong");
+  const int32_t eff = fb_dom_dt_effect_allowed_u16(
+      reinterpret_cast<const uint16_t*>(aEffectAllowed.BeginReading()),
+      aEffectAllowed.Length());
+  if (eff == -1) {
+    mEffectAllowed = nsIDragService::DRAGDROP_ACTION_UNINITIALIZED;
+  } else if (eff >= 0) {
+    mEffectAllowed = static_cast<uint32_t>(eff);
+  }
+#else
   if (aEffectAllowed.EqualsLiteral("uninitialized")) {
     mEffectAllowed = nsIDragService::DRAGDROP_ACTION_UNINITIALIZED;
     return;
@@ -432,6 +463,7 @@ void DataTransfer::SetEffectAllowed(const nsAString& aEffectAllowed) {
       break;
     }
   }
+#endif
 }
 
 void DataTransfer::GetMozTriggeringPrincipalURISpec(
@@ -655,7 +687,14 @@ void DataTransfer::ClearData(const Optional<nsAString>& aFormat,
 
 void DataTransfer::SetMozCursor(const nsAString& aCursorState) {
   // Lock the cursor to an arrow during the drag.
+#ifdef MOZ_FIREBLOOD_GECKO
+  mCursorState = fb_dom_dt_is_cursor_default_u16(
+                     reinterpret_cast<const uint16_t*>(
+                         aCursorState.BeginReading()),
+                     aCursorState.Length()) != 0;
+#else
   mCursorState = aCursorState.EqualsLiteral("default");
+#endif
 }
 
 already_AddRefed<nsINode> DataTransfer::GetMozSourceNode() {
@@ -1614,6 +1653,20 @@ void DataTransfer::SetDataWithPrincipalFromOtherProcess(
 void DataTransfer::GetRealFormat(const nsAString& aInFormat,
                                  nsAString& aOutFormat) const {
   // For compatibility, treat text/unicode as equivalent to text/plain
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t fmtKind = fb_dom_dt_real_format_kind_u16(
+      reinterpret_cast<const uint16_t*>(aInFormat.BeginReading()),
+      aInFormat.Length());
+  if (fmtKind == 1) {
+    aOutFormat.AssignLiteral("text/plain");
+    return;
+  }
+  if (fmtKind == 2) {
+    aOutFormat.AssignLiteral("text/uri-list");
+    return;
+  }
+  nsContentUtils::ASCIIToLower(aInFormat, aOutFormat);
+#else
   nsAutoString lowercaseFormat;
   nsContentUtils::ASCIIToLower(aInFormat, lowercaseFormat);
   if (lowercaseFormat.EqualsLiteral("text") ||
@@ -1628,6 +1681,7 @@ void DataTransfer::GetRealFormat(const nsAString& aInFormat,
   }
 
   aOutFormat.Assign(lowercaseFormat);
+#endif
 }
 
 already_AddRefed<nsIGlobalObject> DataTransfer::GetGlobal() const {

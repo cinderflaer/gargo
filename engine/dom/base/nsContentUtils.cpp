@@ -1588,7 +1588,13 @@ bool nsContentUtils::IsAutocompleteEnabled(mozilla::dom::Element* aElement) {
     form->GetAutocomplete(autocomplete);
   }
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_cu_is_autocomplete_off_u16(
+             reinterpret_cast<const uint16_t*>(autocomplete.BeginReading()),
+             autocomplete.Length()) == 0;
+#else
   return !autocomplete.EqualsLiteral("off");
+#endif
 }
 
 nsContentUtils::AutocompleteAttrState
@@ -2650,8 +2656,14 @@ bool nsContentUtils::IsErrorPage(nsIURI* aURI) {
   nsresult rv = NS_GetAboutModuleName(aURI, name);
   NS_ENSURE_SUCCESS(rv, false);
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_cu_is_about_error_name_u8(
+             reinterpret_cast<const uint8_t*>(name.BeginReading()),
+             name.Length()) != 0;
+#else
   return name.EqualsLiteral("certerror") || name.EqualsLiteral("neterror") ||
          name.EqualsLiteral("blocked");
+#endif
 }
 
 // static
@@ -6564,8 +6576,14 @@ bool nsContentUtils::IsChildOfSameType(Document* aDoc) {
 }
 
 static bool IsJSONType(const nsACString& aContentType) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  return fb_dom_cu_is_json_mime_u8(
+             reinterpret_cast<const uint8_t*>(aContentType.BeginReading()),
+             aContentType.Length()) != 0;
+#else
   return aContentType.EqualsLiteral(TEXT_JSON) ||
          aContentType.EqualsLiteral(APPLICATION_JSON);
+#endif
 }
 
 static bool IsNonPlainTextType(const nsACString& aContentType) {

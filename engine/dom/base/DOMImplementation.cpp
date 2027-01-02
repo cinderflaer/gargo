@@ -4,6 +4,10 @@
 
 #include "mozilla/dom/DOMImplementation.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "mozilla/ContentEvents.h"
 #include "mozilla/dom/DOMImplementationBinding.h"
 #include "mozilla/dom/Document.h"
@@ -108,6 +112,18 @@ nsresult DOMImplementation::CreateDocument(const nsAString& aNamespaceURI,
   // namespace set to HTML Namespace use the registry of the associated
   // document to the new instance.
 
+#ifdef MOZ_FIREBLOOD_GECKO
+  const uint32_t nsKind = fb_dom_impl_doc_ns_kind_u16(
+      reinterpret_cast<const uint16_t*>(aNamespaceURI.BeginReading()),
+      aNamespaceURI.Length());
+  if (nsKind == 1) {
+    doc->SetContentType("application/xhtml+xml"_ns);
+  } else if (nsKind == 2) {
+    doc->SetContentType("image/svg+xml"_ns);
+  } else {
+    doc->SetContentType("application/xml"_ns);
+  }
+#else
   if (aNamespaceURI.EqualsLiteral("http://www.w3.org/1999/xhtml")) {
     doc->SetContentType("application/xhtml+xml"_ns);
   } else if (aNamespaceURI.EqualsLiteral("http://www.w3.org/2000/svg")) {
@@ -115,6 +131,7 @@ nsresult DOMImplementation::CreateDocument(const nsAString& aNamespaceURI,
   } else {
     doc->SetContentType("application/xml"_ns);
   }
+#endif
 
   doc->SetReadyStateInternal(Document::READYSTATE_COMPLETE);
 

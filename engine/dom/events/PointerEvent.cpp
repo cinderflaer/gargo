@@ -6,6 +6,10 @@
 
 #include "PointerEvent.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include "jsfriendapi.h"
 #include "mozilla/MouseEvents.h"
 #include "mozilla/StaticPrefs_dom.h"
@@ -59,6 +63,18 @@ JSObject* PointerEvent::WrapObjectInternal(JSContext* aCx,
 
 static uint16_t ConvertStringToPointerType(const nsAString& aPointerTypeArg,
                                            bool aForTrustedEvent) {
+#ifdef MOZ_FIREBLOOD_GECKO
+  static_assert(MouseEvent_Binding::MOZ_SOURCE_UNKNOWN == 0);
+  static_assert(MouseEvent_Binding::MOZ_SOURCE_MOUSE == 1);
+  static_assert(MouseEvent_Binding::MOZ_SOURCE_PEN == 2);
+  static_assert(MouseEvent_Binding::MOZ_SOURCE_ERASER == 3);
+  static_assert(MouseEvent_Binding::MOZ_SOURCE_CURSOR == 4);
+  static_assert(MouseEvent_Binding::MOZ_SOURCE_TOUCH == 5);
+  static_assert(MouseEvent_Binding::MOZ_SOURCE_KEYBOARD == 6);
+  return fb_dom_pointer_type_from_u16(
+      reinterpret_cast<const uint16_t*>(aPointerTypeArg.BeginReading()),
+      aPointerTypeArg.Length(), aForTrustedEvent ? 1u : 0u);
+#else
   if (aPointerTypeArg.EqualsLiteral("mouse")) {
     return MouseEvent_Binding::MOZ_SOURCE_MOUSE;
   }
@@ -87,6 +103,7 @@ static uint16_t ConvertStringToPointerType(const nsAString& aPointerTypeArg,
   }
 
   return MouseEvent_Binding::MOZ_SOURCE_UNKNOWN;
+#endif
 }
 
 void ConvertPointerTypeToString(uint16_t aPointerTypeSrc,

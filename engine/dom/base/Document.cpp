@@ -8,6 +8,10 @@
 
 #include "mozilla/dom/Document.h"
 
+#ifdef MOZ_FIREBLOOD_GECKO
+#  include "fireblood_gecko/fireblood_gecko.h"
+#endif
+
 #include <inttypes.h>
 #include <stdlib.h>
 #include <string.h>
@@ -5156,7 +5160,13 @@ void Document::SetDesignMode(const nsAString& aDesignMode,
     return;
   }
   const bool editableMode = IsInDesignMode();
+#ifdef MOZ_FIREBLOOD_GECKO
+  if (fb_dom_doc_is_design_mode_toggle_u16(
+          reinterpret_cast<const uint16_t*>(aDesignMode.BeginReading()),
+          aDesignMode.Length(), editableMode ? 1u : 0u) != 0) {
+#else
   if (aDesignMode.LowerCaseEqualsASCII(editableMode ? "off" : "on")) {
+#endif
     SetDocumentEditableFlag(!editableMode);
     rv = EditingStateChanged();
   }
@@ -5607,14 +5617,30 @@ Document::InternalCommandData Document::ConvertToInternalCommand(
   // specific.
   switch (commandData.mCommand) {
     case Command::SetDocumentReadOnly:
+#ifdef MOZ_FIREBLOOD_GECKO
+      if (!StaticPrefs::dom_document_edit_command_contentReadOnly_enabled() &&
+          fb_dom_doc_is_content_readonly_u16(
+              reinterpret_cast<const uint16_t*>(
+                  aHTMLCommandName.BeginReading()),
+              aHTMLCommandName.Length()) != 0) {
+#else
       if (!StaticPrefs::dom_document_edit_command_contentReadOnly_enabled() &&
           aHTMLCommandName.LowerCaseEqualsLiteral("contentreadonly")) {
+#endif
         return InternalCommandData();
       }
       break;
     case Command::SetDocumentInsertBROnEnterKeyPress:
+#ifdef MOZ_FIREBLOOD_GECKO
+      MOZ_DIAGNOSTIC_ASSERT(
+          fb_dom_doc_is_insert_br_u16(
+              reinterpret_cast<const uint16_t*>(
+                  aHTMLCommandName.BeginReading()),
+              aHTMLCommandName.Length()) != 0);
+#else
       MOZ_DIAGNOSTIC_ASSERT(
           aHTMLCommandName.LowerCaseEqualsLiteral("insertbronreturn"));
+#endif
       if (!StaticPrefs::dom_document_edit_command_insertBrOnReturn_enabled()) {
         return InternalCommandData();
       }
